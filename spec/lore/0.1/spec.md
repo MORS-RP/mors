@@ -247,7 +247,7 @@ Lumiverse [Keywords & Activation](https://lumiverse.chat/guides/world-books/keyw
 | `comment` | Description | — | — |
 | `parent` | folders (UI only) | — | organisation only, as in v0 |
 | `enabled` | Enabled; plus per-chat entry switches | enabled | per-chat overrides have no v0 field |
-| `mode` | entry type Normal / Constant / Selective | constant | Marinara Constant still obeys timing, probability, filters; v0 `always` also skips probability only if sticky |
+| `mode` | entry type Normal / Constant / Selective | constant | Selective = `triggered` + `secondary`; Constant still obeys timing and probability, as v0 `always` does |
 | keyword keys | Primary Keys (chips) | primary keywords (comma list) | — |
 | `whole_words` | Whole Words, default **off** | Match Whole Words, default **off**; global force switch | v0 default is `true` |
 | `case_sensitive` | Case Sensitive, default off | Case Sensitive, default off; global force switch | — |
