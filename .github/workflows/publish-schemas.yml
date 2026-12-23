@@ -2,8 +2,7 @@ name: publish-schemas
 
 # Publishes one module's schema to https://mors-rp.org/schemas/<module>/<version>/schema.json
 # when a release tag such as `preset-v0.1` is pushed. Published files never change (GOVERNANCE.md).
-# Needs the secret SITE_DEPLOY_KEY: the private half of a deploy key with write access to the site repository
-# (see RELEASING.md).
+# Needs the secret SITE_DEPLOY_KEY: the private half of a deploy key with write access to the site repository.
 
 on:
   push:
