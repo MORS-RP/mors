@@ -236,16 +236,21 @@ and Risu-only ones) are preserved in `extensions["x-ccv3"].decorators` as string
 
 Both engines are SillyTavern-like keyword engines. The fields below are taken from their user guides (UI labels,
 not JSON field names) and should be checked against their import/export code before writing converters.
-Sources: Marinara [overview](https://github.com/Pasta-Devs/Marinara-Engine/blob/main/docs/lorebooks/overview.md)
-and [entries](https://github.com/Pasta-Devs/Marinara-Engine/blob/main/docs/lorebooks/entries.md);
-Lumiverse [Keywords & Activation](https://lumiverse.chat/guides/world-books/keywords-and-activation/).
+Sources: Marinara [overview](https://github.com/Pasta-Devs/Marinara-Engine/blob/main/docs/lorebooks/overview.md),
+[entries](https://github.com/Pasta-Devs/Marinara-Engine/blob/main/docs/lorebooks/entries.md),
+[token budgets](https://github.com/Pasta-Devs/Marinara-Engine/blob/main/docs/lorebooks/token-budgets.md) and
+[semantic search](https://github.com/Pasta-Devs/Marinara-Engine/blob/main/docs/lorebooks/semantic-search.md);
+Lumiverse [Keywords & Activation](https://lumiverse.chat/guides/world-books/keywords-and-activation/),
+[Positions & Depth](https://lumiverse.chat/guides/world-books/positions-and-depth/),
+[Advanced Features](https://lumiverse.chat/guides/world-books/advanced-features/) and
+[Creating Entries](https://lumiverse.chat/guides/world-books/creating-entries/).
 
 | v0 | Marinara Engine | Lumiverse | Difference from v0 |
 |---|---|---|---|
 | `title` | entry Name | entry name | — |
 | `content` | Content (prompt macros allowed) | content | Marinara expands macros beyond `{{char}}`/`{{user}}` (Q5) |
-| `comment` | Description | — | — |
-| `parent` | folders (UI only) | — | organisation only, as in v0 |
+| `comment` | — (Description is read only by the Knowledge Router agent, never by the main model) | Comment | Marinara Description is an agent hint, not an author note; preserve it in `extensions` |
+| `parent` | entry folders (nestable, each with an enable switch) | — | a disabled folder stops its entries; v0 `parent` is organisation only, so converters must set `enabled: false` on the children |
 | `enabled` | Enabled; plus per-chat entry switches | enabled | per-chat overrides have no v0 field |
 | `mode` | entry type Normal / Constant / Selective | constant | Selective = `triggered` + `secondary`; Constant still obeys timing and probability, as v0 `always` does |
 | keyword keys | Primary Keys (chips) | primary keywords (comma list) | — |
@@ -253,17 +258,18 @@ Lumiverse [Keywords & Activation](https://lumiverse.chat/guides/world-books/keyw
 | `case_sensitive` | Case Sensitive, default off | Case Sensitive, default off; global force switch | — |
 | regex | Regex toggle | Use Regex | — |
 | `secondary` | Selective + AND Any / AND All / NOT Any / NOT All | AND / **OR** / NOT / NOT All | Lumiverse OR (primary or secondary) has no v0 equivalent; Lumiverse has no AND All |
-| `order` | Order, default 100, lower earlier | — (sorted by priority) | — |
-| `priority` | — | priority; book-level Min Priority cut-off | Min Priority has no v0 field |
+| `order` | Order, default 100, lower earlier; also decides budget trimming | Order value, lower first within a position and depth | — |
+| `priority` | — | Priority; Min Priority cut-off (constants exempt) | Marinara trims constants first, then entries matching the latest messages, then by Order; Min Priority has no v0 field |
 | `probability` | Probability %, default 100 | Probability % behind a Use Probability toggle | ×1/100; Lumiverse rolls before delay/cooldown checks (v0 checks them first) |
-| `group` | not documented | groups (applied after probability) | — |
-| `timing` | Sticky, Cooldown, Delay, **Ephemeral** (counts activations) | Delay, Cooldown | Ephemeral has no v0 field |
-| `placement` | Before chat / After chat / @ Depth (default 4) / Outlet; Role default System | before / after chat history | neither offers v0 `before/after_character` as such; slots are relative to chat history |
+| `group` | Group: one entry per reply | Group, Group Weight, Group Override (applied after probability) | Marinara guide documents no weights or selection mode |
+| `timing` | Sticky, Cooldown, Delay, **Ephemeral** (counts activations) | Sticky, Cooldown, Delay | Ephemeral is stored state with no v0 field (Q10). Lumiverse Delay means the keyword must appear for N consecutive turns, not v0's minimum chat length |
+| `placement` | Before character definitions (default) / After character definitions / @ Depth (default 4, role default System) / Outlet | Before / After Main Prompt, Before / After Author's Note, At Depth (with role), Before / After Example Messages | Marinara maps 1:1 to v0 `before_character` / `after_character` / `at_depth` / `named`. Per the Lumiverse Positions & Depth guide, its Author's Note positions have no v0 slot and it lists no named outlet |
 | `scan.depth` | book Scan Depth, default **2**, 0 = whole chat | Global Scan Depth, default **unlimited**; per-entry override | v0 default 4; per-entry depth does not limit Lumiverse vector retrieval |
 | `scan.max_recursion` | Recursive (default **off**), Max Depth 1–10, default 3 | Max Recursion Passes, default 3 | Marinara recursion is opt-in per book |
-| `scan.budget` | Token Budget **per book**, default 2048, 0 = none | Max Token Budget, default unlimited | v0 budget is shared across merged books |
-| — | Entry Limit per book (1–1000, default 100) | Max Activated Entries | v0 has no entry-count cap |
-| `semantic` trigger | Vectors (per book), No Vector per entry | vectorized entries | runs alongside keywords in both |
+| `scan.budget` | Token Budget per book (default 2048) and per chat (default 8192); 0 = none | Max Token Budget, default unlimited; constants never dropped | v0 has one budget over the merged pool and can drop `always` entries; Marinara also has per-book caps |
+| — | Entry Limit per book (1–1000, default 100) | Max Activated Entries (constants count but are never evicted) | v0 has no entry-count cap |
+| `semantic` trigger | Vectors (per book), Vector Limit (default 10), No Vector per entry | vectorized entries | Marinara adds meaning matches alongside keywords; Lumiverse describes vector matching as used instead of exact keywords (Q3) |
+| — | Decision activation: a Decision model judges a yes/no statement; **Require** filters an entry that already qualifies, **Trigger** is an extra activation route | — | no v0 equivalent; an LLM-judged condition (Q3, section 9) |
 | — | — | `wi-exclude` regions skipped by scanning | no v0 equivalent |
 | book scope | Global / Linked (character, persona) / per chat; lorebook sets | world books | Marinara: a book cannot be both global and linked |
 
