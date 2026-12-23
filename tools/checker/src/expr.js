@@ -9,6 +9,9 @@ export const UNKNOWN = Symbol('unknown');
 const PUNCT = ['==', '!=', '<=', '>=', '<', '>', '(', ')', '[', ']', ',', '.', '?', ':', '+', '-', '*', '/', '%', '~'];
 const WORDS = new Set(['and', 'or', 'not', 'in', 'true', 'false', 'null']);
 
+/** A syntax error with the 0-based offset it points at (Preset §14 positions). */
+const syntaxError = (msg, at) => Object.assign(new SyntaxError(msg), { at });
+
 function lex(src) {
   const out = [];
   let i = 0;
@@ -23,26 +26,32 @@ function lex(src) {
           const e = src[++j];
           if (e === 'n') s += '\n';
           else if (e === 't') s += '\t';
-          else if (e === 'u') { const m = src.slice(j).match(/^u\{([0-9a-fA-F]{1,6})\}/); if (!m) throw new SyntaxError('bad escape'); s += String.fromCodePoint(parseInt(m[1], 16)); j += m[0].length - 1; }
+          else if (e === 'u') { const m = src.slice(j).match(/^u\{([0-9a-fA-F]{1,6})\}/); if (!m) throw syntaxError('bad escape', j - 1); s += String.fromCodePoint(parseInt(m[1], 16)); j += m[0].length - 1; }
           else if (e === '\\' || e === "'" || e === '"') s += e;
-          else throw new SyntaxError('bad escape');
+          else throw syntaxError('bad escape', j - 1);
         } else s += src[j];
       }
-      if (j >= src.length) throw new SyntaxError('unterminated string');
-      out.push({ t: 'str', v: s });
+      if (j >= src.length) throw syntaxError('unterminated string', i);
+      out.push({ t: 'str', v: s, at: i });
       i = j + 1;
       continue;
     }
     const num = src.slice(i).match(/^\d+(\.\d+)?/);
-    if (num) { out.push({ t: 'num', v: Number(num[0]) }); i += num[0].length; continue; }
+    // `1.` is an unfinished number: a digit must follow the dot (§7.2)
+    // (`1.x` is a member on a literal instead: the dot itself is rejected by the parser)
+    if (num && !num[1] && src[i + num[0].length] === '.' && !/[\dA-Za-z_]/.test(src[i + num[0].length + 1] ?? '')) {
+      throw syntaxError('a number cannot end with "."', i + num[0].length + 1);
+    }
+    if (num) { out.push({ t: 'num', v: Number(num[0]), at: i }); i += num[0].length; continue; }
     const name = src.slice(i).match(/^[A-Za-z][A-Za-z0-9_]*/);
-    if (name) { out.push(WORDS.has(name[0]) ? { t: name[0] } : { t: 'name', v: name[0] }); i += name[0].length; continue; }
+    if (name) { out.push(WORDS.has(name[0]) ? { t: name[0], at: i } : { t: 'name', v: name[0], at: i }); i += name[0].length; continue; }
     const p = PUNCT.find((x) => src.startsWith(x, i));
-    if (!p) throw new SyntaxError(`unexpected "${c}"`);
-    out.push({ t: p });
+    if (!p) throw syntaxError(`unexpected "${c}"`, i);
+    out.push({ t: p, at: i });
     i += p.length;
   }
-  out.push({ t: 'end' });
+  // an error at the end of an expression points just after its last character that is not whitespace
+  out.push({ t: 'end', at: src.replace(/\s+$/, '').length });
   return out;
 }
 
@@ -51,7 +60,7 @@ export function parseExpr(src) {
   const toks = lex(src);
   let k = 0;
   const peek = () => toks[k];
-  const eat = (t) => { if (toks[k].t !== t) throw new SyntaxError(`expected ${t}`); return toks[k++]; };
+  const eat = (t) => { if (toks[k].t !== t) throw syntaxError(`expected ${t}`, toks[k].at); return toks[k++]; };
   const expr = () => ternary();
   const ternary = () => {
     const c = or();
@@ -95,20 +104,20 @@ export function parseExpr(src) {
       if (peek().t !== ']') { items.push(expr()); while (peek().t === ',') { k++; items.push(expr()); } }
       eat(']');
       node = { op: 'list', items };
-    } else if (t.t === '(') { k++; node = expr(); eat(')'); } else throw new SyntaxError('unexpected token');
+    } else if (t.t === '(') { k++; node = expr(); eat(')'); } else throw syntaxError('unexpected token', toks[k].at);
     for (;;) {
       if (peek().t === '.') {
         k++;
         const n = toks[k++];
         const key = n.t === 'name' ? n.v : WORDS.has(n.t) ? n.t : null;
-        if (key === null) throw new SyntaxError('expected a name after "."');
+        if (key === null) throw syntaxError('expected a name after "."', n.at);
         node = { op: 'get', x: node, key: { op: 'lit', v: key } };
       } else if (peek().t === '[') { k++; const key = expr(); eat(']'); node = { op: 'get', x: node, key }; } else break;
     }
     return node;
   };
   const tree = expr();
-  if (peek().t !== 'end') throw new SyntaxError('unexpected text after the expression');
+  if (peek().t !== 'end') throw syntaxError('unexpected text after the expression', peek().at);
   return tree;
 }
 

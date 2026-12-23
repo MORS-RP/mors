@@ -149,6 +149,7 @@ export function presetFindings(doc) {
   const historyBlocks = blocks.filter(({ item }) => item.source?.from === 'history');
   historyBlocks.slice(1).forEach(({ item }) => add('history_blocks', `block "${item.id}"`, `"${historyBlocks[0].item.id}" already places the chat history`, { spec: 'preset.invalid', check: 'history_blocks' }));
   const anchors = new Set();
+  const depthBlocks = [];
   for (const { item: b, index: bi } of blocks) {
     const at = `block "${b.id}"`;
     checkGroup(b.group, `${at} › group`);
@@ -176,7 +177,17 @@ export function presetFindings(doc) {
       }
       usesDepth = [...Object.values(p.cases ?? {}), p.default].some((c) => c?.position === 'depth');
     } else if (isObj(p) && p.position === 'depth') usesDepth = true;
-    if (usesDepth && historyBlocks.length === 0) add('depth_without_history', at, 'this block is placed at a depth, but there is no chat history block', { spec: 'block.depth_without_history' });
+    if (usesDepth) depthBlocks.push({ at, bi });
+  }
+  // §5.4, §14: once per block with a depth placement when there is no valid history block (an invalid one counts as
+  // absent: a load error in its own text)
+  const broken = (id) => out.some((f) => f.code === 'logic.parse' && f.where.startsWith(`block "${id}" `));
+  const validHistory = historyBlocks.length > 0 && !broken(historyBlocks[0].item.id);
+  if (!validHistory) {
+    for (const { at, bi } of depthBlocks) {
+      add('depth_without_history', at, historyBlocks.length ? 'this block is placed at a depth, but the chat history block has an error' : 'this block is placed at a depth, but there is no chat history block',
+        { spec: 'block.depth_without_history', path: `/blocks/${bi}/placement` });
+    }
   }
   if (blocks.length && !anchors.has('before_character') && !anchors.has('after_character')) {
     add('no_character_anchor', 'the preset', 'no block has a lore source for "before_character" or "after_character"', { spec: 'lore.unbound_anchor' });

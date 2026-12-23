@@ -40,6 +40,10 @@ Each module is versioned separately. Drafts change without notice until publishe
   parent cycles and zero weights, which are checked only in books without a namespace and groups that pick by
   weight; members of a group that pick differently get `group_select`; a repeated regex flag is reported.
 - `tools/validate.py` also validates the lore fixture books and checks every case's book paths.
+- Checker: expressions are parsed, so a syntax error is `logic.parse` at the position Preset §14 gives (one error
+  per expression, the earliest); a history block with a load error counts as absent for `block.depth_without_history`,
+  which now names `/blocks/<i>/placement`; lorebooks get one `regex_pattern` per entry, and a group's `select` comes
+  from its first valid member. Checked against all 646 Logic rows and the revision 4 cases.
 - npm: the checker and converters become the package `@mors-rp/tools` (was the private `@mors-rp/check`); it carries
   its own copy of the schemas and has no install scripts. `@mors-rp/schemas` is ready too. GitHub Actions stages both
   with provenance when an `npm-v<version>` tag is pushed; an editor approves them with 2FA before they go public.

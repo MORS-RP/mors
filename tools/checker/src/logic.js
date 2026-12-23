@@ -2,6 +2,7 @@
 // Light checks of MORS Logic templates (Preset §7): balanced tags, roots, functions, write targets, option names.
 // Not a full parser: it finds the mistakes creators make most often and points at them.
 import { compileError, portableProblems, backtrackingFeatures, countProblems } from './regex.js';
+import { parseExpr } from './expr.js';
 
 export const ROOTS = new Set(['opt', 'turn', 'chat', 'global', 'char', 'user', 'card', 'persona', 'gen', 'model',
   'history', 'time', 'group', 'source']);
@@ -119,8 +120,19 @@ export function checkLogic(src, { kind, where, ctx }) {
   const isCondition = kind !== 'template';
   const isTransform = kind === 'transform-template';
 
-  const checkExpr = (expr, offset, locals) => {
+  // `base`: the offset of the expression in the source, so a syntax error points inside it (Preset §14)
+  const checkExpr = (expr, offset, locals, base = offset ?? 0) => {
+    // a syntax error and a name error: only the earlier one is reported (one load error per expression)
+    let syntaxAt = Infinity;
+    let syntaxMsg = '';
+    try {
+      parseExpr(expr);
+    } catch (e) {
+      if (e instanceof SyntaxError) { syntaxAt = typeof e.at === 'number' ? e.at : 0; syntaxMsg = e.message; }
+    }
+    const before = found.length;
     for (const n of namesIn(expr)) {
+      if (n.at >= syntaxAt) continue;
       // a condition points at the name itself; a tag at its opening braces
       const at = offset == null ? n.at : offset;
       if (RESERVED.has(n.root) || locals.has(n.root)) continue;
@@ -142,6 +154,12 @@ export function checkLogic(src, { kind, where, ctx }) {
       if (n.root === 'source' && !ctx.isWrapper) add('logic.parse', '"source" can only be read in a block that has a source', at, 'source_outside_wrapper');
       if (n.root === 'opt' && n.path[0] && !ctx.optionIds.has(n.path[0])) add('unknown_option', `opt.${n.path[0]}`, at);
     }
+    if (syntaxAt !== Infinity) {
+      if (!found.slice(before).some((f) => f.code === 'logic.parse')) {
+        add('logic.parse', `the expression does not parse: ${syntaxMsg}`, base + syntaxAt, 'syntax');
+      }
+      return;
+    }
     // == or != between a multi-select choice and a string literal is never true (§4.1)
     const blanked = expr.replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g, (m) => m[0] + ' '.repeat(m.length - 2) + m[0]);
     const eqs = /\bopt\.([A-Za-z0-9_]+)\s*(==|!=)\s*['"]|['"]\s*(==|!=)\s*opt\.([A-Za-z0-9_]+)\b/g;
@@ -161,6 +179,7 @@ export function checkLogic(src, { kind, where, ctx }) {
   for (const t of scanTags(src)) {
     if (t.unclosed) { add('logic.parse', 'a {{ tag is never closed with }}', t.at, 'unterminated_tag'); break; }
     const h = t.head;
+    const at = (part) => { const k = src.indexOf(part, t.at); return k < 0 ? t.at : k; };
     let m;
     if (h === '' ) { add('logic.parse', 'an empty {{ }} tag', t.at, 'empty_tag'); continue; }
     if (h.startsWith('{')) { add('logic.parse', 'three { in a row: the first two open a tag, and the third is inside it', src.indexOf('{', t.at + 2), 'triple_brace'); continue; }
@@ -168,15 +187,15 @@ export function checkLogic(src, { kind, where, ctx }) {
       if (/^[#/]/.test(h)) { add('logic.parse', `{{${h.split(/\s/)[0]}}} can't be used in a transform (only {{ value }} tags)`, t.at, 'control_in_transform'); continue; }
       if (h === 'match' && ctx.isReplace) continue;
       if (/^(char|user)$/i.test(h) && ctx.isReplace) continue;
-      checkExpr(h, t.at, locals);
+      checkExpr(h, t.at, locals, at(h));
       continue;
     }
-    if ((m = h.match(/^#if\s+([\s\S]+)$/))) { stack.push({ tag: 'if', at: t.at }); checkExpr(m[1], t.at, locals); continue; }
-    if ((m = h.match(/^#elif\s+([\s\S]+)$/))) { if (stack.at(-1)?.tag !== 'if') add('logic.parse', '{{#elif}} outside an {{#if}}', t.at, 'unbalanced'); checkExpr(m[1], t.at, locals); continue; }
+    if ((m = h.match(/^#if\s+([\s\S]+)$/))) { stack.push({ tag: 'if', at: t.at }); checkExpr(m[1], t.at, locals, at(m[1])); continue; }
+    if ((m = h.match(/^#elif\s+([\s\S]+)$/))) { if (stack.at(-1)?.tag !== 'if') add('logic.parse', '{{#elif}} outside an {{#if}}', t.at, 'unbalanced'); checkExpr(m[1], t.at, locals, at(m[1])); continue; }
     if (h === '#else') { if (stack.at(-1)?.tag !== 'if') add('logic.parse', '{{#else}} outside an {{#if}}', t.at, 'unbalanced'); continue; }
     if (h === '/if') { if (stack.pop()?.tag !== 'if') add('logic.parse', '{{/if}} without {{#if}}', t.at, 'unbalanced'); continue; }
     if ((m = h.match(/^#each\s+([A-Za-z][A-Za-z0-9_]*)\s+in\s+([\s\S]+)$/))) {
-      stack.push({ tag: 'each', at: t.at, name: m[1] }); checkExpr(m[2], t.at, locals); locals.add(m[1]); locals.add('loop'); continue;
+      stack.push({ tag: 'each', at: t.at, name: m[1] }); checkExpr(m[2], t.at, locals, at(m[2])); locals.add(m[1]); locals.add('loop'); continue;
     }
     if (h === '/each') {
       const top = stack.pop();
@@ -184,18 +203,22 @@ export function checkLogic(src, { kind, where, ctx }) {
       else if (!stack.some((s) => s.tag === 'each')) { locals.delete(top.name); locals.delete('loop'); }
       continue;
     }
+    if ((m = h.match(/^#set\s+[A-Za-z][A-Za-z0-9_.]*\s*==/))) {
+      add('logic.parse', '{{#set}} takes "=", not "=="', src.indexOf('==', at(h)), 'syntax');
+      continue;
+    }
     if ((m = h.match(/^#set\s+([A-Za-z][A-Za-z0-9_.]*)\s*(=\s*([\s\S]+))?$/))) {
       const target = m[1].split('.');
       if (!['turn', 'chat'].includes(target[0]) || target.length < 2) add('logic.parse', `can't write "${m[1]}" (only turn.* and chat.*)`, t.at, 'bad_target');
       else if (target[0] === 'chat' && !ctx.chatVars.has(target[1])) add('logic.parse', `chat.${target[1]} is not declared in "variables"`, t.at, 'undeclared_chat');
-      if (m[3]) checkExpr(m[3], t.at, locals); else stack.push({ tag: 'set', at: t.at });
+      if (m[3]) checkExpr(m[3], t.at, locals, at(m[3])); else stack.push({ tag: 'set', at: t.at });
       continue;
     }
     if (h === '/set') { if (stack.pop()?.tag !== 'set') add('logic.parse', '{{/set}} without {{#set}}', t.at, 'unbalanced'); continue; }
     if (/^[#/]/.test(h)) { add('logic.parse', `unknown tag {{${h.split(/\s/)[0]}}}`, t.at, 'unknown_tag'); continue; }
     if (h === 'match' && ctx.isReplace) continue;
     if (/^(char|user)$/i.test(h) && ctx.isReplace) continue;
-    checkExpr(h, t.at, locals);
+    checkExpr(h, t.at, locals, at(h));
   }
   for (const s of stack) add('logic.parse', `{{#${s.tag}}} is never closed`, s.at, 'unbalanced');
   return found;

@@ -63,10 +63,12 @@ export function loreFindings(doc) {
   for (const { item: e, index } of entries) {
     const at = entryLabel(e, index);
     const a = isObj(e.activation) ? e.activation : {};
-    objs(a.triggers).forEach(({ item: t, index: ti }) => {
-      if (t.type !== 'regex' || typeof t.pattern !== 'string') return;
-      for (const problem of loreRegexProblems(t.pattern, t.flags)) add('regex_pattern', `${at} › trigger ${ti + 1}`, problem, inv('regex_pattern'));
-    });
+    // one finding per entry and check (§3.1), naming the first failing trigger
+    const bad = objs(a.triggers).map(({ item: t, index: ti }) => ({ ti, problems: t.type === 'regex' && typeof t.pattern === 'string' ? loreRegexProblems(t.pattern, t.flags) : [] }))
+      .filter((x) => x.problems.length);
+    if (bad.length) {
+      add('regex_pattern', `${at} › trigger ${bad[0].ti + 1}`, bad[0].problems[0] + (bad.length > 1 ? ` (and ${bad.length - 1} more trigger${bad.length > 2 ? 's' : ''})` : ''), inv('regex_pattern'));
+    }
     if (isObj(a.window) && typeof a.window.min_messages === 'number' && typeof a.window.max_messages === 'number' && a.window.min_messages > a.window.max_messages) {
       add('window_range', `${at} › window`, `min_messages (${a.window.min_messages}) is larger than max_messages (${a.window.max_messages})`, inv('window_range'));
     }
@@ -92,9 +94,12 @@ export function loreFindings(doc) {
   // a group uses the select of its first member in id order (§6 step 6); members that disagree get a lint. Only a
   // group the book holds whole (no namespace) that picks by weight can be checked for zero weights (§3.1)
   const ownGroups = typeof doc.book?.namespace !== 'string';
+  // the select of the first VALID member in id order, candidate or not (§6 step 6)
+  const invalidAt = new Set(out.filter((f) => f.spec === 'lore.invalid').map((f) => f.where.split(' › ')[0]));
   for (const [name, members] of groups) {
     const sorted = [...members].sort((x, y) => (String(x.e.id) < String(y.e.id) ? -1 : String(x.e.id) > String(y.e.id) ? 1 : 0));
-    const select = sorted[0]?.select ?? 'weight';
+    const firstValid = sorted.find((m) => !invalidAt.has(entryLabel(m.e, m.index))) ?? sorted[0];
+    const select = firstValid?.select ?? 'weight';
     const selects = [...new Set(members.map((m) => m.select))];
     if (selects.length > 1) {
       add('group_select', `group "${name}"`, `members pick by ${selects.map((s) => `"${s}"`).join(' and ')}; the group uses "${select}"`, lint('group_select'));

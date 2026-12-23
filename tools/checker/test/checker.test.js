@@ -236,3 +236,16 @@ test('preset 0.1 rev 3: rule 3 on nested groups, capture flags, profiles as decl
   assert.equal(req.filter((i) => i.spec === 'transform.not_portable').length, 1);
   assert.equal(req.find((i) => i.check === 'root_not_allowed')?.pos?.col, 1);
 });
+
+test('expressions that do not parse, and a history block with an error counts as absent', () => {
+  const preset = JSON.parse(read(`${repo}examples/preset/lantern.json`));
+  const hist = preset.blocks.find((b) => b.source?.from === 'history');
+  hist.when = '1 <';
+  preset.blocks.push({ id: 'deep', content: 'Mind the tide.', placement: { position: 'depth', depth: 1 } });
+  preset.blocks.push({ id: 'dots', content: '{{ opt..x }} and {{#set turn.a == 1}}{{/set}}' });
+  const r = checkText(JSON.stringify(preset));
+  const parse = r.items.filter((i) => i.code === 'logic.parse' && i.check === 'syntax');
+  assert.deepEqual(parse.map((i) => [i.where, i.pos.line, i.pos.col]), [
+    ['block "history" › when', 1, 4], ['block "dots" › content', 1, 8], ['block "dots" › content', 1, 32]]);
+  assert.deepEqual(r.items.filter((i) => i.code === 'depth_without_history').map((i) => i.path), [`/blocks/${preset.blocks.length - 2}/placement`]);
+});
