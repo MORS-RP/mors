@@ -11,7 +11,7 @@ covered by the open licences in this repository. This policy says how you may us
 
 ## "MORS compatible"
 
-You may call an engine or tool **MORS compatible**, and show the compatibility badge, when:
+You may call an engine or tool **MORS compatible** when:
 
 1. it passes the published conformance suite for each module and profile it claims;
 2. it names the module versions and profiles, for example "MORS Preset 0.1: Core, Logic, State (S2)";
@@ -29,6 +29,7 @@ While modules are drafts and suites are incomplete, say "implements MORS … (dr
 ## Logo and mascot
 
 The unmodified logo and Merge may be used to link to MORS or to show a compatibility claim made under the rules
-above. Brand files live on the website.
+above. The brand files are in this repository, in `website/src/assets/`. A compatibility badge will be published
+with the first stable module.
 
 Questions: hello@mors-rp.org.

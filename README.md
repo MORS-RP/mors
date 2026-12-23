@@ -18,7 +18,7 @@ the files are written and how engines read them, never what you write in them.
 Planned: instruct / text-completion formats, display and interactive output, an agent interface, and a benchmark
 that measures the harness separately from the model.
 
-Website: https://mors-rp.org
+Website: https://mors-rp.org · Documentation and checker: https://docs.mors-rp.org
 
 ## Check a file
 
@@ -50,7 +50,7 @@ file never leaves your browser.
 
 ```
 spec/<module>/<version>/spec.md        the specifications
-schemas/<module>/<version>/schema.json JSON Schemas, published at https://mors-rp.org/schemas/...
+schemas/<module>/<version>/schema.json JSON Schemas (their $id URLs under https://mors-rp.org/schemas/ go live with each release)
 tests/                                 conformance fixtures and their formats (drafts)
 examples/                              original examples
 decisions/                             decision records
@@ -58,7 +58,7 @@ docs/                                  guides for creators, pages for agents (pu
 tools/validate.py                      repository checks
 tools/checker/                         checker and converters (the site's /check page; mors-check, mors-convert, mors-choices)
 skills/                                instructions for AI agents (creators, app developers)
-website/                               the site, mors-rp.org
+website/                               the documentation site, docs.mors-rp.org
 packages/schemas/                      the npm package @mors-rp/schemas (draft)
 ```
 
