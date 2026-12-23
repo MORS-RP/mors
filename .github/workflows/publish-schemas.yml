@@ -1,0 +1,56 @@
+name: publish-schemas
+
+# Publishes one module's schema to https://mors-rp.org/schemas/<module>/<version>/schema.json
+# when a release tag such as `preset-v0.1` is pushed. Published files never change (GOVERNANCE.md).
+# Needs the secret SITE_DEPLOY_KEY: the private half of a deploy key with write access to the site repository
+# (see RELEASING.md).
+
+on:
+  push:
+    tags: ["lore-v*", "preset-v*", "trace-v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: spec
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "jsonschema>=4.18" && python spec/tools/validate.py
+      - name: Module and version from the tag
+        id: tag
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          module="${tag%%-v*}"
+          version="${tag#*-v}"
+          src="spec/schemas/${module}/${version}/schema.json"
+          test -f "$src" || { echo "no schema at $src"; exit 1; }
+          echo "module=$module" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: MORS-RP/mors-rp.github.io
+          ssh-key: ${{ secrets.SITE_DEPLOY_KEY }}
+          path: site
+      - name: Copy the schema (refuse to change a published one)
+        run: |
+          src="spec/schemas/${{ steps.tag.outputs.module }}/${{ steps.tag.outputs.version }}/schema.json"
+          dst="site/schemas/${{ steps.tag.outputs.module }}/${{ steps.tag.outputs.version }}/schema.json"
+          if [ -f "$dst" ]; then
+            cmp -s "$src" "$dst" && { echo "already published, identical"; exit 0; }
+            echo "refusing to change a published schema: $dst"; exit 1
+          fi
+          mkdir -p "$(dirname "$dst")"
+          cp "$src" "$dst"
+          cd site
+          git config user.name "mors-release-bot"
+          git config user.email "hello@mors-rp.org"
+          git add "schemas/${{ steps.tag.outputs.module }}/${{ steps.tag.outputs.version }}/schema.json"
+          git commit -m "Publish ${{ steps.tag.outputs.module }} ${{ steps.tag.outputs.version }} schema (${GITHUB_REF_NAME})"
+          git push
