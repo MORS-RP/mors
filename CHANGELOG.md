@@ -41,7 +41,9 @@ Each module is versioned separately. Drafts change without notice until publishe
   - `as` is not allowed on `append` (schema change);
   - only valid transforms count for `requires.transforms: "portable"`;
   - capture `as: "bool"` accepts `true/false/yes/no/on/off/1/0` and fails on anything else (was truthiness);
-  - `matches()` patterns have no braced number above 1,000 (transforms keep 1,000,000).
+  - `matches()` patterns have no braced number above 1,000 (transforms keep 1,000,000);
+  - reserved connection names are not checked where the creator chooses the names: placement-switch `cases` keys
+    and inside a variable's `default`.
 - `tests/FORMAT.md` describes what the Logic table uses (annotations, inputs, expanders, `check` contexts), stopped
   replies, `commit: null`, partial state and history commits.
 

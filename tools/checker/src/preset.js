@@ -220,8 +220,11 @@ export function presetFindings(doc) {
   }
 
   // --- foreign templates (§11) and connection data (§12), anywhere in the file
+  // §12: names the creator chooses are not checked (placement-switch cases, inside a variable's default)
+  const authorData = (parts) => (parts.at(-2) === 'cases' && parts.includes('placement'))
+    || (parts[0] === 'variables' && parts[2] === 'default' && parts.length > 3);
   walk(doc, (parts, key, value) => {
-    if (typeof key === 'string' && CONNECTION_NAMES.has(key)) {
+    if (typeof key === 'string' && CONNECTION_NAMES.has(key) && !authorData(parts)) {
       add('connection_field', describeParts(doc, parts), `the field "${key}" is reserved for connection settings`, { spec: 'preset.invalid', check: 'reserved_name', path: pointer(parts) });
     }
     if (typeof value === 'string' && !parts.some((p) => SKIP_FOREIGN.has(p))) {

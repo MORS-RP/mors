@@ -21,6 +21,14 @@ CONNECTION_NAMES = {"api_key", "apiKey", "secret_key", "access_token", "password
 problems = []
 
 
+def author_data(pointer, key):
+    """Preset §12: keys a creator chooses are not checked (placement-switch cases, inside a variable's default)."""
+    parts = pointer.split("/")[1:]
+    if len(parts) >= 2 and parts[-2] == "cases" and "placement" in parts:
+        return True
+    return len(parts) >= 3 and parts[0] == "variables" and parts[2] == "default" and len(parts) > 3
+
+
 def fail(msg):
     problems.append(msg)
 
@@ -93,7 +101,7 @@ def check_documents(validators):
             continue
         validate_doc(v, path, doc)
         for p, key in walk_keys(doc):
-            if key in CONNECTION_NAMES and "/extensions/" not in p and "/native/" not in p:
+            if key in CONNECTION_NAMES and not author_data(p, key):
                 fail(f"{rel(path)}: {p}: reserved connection field name {key!r} (Preset §12)")
     # the example inside the Lore spec
     spec = os.path.join(ROOT, "spec", "lore", "0.1", "spec.md")

@@ -161,3 +161,17 @@ test('logic checks (Preset §7.8)', () => {
   assert.deepEqual(checkLogic('{{#set chat.hp = 3}}{{#raw}}{{nope}}{{/raw}}{{// note }}', { kind: 'template', where: 'w', ctx }), []);
   assert.equal(checkLogic('{{ "}}" }} {{ nope() }}', { kind: 'template', where: 'w', ctx })[0].check, 'unknown_function');
 });
+
+test('reserved names: author data is not checked, native and extensions are', () => {
+  const doc = {
+    format: 'mors.preset', version: '0.1', id: 'test.names', name: 'Names',
+    options: [{ id: 'teller', label: 'Teller', type: 'choice', choices: [{ value: 'narrator', label: 'N' }, { value: 'proxy', label: 'P' }] }],
+    variables: [{ name: 'heist', scope: 'chat', type: 'map', default: { password: '', vault: '' } }],
+    blocks: [{ id: 'note', content: 'x', placement: { by: 'teller', cases: { narrator: { position: 'sequence' }, proxy: { position: 'depth', depth: 1 } } } },
+      { id: 'history', source: { from: 'history' } }, { id: 'lore', source: { from: 'lore', anchor: 'after_character' } }],
+    native: { 'example@1': { endpoint: 'x' } },
+  };
+  const r = checkText(JSON.stringify(doc));
+  const reserved = r.items.filter((i) => i.code === 'connection_field');
+  assert.deepEqual(reserved.map((i) => i.path), ['/native/example@1/endpoint']);
+});

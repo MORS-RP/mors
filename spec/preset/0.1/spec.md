@@ -1024,7 +1024,9 @@ drop them and report `import.connection_dropped`. Validators check the reserved 
 `api_key`, `apiKey`, `secret_key`, `access_token`, `password`, `proxy`, `proxy_password`, `reverse_proxy`,
 `endpoint`, `custom_url`, `api_url`, `base_url` (a validator can't tell an API key from other text, so names are what it
 checks). A reserved member name is `preset.invalid` (check `reserved_name`) at the member's path; values are never
-checked.
+checked. Two places hold names the creator chooses and are not checked: the keys of a placement switch's `cases`
+(choice values, 5.4) and anything inside a variable's `default` (9.2). A choice answer called `proxy` or a story map
+with a `password` entry is therefore fine; the same names anywhere else, `native` and `extensions` included, are not.
 
 **`native`** holds data for round-tripping a specific engine, keyed `"<engine>@<version>"` (e.g.
 `"sillytavern@1.13"`). It is informative: no conformance behaviour depends on it.
