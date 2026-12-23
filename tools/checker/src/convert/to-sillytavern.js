@@ -677,6 +677,12 @@ function bakeOnce(doc, selection, spill) {
       else notes.add('group_only', label);
       return;
     }
+    // the text before the history that came from SillyTavern's new-chat fields goes back there
+    if (b.id === chatStart && !groupContent.has(b.id) && native?.new_chat_block === b.id) {
+      settings.new_chat_prompt = body;
+      settings.new_group_chat_prompt = body;
+      return;
+    }
     if (b.id === chatStart && groupContent.has(b.id)) {
       settings.new_chat_prompt = body;
       settings.new_group_chat_prompt = groupContent.get(b.id) ?? body;

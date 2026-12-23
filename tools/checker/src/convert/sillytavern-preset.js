@@ -342,6 +342,7 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
   const blocks = [];
   const groups = [];
   const nativePrompts = [];
+  let newChatBlock = null;
   let currentGroup;
   const idFor = (p) => KNOWN_IDS[p.identifier] ?? toId(p.name || p.identifier, usedIds, 'prompt');
   const placementOf = (p) => {
@@ -417,7 +418,8 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
           if (nc || ngc) {
             const content = nc === ngc ? T(nc, 'new_chat')
               : `{{#if gen.group}}${T(ngc, 'new_chat')}${nc ? `{{#else}}${T(nc, 'new_chat')}` : ''}{{/if}}`;
-            blocks.push({ id: toId('new_chat', usedIds), title: 'New chat', content, ...toggle });
+            newChatBlock = toId('new_chat', usedIds);
+            blocks.push({ id: newChatBlock, title: 'New chat', content, ...toggle });
           }
           const names = namesOf(input.names_behavior, notes);
           blocks.push({ id, title, source: { from: 'history', ...(names ? { names } : {}) }, ...toggle });
@@ -596,6 +598,7 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
       prompt_order: { character_id: order?.character_id ?? 100001, order: list.map((e) => ({ identifier: e.identifier, enabled: e.enabled !== false })) },
       prompts: nativePrompts,
       ...(vars.size ? { variables: Object.fromEntries([...vars].map(([st, v]) => [v.id, st])) } : {}),
+      ...(newChatBlock ? { new_chat_block: newChatBlock } : {}),
       ...(unused.length ? { unused_prompts: scrub(unused, dropped) } : {}),
       ...(nativeRegex.length ? { regex: nativeRegex } : {}),
       ...(Object.keys(otherExtensions).length ? { extensions: scrub(otherExtensions, dropped) } : {}),

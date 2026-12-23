@@ -6,7 +6,12 @@ import { isObj, arr } from './common.js';
 import { toId } from './convert/st-macros.js';
 
 const PICK_ONE = /\b(pick|choose|select)\s*(only\s*)?(1|one)\b|\bonly (1|one)\b|\bone of\b|\bвыбер\w*\s+(1|один|одну|одно)\b/i;
-const PICK_N = /\b(pick|choose|select)\s*(?:up to\s*)?(\d+)\b|\bup to\s*(\d+)\b/i;
+// "pick 2", "pick up to TWO", "choose up to three"
+const NUMBER_WORDS = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+const PICK_N = /\b(pick|choose|select)\s*(?:up to\s*)?(\d+|two|three|four|five|six|seven|eight|nine|ten)\b|\bup to\s*(\d+|two|three|four|five|six|seven|eight|nine|ten)\b/i;
+const pickCount = (m) => { const w = (m[2] ?? m[3]).toLowerCase(); return NUMBER_WORDS[w] ?? Number(w); };
+// the "pick …:" part of a heading, which is not part of the question's name
+const PICK_PREFIX = /\b(pick|choose|select)\s*(only\s*)?(up to\s*)?(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s*:?/gi;
 const PICK_ANY = /\b(stack(able)?|any|optional|toggles?|mix|combine)\b/i;
 const BRACKET = /\[([^\]]*\b(pick|choose|select|only one)\b[^\]]*)\]/i;
 
@@ -67,8 +72,8 @@ function shapeFrom(label, defaults, n) {
   let confidence = 'medium';
   const pickN = label.match(PICK_N);
   if (PICK_ONE.test(label)) { max = 1; confidence = 'high'; evidence.push(`the label says "pick one" ("${label}")`); }
-  else if (pickN && Number(pickN[2] ?? pickN[3]) > 0) {
-    max = Math.min(n, Number(pickN[2] ?? pickN[3]));
+  else if (pickN && pickCount(pickN) > 0) {
+    max = Math.min(n, pickCount(pickN));
     confidence = 'high';
     evidence.push(`the label says "pick ${max}" ("${label}")`);
   } else if (PICK_ANY.test(label)) {
@@ -217,10 +222,10 @@ export function suggestChoices(doc) {
     const evidence = [...c.sources, ...shape.evidence];
     const conflict = shape.max === 1 && defaults.length > 1;
     if (conflict) evidence.push(`${defaults.length} of them are on by default, which doesn't fit "pick one": ask the author`);
-    const option = toId(trimDecoration(c.variable ? c.variable.split('.')[1] : c.label.replace(/\b(pick|choose|select)\s*(only\s*)?(\d+|one|up to \d+)\s*:?/gi, '').replace(/\(([^)]*)\)/g, (m, inner, off, all) => (trimDecoration(all.replace(m, '')) ? '' : inner))), optionIds, 'choice');
+    const option = toId(trimDecoration(c.variable ? c.variable.split('.')[1] : c.label.replace(PICK_PREFIX, '').replace(/\(([^)]*)\)/g, (m, inner, off, all) => (trimDecoration(all.replace(m, '')) ? '' : inner))), optionIds, 'choice');
     out.push({
       option,
-      label: cleanLabel(c.label),
+      label: cleanLabel(c.label.replace(PICK_PREFIX, '')) || cleanLabel(c.label),
       ...(c.group ? { group: c.group } : {}),
       blocks: members,
       min: defaults.length === 0 ? 0 : 1,

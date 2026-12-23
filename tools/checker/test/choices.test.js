@@ -96,7 +96,17 @@ test('a heading after its switches, and switches that open with the same tag', (
     native: { 'sillytavern@1.20.1': { prompts: [{ block: 'intro' }, { block: 'cot_a' }, { block: 'cot_b' }, { group: 'cot' }, { block: 'after' }] } } });
   const [c] = suggestChoices(doc);
   assert.deepEqual(c.blocks.map((b) => b.id), ['cot_a', 'cot_b']);
-  assert.equal(c.label, 'CHOOSE ONLY 1 REASONING');
+  assert.equal(c.label, 'REASONING'); // the "choose only 1" part is the form's job, not the question's name
   assert.equal(c.confidence, 'high');
   assert.deepEqual(c.blocks.map((b) => b.value), ['realism', 'novel']);
+});
+
+test('pick counts written as words, and the "pick …:" part leaves the question name', () => {
+  const doc = preset([
+    { id: 'keeper', title: 'Voice: Keeper', content: 'A', group: 'voices', toggle: { default: true } },
+    { id: 'gull', title: 'Voice: Gull', content: 'B', group: 'voices', toggle: { default: false } },
+    { id: 'ledger', title: 'Voice: Ledger', content: 'C', group: 'voices', toggle: { default: true } },
+  ], { groups: [{ id: 'voices', label: '━━ Pick up to TWO: narrator voices ━━' }] });
+  const [c] = suggestChoices(doc);
+  assert.deepEqual([c.label, c.option, c.max, c.confidence], ['narrator voices', 'narrator_voices', 2, 'high']);
 });
