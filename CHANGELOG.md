@@ -6,6 +6,43 @@ Each module is versioned separately. Drafts change without notice until publishe
 - Lore 0.1: section 7.1 maps Marinara Engine and Lumiverse.
 - All modules: versions are named by module and number ("Lore 0.1"), no more "v0"; schema descriptions point at the spec paths in this repository.
 
+## Preset 0.1 (draft) — revision 3, 2026-12-23
+- Answers the 71 points rp-core found in revision 2 (its `feedback/preset-0.1-rev2-notes.md`). Most adopt the
+  reading the regenerated fixtures already use, so no fixture changes:
+  - one trace reason per block, in a fixed order; a `keep_empty` wrapper over an empty source emits an empty message
+    without evaluating its content; the history block is exempt from `source_empty` and can be `trimmed`;
+  - an invalid history block counts as absent; depth insertions without a history run deepest first;
+  - whitespace is what `String.prototype.trim` removes; template keys are 1–64 characters;
+  - `\u{…}` takes 1–6 hex digits in the grammar too; postfix examples; no unary `+`;
+  - load errors point at the first character of the offending token;
+  - indexing `null` is silent; `.x` on a boolean warns; without a clock every `time` member is `null`;
+  - a numeric string that is not a finite double is not numeric; membership against maps and strings;
+  - `min(list)`, and `min()` is a load error; `get` on a non-map; `number()` is silent;
+  - a disallowed literal `matches()` pattern is `logic.parse`; dice notation as a regex, with `dS`;
+  - limits named for `data.limit`, any built value measured, the work bound's units; a `when` or transform tag that
+    hits a limit;
+  - `gen.type` keeps the requested type; a continue's partial text counts toward the budget;
+  - stopped replies and stopped continues; `merge` needs maps on both sides; a failed `as` fails the operation;
+    list operations on `null` store a list; `patch` on `null`; stored text without the prefill;
+  - `capture.error` data (0-based `match` and `op`, a reason list); picks a continue stages itself; carried template
+    ops that no longer apply; `state.replay` ids; S0 reports per capture; manual commits on any message;
+  - a transform whose `when` is false evaluates nothing further; a `find` that is empty after interpolation does
+    nothing;
+  - the portable profile checks after replacing tags, refuses `\p`/`\u{}` without `u`, counts `(.)*` as broad, and
+    has a fixed rule 2 parenthesis;
+  - `transform.not_portable` levels; `reserved_name`; normative `data` members in §14; one condition at load and at
+    run; Annex B describes the common splitter.
+- Decided differently from rp-core's current behaviour, so rp-core and some fixtures follow later:
+  - an option `when` may use `opt` only as `opt.<id>`;
+  - a continue's snapshot includes the target's manual commits;
+  - profiles are cumulative (State brings Logic), with a `preset.profiles` warning;
+  - tags in `find` may stand only where an atom may;
+  - capture timeouts are `capture.error` only, with one budget per capture;
+  - `as` is not allowed on `append` (schema change);
+  - only valid transforms count for `requires.transforms: "portable"`.
+- `tests/FORMAT.md` describes what the Logic table uses (annotations, inputs, expanders, `check` contexts), stopped
+  replies, `commit: null`, partial state and history commits.
+
 ## Lore 0.1 (draft) — revision of 2026-12-23
 - Applies the findings both reviews agreed on and the editors' decisions: execution policy section (portable vs
   native annexes); regex triggers limited to the linear-time subset of Preset `matches()`; retrieval as evidence

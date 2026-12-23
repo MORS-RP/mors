@@ -70,21 +70,27 @@ export function portableProblems(source) {
     } else if (c === '(') {
       const m = p.slice(i).match(/^\((\?(:|=|!|<=|<!|<[A-Za-z_][\w]*>))?/);
       const zero = ['=', '!', '<=', '<!'].includes(m[2]);
-      groups.push({ unbounded: false, zero });
+      groups.push({ unbounded: false, zero, atoms: [], start: tokens.length });
       tokens.push({ type: 'open' });
       i += m[0].length;
       continue;
     } else if (c === ')') {
-      const g = groups.pop() || { unbounded: false };
+      const g = groups.pop() || { unbounded: false, atoms: [] };
       i++;
       const q = readQuant(i);
+      let broadGroup = false;
       if (q) {
         if (g.unbounded && q.max > 1) problems.push('it repeats a group that already contains open-ended repetition (nested repetition)');
         if (q.unbounded) groups[groups.length - 1].unbounded = true;
+        // (.)* or (?:[\s\S])+ : a group whose only content is one broad atom counts as a broad wildcard (§10.4 rule 3)
+        broadGroup = q.unbounded && g.atoms?.length === 1 && isBroadAtom(g.atoms[0]);
         i += q.len;
       }
       if (g.unbounded) groups[groups.length - 1].unbounded = true;
-      tokens.push({ type: g.zero ? 'zero' : 'close' });
+      if (broadGroup) {
+        tokens.splice(g.start, tokens.length - g.start);
+        tokens.push({ type: 'atom', broad: true });
+      } else tokens.push({ type: g.zero ? 'zero' : 'close' });
       continue;
     } else if (c === '|') {
       tokens.push({ type: 'alt' }); i++; continue;
@@ -93,6 +99,7 @@ export function portableProblems(source) {
     } else {
       atom = c; i++;
     }
+    if (groups.length > 1) groups[groups.length - 1].atoms.push(atom);
     const q = readQuant(i);
     let broad = false;
     if (q) {

@@ -180,7 +180,7 @@ export function presetFindings(doc) {
   for (const { item: c } of captures) {
     const at = `capture "${c.id}"`;
     if (typeof c.pattern === 'string') {
-      if (c.pattern.includes('{{')) add('regex_pattern', `${at} › pattern`, 'capture patterns can\'t contain {{ }} tags', { spec: 'preset.invalid', check: 'capture_tags' });
+      if (c.pattern.includes('{{')) add('regex_pattern', `${at} › pattern`, 'capture patterns can\'t contain {{ }} tags', { spec: 'preset.invalid', check: 'regex_pattern' });
       else {
         let err = null;
         try { new RegExp(c.pattern, (c.flags ?? '').includes('u') ? c.flags : (c.flags ?? '') + 'u'); } catch (e) { err = String(e.message || e); }
@@ -203,6 +203,8 @@ export function presetFindings(doc) {
     if (typeof t.find === 'string') {
       const r = compileTransform(t.find, t.flags);
       const problems = r.legacy ? ['it only works without the u flag (old syntax)'] : portableProblems(t.find);
+      // \p, \P and \u{…} mean something else without the u flag (§10.4)
+      if (!r.legacy && !(t.flags ?? 'g').includes('u') && /\\[pP]\{|\\u\{/.test(t.find)) problems.push('it uses \\p or \\u{…}, which mean something else without the u flag');
       if (r.error) add('regex_pattern', `${at} › find`, r.error, { spec: 'preset.invalid', check: 'regex_pattern' });
       else for (const problem of problems) {
         nonPortable++;
@@ -220,7 +222,7 @@ export function presetFindings(doc) {
   // --- foreign templates (§11) and connection data (§12), anywhere in the file
   walk(doc, (parts, key, value) => {
     if (typeof key === 'string' && CONNECTION_NAMES.has(key)) {
-      add('connection_field', describeParts(doc, parts), `the field "${key}" is reserved for connection settings`, { spec: 'preset.invalid', check: 'connection_field', path: pointer(parts) });
+      add('connection_field', describeParts(doc, parts), `the field "${key}" is reserved for connection settings`, { spec: 'preset.invalid', check: 'reserved_name', path: pointer(parts) });
     }
     if (typeof value === 'string' && !parts.some((p) => SKIP_FOREIGN.has(p))) {
       const i = foreignTemplateAt(value);
@@ -262,8 +264,8 @@ export function presetProfiles(doc) {
   const all = texts.join('\n');
   const used = new Set(['core']);
   if (/\{\{~?\s*#set\s+turn\./.test(all) || /\{\{~?\s*#each\s/.test(all) || /\b(random|weighted|randint|roll)\s*\(/.test(all) ||
-      objs(doc.blocks).some(({ item }) => item.evaluate !== undefined)) used.add('logic');
-  if (objs(doc.variables).some(({ item }) => item.scope === 'chat') || /\{\{~?\s*#set\s+chat\./.test(all) || /\bpick\s*\(/.test(all) ||
+      objs(doc.blocks).some(({ item }) => item.evaluate !== undefined && item.evaluate !== 'normal')) used.add('logic');
+  if (objs(doc.variables).some(({ item }) => item.scope === 'chat') || /\bchat\.[a-z]/.test(all) || /\bpick\s*\(/.test(all) ||
       arr(doc.captures).length || ['S1', 'S2'].includes(doc.requires?.state)) used.add('state');
   if (arr(doc.transforms).length) used.add('transforms');
   return ['core', 'logic', 'state', 'transforms'].filter((p) => used.has(p));

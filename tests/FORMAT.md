@@ -61,7 +61,10 @@ One JSON file holds every input of one generation and, optionally, what the run 
   reply text where a message can still be continued or reprocessed. The snapshot (§9.6) and the baseline of
   `regenerate` / `swipe` / `continue` (§8.2) are derived from it, never given.
 - **`state`** is the state before the first history message; the runner replays the history's commits on top of it.
-  It exists for cases whose start state can't be derived from their history.
+  It exists for cases whose start state can't be derived from their history. A partial `state.chat` is completed
+  from the preset's declared defaults.
+- **History commits**: a commit that no longer applies (§9.6) is replayed with `state.replay`, as an engine would; a
+  malformed commit (not the shape of §9.5) makes the case invalid.
 - **History ids** are required. `gen.target` names the message being replaced or extended; without it, the last
   message if it is an assistant message.
 - **Seed**: a decimal string up to 2^64−1, or `0x` with up to 16 hex digits (JSON numbers lose precision above
@@ -72,6 +75,9 @@ One JSON file holds every input of one generation and, optionally, what the run 
 - **Lore** comes as entry lists per anchor, already activated (activation is MORS Lore's job), joined by `joiner`.
 - **Budget**: the host's limit and a fixed counter, so results don't depend on a provider's tokenizer.
 - **Card override fields** use their usual card names (`system_prompt`, `post_history_instructions`).
+- **Reply**: `status` is `completed` (the default) or `stopped` (§9.3: a stopped reply the host keeps).
+  `includes_prefill: true` means the reply text starts with the assembled prefill, which the runner removes before
+  captures (§9.4 `R`).
 
 ### What "passes" means
 
@@ -82,9 +88,14 @@ One JSON file holds every input of one generation and, optionally, what the run 
   expected item lists, and must have the same length. `blocks` compares the listed blocks by id.
 - `diagnostics` compares as a multiset of the listed fields; no extra diagnostic is allowed. Load errors compare
   their code and first position only.
-- A field given as `null` inside an expected item means the engine must not produce it.
+- A field given as `null` inside an expected item means the engine must not produce it; `expect.commit: null`
+  means no commit (a stopped, failed, `quiet` or `impersonate` generation). For a stopped reply, `stored` and
+  `display` are compared, and there are no `captures`.
+- Diagnostics compare `code`, `level`, `id`, `path`, `pos` and the normative `data` members of Preset §14, each only
+  when the expected item lists it.
 - Prose fields (`message`) are compared only when listed.
-- `reading` on any expected item and the top-level `readings` map are annotations and are never compared.
+- `reading` on any expected item and the top-level `readings` map (keys are JSON pointers from the case root,
+  such as `/expect/blocks/1`) are annotations and are never compared.
 - Other fields compare by JSON equality.
 
 Open: whether extra `info` diagnostics should be allowed.
@@ -93,9 +104,24 @@ Open: whether extra `info` diagnostics should be allowed.
 
 `tests/preset/logic-cases.json`: `{format, version, description, defaults, rows}`. `defaults` gives the seed and
 roots every row starts from. Each row has an `id`, then either a `template` or a `kind` (`expr`: a condition;
-`rng`: a raw SplitMix64 draw with `seed` and `k`), optional `inputs` (roots) and `seed`, and an `expect` with any
-of: `output`, `value`, `diagnostics`, `draws`, `writes`, `reads`, `turn_after`, `chat_after`, `picks`, `picks_after`,
-`limit`, `run_draws`, `output_length`, `x`, `u`. Positions are 1-based line and column in UTF-16 code units.
+`rng`: a raw SplitMix64 draw with `seed` and `k`), optional `inputs` and `seed`, optional annotations `note` and
+`reading` (never compared), and an `expect` with any of: `output`, `value`, `diagnostics`, `draws`, `writes`,
+`reads`, `turn_after`, `chat_after`, `picks`, `picks_after`, `limit`, `run_draws`, `output_length`, `x`, `u`.
+Positions are 1-based line and column in UTF-16 code units.
+
+- **Inputs**: roots (`opt`, `chat`, `turn`, `global`, …), plus `draws_before` and `loops_before` (draws and loop
+  iterations already used in the assembly), `choices` (choice options for `choice_label` / `choice_text`), and
+  `chatTypes` / `turnTypes` (declared variable types).
+- **Expanders**: anywhere inside `inputs`, `{"$range": n}` stands for the list `[0, 1, …, n−1]` and
+  `{"$repeat": [s, n]}` for the string `s` repeated `n` times; runners expand them before the row runs, so that
+  rows near the limits stay small on disk.
+- **`check`** gives the load-time context a row's text is checked in, as Preset §7.8 distinguishes them: `kind` is
+  `template`, `condition` (a block `when`), `option_when`, `capture_when`, `transform_when` or `transform` (tags in
+  `find` / `replace`); a template may add `wrapper` (whether `source` may be read), `chatVars` (declared chat
+  variables) or `choiceOptions` (choice options for `choice_label` / `choice_text`). Without it a row is a block
+  template.
+- **Diagnostics** compare as in `mors.preset.case`. The `data.check` names of `logic.parse` in the table are the
+  table's own (informative; Preset §14 makes only some `data` members normative).
 
 ## `mors.lore.case` 0.1 — one lore activation
 

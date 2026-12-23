@@ -77,7 +77,7 @@ export function checkText(text, { filename } = {}) {
       const listed = arr(doc.requires?.profiles);
       if (listed.length) {
         const missing = used.filter((p) => !listed.includes(p) && !(p === 'logic' && listed.includes('state')));
-        if (missing.length) items.push({ code: 'requires_profiles', where: 'requires › profiles', detail: `also uses: ${missing.map((p) => PROFILE_LABEL[p]).join(', ')}` });
+        if (missing.length) items.push({ code: 'requires_profiles', spec: 'preset.profiles', where: 'requires › profiles', detail: `also uses: ${missing.map((p) => PROFILE_LABEL[p]).join(', ')}` });
       }
       report.summary = {
         stats: [count(doc.options, 'option'), count(doc.blocks, 'block'), count(doc.captures, 'capture'), count(doc.transforms, 'transform')].filter(Boolean),

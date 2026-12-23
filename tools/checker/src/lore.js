@@ -98,7 +98,7 @@ export function loreFindings(doc) {
   // foreign templates and connection data
   walk(doc, (parts, key, value) => {
     if (typeof key === 'string' && CONNECTION_NAMES.has(key)) {
-      add('connection_field', parts.join(' › '), `the field "${key}" is reserved for connection settings`, { ...inv('connection_field'), path: pointer(parts) });
+      add('connection_field', parts.join(' › '), `the field "${key}" is reserved for connection settings`, { ...inv('reserved_name'), path: pointer(parts) });
     }
     if (typeof value === 'string' && !parts.some((p) => p === 'extensions' || p === 'pattern')) {
       const i = foreignTemplateAt(value);
