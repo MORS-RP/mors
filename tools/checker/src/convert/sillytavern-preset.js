@@ -61,6 +61,18 @@ export const PRESET_NOTES = {
     kind: 'changed',
     text: 'These macros give slightly different text in MORS: {{time}} and {{date}} use 24-hour time and YYYY-MM-DD dates rather than your computer\'s format, and {{notChar}} may list the names in another order.',
   },
+  dynamic_name: {
+    kind: 'changed',
+    text: 'These variable names are built from other values. MORS names its variables in advance, so each one reads (or writes) whichever of the variables it can name, chosen by those values.',
+  },
+  var_exists: {
+    kind: 'changed',
+    text: 'SillyTavern\'s ?? and ??= check whether a variable was ever set. MORS variables always exist, so these check for empty text instead.',
+  },
+  continue_nudge_kept: {
+    kind: 'info',
+    text: 'The continue nudge is not sent while "continue prefill" is on, so it is not a block. It is kept for the way back to SillyTavern, where it works again if you turn continue prefill off.',
+  },
   pick_key: {
     kind: 'info',
     text: '{{pick}} keeps its choice for the whole chat in both apps. In MORS that needs chat state (the State profile); apps without it pick again on every turn.',
@@ -255,21 +267,24 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
   for (const s of scripts) texts.push([str(s.replaceString), true], [str(s.findRegex), true]);
   const seen = new Map();
   const globalNames = new Set();
-  for (const [text, cond] of texts) {
-    if (!text.includes('{{')) continue;
-    const nodes = parse(text);
+  const parsed = texts.filter(([text]) => text.includes('{{')).map(([text, cond]) => [parse(text), cond]);
+  // plain variable names first, so that names built from other macros ("ft_{{getvar::turn}}") can be resolved
+  const plainNames = new Set();
+  for (const [nodes] of parsed) variableEvents(nodes, (v) => plainNames.add(v));
+  for (const [nodes, cond] of parsed) {
     variableEvents(nodes, (v, kind, conditional) => {
       const info = seen.get(v) ?? { first: kind, firstConditional: conditional || cond, acc: false };
       if (kind === 'acc') info.acc = true;
       seen.set(v, info);
-    });
+    }, false, [...plainNames]);
     collectGlobals(nodes, globalNames);
   }
   const usedVarIds = new Set();
   const vars = new Map();
   const variables = [];
   for (const [v, info] of seen) {
-    const scope = info.acc || info.first === 'read' || info.firstConditional ? 'chat' : 'turn';
+    // A variable that every turn sets before anything reads it starts over each turn, even if it is added to later.
+    const scope = info.first === 'write' && !info.firstConditional ? 'turn' : 'chat';
     const id = toId(v, usedVarIds, 'var');
     vars.set(v, { scope, id });
     variables.push({ name: id, scope, type: 'any', default: '', ...(id !== v ? { description: `SillyTavern variable "${v}"` } : {}) });
@@ -421,7 +436,7 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
   // generation-type prompts SillyTavern adds at the end
   if (!continuePrefill && str(input.continue_nudge_prompt)) {
     blocks.push({ id: toId('continue_nudge', usedIds), title: 'Continue nudge', content: T(str(input.continue_nudge_prompt), 'continue_nudge'), on: ['continue'] });
-  }
+  } else if (str(input.continue_nudge_prompt)) notes.add('continue_nudge_kept');
   if (str(input.impersonation_prompt)) {
     blocks.push({ id: toId('impersonation', usedIds), title: 'Impersonation prompt', content: T(str(input.impersonation_prompt), 'impersonation'), on: ['impersonate'] });
   }
@@ -523,6 +538,8 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
   for (const k of ['names_behavior', 'send_if_empty', 'continue_prefill', 'wi_format', 'scenario_format', 'personality_format']) {
     if (input[k] !== undefined) settings[k] = input[k];
   }
+  // the nudge SillyTavern doesn't send while continue prefill is on is kept for the way back
+  if (continuePrefill && str(input.continue_nudge_prompt)) settings.continue_nudge_prompt = input.continue_nudge_prompt;
   if (typeof input.reasoning_effort === 'string' && !sampling.reasoning_effort) settings.reasoning_effort = input.reasoning_effort;
   if (dropped.size) notes.add('connection_dropped');
   if (Object.keys(settings).length) notes.add('native_kept');
@@ -531,6 +548,7 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
     [NATIVE_KEY]: {
       prompt_order: { character_id: order?.character_id ?? 100001, order: list.map((e) => ({ identifier: e.identifier, enabled: e.enabled !== false })) },
       prompts: nativePrompts,
+      ...(vars.size ? { variables: Object.fromEntries([...vars].map(([st, v]) => [v.id, st])) } : {}),
       ...(unused.length ? { unused_prompts: scrub(unused, dropped) } : {}),
       ...(nativeRegex.length ? { regex: nativeRegex } : {}),
       ...(Object.keys(otherExtensions).length ? { extensions: scrub(otherExtensions, dropped) } : {}),

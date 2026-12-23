@@ -152,10 +152,12 @@ export function parseTemplate(src) {
 /**
  * Render a parsed template. `hooks`:
  *   output(node, scope) -> string        what an output tag prints
- *   condition(node, scope) -> boolean     whether an #if branch is taken
+ *   condition(node, scope) -> boolean     whether an #if branch is taken (or another value, see symbolic)
  *   iterate(node, scope) -> array|null    the items of an #each (null: skip it)
  *   assign(target, value, scope)          a #set (value already computed by hooks.value or the block body)
  *   value(node, scope) -> any             the value of a #set expression
+ *   write(node, scope, body?) -> string?  optional: text that performs a #set in the host instead of assigning
+ *   symbolic(cond, then, else, scope)     optional: text for a condition the host decides at run time
  * `scope` carries loop variables.
  */
 export function render(tree, hooks, scope = {}) {
@@ -164,12 +166,27 @@ export function render(tree, hooks, scope = {}) {
     switch (n.type) {
       case 'text': case 'raw': out += n.value; break;
       case 'output': out += hooks.output(n, scope); break;
-      case 'set': hooks.assign(n.target, hooks.value(n, scope), scope); break;
-      case 'setblock': hooks.assign(n.target, render(n.body, hooks, scope).trim(), scope); break;
+      case 'set':
+      case 'setblock': {
+        // hooks.write may turn a write into text for the host (and returns that text); otherwise it is assigned
+        const body = n.type === 'setblock' ? render(n.body, hooks, scope).trim() : undefined;
+        const r = hooks.write ? hooks.write(n, scope, body) : undefined;
+        if (typeof r === 'string') out += r;
+        else hooks.assign(n.target, n.type === 'set' ? hooks.value(n, scope) : body, scope);
+        break;
+      }
       case 'if': {
-        const hit = n.branches.find((b) => hooks.condition(b, scope));
-        if (hit) out += render(hit.body, hooks, scope);
-        else if (n.otherwise) out += render(n.otherwise, hooks, scope);
+        // hooks.condition returns true, false, or (for a host that decides at run time) any other value, which
+        // hooks.symbolic(value, renderThen, renderElse) turns into text
+        const branch = (k) => {
+          if (k >= n.branches.length) return n.otherwise ? render(n.otherwise, hooks, scope) : '';
+          const b = n.branches[k];
+          const c = hooks.condition(b, scope);
+          if (c === true) return render(b.body, hooks, scope);
+          if (c === false || c == null || !hooks.symbolic) return branch(k + 1);
+          return hooks.symbolic(c, () => render(b.body, hooks, scope), () => branch(k + 1), scope);
+        };
+        out += branch(0);
         break;
       }
       case 'each': {

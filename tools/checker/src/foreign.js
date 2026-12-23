@@ -124,7 +124,9 @@ export function stPresetFindings(doc) {
       out.push({ code: 'connection_field', where: parts.join(' › '), detail: `"${key}" has a value`, level: 'error' });
     }
   });
-  const order = arr(doc.prompt_order).find((o) => isObj(o) && Array.isArray(o.order));
+  // SillyTavern uses the list for character 100001 (the global one); 100000 is its stock default list
+  const orders = arr(doc.prompt_order).filter((o) => isObj(o) && Array.isArray(o.order));
+  const order = orders.find((o) => String(o.character_id) === '100001') ?? orders.reduce((a, b) => (!a || b.order.length > a.order.length ? b : a), null);
   const enabled = order ? order.order.filter((o) => o?.enabled !== false).length : prompts.length;
   return { items: out, stats: [`${prompts.length} prompts`, `${enabled} switched on`] };
 }

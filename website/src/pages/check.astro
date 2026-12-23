@@ -329,10 +329,16 @@ import sky from '../assets/merge-15-sky.svg';
         const f = c.output;
         const on = f.prompt_order[0].order.filter((o: any) => o.enabled && f.prompts.find((p: any) => p.identifier === o.identifier)?.content).length;
         const scripts = f.extensions?.regex_scripts?.length ?? 0;
+        // a choice with too many or too few answers can't be exported until it is fixed
+        const wrong = presetQuestions(doc, selection).filter((q: any) => q.active && q.type === 'choice' && Array.isArray(q.value)
+          && (q.value.length > q.max || q.value.length < q.min));
+        const get = button(`Download ${c.filename}`, () => download(c.text, c.filename)) as HTMLButtonElement;
+        if (wrong.length) get.disabled = true;
         result.replaceChildren(
-          h('div', { class: 'mc-convert-row' },
-            button(`Download ${c.filename}`, () => download(c.text, c.filename)),
-            h('span', { class: 'mc-ok' }, `✓ ${plural(on, 'prompt', 'prompts')} with text${scripts ? `, ${plural(scripts, 'regex script', 'regex scripts')}` : ''}`)),
+          h('div', { class: 'mc-convert-row' }, get,
+            wrong.length
+              ? h('span', { class: 'mc-bad' }, `Fix ${wrong.length === 1 ? 'this answer' : 'these answers'} first: ${wrong.map((q: any) => q.question ?? q.label).join('; ')}`)
+              : h('span', { class: 'mc-ok' }, `✓ ${plural(on, 'prompt', 'prompts')} with text${scripts ? `, ${plural(scripts, 'regex script', 'regex scripts')}` : ''}`)),
           ...notesList(c.notes).filter(Boolean) as Node[]);
         form.replaceChildren(...questionFields(presetQuestions(doc, selection), selection, update));
       } catch (e) {
@@ -349,7 +355,7 @@ import sky from '../assets/merge-15-sky.svg';
       h('p', {}, 'A SillyTavern chat completion preset built from this one. ',
         options ? 'Answer the preset’s questions first: SillyTavern has no place for them, so your answers are built into the file. '
           : asks ? 'Its block switches stay switches in SillyTavern; below you can set how they start. ' : '',
-        'It uses only SillyTavern’s standard macros, so no extensions are needed. In SillyTavern, open AI Response Configuration and import it under Chat Completion Presets.'),
+        'It uses SillyTavern’s built-in macros, so no extensions are needed; chat state becomes SillyTavern chat variables. In SillyTavern, open AI Response Configuration and import it under Chat Completion Presets.'),
       asks ? form : null, result);
   }
 
@@ -582,7 +588,7 @@ import sky from '../assets/merge-15-sky.svg';
   }
   .mc-q input[type='number'] { width: 7rem; }
   .mc-q input[type='checkbox'], .mc-q-choice input { width: 1.1rem; height: 1.1rem; accent-color: var(--sl-color-accent); flex: none; margin: 0.1rem 0 0; }
-  .mc-q [disabled] { opacity: 0.5; }
+  .mc-q [disabled], .mc-button[disabled] { opacity: 0.5; cursor: not-allowed; }
   .mc-foot { margin-top: 2.5rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
   @media (max-width: 40rem) {
     .mc-drop { flex-direction: column; text-align: center; }

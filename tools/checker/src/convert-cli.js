@@ -90,6 +90,9 @@ if (report.kind === 'preset') {
         const values = raw ? raw.split(',').map((x) => x.trim()) : [];
         const bad = values.find((x) => !q.choices.some((c) => c.value === x));
         if (bad) throw new Error(`${q.id} has no answer "${bad}"; answers: ${q.choices.map((c) => c.value).join(', ')}`);
+        if (values.length > q.max || values.length < q.min) {
+          throw new Error(`${q.id} takes ${q.min === q.max ? q.max : q.min ? `${q.min} to ${q.max}` : `up to ${q.max}`} answer${q.max === 1 ? '' : 's'}, not ${values.length}`);
+        }
         selection[q.id] = q.max === 1 ? values[0] ?? null : values;
       }
     }

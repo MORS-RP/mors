@@ -89,8 +89,8 @@ Switches that mean "pick one" stay separate switches: grouping them into one MOR
 ## MORS presets in SillyTavern
 
 `convertToSillyTavern(preset, { selection })` and `mors-convert preset.mors.json` go the other way: a MORS preset
-becomes a SillyTavern chat completion preset that works in a stock SillyTavern (only its default macro engine, no
-extensions). SillyTavern has no place for a preset's questions, so the export is **baked**:
+becomes a SillyTavern chat completion preset that works in a stock SillyTavern (its default macro engine, 1.17 or
+newer; no extensions). SillyTavern has no place for a preset's questions, so the export is **baked**:
 
 ```sh
 node src/convert-cli.js lantern.json --questions                        # the questions and their current answers
@@ -100,9 +100,13 @@ node src/convert-cli.js lantern.json --select muses=cook,liar --select planning=
 - Answers (choices, text, numbers, toggles) are built in: templates are evaluated with them. Block switches stay
   SillyTavern switches, starting as answered; text that depends on other switches is listed.
 - What depends on the chat becomes SillyTavern's own macros: names, card fields, persona, last messages, date and
-  time, `random`/`weighted`/`randint`/`roll`/`pick`, global variables, lore outlets. Conditions on the chat (its
-  length, the generation type, group chats) are decided as for an ongoing one-on-one chat and listed.
-- The preset runs at state level S0: chat variables keep their starting values; captures are left out.
+  time, generation type, `random`/`weighted`/`randint`/`roll`/`pick`, global variables, lore outlets. Conditions SillyTavern's macros
+  can't test (the chat's length, group chats) are decided as for an ongoing one-on-one chat and listed.
+- Chat state becomes SillyTavern chat variables: reads are `{{getvar}}`, writes `{{setvar}}`/`{{addvar}}`, conditions
+  on it `{{#if}}` with variable comparisons (`{{.mood == calm}}`), and a first prompt sets the declared starting
+  values. That is state level S1: SillyTavern keeps the values in the chat but swipes and deletions don't undo them.
+  Turn values built inside such conditions become variables too, reset at the start of every generation. Captures
+  are left out.
 - Sources map to SillyTavern's markers and their wrappers (`wi_format`, `scenario_format`, `personality_format`);
   the text right before the chat history with a group-chat variant becomes the new-chat texts; continue,
   impersonation, group-nudge and prefill blocks after the history become SillyTavern's fields for them.

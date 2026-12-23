@@ -73,8 +73,9 @@ test('macros become MORS Logic', () => {
   assert.match(state, /Omen: \{\{ pick\(\['gull', 'crow', 'heron'\], 'scene_state\.1'\) \}\}\./);
   assert.match(state, /Dice: \{\{ roll\('1d20'\) \}\}\./);
   const mood = block(doc, 'mood').content;
-  assert.match(mood, /\{\{#if turn\.style\}\}Style: \{\{ turn\.style \}\}\.\{\{#else\}\}No style chosen\.\{\{\/if\}\}/);
-  assert.match(mood, /\{\{#if not chat\.sea_turns\}\}Still ashore\.\{\{\/if\}\}/);
+  // without the # flag SillyTavern trims the chosen branch; ~ does the same in MORS
+  assert.match(mood, /\{\{#if turn\.style~\}\}Style: \{\{ turn\.style \}\}\.\{\{~#else~\}\}No style chosen\.\{\{~\/if\}\}/);
+  assert.match(mood, /\{\{#if not chat\.sea_turns~\}\}Still ashore\.\{\{~\/if\}\}/);
   assert.match(mood, /\{\{#if \(turn\.style ~ chat\.flag_storm\)\}\}Something stirs\.\{\{\/if\}\}/);
   assert.match(mood, /\{\{ time\.time \}\} on \{\{ time\.date \}\}, a \{\{ time\.weekday \}\}\. Global mood: \{\{ global\.inn_mood \}\}/);
   const odd = block(doc, 'odd_macros').content;
@@ -129,15 +130,18 @@ test('macro parsing: nesting, scopes, dialects', () => {
   const vars = new Map([['x', { scope: 'turn', id: 'x' }], ['n', { scope: 'chat', id: 'n' }]]);
   const notes = [];
   const T = (s) => translator({ vars, globals: new Map(), key: 'b', mode: 'template', note: (c) => notes.push(c), picks: { n: 0 } }).template(parse(s));
-  assert.equal(T('{{#setvar::x}}a {{char}} b{{/setvar}}'), '{{#set turn.x}}a {{char}} b{{/set}}');
+  // {{#setvar}} keeps its spaces, so it becomes an expression; without # SillyTavern trims, like a MORS {{#set}} block
+  assert.equal(T('{{#setvar::x}} a {{char}} b {{/setvar}}'), "{{#set turn.x = (' a ' ~ char ~ ' b ')}}");
+  assert.equal(T('{{setvar::x}} a {{char}} b {{/setvar}}'), '{{#set turn.x}} a {{char}} b {{/set}}');
   assert.equal(T('{{setvar::x::{{getvar::n}}!}}'), "{{#set turn.x = (chat.n ~ '!')}}");
-  assert.equal(T('{{if {{getvar::x}}::yes}}'), '{{#if turn.x}}yes{{/if}}');
+  assert.equal(T('{{if {{getvar::x}}::yes}}'), '{{#if turn.x~}}yes{{~/if}}');
+  assert.equal(T('{{#if {{getvar::x}}}} yes {{/if}}'), '{{#if turn.x}} yes {{/if}}');
   assert.equal(T('{{addvar::n::2}}'), '{{#set chat.n = number(default(chat.n, 0)) + 2}}');
   assert.equal(T('{{roll 2d6+1}}'), "{{ roll('2d6+1') }}");
   assert.equal(T('a {{ and }} b'), "a {{#raw}}{{ and }}{{/raw}} b");
   assert.equal(T('unclosed {{ brace'), "unclosed {{ '{{' }} brace");
   assert.equal(T('{{.x}} and {{$g}}'), "{{ turn.x }} and {{#raw}}{{$g}}{{/raw}}");
-  assert.equal(T('{{.x = 5}}'), '{{#raw}}{{.x = 5}}{{/raw}}');
-  assert.equal(T('{{if .x}}A{{if .n}}B{{else}}C{{/if}}{{else}}D{{/if}}'), '{{#if turn.x}}A{{#if chat.n}}B{{#else}}C{{/if}}{{#else}}D{{/if}}');
+  assert.equal(T('{{.x = 5}}'), "{{#set turn.x = '5'}}");
+  assert.equal(T('{{if .x}}A{{if .n}}B{{else}}C{{/if}}{{else}}D{{/if}}'), '{{#if turn.x~}}A{{#if chat.n~}}B{{~#else~}}C{{~/if}}{{~#else~}}D{{~/if}}');
   assert.equal(T('<% if (a) { %>b<% } %>'), '<% if (a) { %>b<% } %>');
 });

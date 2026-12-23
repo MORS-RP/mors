@@ -8,12 +8,11 @@
 
 // --- parsing ----------------------------------------------------------------------------------------------------
 
-/** Find the end of a {{ … }} starting at `i` (nested tags allowed); returns the index after "}}" or -1. */
+/**
+ * Find the end of a {{ … }} starting at `i` (nested tags allowed, comments included: SillyTavern's default engine
+ * reads `{{// a note about {{user}} }}` as one comment); returns the index after "}}" or -1.
+ */
 function tagEnd(src, i) {
-  if (/^\{\{\s*[!?~#>]*\s*\/\//.test(src.slice(i, i + 12))) {
-    const k = src.indexOf('}}', i + 2);
-    return k < 0 ? -1 : k + 2;
-  }
   let depth = 0;
   for (let k = i; k < src.length - 1; k++) {
     if (src[k] === '{' && src[k + 1] === '{') { depth++; k++; continue; }
@@ -41,6 +40,8 @@ function splitTop(s, sep) {
 }
 
 const IDENT = /^[A-Za-z_][A-Za-z0-9_-]*/;
+/** Most arguments a macro takes (its scoped text counts as the last one), for macros that can be scoped. */
+const MAX_ARGS = { setvar: 2, addvar: 2, setglobalvar: 2, addglobalvar: 2, if: 2, trim: 1 };
 
 /** Parse the inside of one tag. */
 function parseTag(body, raw) {
@@ -50,10 +51,14 @@ function parseTag(body, raw) {
   const m = body.match(/^\s*([!?~#>]*)\s*/);
   const flags = m[1];
   let rest = body.slice(m[0].length);
-  const short = rest.match(/^([.$])([A-Za-z_][A-Za-z0-9_-]*)\s*([\s\S]*)$/);
+  const short = rest.match(/^([.$])([A-Za-z_][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)*)\s*(\+\+|--|\?\?=|\?\?|\|\|=|\|\||-=|==|!=|>=|>|<=|<|\+=|=)?\s*([\s\S]*)$/);
   if (short) {
-    if (short[3].trim()) return { kind: 'macro', name: '#shorthand-op', flags, args: [], raw };
-    return { kind: 'macro', name: short[1] === '.' ? 'getvar' : 'getglobalvar', flags, args: [parse(short[2])], raw, shorthand: true };
+    const [, sigil, varName, op, value] = short;
+    const global = sigil === '$';
+    if (!op && value.trim()) return { kind: 'text', text: raw };
+    if (!op) return { kind: 'macro', name: global ? 'getglobalvar' : 'getvar', flags, args: [parse(varName)], raw, shorthand: true };
+    // SillyTavern's variable shorthand: the value is the rest of the tag, trimmed, quotes included
+    return { kind: 'macro', name: '#var', flags, args: [], raw, varName, op, global, value: parse(value.trim()) };
   }
   const id = rest.match(IDENT);
   if (!id) return { kind: 'text', text: raw };
@@ -66,7 +71,8 @@ function parseTag(body, raw) {
   else if (rest.startsWith(':')) { args = [rest.slice(1)]; legacyColon = true; }
   else if (/^\s/.test(rest) && rest.trim()) args = splitTop(rest.trimStart(), '::');
   else if (rest.trim()) return { kind: 'text', text: raw };
-  return { kind: 'macro', name, written, flags, args: args.map((a) => parse(a)), raw, legacyColon };
+  // SillyTavern trims every argument ({{setvar::x::  a  }} sets "a")
+  return { kind: 'macro', name, written, flags, args: args.map((a) => parse(a.trim())), raw, legacyColon };
 }
 
 /**
@@ -83,7 +89,9 @@ export function parse(src) {
     if (j < 0) { text += src.slice(i); break; }
     text += src.slice(i, j);
     const end = tagEnd(src, j);
-    if (end < 0) { text += src.slice(j); break; }
+    // An opening "{{" that is never closed (a typo such as "{{trim}") is text, as in SillyTavern; what follows it is
+    // still read, so a macro after the typo keeps working.
+    if (end < 0) { text += '{{'; i = j + 2; continue; }
     const raw = src.slice(j, end);
     const t = parseTag(raw.slice(2, -2), raw);
     if (t.kind === 'text') { text += raw; i = end; continue; }
@@ -93,11 +101,13 @@ export function parse(src) {
   }
   if (text) tokens.push({ kind: 'text', text });
 
-  // pair scoped macros with their closing tags
+  // pair scoped macros with their closing tags. The scoped text is a macro's last argument, so a macro that already
+  // has all its arguments ({{setvar::x::v}}, {{if cond::text}}) opens no scope, as in SillyTavern.
   const stack = [];
   const closeOf = new Map();
+  const canScope = (t) => !(t.name in MAX_ARGS) || t.args.length < MAX_ARGS[t.name];
   tokens.forEach((t, k) => {
-    if (t.kind === 'macro') stack.push(k);
+    if (t.kind === 'macro' && canScope(t)) stack.push(k);
     else if (t.kind === 'close') {
       for (let s = stack.length - 1; s >= 0; s--) {
         if (tokens[stack[s]].name === t.name) { closeOf.set(stack[s], k); stack.length = s; break; }
@@ -117,7 +127,10 @@ export function parse(src) {
         nodes.push({ type: 'macro', name: t.name, written: t.written, flags: t.flags, args: t.args, content, legacyColon: t.legacyColon,
           raw: t.raw + rawOf(content) + tokens[c].raw });
         k = c;
-      } else nodes.push({ type: 'macro', name: t.name, written: t.written, flags: t.flags, args: t.args, raw: t.raw, legacyColon: t.legacyColon });
+      } else {
+        nodes.push({ type: 'macro', name: t.name, written: t.written, flags: t.flags, args: t.args, raw: t.raw, legacyColon: t.legacyColon,
+          ...(t.name === '#var' ? { varName: t.varName, op: t.op, global: t.global, value: t.value } : {}) });
+      }
     }
     return nodes;
   };
@@ -134,10 +147,39 @@ const WRITES = new Set(['setvar', 'deletevar', 'flushvar']);
 const ACCUMULATES = new Set(['addvar', 'incvar', 'decvar']);
 const READS = new Set(['getvar', 'hasvar', 'varexists']);
 
-/** Walk nodes in evaluation order and report variable events: fn(name, 'read'|'write'|'acc', conditional). */
-export function variableEvents(nodes, fn, conditional = false) {
+/** {{setvar::x}} or {{addvar::x}} without a value: SillyTavern leaves it as text. */
+const needsValue = (n) => (n.name === 'setvar' || n.name === 'addvar') && !n.content && n.args.length < 2;
+const isDynamic = (nameNodes) => (nameNodes ?? []).some((x) => x.type !== 'text');
+
+/**
+ * The variables a name built from other macros can stand for ("ft_{{getvar::turn}}"): the plain names in `names` that
+ * fit its text parts. Returns [{name, values}] with the text each macro part must produce.
+ */
+export function dynamicCandidates(nameNodes, names) {
+  const parts = nameNodes.filter((x) => x.type !== 'comment');
+  const re = new RegExp(`^${parts.map((x) => (x.type === 'text' ? x.text.trim().replace(/[.*+?^${}()|[\]\\/]/g, '\\$&') : '(.+?)')).join('')}$`);
+  const out = [];
+  for (const name of names) {
+    const m = re.exec(name);
+    if (m) out.push({ name, values: m.slice(1) });
+  }
+  return out;
+}
+
+/**
+ * Walk nodes in evaluation order and report variable events: fn(name, 'read'|'write'|'acc', conditional).
+ * `names` (optional) lists the plain variable names, for names built from other macros.
+ */
+export function variableEvents(nodes, fn, conditional = false, names = null) {
   for (const n of nodes) {
     if (n.type !== 'macro') continue;
+    if (n.name === '#var') {
+      // SillyTavern's shorthand: {{.x}}, {{.x == v}}, {{.x += v}}, {{.x++}}, {{.x ?? v}}, …
+      const lazy = ['??', '||', '??=', '||='].includes(n.op);
+      variableEvents(n.value ?? [], fn, conditional || lazy, names);
+      if (!n.global) fn(n.varName, n.op === '=' ? 'write' : ['+=', '-=', '++', '--', '??=', '||='].includes(n.op) ? 'acc' : 'read', conditional);
+      continue;
+    }
     const argText = (k) => (n.args[k] ? rawOf(n.args[k]).trim() : '');
     if (n.name === 'if') {
       if (n.args[0]) {
@@ -150,13 +192,19 @@ export function variableEvents(nodes, fn, conditional = false) {
       continue;
     }
     // arguments are evaluated before the macro itself
-    n.args.slice(1).forEach((a) => variableEvents(a, fn, conditional));
-    if (n.content) variableEvents(n.content, fn, conditional);
+    n.args.slice(1).forEach((a) => variableEvents(a, fn, conditional, names));
+    if (n.content) variableEvents(n.content, fn, conditional, names);
+    let kind = WRITES.has(n.name) ? 'write' : ACCUMULATES.has(n.name) ? 'acc' : READS.has(n.name) ? 'read' : null;
+    if (needsValue(n)) kind = null;
+    if (isDynamic(n.args[0])) {
+      variableEvents(n.args[0], fn, conditional, names);
+      // a built name may stand for any variable that fits it, so each one is touched conditionally
+      if (kind && names) for (const c of dynamicCandidates(n.args[0], names)) fn(c.name, kind === 'write' ? 'acc' : kind, true);
+      continue;
+    }
     const name = argText(0);
-    if (!name) continue;
-    if (WRITES.has(n.name)) fn(name, 'write', conditional);
-    else if (ACCUMULATES.has(n.name)) fn(name, 'acc', conditional);
-    else if (READS.has(n.name)) fn(name, 'read', conditional);
+    if (!name || !kind) continue;
+    fn(name, kind, conditional);
   }
 }
 
@@ -217,6 +265,30 @@ export function translator(ctx) {
     if (ctx.mode === 'transform' && v.scope === 'turn') throw new Unsupported('getvar (turn variable in a regex replacement)');
     return `${v.scope}.${v.id}`;
   };
+  /**
+   * The variables a name stands for: [{cond, ref}]. A plain name gives one with cond null; a name built from other
+   * macros gives one per variable it can name, with the condition under which it names it.
+   */
+  const refsOf = (nameNodes, what) => {
+    const ns = nameNodes ?? [];
+    if (!isDynamic(ns)) return [{ cond: null, ref: varRef(rawOf(ns)) }];
+    const parts = ns.filter((x) => x.type !== 'comment' && !(x.type === 'text' && !x.text.trim()));
+    const macroParts = parts.filter((x) => x.type !== 'text');
+    const cands = dynamicCandidates(ns, [...ctx.vars.keys()]);
+    if (!cands.length) throw new Unsupported(`${what} (a variable name built from other values, which nothing else names)`);
+    ctx.note('dynamic_name', rawOf(ns).trim());
+    return cands.map((c) => ({
+      cond: macroParts.map((mp, k) => `text(${expr([mp])}) == ${quote(c.values[k])}`).join(' and '),
+      ref: varRef(c.name),
+    }));
+  };
+  const readRef = (nameNodes) => {
+    const refs = refsOf(nameNodes, 'getvar');
+    if (refs.length === 1 && refs[0].cond === null) return refs[0].ref;
+    return `(${refs.map((r) => `${r.cond} ? ${r.ref} : `).join('')}'')`;
+  };
+  /** SillyTavern's Number(): '' is 0; anything else not numeric makes a comparison false (null in MORS). */
+  const num = (e) => `number(default(${e}, 0))`;
   const globalRef = (rawName) => {
     const id = ctx.globals.get(rawName.trim());
     if (!id) throw new Unsupported('getglobalvar');
@@ -235,6 +307,7 @@ export function translator(ctx) {
     for (const n of nodes) {
       if (n.type === 'text') { if (n.text) parts.push(quote(n.text)); continue; }
       if (n.type === 'comment') continue;
+      if (n.type === 'macro' && n.name === 'if') { parts.push(ifExpr(n)); continue; }
       parts.push(valueExpr(n));
     }
     if (!parts.length) return "''";
@@ -248,7 +321,8 @@ export function translator(ctx) {
       return VALUE[n.name]();
     }
     switch (n.name) {
-      case 'getvar': return varRef(argText(n, 0));
+      case 'getvar': return readRef(n.args[0]);
+      case '#var': return shorthandValue(n);
       case 'getglobalvar': return globalRef(argText(n, 0));
       case 'random': {
         if (ctx.mode === 'transform') throw new Unsupported('random');
@@ -276,6 +350,35 @@ export function translator(ctx) {
       }
       default:
         throw new Unsupported(n.name);
+    }
+  }
+
+  /** {{if}} as a value: cond ? then : else (SillyTavern trims the chosen branch unless the # flag is set). */
+  function ifExpr(n) {
+    let cond;
+    let body;
+    if (n.content) { cond = n.args[0] ?? []; body = n.content; } else if (n.args.length >= 2) { cond = n.args[0]; body = n.args.slice(1).flatMap((a, k) => (k ? [{ type: 'text', text: '::' }, ...a] : a)); } else throw new Unsupported('if');
+    const [yes, no] = splitElse(body);
+    const t = (ns) => (n.flags.includes('#') ? expr(ns) : `trim(${expr(ns)})`);
+    return `(${condition(cond)} ? ${t(yes)} : ${no ? t(no) : "''"})`;
+  }
+
+  /** A shorthand that only reads: {{.x == v}}, {{.x ?? v}}, … (writes go through macro()). */
+  function shorthandValue(n) {
+    const x = n.global ? globalRef(n.varName) : varRef(n.varName);
+    const v = () => expr(n.value ?? []);
+    const numeric = (op) => {
+      const lit = (n.value ?? []).every((y) => y.type === 'text') ? rawOf(n.value ?? []).trim() : null;
+      const nv = lit !== null && lit !== '' && !isNaN(Number(lit)) ? String(Number(lit)) : num(v());
+      return `${num(x)} ${op} ${nv}`;
+    };
+    switch (n.op) {
+      case '==': return `text(${x}) == ${v()}`;
+      case '!=': return `text(${x}) != ${v()}`;
+      case '>': case '>=': case '<': case '<=': return numeric(n.op);
+      case '??': ctx.note('var_exists', `{{${n.global ? '$' : '.'}${n.varName} ?? …}}`); return `(${x} != '' ? ${x} : ${v()})`;
+      case '||': ctx.note('if_truthiness'); return `(${x} ? ${x} : ${v()})`;
+      default: throw new Unsupported(`.${n.varName} ${n.op}`);
     }
   }
 
@@ -326,11 +429,39 @@ export function translator(ctx) {
     return out;
   }
 
-  function setTarget(n) {
-    const name = argText(n, 0).trim();
-    const v = ctx.vars.get(name);
-    if (!v) throw new Unsupported(n.name);
-    return `${v.scope}.${v.id}`;
+  /** Template text for a write: `body(target)` for each variable the name stands for, behind its condition. */
+  function writeTo(nameNodes, what, body) {
+    const refs = refsOf(nameNodes, what);
+    if (refs.length === 1 && refs[0].cond === null) return body(refs[0].ref);
+    return refs.map((r, k) => `{{${k ? '#elif' : '#if'} ${r.cond}}}${body(r.ref)}`).join('') + '{{/if}}';
+  }
+  const addTo = (target, v) => (/^'[+-]?\d+(\.\d+)?'$/.test(v)
+    ? `{{#set ${target} = number(default(${target}, 0)) + ${v.slice(1, -1).replace(/^\+/, '')}}}`
+    : `{{#set ${target} = (number(default(${target}, 0)) != null and number(${v}) != null) ? number(default(${target}, 0)) + number(${v}) : default(${target}, '') ~ ${v}}}`);
+
+  function shorthandWrite(n) {
+    if (n.global) throw new Unsupported(`$${n.varName} ${n.op}`);
+    const name = [{ type: 'text', text: n.varName }];
+    switch (n.op) {
+      case '=':
+        return writeTo(name, 'setvar', (t) => {
+          try { return `{{#set ${t} = ${expr(n.value ?? [])}}}`; } catch (e) {
+            if (!(e instanceof Unsupported)) throw e;
+            return `{{#set ${t}}}${template(n.value ?? [])}{{/set}}`;
+          }
+        });
+      case '+=': return writeTo(name, 'addvar', (t) => addTo(t, expr(n.value ?? [])));
+      case '-=': {
+        const lit = (n.value ?? []).every((y) => y.type === 'text') ? rawOf(n.value ?? []).trim() : null;
+        const v = lit !== null && lit !== '' && !isNaN(Number(lit)) ? String(Number(lit)) : num(expr(n.value ?? []));
+        return writeTo(name, 'addvar', (t) => `{{#set ${t} = ${num(t)} - ${v}}}`);
+      }
+      case '++': return writeTo(name, 'incvar', (t) => `{{#set ${t} = number(default(${t}, 0)) + 1}}{{ ${t} }}`);
+      case '--': return writeTo(name, 'decvar', (t) => `{{#set ${t} = number(default(${t}, 0)) - 1}}{{ ${t} }}`);
+      case '??=': ctx.note('var_exists', `{{.${n.varName} ??= …}}`); return writeTo(name, 'setvar', (t) => `{{#if ${t} == ''}}{{#set ${t} = ${expr(n.value ?? [])}}}{{/if}}{{ ${t} }}`);
+      case '||=': ctx.note('if_truthiness'); return writeTo(name, 'setvar', (t) => `{{#if not ${t}}}{{#set ${t} = ${expr(n.value ?? [])}}}{{/if}}{{ ${t} }}`);
+      default: return `{{ ${shorthandValue(n)} }}`;
+    }
   }
 
   function macro(n) {
@@ -339,40 +470,46 @@ export function translator(ctx) {
       if (n.name === 'match' && !n.args.length) return '{{match}}';
       return `{{ ${valueExpr(n)} }}`;
     }
+    if (needsValue(n)) throw new Unsupported(`${n.written ?? n.name} (without a value)`);
     switch (n.name) {
+      case '#var': return shorthandWrite(n);
       case 'if': {
         let cond;
         let body;
         if (n.content) { cond = n.args[0] ?? []; body = n.content; } else if (n.args.length >= 2) { cond = n.args[0]; body = n.args.slice(1).flatMap((a, k) => (k ? [{ type: 'text', text: '::' }, ...a] : a)); } else throw new Unsupported('if');
         const parts = splitElse(body);
         const c = condition(cond);
-        return `{{#if ${c}}}${template(parts[0])}${parts[1] ? `{{#else}}${template(parts[1])}` : ''}{{/if}}`;
+        // without the # flag SillyTavern trims the branch it chooses; ~ does the same in MORS
+        const t = n.flags.includes('#') ? '' : '~';
+        return `{{#if ${c}${t}}}${template(parts[0])}${parts[1] ? `{{${t}#else${t}}}${template(parts[1])}` : ''}{{${t}/if}}`;
       }
       case 'else': throw new Unsupported('else');
-      case 'setvar': {
-        const target = setTarget(n);
-        if (n.content) { if (n.flags.includes('#')) ctx.note('whitespace'); return `{{#set ${target}}}${template(n.content)}{{/set}}`; }
-        try {
-          return `{{#set ${target} = ${expr(n.args[1] ?? [])}}}`;
-        } catch (e) {
-          if (!(e instanceof Unsupported)) throw e;
-          return `{{#set ${target}}}${template(n.args[1] ?? [])}{{/set}}`;
-        }
-      }
-      case 'addvar': {
-        const target = setTarget(n);
-        const v = expr(n.args[1] ?? []);
-        if (/^'[+-]?\d+(\.\d+)?'$/.test(v)) return `{{#set ${target} = number(default(${target}, 0)) + ${v.slice(1, -1).replace(/^\+/, '')}}}`;
-        return `{{#set ${target} = (number(default(${target}, 0)) != null and number(${v}) != null) ? number(default(${target}, 0)) + number(${v}) : default(${target}, '') ~ ${v}}}`;
-      }
+      case 'setvar':
+        return writeTo(n.args[0], n.name, (target) => {
+          if (n.content) {
+            // {{#setvar}} keeps the spaces and line breaks at its ends, which a MORS {{#set}} block trims: write the
+            // value as an expression when it can be one
+            if (n.flags.includes('#')) {
+              try { return `{{#set ${target} = ${expr(n.content)}}}`; } catch (e) { if (!(e instanceof Unsupported)) throw e; }
+              ctx.note('whitespace');
+            }
+            return `{{#set ${target}}}${template(n.content)}{{/set}}`;
+          }
+          try {
+            return `{{#set ${target} = ${expr(n.args[1] ?? [])}}}`;
+          } catch (e) {
+            if (!(e instanceof Unsupported)) throw e;
+            return `{{#set ${target}}}${template(n.args[1] ?? [])}{{/set}}`;
+          }
+        });
+      case 'addvar':
+        return writeTo(n.args[0], n.name, (target) => addTo(target, expr(n.args[1] ?? [])));
       case 'incvar':
-      case 'decvar': {
-        const target = setTarget(n);
-        return `{{#set ${target} = number(default(${target}, 0)) ${n.name === 'incvar' ? '+' : '-'} 1}}{{ ${target} }}`;
-      }
+      case 'decvar':
+        return writeTo(n.args[0], n.name, (target) => `{{#set ${target} = number(default(${target}, 0)) ${n.name === 'incvar' ? '+' : '-'} 1}}{{ ${target} }}`);
       case 'deletevar':
       case 'flushvar':
-        return `{{#set ${setTarget(n)} = null}}`;
+        return writeTo(n.args[0], n.name, (target) => `{{#set ${target} = null}}`);
       case 'trim':
         if (n.content) { ctx.note('whitespace'); return template(n.content); }
         return '{{~// trim ~}}';

@@ -76,8 +76,9 @@ app has one. Apps can also let you change a value directly. In an S2 app both ch
 so they follow swipes like everything else.
 
 The [checker](/check/) shows the level a preset asks for next to the parts of MORS it uses, for example
-"State (S2 or better)". When it turns a MORS preset into a SillyTavern preset, the result runs at S0, and the checker
-says so.
+"State (S2 or better)". When it turns a MORS preset into a SillyTavern preset, the values go into SillyTavern's chat
+variables, which is level S1: they carry over from turn to turn, but a swipe doesn't undo them. Captures don't carry
+over, and the checker says so.
 
 ## For app developers
 

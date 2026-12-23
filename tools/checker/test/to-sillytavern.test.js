@@ -34,7 +34,7 @@ test('Lantern with the default answers becomes a working SillyTavern preset', ()
   // runtime values became SillyTavern macros; answers are built in
   assert.match(prompt(f, 'main').content, /You write \{\{char\}\}, every other person/);
   assert.match(prompt(f, 'main').content, /\{\{user\}\} belongs to the user/);
-  assert.match(prompt(f, 'main').content, /The narration listens to The Cook\.\n$/);
+  assert.match(prompt(f, 'main').content, /The narration listens to The Cook\.$/);
   assert.equal(prompt(f, 'pov_third').content, 'Narrate in third person, past tense, one point of view per scene.');
   assert.equal(prompt(f, 'pov_second'), undefined);
   assert.equal(prompt(f, 'char_description').content, '<character name="{{char}}">\n{{description}}\n</character>');

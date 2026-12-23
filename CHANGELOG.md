@@ -5,6 +5,16 @@ Each module is versioned separately. Drafts change without notice until publishe
 ## Unreleased
 - Lore 0.1: section 7.1 maps Marinara Engine and Lumiverse.
 - All modules: versions are named by module and number ("Lore 0.1"), no more "v0"; schema descriptions point at the spec paths in this repository.
+- Converter, SillyTavern ↔ MORS (issue #5), checked on SillyTavern 1.20.1's own macro engine with eight public presets:
+  - SillyTavern -> MORS follows the default engine more closely: comments may contain macros; an unclosed `{{` is
+    text; arguments are trimmed; a macro that has all its arguments opens no scope; `{{setvar::x}}` without a value
+    stays text; shorthand operators (`{{.x == v}}`, `+=`, `-=`, `++`, `--`, `??`, `||`, `??=`, `||=`) and variable names
+    built from other macros are translated; `{{#setvar}}` keeps its spaces; a variable set before anything reads it
+    is a turn value even if added to later; the continue nudge is kept while continue prefill is on.
+  - MORS -> SillyTavern keeps chat state in SillyTavern chat variables (state level S1) instead of starting values,
+    with `{{#if}}` for conditions on it; turn values that hold macros keep them; regex replacements and `{{trim}}` come
+    back as written; regex script ids and variable names are restored from `native`.
+  - Check page: "pick up to N" is enforced before download; the switched-on count reads the 100001 prompt list.
 - Tests: the native lore snapshots are named for the build they were taken from, `native:sillybunny@3021edcae`
   (`tests/lore/native/sillybunny/`); snapshots of SillyTavern itself will get `native:sillytavern@<version>`.
   Trace 0.2's policy example now reads `native:sillytavern@1.20.1`.

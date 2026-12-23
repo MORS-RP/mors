@@ -10,6 +10,7 @@ import { evaluate, parseExpr, truthy, text, UNKNOWN } from '../expr.js';
 import { optionValues } from '../runs.js';
 
 export const BAKE_NOTES = {
+  answer_count: { kind: 'changed', text: 'These questions got more or fewer answers than they allow; the export uses them as given, which the preset may not expect.' },
   baked: { kind: 'info', text: 'Your answers to the preset\'s questions are built in. To change one, export again with other answers.' },
   switches_live: { kind: 'info', text: 'Block switches stay switches in SillyTavern, on or off as you chose.' },
   assumed_condition: {
@@ -18,8 +19,24 @@ export const BAKE_NOTES = {
   },
   runtime_value: { kind: 'lost', text: 'These values depend on the chat in a way SillyTavern\'s macros can\'t express, so they are left empty.' },
   chat_state: {
+    kind: 'changed',
+    text: 'Chat state became SillyTavern chat variables ({{getvar}}, {{setvar}}). They are kept in the chat, but swipes, regenerations and deleted messages don\'t undo their changes (state level S1).',
+  },
+  chat_condition_baked: {
+    kind: 'changed',
+    text: 'SillyTavern\'s macros can\'t test these conditions on chat state, so they were decided with the starting values.',
+  },
+  chat_write_lost: {
     kind: 'lost',
-    text: 'SillyTavern presets have no chat state that follows swipes, so the preset runs without it (state level S0): chat variables keep their starting values, and captures don\'t run.',
+    text: 'SillyTavern\'s macros can\'t compute these changes to chat state, so they were left out.',
+  },
+  turn_vars_st: {
+    kind: 'info',
+    text: 'Some values the preset computes during a turn depend on conditions SillyTavern decides, so they are SillyTavern variables too, reset at the start of every generation.',
+  },
+  needs_engine: {
+    kind: 'info',
+    text: 'The preset uses {{if}} and variable comparisons. They need SillyTavern 1.17 or newer with its default macro engine (it is on unless you switched it off).',
   },
   wrapper_always: {
     kind: 'changed',
@@ -53,6 +70,7 @@ const ST_MACROS = {
   'persona.description': '{{persona}}', 'history.last_user': '{{lastUserMessage}}',
   'history.last_assistant': '{{lastCharMessage}}', 'time.time': '{{isotime}}', 'time.date': '{{isodate}}',
   'time.weekday': '{{weekday}}', 'model.id': '{{model}}', 'model.context': '{{maxContext}}', 'gen.speaker': '{{char}}',
+  'gen.type': '{{lastGenerationType}}',
 };
 const SOURCE_MACRO = { 'card.description': '{{description}}', 'card.personality': '{{personality}}',
   'card.scenario': '{{scenario}}', 'persona.description': '{{persona}}', examples: '{{mesExamples}}' };
@@ -90,11 +108,27 @@ const ST_TEMPLATE_PROMPTS = [
  * @param {{selection?: object}} [opts] answers {optionId: value}; block switches too ({blockId: true})
  */
 export function bakePresetToSt(doc, { selection = {} } = {}) {
+  // Turn values the export can't compute (they are built inside conditions SillyTavern decides) become SillyTavern
+  // variables too; a second pass renders them that way.
+  let spill = new Set();
+  for (let pass = 0; pass < 8; pass++) {
+    const r = bakeOnce(doc, selection, spill);
+    const more = [...r.spillWanted].filter((x) => !spill.has(x));
+    if (!more.length) return r.result;
+    spill = new Set([...spill, ...more]);
+  }
+  return bakeOnce(doc, selection, spill).result;
+}
+
+function bakeOnce(doc, selection, spill) {
   const notes = makeCollector(BAKE_NOTES);
   const nativeKey = Object.keys(isObj(doc.native) ? doc.native : {}).find((k) => k.startsWith('sillytavern@'));
   const native = nativeKey ? doc.native[nativeKey] : null;
   const opt = optionValues(doc, selection);
   const options = new Map(arr(doc.options).filter(isObj).map((o) => [o.id, o]));
+  for (const q of presetQuestions(doc, selection)) {
+    if (q.active && q.type === 'choice' && Array.isArray(q.value) && (q.value.length > q.max || q.value.length < q.min)) notes.add('answer_count', q.label);
+  }
   const blocks = arr(doc.blocks).filter(isObj);
   if (options.size) notes.add('baked');
 
@@ -105,7 +139,20 @@ export function bakePresetToSt(doc, { selection = {} } = {}) {
     if (v.scope === 'chat') chatDefaults[v.name] = v.default ?? null;
     if (v.scope === 'turn') turn[v.name] = v.default ?? null;
   }
-  if (Object.keys(chatDefaults).length || arr(doc.captures).length) notes.add('chat_state');
+  // Chat state lives in SillyTavern's chat variables ({{getvar}}, {{setvar}}): kept in the chat, but not undone by
+  // swipes or deletions (state level S1). The names come back as they were in SillyTavern where the file says so.
+  const chatNames = Object.keys(chatDefaults);
+  const nativeVars = isObj(native?.variables) ? native.variables : {};
+  const stName = (id) => (typeof nativeVars[id] === 'string' && nativeVars[id] ? nativeVars[id] : id);
+  if (chatNames.length) notes.add('chat_state');
+  const declaredDefaults = Object.entries(chatDefaults).filter(([, v]) => v !== null && v !== '');
+  // a turn value SillyTavern computes itself (it holds macros such as {{user}}): its text, for outputs
+  const turnSt = new Map();
+  // turn variables kept in SillyTavern variables (`spill`), and the ones this pass found it can't compute
+  for (const x of spill) turn[x] = UNKNOWN;
+  const spillWanted = new Set();
+  const turnDefaults = arr(doc.variables).filter((v) => isObj(v) && v.scope === 'turn' && spill.has(v.name));
+  if (spill.size) notes.add('turn_vars_st');
   const unknownObj = (keys) => Object.fromEntries(keys.map((k) => [k, UNKNOWN]));
   // reads of opt.* and turn.* are recorded, to tell which blocks depend on block switches
   let reads = null;
@@ -117,7 +164,7 @@ export function bakePresetToSt(doc, { selection = {} } = {}) {
   const turnP = track(turn, 'turn');
   let assumeGroup = false;
   const known = () => ({
-    opt: optP, chat: chatDefaults, turn: turnP, global: UNKNOWN, char: UNKNOWN, user: UNKNOWN,
+    opt: optP, chat: unknownObj(chatNames), turn: turnP, global: UNKNOWN, char: UNKNOWN, user: UNKNOWN,
     card: unknownObj(['name', 'description', 'personality', 'scenario', 'tags']),
     persona: unknownObj(['name', 'description', 'pronouns']),
     history: unknownObj(['count', 'user_count', 'assistant_count', 'last_user', 'last_assistant']),
@@ -158,12 +205,59 @@ export function bakePresetToSt(doc, { selection = {} } = {}) {
     return r;
   };
 
-  // render a template for SillyTavern; `emitted` holds the macros the export wrote itself
+  // `emitted` holds the macros the export wrote itself
   const emitted = new Set(['{{match}}']);
   const emit = (m) => { emitted.add(m); return m; };
-  const bake = (src, label, sourceMacro, { transform = false, quiet = false } = {}) => {
-    let tree;
-    try { tree = parseTemplate(src); } catch { return src; }
+  // a value kept in a SillyTavern variable: chat state, or a spilled turn variable
+  const chatPath = (e) => {
+    const p = pathOf(e);
+    if (!p) return null;
+    if (/^chat\.[^.]+$/.test(p)) return p.slice(5);
+    if (/^turn\.[^.]+$/.test(p) && spill.has(p.slice(5))) return p.slice(5);
+    return null;
+  };
+  const refsChat = (e) => {
+    const j = JSON.stringify(e);
+    return j.includes('"v":"chat"') || (spill.size > 0 && j.includes('"v":"turn"') && [...spill].some((x) => j.includes(`"v":"${x}"`)));
+  };
+  // a turn value read while unknown, with no SillyTavern text for it: it wants to be a SillyTavern variable
+  // (in a condition even a value with SillyTavern text needs a variable: {{if}} tests variables)
+  const wantSpill = (e, condition = false) => {
+    const s = JSON.stringify(e);
+    for (const m of s.matchAll(/\{"op":"get","x":\{"op":"name","v":"turn"\},"key":\{"op":"lit","v":"([^"]+)"\}\}/g)) {
+      const x = m[1];
+      if (!spill.has(x) && turn[x] === UNKNOWN && (condition || !turnSt.has(x))) spillWanted.add(x);
+    }
+  };
+  const ST_VAR = /^[A-Za-z_][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+)*$/;
+  const getvar = (id) => emit(`{{getvar::${stName(id)}}}`);
+  // the variable an operand reads, through the wrappers the MORS converter writes (text(), number(default(…, 0)))
+  const operandVar = (e) => {
+    if (chatPath(e)) return { id: chatPath(e), numeric: false };
+    if (e.op === 'call' && e.f === 'text' && e.args.length === 1 && chatPath(e.args[0])) return { id: chatPath(e.args[0]), numeric: false };
+    if (e.op === 'call' && e.f === 'number' && e.args.length === 1) {
+      const d = e.args[0];
+      if (chatPath(d)) return { id: chatPath(d), numeric: true };
+      if (d.op === 'call' && d.f === 'default' && chatPath(d.args[0]) && d.args[1]?.op === 'lit' && d.args[1].v === 0) return { id: chatPath(d.args[0]), numeric: true };
+    }
+    return null;
+  };
+  // text that can be a macro's last argument as it is: no spaces at its ends (SillyTavern trims arguments), no line
+  // breaks, and no "::" or "}}" outside the macros it holds
+  const inlineArg = (v) => {
+    if (!v || v !== v.trim() || /[\r\n]/.test(v)) return false;
+    let top = v;
+    for (let k = 0; k < 20 && /\{\{[^{}]*\}\}/.test(top); k++) top = top.replace(/\{\{[^{}]*\}\}/g, '');
+    return !top.includes('::') && !top.includes('}}') && !top.includes('{{');
+  };
+  const MIRROR = { '<': '>', '>': '<', '<=': '>=', '>=': '<=', '==': '==', '!=': '!=' };
+
+  /**
+   * One renderer per text. `sourceMacro`: what {{ source }} becomes; `transform`: a regex replacement (no random
+   * values); `quiet`: notes are not kept (the text is not exported).
+   */
+  const renderer = (label, { sourceMacro, transform = false, quiet = false } = {}) => {
+    const note = (code, detail) => { if (!quiet) addNote(code, detail); };
     // an expression as SillyTavern text: known parts evaluated, chat parts as its macros; null when impossible
     const toSt = (e, scope, src = '') => {
       const p = pathOf(e);
@@ -172,6 +266,8 @@ export function bakePresetToSt(doc, { selection = {} } = {}) {
       if (whole) return emit(whole);
       if (p && !(p.split('.')[0] in scope) && ST_MACROS[p]) return emit(ST_MACROS[p]);
       if (p && p.startsWith('global.') && p.split('.').length === 2) return emit(`{{getglobalvar::${p.slice(7)}}}`);
+      if (chatPath(e) && !(p.split('.')[0] in scope)) return getvar(chatPath(e));
+      if (p && /^turn\.[^.]+$/.test(p) && turnSt.has(p.slice(5)) && evalKnown(e, scope) === UNKNOWN) return turnSt.get(p.slice(5));
       if (e.op === 'call' && !transform) {
         // SillyTavern splits the list at "::" and ends the macro at the first "}"
         const list = (items) => (items.length && items.every((a) => a !== null && !a.includes('::') && !a.includes('}')) ? items : null);
@@ -183,10 +279,18 @@ export function bakePresetToSt(doc, { selection = {} } = {}) {
         if (e.f === 'weighted' && e.args.length === 2 && e.args[1].op === 'list') {
           const vals = items(e.args[0]);
           const w = e.args[1].items.map((n) => (n.op === 'lit' && Number.isInteger(n.v) && n.v >= 0 ? n.v : null));
-          const total = w.reduce((a, b) => (a === null || b === null ? null : a + b), 0);
+          const total = w.reduce((x, y) => (x === null || y === null ? null : x + y), 0);
           if (vals && list(vals) && vals.length === w.length && total && total <= 100) pickList = vals.flatMap((v, k) => Array(w[k]).fill(v));
         }
         if (pickList) return pickList.length === 1 || new Set(pickList).size === 1 ? pickList[0] : emit(`{{${e.f === 'pick' ? 'pick' : 'random'}::${pickList.join('::')}}}`);
+        // a list SillyTavern holds itself ({{random::{{getvar::pool}}}}): it fills the list in, then picks
+        if ((e.f === 'random' || e.f === 'pick') && e.args.length >= 1 && e.args[0].op !== 'list' && (e.f === 'pick' || e.args.length === 1)) {
+          const known = evalKnown(e.args[0], scope);
+          // a list computed here: its items; text (as SillyTavern held it): SillyTavern splits it at "::" or ","
+          if (Array.isArray(known)) { const l = list(known.map((x) => text(x))); if (l) return l.length === 1 ? l[0] : emit(`{{${e.f}::${l.join('::')}}}`); }
+          const inner = known === UNKNOWN ? toSt(e.args[0], scope, src) : typeof known === 'string' && !known.includes('}') ? known : null;
+          if (inner !== null) return `${emit(`{{${e.f}::`)}${inner}${emit('}}')}`;
+        }
         if (e.f === 'randint' && e.args.length === 2) {
           const [lo, hi] = e.args.map((n) => (n.op === 'lit' && Number.isInteger(n.v) ? n.v : n.op === 'neg' && n.x.op === 'lit' && Number.isInteger(n.x.v) ? -n.x.v : null));
           if (lo !== null && hi !== null && lo <= hi && hi - lo < 1000) {
@@ -198,32 +302,178 @@ export function bakePresetToSt(doc, { selection = {} } = {}) {
         const dice = e.f === 'roll' && e.args.length === 1 ? literal(e.args[0]) : null;
         if (dice !== null && /^([0-9]+)?d([0-9]+)([+-][0-9]+)?$/.test(dice)) return emit(`{{roll:${dice}}}`);
       }
+      // text(x) and default(x, '') of a chat value read the same in SillyTavern
+      if (e.op === 'call' && e.f === 'text' && e.args.length === 1 && chatPath(e.args[0])) return getvar(chatPath(e.args[0]));
+      if (e.op === 'call' && e.f === 'default' && chatPath(e.args[0]) && e.args[1]?.op === 'lit' && e.args[1].v === '') return getvar(chatPath(e.args[0]));
       const v = evalKnown(e, scope);
       if (v !== UNKNOWN) return text(v);
       if (e.op === '~') { const l = toSt(e.l, scope, src); const r = l === null ? null : toSt(e.r, scope, src); return r === null ? null : l + r; }
-      if (e.op === '?:') return toSt(decide(e.c, src, label, { scope, quiet }) ? e.a : e.b, scope, src);
+      if (e.op === '?:') {
+        const c = stCond(e.c, scope, src);
+        if (c === true || c === false) return toSt(c ? e.a : e.b, scope, src);
+        const ta = toSt(e.a, scope, src);
+        const tb = ta === null ? null : toSt(e.b, scope, src);
+        return tb === null ? null : emitIf(c, () => ta, () => tb);
+      }
       return null;
     };
+    /** An ST condition atom for a comparison or a chat value, or null. */
+    const atom = (e, scope) => {
+      if (chatPath(e) || operandVar(e)) {
+        const id = (operandVar(e) ?? { id: chatPath(e) }).id;
+        return ST_VAR.test(stName(id)) ? `.${stName(id)}` : getvar(id);
+      }
+      if (!MIRROR[e.op]) return null;
+      let [l, r, op] = [e.l, e.r, e.op];
+      if (!operandVar(l) && operandVar(r)) [l, r, op] = [r, l, MIRROR[op]];
+      const ov = operandVar(l);
+      if (!ov || !ST_VAR.test(stName(ov.id))) return null;
+      if (refsChat(r)) return null;
+      const value = toSt(r, scope);
+      if (value === null || value.includes('}}') || value !== value.trim() || (op === '==' || op === '!=' ? false : value === '')) return null;
+      return emit(`{{.${stName(ov.id)} ${op} ${value}}}`);
+    };
+    /** true, false, or a condition SillyTavern decides: {atom} | {not} | {and: [a, b]} | {or: [a, b]}. */
+    const stCond = (e, scope, src) => {
+      const v = truthy(evalKnown(e, scope));
+      if (v !== UNKNOWN) return v;
+      wantSpill(e, true);
+      if (!refsChat(e)) return decide(e, src, label, { scope, quiet });
+      if (e.op === 'not') { const c = stCond(e.x, scope, src); return c === true ? false : c === false ? true : { not: c }; }
+      if (e.op === 'and' || e.op === 'or') {
+        const and = e.op === 'and';
+        const l = stCond(e.l, scope, src);
+        if (l === !and) return !and;
+        const r = stCond(e.r, scope, src);
+        if (r === !and) return !and;
+        if (l === and) return r;
+        if (r === and) return l;
+        return and ? { and: [l, r] } : { or: [l, r] };
+      }
+      const a = atom(e, scope);
+      if (a) return { atom: a };
+      // a condition on chat state that SillyTavern's macros can't test: decided with the starting values
+      note('chat_condition_baked', `${label}: ${src}`);
+      return truthy(evaluate(e, { ...assumed(false), chat: chatDefaults, ...scope }, funcs)) === true;
+    };
+    // turn values seen in a branch SillyTavern decides are no longer known afterwards
+    const branchOut = (fn) => {
+      const before = { ...turn };
+      const beforeSt = new Map(turnSt);
+      const text = fn();
+      const after = { ...turn };
+      const afterSt = new Map(turnSt);
+      Object.assign(turn, before);
+      turnSt.clear();
+      for (const [k, v] of beforeSt) turnSt.set(k, v);
+      return { text, after, afterSt };
+    };
+    const emitIf = (c, thenFn, elseFn) => {
+      if (c.not && c.not.atom) c = { atom: `!${c.not.atom}` };
+      if (c.atom) {
+        const t = branchOut(thenFn);
+        const f = branchOut(elseFn);
+        for (const k of new Set([...Object.keys(t.after), ...Object.keys(f.after)])) {
+          if (t.after[k] === f.after[k] && t.afterSt.get(k) === f.afterSt.get(k)) { turn[k] = t.after[k]; if (t.afterSt.has(k)) turnSt.set(k, t.afterSt.get(k)); else turnSt.delete(k); } else { turn[k] = UNKNOWN; turnSt.delete(k); }
+        }
+        return `${emit(`{{#if ${c.atom}}}`)}${t.text}${f.text ? `${emit('{{else}}')}${f.text}` : ''}${emit('{{/if}}')}`;
+      }
+      if (c.not) return emitIf(c.not, elseFn, thenFn);
+      if (c.and) return emitIf(c.and[0], () => emitIf(c.and[1], thenFn, elseFn), elseFn);
+      return emitIf(c.or[0], thenFn, () => emitIf(c.or[1], thenFn, elseFn));
+    };
+    /** SillyTavern text that performs `#set chat.<id> = expr`, or null. */
+    const stWrite = (id, e, scope) => {
+      const nm = stName(id);
+      const self = (x) => chatPath(x) === id || (operandVar(x)?.id === id);
+      const lit = (x) => {
+        if (x.op === 'lit' && typeof x.v === 'number') return x.v;
+        if (x.op === 'neg' && x.x.op === 'lit' && typeof x.x.v === 'number') return -x.x.v;
+        // number(default('2', 0)), as older conversions wrote a number
+        if (x.op === 'call' && x.f === 'number' && x.args[0]?.op === 'call' && x.args[0].f === 'default' && x.args[0].args[0]?.op === 'lit') {
+          const v = Number(x.args[0].args[0].v);
+          return x.args[0].args[0].v !== '' && Number.isFinite(v) ? v : null;
+        }
+        return null;
+      };
+      if (e.op === 'lit' && e.v === null) return emit(`{{deletevar::${nm}}}`);
+      // counting: x + n, x - n
+      if ((e.op === '+' || e.op === '-') && self(e.l) && lit(e.r) !== null) return emit(`{{addvar::${nm}::${e.op === '-' ? -lit(e.r) : lit(e.r)}}}`);
+      // SillyTavern's own addvar, as the MORS converter writes it
+      if (e.op === '?:' && e.b?.op === '~' && e.b.l?.op === 'call' && e.b.l.f === 'default' && chatPath(e.b.l.args[0]) === id && e.a?.op === '+' && self(e.a.l)) {
+        const v = toSt(e.b.r, scope);
+        // SillyTavern trims arguments, so a value with spaces at its ends can't go through addvar
+        if (v !== null && inlineArg(v)) return emit(`{{addvar::${nm}::${v}}}`);
+      }
+      // appending text: x ~ v
+      if (e.op === '~' && (self(e.l) || (e.l.op === 'call' && e.l.f === 'default' && chatPath(e.l.args[0]) === id))) {
+        const v = toSt(e.r, scope);
+        if (v !== null) return setvar(nm, `${getvar(id)}${v}`);
+      }
+      const v = toSt(e, scope);
+      return v === null ? null : setvar(nm, v);
+    };
+    const setvar = (nm, v) => (inlineArg(v) ? emit(`{{setvar::${nm}::${v}}}`) : `${emit(`{{#setvar::${nm}}}`)}${v}${emit('{{/setvar}}')}`);
+    const hasStMacros = (t) => /\{\{[\s\S]*?\}\}/.test(t) && [...t.matchAll(/\{\{[\s\S]*?\}\}/g)].some((m) => emitted.has(m[0]));
+
     const hooks = {
       output: (n, scope) => {
         const out = toSt(n.expr, scope, n.src);
-        if (out === null) { if (!quiet) addNote('runtime_value', `${label}: {{ ${n.src} }}`); return ''; }
+        if (out === null) { wantSpill(n.expr); note('runtime_value', `${label}: {{ ${n.src} }}`); return ''; }
         return out;
       },
-      condition: (b, scope) => decide(b.expr, b.src, label, { scope, quiet }),
+      condition: (b, scope) => stCond(b.expr, scope, b.src),
+      symbolic: (c, thenFn, elseFn) => emitIf(c, thenFn, elseFn),
       iterate: (n, scope) => {
         const v = evalKnown(n.expr, scope);
-        if (v === UNKNOWN) { if (!quiet) addNote('runtime_value', `${label}: {{#each … in ${n.src}}}`); return null; }
+        if (v === UNKNOWN) { note('runtime_value', `${label}: {{#each … in ${n.src}}}`); return null; }
         return Array.isArray(v) ? v : v && typeof v === 'object' ? Object.keys(v).sort().map((k) => v[k]) : null;
       },
       value: (n, scope) => evalKnown(n.expr, scope),
-      assign: (target, value) => {
-        const [root, name] = target.split('.');
-        if (root === 'turn' && name) turn[name] = value;
+      write: (n, scope, body) => {
+        const [root, name] = n.target.split('.');
+        if (root === 'turn' && name && spill.has(name) && !transform) {
+          if (n.type === 'setblock') return setvar(stName(name), body);
+          const t = stWrite(name, n.expr, scope);
+          if (t === null) { wantSpill(n.expr); note('chat_write_lost', `${label}: {{#set ${n.target} = ${n.src}}}`); return ''; }
+          return t;
+        }
+        if (root === 'turn' && name) {
+          const v = n.type === 'set' ? evalKnown(n.expr, scope) : body;
+          const st = n.type === 'set' ? (v === UNKNOWN ? toSt(n.expr, scope, n.src) : null) : (hasStMacros(body) ? body : null);
+          if (n.type === 'set' && v === UNKNOWN && st === null) wantSpill(n.expr);
+          turn[name] = st !== null || v === UNKNOWN ? UNKNOWN : v;
+          if (st !== null) turnSt.set(name, st); else turnSt.delete(name);
+          return '';
+        }
+        if (root === 'chat' && name && !transform) {
+          if (n.type === 'setblock') return setvar(stName(name), body);
+          const t = stWrite(name, n.expr, scope);
+          if (t === null) { wantSpill(n.expr); note('chat_write_lost', `${label}: {{#set ${n.target} = ${n.src}}}`); return ''; }
+          return t;
+        }
+        return '';
       },
+      assign: () => {},
     };
+    return { hooks, toSt, stCond, emitIf };
+  };
+
+  // render a template for SillyTavern
+  const bake = (src, label, sourceMacro, { transform = false, quiet = false } = {}) => {
+    let tree;
+    // SillyTavern's {{trim}}, which the MORS converter writes as {{~// trim ~}}, goes back as itself: SillyTavern
+    // removes the line breaks around it after the macros are filled in, which MORS can't say.
+    if (src.includes('{{~// trim ~}}')) { emit('{{trim}}'); src = src.split('{{~// trim ~}}').join('{{#raw}}{{trim}}{{/raw}}'); }
+    try { tree = parseTemplate(src); } catch { return src; }
+    const { hooks } = renderer(label, { sourceMacro, transform, quiet });
     const out = render(tree, hooks);
-    if (!quiet) for (const m of out.matchAll(/\{\{[\s\S]*?\}\}|<%[\s\S]*?%>/g)) if (!emitted.has(m[0]) && !(sourceMacro && m[0] === sourceMacro)) addNote('macro_lookalike', `${label}: ${m[0]}`);
+    if (!quiet && /\{\{|<%/.test(out)) {
+      // what is left after the macros the export wrote itself (longest first, since they nest)
+      let rest = out;
+      for (const m of [...emitted, ...(sourceMacro ? [sourceMacro] : [])].sort((x, y) => y.length - x.length)) if (rest.includes(m)) rest = rest.split(m).join('');
+      for (const m of rest.matchAll(/\{\{[\s\S]*?\}\}|<%[\s\S]*?%>/g)) addNote('macro_lookalike', `${label}: ${m[0]}`);
+    }
     return out;
   };
 
@@ -251,11 +501,22 @@ export function bakePresetToSt(doc, { selection = {} } = {}) {
   // a block for group chats only: SillyTavern's group nudge when it can be, else left out
   const groupOnly = (b) => typeof b.when === 'string' && b.when.trim() === 'gen.group';
   const runs = new Map();
+  const whenSt = new Map();
   for (const b of blocks) {
     if (typeof b.when !== 'string' || followsOf(b) || groupOnly(b)) { runs.set(b.id, true); continue; }
     let ok;
     reads = new Set();
-    try { ok = decide(b.when, b.when, b.title ?? b.id, { prefill: /\bmodel\.prefill\b/.test(b.when), block: true }); } catch { ok = false; }
+    try {
+      if (/\bchat\./.test(b.when) && !/\bmodel\.prefill\b/.test(b.when)) {
+        const label = b.title ?? b.id;
+        const c = renderer(label).stCond(parseExpr(b.when), {}, b.when);
+        if (c === true || c === false) ok = c;
+        else if (!b.source) { ok = true; whenSt.set(b.id, c); } else {
+          notes.add('chat_condition_baked', `${label}: ${b.when}`);
+          ok = truthy(evaluate(b.when, { ...assumed(false), chat: chatDefaults }, funcs)) === true;
+        }
+      } else ok = decide(b.when, b.when, b.title ?? b.id, { prefill: /\bmodel\.prefill\b/.test(b.when), block: true });
+    } catch { ok = false; }
     if (switchDeps(b, reads)) notes.add('switch_baked', b.title ?? b.id);
     reads = null;
     runs.set(b.id, ok);
@@ -305,6 +566,7 @@ export function bakePresetToSt(doc, { selection = {} } = {}) {
       }
       if (switchDeps(b, reads)) notes.add('switch_baked', label);
       reads = null;
+      if (whenSt.has(b.id)) { const body = content.get(b.id); content.set(b.id, renderer(label).emitIf(whenSt.get(b.id), () => body, () => '')); }
     }
   }
   if (blocks.some((b) => isObj(b.toggle))) notes.add('switches_live');
@@ -467,6 +729,23 @@ export function bakePresetToSt(doc, { selection = {} } = {}) {
       default: notes.add('channel_lost', label);
     }
   });
+  // MORS trims a block's output (§5.2); the text around SillyTavern's macros is trimmed the same way (after the
+  // parts of a split prompt are joined again)
+  for (const p of prompts) if (!p.marker && typeof p.content === 'string') p.content = p.content.trim();
+  // Starting values of chat state: SillyTavern reads a variable nobody set as empty, MORS as its declared default.
+  if (declaredDefaults.length || turnDefaults.length) {
+    const setOf = (nm, v) => {
+      const value = v === null || v === undefined ? '' : typeof v === 'string' ? v : typeof v === 'object' ? JSON.stringify(v) : String(v);
+      return !value.includes('::') && !/[\r\n]/.test(value) && value === value.trim() ? `{{setvar::${nm}::${value}}}` : `{{#setvar::${nm}}}${value}{{/setvar}}`;
+    };
+    // chat state once, when the chat has no value yet; turn values on every generation, as MORS starts them fresh
+    const init = declaredDefaults.map(([id, v]) => `{{#if !{{hasvar::${stName(id)}}}}}${setOf(stName(id), v)}{{/if}}`).join('')
+      + turnDefaults.map((v) => setOf(stName(v.name), v.default ?? '')).join('');
+    const id = claim('mors_chat_defaults');
+    prompts.unshift({ identifier: id, name: 'Starting values (MORS state)', system_prompt: false, marker: false, role: 'system', content: init,
+      injection_position: 0, injection_depth: 4, injection_order: 100, injection_trigger: [], forbid_overrides: false });
+    orderList.unshift({ identifier: id, enabled: true });
+  }
   // SillyTavern expects its standard prompts to exist; the unused ones are added switched off
   for (const [identifier, name, isMarker] of ST_TEMPLATE_PROMPTS) {
     if (used.has(identifier)) continue;
@@ -504,22 +783,33 @@ export function bakePresetToSt(doc, { selection = {} } = {}) {
         const h = inner.replace(/^~|~$/g, '').trim();
         if (h.startsWith('//')) return '';
         const out = bake(`{{ ${h} }}`, label, undefined, { transform: true });
-        return /^\{\{[a-z]+\}\}$/.test(out) ? out : `(?:${LETTERS(out)})`;
+        // SillyTavern fills its macros in (escaped) before compiling the pattern; other text is matched literally
+        return out.split(/(\{\{[\s\S]*?\}\})/).map((part, k) => (k % 2 ? (emitted.has(part) ? part : LETTERS(part)) : part ? `(?:${LETTERS(part)})` : '')).join('');
       });
     }
+    // The replacement: MORS's "$$" and "$&" become SillyTavern's "$" and {{match}}; literal text kept in {{#raw}}
+    // (such as a SillyTavern macro the MORS converter could not translate) goes back as it was.
     let replace = typeof t.replace === 'string' ? t.replace : '';
-    replace = replace.replace(/\$\$|\$&|\{\{\s*match\s*\}\}/g, (m) => (m === '$$' ? '$' : '{{match}}'));
-    if (replace.includes('{{') && /\{\{(?!match\}\})/.test(replace)) {
-      replace = replace.replace(/\{\{(?!match\}\})([\s\S]*?)\}\}/g, (m, inner) => {
-        const h = inner.replace(/^~|~$/g, '').trim();
-        if (/^(char|user)$/i.test(h)) return `{{${h.toLowerCase()}}}`;
-        if (h.startsWith('//')) return '';
-        return bake(`{{ ${h} }}`, label, undefined, { transform: true });
+    const dollars = (x) => x.replace(/\$\$|\$&/g, (m) => (m === '$$' ? '$' : emit('{{match}}')));
+    let rtree = null;
+    try { rtree = parseTemplate(replace); } catch { rtree = null; }
+    if (rtree) {
+      const walk = (nodes) => nodes.forEach((n) => {
+        if (n.type === 'text' || n.type === 'raw') n.value = dollars(n.value);
+        for (const k of ['body', 'otherwise']) if (Array.isArray(n[k])) walk(n[k]);
+        if (Array.isArray(n.branches)) n.branches.forEach((br) => walk(br.body));
       });
-    }
+      walk(rtree);
+      const r = renderer(label, { transform: true, sourceMacro: undefined });
+      const output = r.hooks.output;
+      r.hooks.output = (n, scope) => (pathOf(n.expr) === 'match' ? emit('{{match}}') : output(n, scope));
+      replace = render(rtree, r.hooks);
+    } else replace = dollars(replace);
+    if (/\{\{\s*match\s*\}\}/.test(replace)) replace = replace.replace(/\{\{\s*match\s*\}\}/g, '{{match}}');
     const flags = t.flags === undefined ? 'g' : t.flags;
+    const nativeId = arr(native?.regex).find((x) => isObj(x) && x.transform === t.id)?.id;
     scripts.push({
-      id: `mors-${t.id}`, scriptName: label, findRegex: `/${find.replace(/(^|[^\\])\//g, '$1\\/')}/${flags}`, replaceString: replace,
+      id: typeof nativeId === 'string' && nativeId ? nativeId : `mors-${t.id}`, scriptName: label, findRegex: `/${find.replace(/(^|[^\\])\//g, '$1\\/')}/${flags}`, replaceString: replace,
       trimStrings: arr(t.trim), placement, disabled: t.enabled === false,
       markdownOnly: !stored && effects.includes('display'), promptOnly: !stored && effects.includes('prompt'),
       runOnEdit: t.on_edit !== false, substituteRegex: substitute,
@@ -527,6 +817,8 @@ export function bakePresetToSt(doc, { selection = {} } = {}) {
     });
   }
   if (arr(doc.captures).length) notes.add('captures_lost');
+  const usesEngine = (t) => typeof t === 'string' && /\{\{#if |\{\{#setvar::|\{\{\.[A-Za-z_]/.test(t);
+  if (prompts.some((p) => usesEngine(p.content)) || Object.values(settings).some(usesEngine) || scripts.some((x) => usesEngine(x.replaceString))) notes.add('needs_engine');
 
   // ---- samplers, budget, settings kept from SillyTavern
   const s = isObj(doc.sampling) ? doc.sampling : {};
@@ -537,6 +829,8 @@ export function bakePresetToSt(doc, { selection = {} } = {}) {
   if (Number.isInteger(doc.budget?.context_tokens)) settings.openai_max_context = doc.budget.context_tokens;
   const keep = isObj(native?.settings) ? native.settings : {};
   for (const [k, v] of Object.entries(keep)) if (!(k in settings) && !(k === 'names_behavior' && namesSet)) settings[k] = v;
+  // the continue nudge SillyTavern keeps while continue prefill is on (it has no block in MORS)
+  if (!settings.continue_nudge_prompt && typeof keep.continue_nudge_prompt === 'string') settings.continue_nudge_prompt = keep.continue_nudge_prompt;
   if (!('names_behavior' in settings)) settings.names_behavior = 0;
   if (!('continue_prefill' in settings)) settings.continue_prefill = false;
 
@@ -546,7 +840,7 @@ export function bakePresetToSt(doc, { selection = {} } = {}) {
     prompt_order: [{ character_id: 100001, order: orderList }],
     ...(scripts.length || isObj(native?.extensions) ? { extensions: { ...(isObj(native?.extensions) ? native.extensions : {}), ...(scripts.length ? { regex_scripts: scripts } : {}) } } : {}),
   };
-  return { file, notes: notes.list(), selection: opt };
+  return { result: { file, notes: notes.list(), selection: opt }, spillWanted };
 }
 
 /**
