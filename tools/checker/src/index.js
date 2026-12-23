@@ -9,8 +9,9 @@ import { foreignBookFindings, stPresetFindings } from './foreign.js';
 import { ENGINES, ENGINE_NOTE, LORE_FEATURES, loreFeatures, loreProfile, engineSummary } from './engines.js';
 import { MESSAGES, messageFor } from './messages.js';
 import { isObj, arr } from './common.js';
+import { stLoreToMors, morsLoreToSt, ST_SETTINGS_DEFAULTS, ST_VERSION, CONVERSION_NOTES } from './convert/sillytavern-lore.js';
 
-export { MESSAGES, ENGINES, ENGINE_NOTE, LORE_FEATURES };
+export { MESSAGES, ENGINES, ENGINE_NOTE, LORE_FEATURES, ST_SETTINGS_DEFAULTS, ST_VERSION, CONVERSION_NOTES };
 
 const LEVEL_RANK = { error: 0, warning: 1, note: 2 };
 const PROFILE_LABEL = { core: 'Core', logic: 'Logic', state: 'State', transforms: 'Transforms' };
@@ -100,7 +101,8 @@ export function checkText(text, { filename } = {}) {
     const warnings = items.filter((f) => (f.level ?? messageFor(f.code).level) === 'warning').length;
     const appSpecific = Object.keys(isObj(doc.native) ? doc.native : {}).length + Object.keys(isObj(doc.extensions) ? doc.extensions : {}).length;
     if (!errors && !warnings && !appSpecific) items.push({ code: 'portable_ok', where: 'the file', detail: '' });
-    return finish({ ...report, verdict: errors ? 'fail' : 'pass' }, items);
+    const conversions = d.kind === 'lore' && !errors ? ['sillytavern'] : [];
+    return finish({ ...report, verdict: errors ? 'fail' : 'pass', conversions }, items);
   }
 
   if (d.kind === 'mors-test') return finish({ ...report, verdict: 'unknown', name: doc.name ?? null }, [{ code: 'format.test', where: 'format', detail: doc.format }]);
@@ -108,7 +110,7 @@ export function checkText(text, { filename } = {}) {
   if (d.kind === 'card') {
     report.name = d.card.name ?? null;
     report.label = `Character card ${d.version}`;
-    if (!isObj(d.book) || !arr(d.book.entries).length) return finish({ ...report, verdict: 'foreign' }, [{ code: 'card_no_book', where: 'the card', detail: '' }]);
+    if (!isObj(d.book) || !arr(d.book.entries).length) return finish({ ...report, verdict: 'foreign', conversions: [] }, [{ code: 'card_no_book', where: 'the card', detail: '' }]);
     return foreignBook({ ...report, label: `Character card ${d.version} with a lorebook` }, d.book, 'card-book');
   }
   if (d.kind === 'st-worldinfo' || d.kind === 'card-book') {
@@ -127,6 +129,40 @@ export function checkText(text, { filename } = {}) {
   return finish({ ...report, verdict: 'unknown' }, [{ code: 'format.unknown', where: 'the file', detail: describeUnknown(doc) }]);
 }
 
+/** A file name without characters that file systems refuse. */
+function fileName(name, suffix) {
+  const base = String(name || 'lorebook').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'lorebook';
+  return base + suffix;
+}
+
+function parse(input) {
+  return typeof input === 'string' ? JSON.parse(input.replace(/^﻿/, '')) : input;
+}
+
+/**
+ * Convert a SillyTavern lorebook, a Character Card V2/V3 (JSON text or parsed) or a card lorebook to MORS Lore 0.1.
+ * The result is checked again, so the caller can show whether the new file passes.
+ * @param {string|object} input
+ * @param {{settings?: object, filename?: string}} [opts]
+ */
+export function convertToMors(input, { settings, filename } = {}) {
+  const doc = parse(input);
+  const name = isObj(doc.entries) && typeof filename === 'string' ? filename.replace(/\.(json|png)$/i, '') : undefined;
+  const { doc: output, notes, from } = stLoreToMors(doc, { settings, name });
+  const text = JSON.stringify(output, null, 2) + '\n';
+  return { output, text, filename: fileName(output.book.name, '.mors.json'), notes, from, check: checkText(text, { filename: fileName(output.book.name, '.mors.json') }) };
+}
+
+/**
+ * Convert a MORS lorebook to a SillyTavern World Info file (import it in SillyTavern's World Info panel).
+ * @param {string|object} input
+ */
+export function convertToSillyTavern(input) {
+  const doc = parse(input);
+  const { file, notes, settings } = morsLoreToSt(doc);
+  return { output: file, text: JSON.stringify(file, null, 2) + '\n', filename: fileName(doc.book?.name, '.json'), notes, settings };
+}
+
 function foreignBook(report, book, kind) {
   const r = foreignBookFindings(book, kind);
   const summary = {
@@ -135,7 +171,8 @@ function foreignBook(report, book, kind) {
     engines: r.features.length ? engineSummary(Object.keys(LORE_FEATURES).filter((k) => r.features.includes(k))) : [],
     engineNote: ENGINE_NOTE,
   };
-  return finish({ ...report, verdict: 'foreign', summary }, [{ code: 'format.foreign', where: 'the file', detail: report.label }, ...r.items]);
+  const conversions = r.entryCount || arr(book.entries).length || Object.keys(isObj(book.entries) ? book.entries : {}).length ? ['mors'] : [];
+  return finish({ ...report, verdict: 'foreign', summary, conversions }, [{ code: 'format.foreign', where: 'the file', detail: report.label }, ...r.items]);
 }
 
 function count(list, one, many = `${one}s`) {
@@ -156,10 +193,13 @@ function describeUnknown(doc) {
  * @param {{filename?: string}} [opts]
  */
 export function checkBytes(bytes, { filename } = {}) {
-  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
-    const text = cardFromPng(bytes);
-    if (text === null) return finish({ filename, kind: 'png', label: 'PNG picture', name: null, version: null, verdict: 'unknown', summary: {} }, [{ code: 'png.no_card', where: 'the picture', detail: '' }]);
-    return checkText(text, { filename });
-  }
-  return checkText(new TextDecoder('utf-8').decode(bytes), { filename });
+  const text = textOf(bytes);
+  if (text === null) return finish({ filename, kind: 'png', label: 'PNG picture', name: null, version: null, verdict: 'unknown', summary: {} }, [{ code: 'png.no_card', where: 'the picture', detail: '' }]);
+  return checkText(text, { filename });
+}
+
+/** The JSON text of a file: the file itself, or the card inside a PNG (null if the PNG has none). */
+export function textOf(bytes) {
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return cardFromPng(bytes);
+  return new TextDecoder('utf-8').decode(bytes);
 }

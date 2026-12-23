@@ -19,7 +19,7 @@ function loreExample() {
 }
 
 test('the examples and fixture presets have no errors', () => {
-  const files = [`${repo}examples/preset/lantern.json`, `${repo}examples/trace/harbor-town.json`,
+  const files = [`${repo}examples/preset/lantern.json`, `${repo}examples/lore/harbor-town.json`, `${repo}examples/trace/harbor-town.json`,
     ...readdirSync(`${repo}tests/preset/presets`).map((f) => `${repo}tests/preset/presets/${f}`)];
   for (const f of files) {
     const r = checkText(read(f), { filename: f });
@@ -133,7 +133,8 @@ test('files that are not presets or lorebooks', () => {
 });
 
 test('every code used has a message', () => {
-  const sources = readdirSync(fileURLToPath(new URL('../src/', import.meta.url))).map((f) => read(fileURLToPath(new URL(`../src/${f}`, import.meta.url))));
+  const src = fileURLToPath(new URL('../src/', import.meta.url));
+  const sources = readdirSync(src, { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => read(`${src}${f}`));
   const used = new Set();
   for (const s of sources) for (const m of s.matchAll(/(?:(?<![.\w])add\(|code: )\s*'([a-z_.]+)'/g)) used.add(m[1]);
   assert.ok(used.size > 30, `only found ${used.size} codes`);

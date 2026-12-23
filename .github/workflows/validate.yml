@@ -34,7 +34,7 @@ jobs:
       - run: npm ci
       - run: npm test
       - name: The examples and fixture presets pass the checker
-        run: node src/cli.js ../../examples/preset/*.json ../../tests/preset/presets/*.json
+        run: node src/cli.js ../../examples/preset/*.json ../../examples/lore/*.json ../../tests/preset/presets/*.json
 
   website:
     runs-on: ubuntu-latest

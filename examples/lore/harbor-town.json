@@ -1,0 +1,74 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Harbor Town",
+    "language": "en",
+    "license": "CC-BY-4.0"
+  },
+  "scan": {
+    "depth": 4,
+    "include_names": true,
+    "sources": [
+      "chat"
+    ],
+    "whole_words": true,
+    "max_recursion": 2
+  },
+  "entries": [
+    {
+      "id": "places",
+      "title": "Places",
+      "content": ""
+    },
+    {
+      "id": "mill",
+      "parent": "places",
+      "title": "The Old Mill",
+      "content": "The old mill burned down ten winters ago; locals say the miller's ghost still grinds at night.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "mill",
+              "miller"
+            ]
+          }
+        ],
+        "secondary": {
+          "logic": "not_any",
+          "keys": [
+            "windmill"
+          ]
+        },
+        "emits": [
+          "ghost-lore"
+        ]
+      },
+      "order": 100,
+      "priority": 5
+    },
+    {
+      "id": "ghosts",
+      "title": "Ghosts",
+      "content": "Ghosts in Harbor Town can't cross running water.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "tag",
+            "tag": "ghost-lore"
+          }
+        ],
+        "probability": 0.5
+      },
+      "placement": {
+        "slot": "at_depth",
+        "depth": 2,
+        "role": "system"
+      }
+    }
+  ]
+}

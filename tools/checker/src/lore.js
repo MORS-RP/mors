@@ -4,7 +4,10 @@ import { objs, isObj, walk, pointer, CONNECTION_NAMES, foreignTemplateAt, firstM
 import { compileError, portableProblems, backtrackingFeatures } from './regex.js';
 import { position } from './logic.js';
 
-const entryLabel = (e, index) => (typeof e.id === 'string' && e.id ? `entry "${e.id}"` : `entry ${index + 1}`);
+const entryLabel = (e, index) => {
+  if (typeof e.title === 'string' && e.title.trim()) return `entry "${e.title.trim()}"`;
+  return typeof e.id === 'string' && e.id ? `entry "${e.id}"` : `entry ${index + 1}`;
+};
 
 /** Problems with a lorebook regex trigger (§6.2); empty when the pattern is allowed. */
 export function loreRegexProblems(pattern, flags = '') {

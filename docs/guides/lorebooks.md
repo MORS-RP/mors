@@ -45,7 +45,9 @@ and which apps.
 
 ## Checklist before you share a book
 
-The [checker](/check/) goes through most of this list for you.
+The [checker](/check/) goes through most of this list for you. Drop a SillyTavern lorebook or a character card there
+and it also gives you the same book in MORS to download, with a list of anything that works differently; a MORS book
+comes back as a SillyTavern lorebook the same way.
 
 - Scan depth and whole-word matching are set explicitly.
 - Entries that must always be present are budget-exempt; important ones have a priority.

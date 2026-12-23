@@ -52,6 +52,7 @@ import sky from '../assets/merge-15-sky.svg';
     <p class="mc-examples">
       <span>Or try an example:</span>
       <button type="button" class="mc-chip" data-example="lantern">a MORS preset</button>
+      <button type="button" class="mc-chip" data-example="harbor-town">a MORS lorebook</button>
       <button type="button" class="mc-chip" data-example="broken-preset">a preset with mistakes</button>
       <button type="button" class="mc-chip" data-example="broken-lore">a lorebook with mistakes</button>
       <button type="button" class="mc-chip" data-example="st-worldinfo">a SillyTavern lorebook</button>
@@ -68,18 +69,25 @@ import sky from '../assets/merge-15-sky.svg';
 </StarlightPage>
 
 <script>
-  import { checkBytes, checkText, ENGINES, LORE_FEATURES } from '../../../tools/checker/src/index.js';
+  import {
+    checkBytes, checkText, textOf, convertToMors, convertToSillyTavern, ENGINES, LORE_FEATURES, ST_SETTINGS_DEFAULTS, ST_VERSION,
+  } from '../../../tools/checker/src/index.js';
   import lantern from '../../../examples/preset/lantern.json?raw';
+  import harborTown from '../../../examples/lore/harbor-town.json?raw';
   import brokenPreset from '../../../tools/checker/test/fixtures/broken-preset.json?raw';
   import brokenLore from '../../../tools/checker/test/fixtures/broken-lore.json?raw';
-  import stWorldInfo from '../../../tools/checker/test/fixtures/st-worldinfo.json?raw';
+  import stWorldInfo from '../../../tools/checker/test/fixtures/st-worldinfo-full.json?raw';
 
   const EXAMPLES: Record<string, [string, string]> = {
     lantern: [lantern, 'lantern.json'],
+    'harbor-town': [harborTown, 'harbor-town.json'],
     'broken-preset': [brokenPreset, 'broken-preset.json'],
     'broken-lore': [brokenLore, 'broken-lore.json'],
-    'st-worldinfo': [stWorldInfo, 'harbor-world-info.json'],
+    'st-worldinfo': [stWorldInfo, 'Lighthouse.json'],
   };
+
+  // The text of the file shown in the report, kept for conversion. It never leaves the page.
+  let current: { text: string; filename?: string } | null = null;
 
   const root = document.getElementById('mors-check') as HTMLElement;
   const report = document.getElementById('mc-report') as HTMLElement;
@@ -105,7 +113,9 @@ import sky from '../assets/merge-15-sky.svg';
   const HEADLINE: Record<string, (r: any) => [string, string]> = {
     pass: (r) => ['Ready to share', r.counts.warning ? `No errors. ${plural(r.counts.warning, 'thing is', 'things are')} worth a look.` : 'No errors and nothing to worry about.'],
     fail: (r) => [`${plural(r.counts.error, 'thing', 'things')} to fix before sharing`, 'Apps skip the parts that have errors, or refuse the whole file.'],
-    foreign: () => ['Not a MORS file yet', 'Here is what to know before it travels to other apps. Converting files to MORS is coming later.'],
+    foreign: (r) => ['Not a MORS file yet', r.conversions?.includes('mors')
+      ? 'Below: the same book in MORS, ready to download, and what to know before it travels to other apps.'
+      : 'Here is what to know before it travels to other apps. Converting presets is coming later.'],
     unknown: (r) => ['The checker can’t read this', r.items[0]?.detail ? `${r.items[0].title}: ${r.items[0].detail}.` : r.items[0]?.title ?? ''],
   };
   const SECTIONS: Array<[string, string]> = [['error', 'Fix before sharing'], ['warning', 'Worth a look'], ['note', 'Good to know']];
@@ -185,9 +195,117 @@ import sky from '../assets/merge-15-sky.svg';
       const list = r.items.filter((i: any) => i.level === level && !(r.verdict === 'unknown' && i === r.items[0]) && i.code !== 'format.foreign');
       return list.length ? h('section', { class: 'mc-section' }, h('h3', {}, `${label} (${list.length})`), h('ul', { class: 'mc-list' }, ...list.map(item))) : null;
     });
-    report.replaceChildren(head, ...sections.filter(Boolean) as Node[], portability(r) ?? '');
+    const convert = conversion(r);
+    // For another app's file, converting is the main action: show it first. For a MORS book, after the findings.
+    const body = r.verdict === 'foreign'
+      ? [head, convert, ...sections, portability(r)]
+      : [head, ...sections, portability(r), convert];
+    report.replaceChildren(...body.filter(Boolean) as Node[]);
     report.hidden = false;
     if (scroll) report.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // --- conversion ---------------------------------------------------------------------------------------------------
+
+  function download(text: string, name: string) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const a = h('a', { href: url, download: name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
+  function button(label: string, onClick: () => void, cls = 'mc-button') {
+    const b = h('button', { type: 'button', class: cls }, label);
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  const NOTE_GROUPS: Array<[string, string]> = [['lost', 'Doesn’t carry over'], ['changed', 'Changed on the way'], ['info', 'Good to know']];
+  function notesList(notes: any[]) {
+    return NOTE_GROUPS.map(([kind, label]) => {
+      const list = notes.filter((n) => n.kind === kind);
+      if (!list.length) return null;
+      return h('div', { class: `mc-notes mc-notes-${kind}` }, h('p', { class: 'mc-notes-title' }, `${label} (${list.length})`),
+        h('ul', {}, ...list.map((n) => h('li', {}, h('p', {}, n.text),
+          n.settings?.length ? h('ul', { class: 'mc-settings-list' }, ...n.settings.map((s: string) => h('li', {}, s))) : null,
+          n.entries?.length ? h('p', { class: 'mc-note-entries' }, 'Entries: ', n.entries.slice(0, 8).join(', '),
+            n.entries.length > 8 ? ` and ${n.entries.length - 8} more` : '') : null))));
+    });
+  }
+
+  const ST_FIELDS: Array<[string, string, 'number' | 'check']> = [
+    ['depth', 'Scan depth', 'number'], ['matchWholeWords', 'Match whole words', 'check'], ['caseSensitive', 'Case-sensitive', 'check'],
+    ['includeNames', 'Include names', 'check'], ['recursive', 'Recursive scan', 'check'],
+    ['maxRecursionSteps', 'Max recursion steps (0 = no limit)', 'number'], ['useGroupScoring', 'Use group scoring', 'check'],
+  ];
+  function settingsForm(s: Record<string, any>, onChange: () => void) {
+    const fields = ST_FIELDS.map(([key, label, type]) => {
+      const inputEl = h('input', type === 'number'
+        ? { type: 'number', min: '0', max: '1000', step: '1', value: String(s[key]) }
+        : { type: 'checkbox', ...(s[key] ? { checked: '' } : {}) }) as HTMLInputElement;
+      inputEl.addEventListener('change', () => {
+        s[key] = type === 'number' ? Math.max(0, Math.floor(Number(inputEl.value) || 0)) : inputEl.checked;
+        onChange();
+      });
+      return h('label', { class: `mc-field mc-field-${type}` }, inputEl, h('span', {}, label));
+    });
+    return h('details', { class: 'mc-st-settings' },
+      h('summary', {}, 'Your SillyTavern settings'),
+      h('p', { class: 'mc-small' }, `A SillyTavern lorebook file does not store these; they live in SillyTavern’s World Info settings. `
+        + `Filled in with the defaults of a fresh SillyTavern ${ST_VERSION}. If yours are different, change them here.`),
+      h('div', { class: 'mc-fields' }, ...fields));
+  }
+
+  const offCount = (entries: any[]) => {
+    const off = entries.filter((e) => e.enabled === false).length;
+    return off ? ` (${off} switched off)` : '';
+  };
+
+  function conversion(r: any): Node | null {
+    if (!current || !r.conversions) return null;
+    const { text, filename } = current;
+    if (r.conversions.includes('mors')) {
+      const s: Record<string, any> = { ...ST_SETTINGS_DEFAULTS };
+      const result = h('div', { class: 'mc-convert-result' });
+      const update = () => {
+        try {
+          const c = convertToMors(text, { settings: s, filename });
+          const ok = c.check.verdict === 'pass';
+          result.replaceChildren(
+            h('div', { class: 'mc-convert-row' },
+              button(`Download ${c.filename}`, () => download(c.text, c.filename)),
+              h('span', { class: ok ? 'mc-ok' : 'mc-bad' }, ok
+                ? `✓ ${plural(c.output.entries.length, 'entry', 'entries')}${offCount(c.output.entries)}, passes the MORS checker`
+                : `${plural(c.check.counts.error, 'thing', 'things')} to fix in the new file`),
+              button('Check the new file', () => show(c.text, c.filename), 'mc-chip')),
+            ...notesList(c.notes).filter(Boolean) as Node[]);
+        } catch (e) {
+          console.error(e);
+          result.replaceChildren(h('p', { class: 'mc-bad' }, 'The conversion failed. That is a bug in the converter; please tell us what kind of file it was.'));
+        }
+      };
+      update();
+      return h('section', { class: 'mc-section mc-convert' },
+        h('h3', {}, 'Your book in MORS'),
+        h('p', {}, 'The converter keeps the book working the way it did in SillyTavern. Where MORS has no way to say the same thing, it tells you below.'),
+        settingsForm(s, update), result);
+    }
+    if (r.conversions.includes('sillytavern')) {
+      const c = convertToSillyTavern(text);
+      return h('section', { class: 'mc-section mc-convert' },
+        h('h3', {}, 'Use it in SillyTavern'),
+        h('p', {}, 'A SillyTavern lorebook (World Info) that behaves like this book. In SillyTavern, open World Info and import the file.'),
+        h('div', { class: 'mc-convert-row' }, button(`Download ${c.filename}`, () => download(c.text, c.filename))),
+        ...notesList(c.notes).filter(Boolean) as Node[]);
+    }
+    return null;
+  }
+
+  function show(text: string, filename?: string, scroll = true) {
+    current = { text, filename };
+    failSafely(() => checkText(text, { filename }), scroll);
   }
 
   function failSafely(fn: () => any, scroll = true) {
@@ -204,7 +322,9 @@ import sky from '../assets/merge-15-sky.svg';
 
   async function checkFile(file: File) {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    failSafely(() => checkBytes(bytes, { filename: file.name }));
+    const text = textOf(bytes);
+    if (text === null) { current = null; failSafely(() => checkBytes(bytes, { filename: file.name })); return; }
+    show(text, file.name);
   }
 
   input.addEventListener('change', () => { if (input.files?.[0]) checkFile(input.files[0]); input.value = ''; });
@@ -216,18 +336,18 @@ import sky from '../assets/merge-15-sky.svg';
   window.addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (f) checkFile(f); });
   document.getElementById('mc-run')!.addEventListener('click', () => {
     const text = (document.getElementById('mc-text') as HTMLTextAreaElement).value;
-    if (text.trim()) failSafely(() => checkText(text, { filename: undefined }));
+    if (text.trim()) show(text);
   });
   // /check/#example=broken-lore opens with that example checked (links in the guides use this).
   const fromHash = location.hash.match(/^#example=([a-z-]+)$/);
   if (fromHash && EXAMPLES[fromHash[1]]) {
     const [text, name] = EXAMPLES[fromHash[1]];
-    failSafely(() => checkText(text, { filename: name }), false);
+    show(text, name, false);
   }
   for (const b of root.querySelectorAll<HTMLButtonElement>('[data-example]')) {
     b.addEventListener('click', () => {
       const [text, name] = EXAMPLES[b.dataset.example!];
-      failSafely(() => checkText(text, { filename: name }));
+      show(text, name);
     });
   }
 </script>
@@ -308,6 +428,30 @@ import sky from '../assets/merge-15-sky.svg';
   :root[data-theme='light'] .mc-head-fail, :root[data-theme='light'] .mc-warning { border-color: #b38f00; }
   :root[data-theme='light'] .mc-cell.mc-partly, :root[data-theme='light'] .mc-v-partly { color: #8a6d00; }
   :root[data-theme='light'] .mc-item.mc-warning { border-color: transparent; border-inline-start-color: #b38f00; }
+  .mc-convert { padding: 1.25rem; border-radius: 1rem; border: 1px solid var(--sl-color-accent); background: var(--sl-color-gray-6); }
+  .mc-convert > * + * { margin-top: 0.75rem !important; }
+  .mc-convert h3 { margin-top: 0 !important; }
+  .mc-convert-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+  .mc-convert-row > * { margin: 0 !important; }
+  .mc-convert-result > * + * { margin-top: 0.75rem !important; }
+  .mc-ok { color: var(--sl-color-green); font-weight: 700; }
+  .mc-bad { color: var(--sl-color-red); font-weight: 700; }
+  .mc-st-settings summary { cursor: pointer; color: var(--sl-color-accent); font-weight: 700; }
+  .mc-st-settings > p { margin: 0.5rem 0 !important; }
+  .mc-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.5rem 1rem; }
+  .mc-field { display: flex; align-items: center; gap: 0.5rem; margin: 0 !important; font-size: var(--sl-text-sm); }
+  .mc-field input[type='number'] { width: 4.5rem; padding: 0.2rem 0.4rem; font: inherit; color: var(--sl-color-white); background: var(--sl-color-black); border: 1px solid var(--sl-color-gray-4); border-radius: 0.4rem; }
+  .mc-field input[type='checkbox'] { width: 1.1rem; height: 1.1rem; accent-color: var(--sl-color-accent); }
+  .mc-notes { padding: 0.6rem 0.9rem; border-radius: 0.6rem; border-inline-start: 4px solid var(--sl-color-accent); background: var(--sl-color-black); }
+  .mc-notes-lost { border-inline-start-color: var(--sl-color-red); }
+  .mc-notes-changed { border-inline-start-color: #ffcc00; }
+  :root[data-theme='light'] .mc-notes-changed { border-inline-start-color: #b38f00; }
+  .mc-notes-title { font-weight: 700; color: var(--sl-color-white); margin: 0 !important; }
+  .mc-notes > ul { margin: 0.3rem 0 0 !important; padding-inline-start: 1.1rem; }
+  .mc-notes li { margin: 0.35rem 0 0 !important; }
+  .mc-notes li > p { margin: 0 !important; }
+  .mc-note-entries, .mc-settings-list { font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+  .mc-settings-list { margin: 0.2rem 0 0 !important; }
   .mc-foot { margin-top: 2.5rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
   @media (max-width: 40rem) {
     .mc-drop { flex-direction: column; text-align: center; }

@@ -34,6 +34,38 @@ What it checks:
   tables in Lore 0.1 §7, which cite each app's public documentation; it has not been tested against the apps yet.
   Corrections are welcome.
 
+## Converting lorebooks
+
+```sh
+node src/convert-cli.js MyBook.json                 # SillyTavern World Info, a card (JSON or PNG) -> MyBook.mors.json
+node src/convert-cli.js MyBook.mors.json -o out.json # MORS -> SillyTavern World Info
+node src/convert-cli.js MyBook.json --st-whole-words off --st-max-steps 3   # the SillyTavern settings it was used with
+```
+
+```js
+import { convertToMors, convertToSillyTavern } from './src/index.js';
+const { text, filename, notes, check } = convertToMors(worldInfoJson, { settings: { depth: 4 } });
+```
+
+The converter follows SillyTavern 1.20.1 (field names, codes and defaults read from its source) and aims for the
+same behaviour, not just the same fields:
+
+- A World Info file doesn't store scan depth, whole-word matching, recursion or name prefixes; they are SillyTavern
+  settings. The conversion takes them as input (defaults: a fresh install) and writes them into the MORS book. On the
+  way back they are written into every entry, so the book doesn't depend on the reader's global settings.
+- SillyTavern's whole-word check only works for single words in Latin letters; other keys match inside longer words
+  ("кот" in "котик"). The MORS book keeps that with `whole_words: false` on those keys. MORS keys that SillyTavern
+  can't express (a case or whole-word setting that differs within one entry, prefix keys, whole words in other
+  scripts) become equivalent regex keys.
+- `priority` copies `order`, because SillyTavern keeps higher-order entries first when the budget runs out.
+- SillyTavern-only settings (delay until recursion, generation-type filters, character filters, automation ids, regex
+  secondary keys) are kept in `extensions["x-st"]`, so SillyTavern -> MORS -> SillyTavern gives the same file apart
+  from the losses the converter announces.
+
+Every conversion returns `notes` in plain language: what doesn't carry over, what changed on the way, and what to set
+in the other app. Behavioural equivalence will be checked against a reference engine once one implements Lore 0.1;
+until then the tests pin the mapping field by field (`test/convert.test.js`).
+
 The plain-language text of every finding lives in [`src/messages.js`](src/messages.js); the website's
 "Checker findings" page is generated from it. The checker is a helper for creators, not a conformance suite: the
 normative behaviour is in the specifications and the tests under [`tests/`](../../tests/).
