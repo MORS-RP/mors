@@ -3,9 +3,10 @@ title: MORS in two minutes
 description: What MORS is, what it changes for lorebook and preset creators, and what you need to do today.
 ---
 
-**MORS** (Measurable Open Roleplay Standard) is an open description of lorebooks and presets, and of **how roleplay
-apps must use them**. It is written so that a file made in one app works the same way in another, and so that you
-can always find out why something happened.
+**MORS** (Measurable Open Roleplay Standard) is an open **file format** for lorebooks and presets, with the rules for
+**how roleplay apps must read it**. It doesn't change what you write in your files, only how they are written down,
+so that a file made in one app works the same way in another, and so that you can always find out why something
+happened.
 
 ## The problem it solves
 

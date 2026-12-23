@@ -3,8 +3,12 @@ title: What is MORS
 description: MORS in detail. The modules that exist today and the ones planned, the tools you can use now, how to start as a creator or as an app developer, and how the standard is run.
 ---
 
-**MORS** (Measurable Open Roleplay Standard) is a shared description of the files AI roleplay runs on, and of how an
-app must use them. It starts with lorebooks and presets: the parts that differ most from app to app today.
+**MORS** (Measurable Open Roleplay Standard) is an open standard for the **file format** of roleplay files: how a
+lorebook or a preset is written down, and how an app must read it. It starts with lorebooks and presets, the files
+that differ most from app to app today.
+
+MORS doesn't touch what you write in those files. Your prompts, entries, style and choices stay yours; MORS only
+makes sure that the same file means the same thing in every app.
 
 This page is the long version. For the short one, see [MORS in two minutes](/guides/start-here/).
 
@@ -128,8 +132,10 @@ you can report. Open an issue in the [repository](https://github.com/MORS-RP/mor
 
 ## How MORS is run
 
-- **Editors** keep the documents, decide when a discussion doesn't settle, and cut releases. They also build
-  roleplay software, like most people who care about these files. That is why the rules below exist.
+- **Editors** keep the documents, decide when a discussion doesn't settle, and cut releases. Today MORS has one
+  editor, its author, who also builds one of the many roleplay apps. The goal is an editorial group of maintainers
+  from different apps, each looking at every change from their own app's side; maintainers of open-source apps are
+  invited to join. The rules below are there so that no single app, the author's included, can steer the standard.
 - **No app owns a rule.** The specifications describe behaviour, never products. What one app does differently goes
   into a separate, clearly marked description of that app, on equal terms with every other app.
 - **Changes need evidence.** A proposal shows where the practice is used, with an example file, and comes with a
@@ -149,11 +155,15 @@ easier, it has failed.
 MORS Logic always finishes and has no access to anything outside the preset, so a file can be checked, compared and
 explained before anything runs. Apps keep any power they want in their own extensions.
 
-**Does my app support MORS?** Not natively yet: the standard is a draft and app authors are reviewing it. The
-checker and the converters work with SillyTavern files today.
+**Does my app support MORS?** Not natively yet: the standard is a draft, and app maintainers are invited to review
+it and to join as editors. The checker and the converters work with SillyTavern files today.
 
-**Who decides?** The editors, in public, in the repository's issues. Every accepted or rejected proposal gets a short
-written decision. See [GOVERNANCE.md](https://github.com/MORS-RP/mors/blob/main/GOVERNANCE.md).
+**Will MORS change my preset or lorebook?** No. It describes how the file is written and read, not what is in it.
+Converting a file to MORS keeps every prompt and entry as you wrote it, and lists anything that can't be said in the
+format yet.
+
+**Who decides?** For now its one editor, in public, in the repository's issues; the aim is an editorial group of
+maintainers from different apps. Every accepted or rejected proposal gets a short written decision. See [GOVERNANCE.md](https://github.com/MORS-RP/mors/blob/main/GOVERNANCE.md).
 
 :::note[Merge says]
 Every term on this page is in the [glossary](/reference/glossary/), in plain words.

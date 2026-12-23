@@ -9,6 +9,10 @@ MORS is maintained by its editors:
 Editors merge changes, decide when discussion doesn't converge, and cut releases. New editors are added by the
 existing editors.
 
+The editors aim to include maintainers of different apps, so that every change is reviewed from more than one app's
+side. Maintainers of apps that read or write MORS files are welcome to join; open an issue or write to
+hello@mors-rp.org.
+
 ## Conduct
 
 Every MORS space follows the [code of conduct](CODE_OF_CONDUCT.md). The editors moderate.

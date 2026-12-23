@@ -118,9 +118,9 @@ import sky from '../assets/merge-15-sky.svg';
   const HEADLINE: Record<string, (r: any) => [string, string]> = {
     pass: (r) => ['Ready to share', r.counts.warning ? `No errors. ${plural(r.counts.warning, 'thing is', 'things are')} worth a look.` : 'No errors and nothing to worry about.'],
     fail: (r) => [`${plural(r.counts.error, 'thing', 'things')} to fix before sharing`, 'Apps skip the parts that have errors, or refuse the whole file.'],
-    foreign: (r) => ['Not a MORS file yet', r.conversions?.includes('mors')
+    foreign: (r) => ['Not a MORS file yet', `That’s expected for a file made in another app: nothing is wrong with it. ${r.conversions?.includes('mors')
       ? `Below: the same ${r.kind === 'st-preset' ? 'preset' : 'book'} in MORS, ready to download, and what to know before it travels to other apps.`
-      : 'Here is what to know before it travels to other apps.'],
+      : 'Here is what to know before it travels to other apps.'}`],
     unknown: (r) => ['The checker can’t read this', r.items[0]?.detail ? `${r.items[0].title}: ${r.items[0].detail}.` : r.items[0]?.title ?? ''],
   };
   const SECTIONS: Array<[string, string]> = [['error', 'Fix before sharing'], ['warning', 'Worth a look'], ['note', 'Good to know']];

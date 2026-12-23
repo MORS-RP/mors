@@ -5,8 +5,9 @@
   </picture>
 </h1>
 
-Open, engine-neutral formats for AI roleplay. A lorebook or a preset written once should run the same in every
-engine, and every decision an engine makes about it should be something you can record and compare.
+Open, engine-neutral file formats for AI roleplay. A lorebook or a preset written once should run the same in every
+engine, and every decision an engine makes about it should be something you can record and compare. MORS defines how
+the files are written and how engines read them, never what you write in them.
 
 | Module | Covers | Version | Status |
 |---|---|---|---|
