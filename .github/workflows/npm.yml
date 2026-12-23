@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-# Publishes @mors-rp/schemas (packages/schemas) and @mors-rp/tools (tools/checker) to npm, with provenance, when a tag
-# such as `npm-v0.1.0` is pushed. Both package.json versions must equal the tag's version. A version that is already
-# on npm is skipped, so the tag can be pushed again after a failed run.
-# Needs the secret NPM_TOKEN: an npm granular access token with read and write access to the @mors-rp packages.
+# Stages @mors-rp/schemas (packages/schemas) and @mors-rp/tools (tools/checker) on npm, with provenance, when a tag such
+# as `npm-v0.1.0` is pushed. Both package.json versions must equal the tag's version. Staged versions are not public
+# until a maintainer approves them with two-factor authentication (npmjs.com → Staged Packages, or `npm stage approve`).
+# A version that is already on npm is skipped. Needs the secret NPM_TOKEN: an npm granular access token with
+# "Read and write (stage only)" for the @mors-rp packages, without 2FA bypass.
 name: npm
 
 on:
@@ -33,9 +34,10 @@ jobs:
             have=$(node -p "require('./$dir/package.json').version")
             [ "$have" = "$want" ] || { echo "$dir is $have, the tag says $want"; exit 1; }
           done
+      - run: npm install -g npm@latest
       - run: npm ci && npm test
         working-directory: tools/checker
-      - name: Publish
+      - name: Stage for approval
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
@@ -43,5 +45,6 @@ jobs:
             name=$(node -p "require('./$dir/package.json').name")
             version=$(node -p "require('./$dir/package.json').version")
             if npm view "$name@$version" version >/dev/null 2>&1; then echo "$name@$version is already on npm"; continue; fi
-            (cd "$dir" && npm publish --provenance --access public)
+            (cd "$dir" && npm stage publish --provenance --access public)
           done
+          echo "Staged. Approve on npmjs.com (Staged Packages) with 2FA to publish."
