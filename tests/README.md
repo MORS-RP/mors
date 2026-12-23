@@ -4,7 +4,7 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
 
 ## Preset
 
-- `preset/cases/*.case.json`: fourteen generation cases:
+- `preset/cases/*.case.json`: sixteen generation cases:
   - Lantern (a normal generation);
   - options (`ferry-options-01`);
   - layout (`lighthouse-layout-01`, wrappers over empty sources);
@@ -17,7 +17,9 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
   - a stopped reply the host keeps (`lock-stopped-01`);
   - whitespace-only sources and `keep_empty` (`quay-empty-sources-01`);
   - depth insertions without a history block, from the card and lore (`toll-no-history-01`) and from depth
-    placements in the preset (`toll-depth-blocks-01`).
+    placements in the preset (`toll-depth-blocks-01`);
+  - the §6.3 lore slots of the 01fa16b revision: append slots, Author's Note slots and a dropped named outlet
+    (`wharf-lore-slots-01`), and the same with the Author's Note left out (`wharf-note-off-01`).
 - `preset/presets/`: the presets they use (Lantern lives in `examples/preset/`).
 - `preset/logic-cases.json`: 583 MORS Logic rows.
 
