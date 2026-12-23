@@ -12,8 +12,8 @@ description: The words used in MORS guides and specifications, in plain language
 **Capture.** A rule that reads a tag the model wrote in its reply (for example `[MOOD: tense]`) and stores the
 value in the chat state.
 
-**Chat state.** Values a preset remembers during a chat, such as a mood or a list of rumours. In MORS they follow
-swipes and branches correctly.
+**Chat state.** Values a preset remembers during a chat, such as a mood or a list of rumours. In an app at state
+level S2 they follow swipes and branches correctly. See [Presets that remember](/guides/chat-state/).
 
 **Choice, toggle.** Kinds of preset options: pick from a list, or switch on and off.
 
@@ -55,6 +55,9 @@ documented separately as native.
 character description, around the example dialogues, next to the Author's Note, at a depth in the chat, and a few
 more. A lorebook entry picks its slot; the preset decides where each slot goes. If a preset leaves a slot out, its
 entries go after the character description instead, so nothing is lost. Outlets are the slots you name yourself.
+
+**State level.** How well an app keeps chat state: S0 remembers nothing, S1 remembers but swipes can leave traces
+behind, S2 always matches the version of the story you see. See [Presets that remember](/guides/chat-state/).
 
 **Trace.** A record of what happened on a turn: which entries fired, which were left out, and why.
 

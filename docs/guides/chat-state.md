@@ -1,0 +1,92 @@
+---
+title: Presets that remember
+description: Chat state in MORS presets, what happens to it on swipes and branches, and the three state levels S0, S1 and S2.
+---
+
+Some presets remember things during a chat: the tavern's mood, the rumours heard so far, how many times the guest
+came back. This page explains how that memory works in MORS, why swipes make it hard, and what the **state level** of
+an app (S0, S1 or S2) tells you.
+
+## What a preset can remember
+
+The values a preset remembers are its **chat state**. They come from three places:
+
+- **Captures** read a tag the model wrote in its reply, such as `[MOOD: tense]`, and store the value. The tag can be
+  removed from the reply, so readers never see it.
+- **Blocks** can change a value while the prompt is built, for example count a visit:
+  `{{#set chat.visits = chat.visits + 1}}`. The change counts once the reply is accepted.
+- **Stable picks** choose something once and keep it for the whole chat, such as the name the barkeep calls you.
+
+Every value has a starting value that the preset declares. Values a preset only needs during one turn (`turn.*`)
+start fresh every turn and are not chat state.
+
+## Why swipes make it hard
+
+Say the model ends a reply with `[MOOD: furious]`. You don't like the reply and swipe. The new reply says
+`[MOOD: calm]`. Which mood is right now?
+
+The story says **calm**: the furious reply is no longer part of it. But an app that simply stores every value it
+sees may keep **furious**, or whatever came last. The same goes for regenerating, deleting messages, going back to
+an older swipe, or branching the chat: the value can belong to a version of the story that no longer exists. A visit
+counter that goes up on every regeneration is the classic symptom.
+
+MORS defines the right answer: the state for a chat is what the messages you see, in order, produced. Each reply
+keeps a small record of what it changed (its *commit*); the state is those records applied from the start of the
+chat. Switch to another swipe, and that swipe's record counts instead.
+
+## The three state levels
+
+Not every app can keep that promise yet. The state level says how far an app goes.
+
+| Level | What the app does | On a swipe, regeneration, deletion or branch |
+|---|---|---|
+| **S0, no state** | Runs the preset, but remembers nothing. Every value stays at its starting value. Tags are still removed from replies, and stable picks choose anew every time. | Nothing to go wrong: nothing is remembered. |
+| **S1, chat state** | Remembers values from turn to turn. | Values from discarded replies may stay behind. The app has to say that it works at S1. |
+| **S2, follows the story** | Remembers values, and they always match the version of the story you are looking at. | Always right: the values are exactly what the messages you see produced. |
+
+How an S2 app does it is up to the app: it can save the state after every reply, or replay the records, or
+recompute. The result is what counts.
+
+:::note[Merge says]
+A preset still runs in an app with a lower level. The app reports that it can't keep the state the way the preset
+asks (a `state.level` warning), so you can tell why a value looks wrong.
+:::
+
+## For creators
+
+**Say what your preset needs.** In `requires`, write the lowest level your preset works with:
+
+```json
+"requires": { "state": "S2" }
+```
+
+- Choose **S2** when a wrong value would break the story: counters, inventories, relationship scores.
+- Choose **S1** when an occasional leftover from a swipe does no harm, like a mood that changes often anyway.
+- Without `requires.state`, you say the preset works even at S0, with every value at its starting value: it uses
+  no chat state, or treats it as a bonus.
+
+**Write good starting values.** At S0 every value keeps its starting value, so make that value read well in the
+prompt. In the example preset Lantern, the mood starts as `quiet`, and a reader in an app without state gets
+"The tavern's mood is quiet." rather than an empty sentence.
+
+**Editing a message doesn't change the state.** Most edits fix a typo, and the tag a capture read is usually gone
+from the text already, so MORS doesn't recompute anything on edit. To change a value through the text, write the tag
+into the message (for example `[MOOD: cheerful]`) and use the app's **reprocess** action on that message; every S2
+app has one. Apps can also let you change a value directly. In an S2 app both changes are kept with that message,
+so they follow swipes like everything else.
+
+The [checker](/check/) shows the level a preset asks for next to the parts of MORS it uses, for example
+"State (S2 or better)". When it turns a MORS preset into a SillyTavern preset, the result runs at S0, and the checker
+says so.
+
+## For app developers
+
+Claim the level your chats actually reach, as part of your conformance statement:
+"MORS Preset 0.1: Core, Logic, State (S2), Transforms (portable)". The State profile needs S1 or S2; an app without
+it runs presets at S0. A library that is history-correct for any history it is given, but is not yet wired into a
+product's chats, may say "State (S2, library only)".
+
+The exact rules are in the Preset specification: the state model and commits in
+[§9](/spec/preset/0.1/#9-state), the levels in [§9.6](/spec/preset/0.1/#96-state-levels), edits and reprocessing in
+[§9.7](/spec/preset/0.1/#97-edits-and-reprocessing), and the warnings `state.level` and `state.unsupported` in
+[§14](/spec/preset/0.1/#14-diagnostics).

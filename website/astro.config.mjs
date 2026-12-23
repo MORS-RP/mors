@@ -40,7 +40,7 @@ export default defineConfig({
         { label: 'Start here', items: [{ slug: 'guides/start-here' }, { label: 'Check a file', link: '/check/' }] },
         {
           label: 'Guides for creators',
-          items: [{ slug: 'guides/lorebooks' }, { slug: 'guides/preset-options' }],
+          items: [{ slug: 'guides/lorebooks' }, { slug: 'guides/preset-options' }, { slug: 'guides/chat-state' }],
         },
         {
           label: 'For agents',

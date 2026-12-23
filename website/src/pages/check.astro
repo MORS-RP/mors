@@ -167,7 +167,8 @@ import sky from '../assets/merge-15-sky.svg';
       parts.push(h('p', {}, 'An app needs these parts of MORS Preset to run it: ',
         ...s.profiles.flatMap((p: string, i: number) => [i ? ' ' : '', h('span', { class: 'mc-badge' }, p === 'State' ? `State (${s.state} or better)` : p)])));
       parts.push(h('p', { class: 'mc-small' }, 'Apps say which parts they support, for example “MORS Preset 0.1: Core, Logic”. ',
-        h('a', { href: '/spec/preset/0.1/#13-conformance-profiles' }, 'What the parts mean')));
+        h('a', { href: '/spec/preset/0.1/#13-conformance-profiles' }, 'What the parts mean'),
+        s.profiles.includes('State') ? ' · ' : '', s.profiles.includes('State') ? h('a', { href: '/guides/chat-state/' }, 'What state levels mean') : ''));
     }
     if (s.profile) {
       parts.push(h('p', {}, 'Lowest level of MORS Lore that reads it as meant: ', h('span', { class: 'mc-badge' }, s.profile), ' ',
