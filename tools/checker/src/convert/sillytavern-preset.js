@@ -103,7 +103,15 @@ export const PRESET_NOTES = {
   },
   native_kept: {
     kind: 'info',
-    text: 'Settings that only SillyTavern understands (squashing system messages, logit bias, context size, and the like) are kept in the file for the way back.',
+    text: 'Settings MORS has no field for yet (squashing system messages, logit bias, and the like) are kept in the file for the way back; apps that understand them can read them there.',
+  },
+  budget_hints: {
+    kind: 'info',
+    text: 'The context size and the maximum reply length became hints in the preset\'s budget. The app\'s own limits still win.',
+  },
+  neutral_samplers: {
+    kind: 'info',
+    text: 'Samplers set to their "off" value (top K 0, min P 0, penalties 0, repetition penalty 1, top P 1) were left out, so the preset doesn\'t switch them on by accident in apps that read 0 differently.',
   },
   other_orders: {
     kind: 'info',
@@ -173,7 +181,9 @@ export const PRESET_NOTES = {
 
 const notesCollector = () => makeCollector(PRESET_NOTES);
 
-const CONNECTION_KEY = /(proxy|_url$|^url$|^api_url|endpoint|api_?key|password|secret|access_token|_model$|^model$|^chat_completion_source$|^custom_)/i;
+// Connection settings: endpoints, keys, proxies, provider and model choice, and the custom endpoint's headers and body.
+// (custom_prompt_post_processing is a prompt setting, not a connection one.)
+const CONNECTION_KEY = /(proxy|_url$|^url$|^api_url|endpoint|api_?key|password|secret|access_token|_model$|^model$|^chat_completion_source$|^custom_(url|model|include|exclude))/i;
 
 /** Copy a value without connection data, at any depth. */
 function scrub(value, dropped) {
@@ -188,7 +198,7 @@ function scrub(value, dropped) {
 }
 
 const SAMPLERS = ['temperature', 'top_p', 'top_k', 'top_a', 'min_p', 'frequency_penalty', 'presence_penalty', 'repetition_penalty'];
-const CONSUMED = new Set(['prompts', 'prompt_order', 'extensions', 'wi_format', 'scenario_format', 'personality_format',
+const CONSUMED = new Set(['openai_max_tokens', 'openai_max_context', 'prompts', 'prompt_order', 'extensions', 'wi_format', 'scenario_format', 'personality_format',
   'new_chat_prompt', 'new_group_chat_prompt', 'new_example_chat_prompt', 'continue_nudge_prompt', 'group_nudge_prompt',
   'impersonation_prompt', 'assistant_prefill', 'assistant_impersonation', 'continue_prefill', 'names_behavior',
   'send_if_empty', 'studio', 'reasoning_effort', 'stop', ...SAMPLERS]);
@@ -379,7 +389,11 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
     // a prompt that sends nothing (empty, or only comments and {{trim}}) works as a section header
     const comments = [...content.matchAll(/\{\{\s*\/\/([\s\S]*?)\}\}/g)].map((m) => m[1].trim()).filter(Boolean);
     const sendsNothing = !content.replace(/\{\{\s*\/\/[\s\S]*?\}\}|\{\{\s*trim\s*\}\}/gi, '').trim();
-    if (sendsNothing && !isOverride) {
+    // An empty prompt is a heading when its name looks like one: decorated (━━━, ===, 👇) or saying "pick"/"choose".
+    // A plain empty prompt ("New Prompt") stays a block, switched as in the preset.
+    const DECO = '[\\p{Extended_Pictographic}\\uFE0F━─═=—–_*#~|•◆▼▽↓⬇→]';
+    const looksLikeHeading = new RegExp(`^\\s*${DECO}|${DECO}\\s*$|\\b(pick|choose|select)\\b`, 'iu').test(title);
+    if (sendsNothing && !isOverride && looksLikeHeading) {
       const gid = toId(p.name || p.identifier, usedIds, 'group');
       groups.push({ id: gid, label: title, ...(comments.length ? { description: comments.join('\n\n') } : {}) });
       currentGroup = gid;
@@ -487,7 +501,16 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
 
   // ---- sampling, native settings
   const sampling = {};
-  for (const k of SAMPLERS) if (typeof input[k] === 'number') sampling[k] = input[k];
+  const NEUTRAL = { top_p: 1, top_k: 0, top_a: 0, min_p: 0, frequency_penalty: 0, presence_penalty: 0, repetition_penalty: 1 };
+  for (const k of SAMPLERS) {
+    if (typeof input[k] !== 'number') continue;
+    if (Object.hasOwn(NEUTRAL, k) && input[k] === NEUTRAL[k]) { notes.add('neutral_samplers', k); continue; }
+    sampling[k] = input[k];
+  }
+  const budget = {};
+  if (Number.isInteger(input.openai_max_tokens) && input.openai_max_tokens > 0) budget.reply_tokens = input.openai_max_tokens;
+  if (Number.isInteger(input.openai_max_context) && input.openai_max_context > 0) budget.context_tokens = input.openai_max_context;
+  if (Object.keys(budget).length) notes.add('budget_hints');
   if (['low', 'medium', 'high'].includes(input.reasoning_effort)) sampling.reasoning_effort = input.reasoning_effort;
   if (Array.isArray(input.stop) && input.stop.every((x) => typeof x === 'string') && input.stop.length) sampling.stop = input.stop;
   const dropped = new Set();
@@ -531,6 +554,7 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
     blocks,
     ...(transforms.length ? { transforms } : {}),
     ...(Object.keys(sampling).length ? { sampling } : {}),
+    ...(Object.keys(budget).length ? { budget } : {}),
     native,
   };
   return { doc, notes: notes.list(), from: 'SillyTavern chat completion preset' };

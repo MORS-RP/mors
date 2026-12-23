@@ -107,11 +107,13 @@ test('connection settings never reach the file; SillyTavern-only settings are ke
   }
   const native = doc.native['sillytavern@1.20.1'];
   assert.equal(native.settings.squash_system_messages, true);
-  assert.equal(native.settings.openai_max_context, 32000);
+  assert.equal(native.settings.openai_max_context, undefined);
+  assert.deepEqual(doc.budget, { reply_tokens: 800, context_tokens: 32000 });
   assert.deepEqual(native.extensions, { example_ext: { enabled: true } });
   assert.equal(native.unused_prompts[0].identifier, 'unused-one');
   assert.equal(native.prompt_order.order.length, 20);
-  assert.deepEqual(doc.sampling, { temperature: 0.9, top_p: 0.95, top_k: 40, min_p: 0.05, frequency_penalty: 0.1, presence_penalty: 0,
+  // presence_penalty 0 is the "off" value and is left out
+  assert.deepEqual(doc.sampling, { temperature: 0.9, top_p: 0.95, top_k: 40, min_p: 0.05, frequency_penalty: 0.1,
     repetition_penalty: 1.05, reasoning_effort: 'high' });
 });
 
