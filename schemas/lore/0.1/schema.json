@@ -32,6 +32,10 @@
     },
     "extensions": {
       "$ref": "#/$defs/Extensions"
+    },
+    "joiner": {
+      "type": "string",
+      "description": "Text between two entries of this book in one slot; default \"\\n\" (spec 5)."
     }
   },
   "additionalProperties": false,
@@ -84,6 +88,11 @@
         },
         "state": {
           "description": "Reserved for the state module (0.2+). Consumers MUST preserve and MUST NOT interpret."
+        },
+        "namespace": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Books with the same namespace share tags and groups (spec 6.6)."
         }
       },
       "additionalProperties": false
@@ -92,9 +101,16 @@
       "type": "object",
       "properties": {
         "depth": {
-          "type": "integer",
-          "minimum": 0,
-          "default": 4
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": "all"
+            }
+          ],
+          "default": 2
         },
         "include_names": {
           "type": "boolean",
@@ -121,9 +137,17 @@
           "default": true
         },
         "max_recursion": {
-          "type": "integer",
-          "minimum": 0,
-          "default": 3
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "const": "unlimited"
+            }
+          ],
+          "default": 3,
+          "description": "0 = off; \"unlimited\" = until a pass adds nothing."
         },
         "budget": {
           "type": "object",
@@ -136,11 +160,21 @@
               "type": "number",
               "exclusiveMinimum": 0,
               "maximum": 1
+            },
+            "max_entries": {
+              "type": "integer",
+              "minimum": 0
             }
           },
           "additionalProperties": false,
           "minProperties": 1,
-          "maxProperties": 1
+          "not": {
+            "required": [
+              "tokens",
+              "context_fraction"
+            ]
+          },
+          "description": "At most one of tokens / context_fraction; max_entries caps activated entries (spec 6 step 8)."
         }
       },
       "additionalProperties": false
@@ -223,6 +257,11 @@
             },
             "whole_words": {
               "type": "boolean"
+            },
+            "prefix": {
+              "type": "boolean",
+              "default": false,
+              "description": "Also matches as the start of a longer word (spec 6.1)."
             }
           },
           "additionalProperties": false
@@ -267,8 +306,8 @@
             },
             "flags": {
               "type": "string",
-              "pattern": "^(?!.*(.).*\\1)[imsu]*$",
-              "description": "Each of i, m, s, u at most once."
+              "pattern": "^[imsu]*$",
+              "description": "Each flag at most once; u always applies (spec 6.2)."
             }
           },
           "additionalProperties": false
@@ -286,21 +325,6 @@
             "tag": {
               "type": "string",
               "minLength": 1
-            }
-          },
-          "additionalProperties": false
-        },
-        {
-          "type": "object",
-          "required": [
-            "type"
-          ],
-          "properties": {
-            "type": {
-              "const": "semantic"
-            },
-            "query": {
-              "type": "string"
             }
           },
           "additionalProperties": false
@@ -433,16 +457,66 @@
             "cooldown": {
               "type": "integer",
               "minimum": 0
-            },
-            "delay": {
-              "type": "integer",
-              "minimum": 0
             }
           },
-          "additionalProperties": false
+          "additionalProperties": false,
+          "description": "In generations, derived from the path's activation history (spec 6.4). SillyTavern delay maps to window.min_messages."
         },
         "scan": {
-          "$ref": "#/$defs/ScanSettings"
+          "type": "object",
+          "properties": {
+            "depth": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "const": "all"
+                }
+              ],
+              "default": 2
+            },
+            "include_names": {
+              "type": "boolean",
+              "default": true
+            },
+            "sources": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "chat",
+                  "character",
+                  "persona",
+                  "scenario",
+                  "lore"
+                ]
+              },
+              "uniqueItems": true,
+              "default": [
+                "chat"
+              ]
+            },
+            "whole_words": {
+              "type": "boolean",
+              "default": true
+            },
+            "max_recursion": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "const": "unlimited"
+                }
+              ],
+              "default": 3,
+              "description": "0 = off; \"unlimited\" = until a pass adds nothing."
+            }
+          },
+          "additionalProperties": false,
+          "description": "Per-entry override of ScanSettings (no budget)."
         },
         "budget_exempt": {
           "type": "boolean",
@@ -450,6 +524,20 @@
         },
         "when": {
           "description": "Reserved for the state module (0.2+). Consumers MUST preserve and MUST NOT interpret."
+        },
+        "greetings": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "uniqueItems": true,
+          "description": "Only when the chat's selected greeting is one of these (spec 6 step 4)."
+        },
+        "retrieval": {
+          "type": "boolean",
+          "default": false,
+          "description": "Accepts retrieval evidence (spec 6.3)."
         }
       },
       "additionalProperties": false
@@ -469,7 +557,14 @@
                 "before_examples",
                 "after_examples",
                 "before_scenario",
-                "after_scenario"
+                "after_scenario",
+                "author_note_top",
+                "author_note_bottom",
+                "prompt_top",
+                "prompt_bottom",
+                "before_chat",
+                "personality_append",
+                "scenario_append"
               ]
             }
           },

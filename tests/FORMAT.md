@@ -1,6 +1,6 @@
 # Conformance fixture formats (draft)
 
-Two formats, both drafts. They were first built by the rp-core implementation while it read the Preset 0.1 draft,
+Three formats, all drafts. They were first built by the rp-core implementation while it read the Preset 0.1 draft,
 and adopted by MORS on 2026-12-23 ([decision 0007](../decisions/0007-conformance-formats.md)). Changes go through
 this repository like any spec change.
 
@@ -96,3 +96,34 @@ roots every row starts from. Each row has an `id`, then either a `template` or a
 `rng`: a raw SplitMix64 draw with `seed` and `k`), optional `inputs` (roots) and `seed`, and an `expect` with any
 of: `output`, `value`, `diagnostics`, `draws`, `writes`, `reads`, `turn_after`, `chat_after`, `picks`, `picks_after`,
 `limit`, `run_draws`, `output_length`, `x`, `u`. Positions are 1-based line and column in UTF-16 code units.
+
+## `mors.lore.case` 0.1 — one lore activation
+
+Described in [MORS Lore §8](../spec/lore/0.1/spec.md#8-conformance-tests); no fixtures yet. Shape:
+
+```jsonc
+{
+  "format": "mors.lore.case", "version": "0.1", "id": "…", "description": "…",
+  "books": [{ "binding": "char", "kind": "character", "rank": 2, "book": { "path": "…" } }],
+  "chat": [
+    { "id": "m0", "name": "Mara", "role": "assistant", "text": "…", "activated": ["char/mill"] },
+    { "id": "m1", "name": "User", "role": "user", "text": "Tell me about the old mill." }
+  ],
+  "greeting": 0, "message_count": 2,
+  "sources": { "character": "", "persona": "", "scenario": "" },
+  "evidence": [{ "binding": "char", "entry": "ghosts", "score": 0.82 }],
+  "seed": "42",
+  "cost": { "kind": "codepoints/4" },            // or { "kind": "fixed", "costs": { "char/mill": 40 } }
+  "budget": { "tokens": 1000, "max_entries": 10 },
+  "profile": "keyword",
+  "expect": {
+    "by_slot": { "after_character": ["char/mill"] },
+    "texts": { "after_character": "…" },
+    "decisions": [{ "entry": "char/ghosts", "stage": "selection", "result": "stopped", "reason": "chance" }],
+    "diagnostics": []
+  }
+}
+```
+
+`activated` on earlier assistant messages is the activation history that timed effects are derived from. Comparison
+rules are those of `mors.preset.case`.
