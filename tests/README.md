@@ -83,9 +83,9 @@ means").
 
 ## Lore
 
-- `lore/cases/*.case.json`: 43 portable activation cases covering the steps of Lore §6, whole-word matching across
+- `lore/cases/*.case.json`: 54 portable activation cases covering the steps of Lore §6, whole-word matching across
   scripts, bindings and namespaces, timers, retrieval evidence, unplaced slots (§5.1), the Keyword profile's
-  unsupported features (§4.2) and the static checks (§3.1).
+  unsupported features (§4.2) and the static checks and lints (§3.1, §6.8).
 - `lore/books/`: the books they load.
 - `lore/roll-vectors.json`: addressed-roll rows for §6.7.
 - `lore/native/sillybunny/`: five informative native snapshots of one build of SillyBunny, a SillyTavern fork (not
@@ -95,7 +95,9 @@ First written by the first independent implementation from the Lore 0.1 text, an
 Expectations were derived by hand from the text, independently twice, and adjudicated; readings follow the Preset
 convention above. Lore 0.1 revision 2 and Trace 0.2 revision 2 (2026-12-23) settle most of the open points these
 readings name; no case is held any more. Revision 3 of both (2026-12-23) changes no expectation; it settles the
-step 7 pass rule and a few other points that some readings still name. Details: [lore/README.md](lore/README.md).
+step 7 pass rule and the other points the remaining readings named, so those readings are gone and no Lore case
+carries one. Eleven cases were added for revision 3, made the same way. One case (`lore-static-no-id-01`) carries its
+book inline. Details: [lore/README.md](lore/README.md).
 
 ## Trace
 
