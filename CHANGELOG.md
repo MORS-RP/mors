@@ -40,6 +40,8 @@ Each module is versioned separately. Drafts change without notice until publishe
   parent cycles and zero weights, which are checked only in books without a namespace and groups that pick by
   weight; members of a group that pick differently get `group_select`; a repeated regex flag is reported.
 - `tools/validate.py` also validates the lore fixture books and checks every case's book paths.
+- Trace 0.2: the informative mapping from one implementation's internal types (old §7) is removed; Open questions is
+  now §7. Docs name implementations neutrally.
 
 ## Lore 0.1 (draft) — revision 2, 2026-12-23
 - Answers the notes of the first independent implementation (96 points on the algorithm, plus Annex A and the case
@@ -109,7 +111,7 @@ Each module is versioned separately. Drafts change without notice until publishe
   (the two parent cases, local group roll addresses, `reason: "invalid"`) follow when the fixtures are regenerated.
 
 ## Preset 0.1 (draft) — revision 3, 2026-12-23
-- Answers the 71 points rp-core found in revision 2 (its `feedback/preset-0.1-rev2-notes.md`). Most adopt the
+- Answers the 71 points the first independent implementation found in revision 2. Most adopt the
   reading the regenerated fixtures already use, so no fixture changes:
   - one trace reason per block, in a fixed order; a `keep_empty` wrapper over an empty source emits an empty message
     without evaluating its content; the history block is exempt from `source_empty` and can be `trimmed`;
@@ -134,7 +136,7 @@ Each module is versioned separately. Drafts change without notice until publishe
     has a fixed rule 2 parenthesis;
   - `transform.not_portable` levels; `reserved_name`; normative `data` members in §14; one condition at load and at
     run; Annex B describes the common splitter.
-- Decided differently from rp-core's current behaviour, so rp-core and some fixtures follow later:
+- Decided differently from that implementation's current behaviour, so it and some fixtures follow later:
   - an option `when` may use `opt` only as `opt.<id>`;
   - a continue's snapshot includes the target's manual commits;
   - profiles are cumulative (State brings Logic), with a `preset.profiles` warning;

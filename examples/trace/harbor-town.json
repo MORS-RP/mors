@@ -2,7 +2,7 @@
   "format": "mors.trace",
   "version": "0.2",
   "producer": {
-    "name": "rp-core",
+    "name": "example-producer",
     "version": "illustrative",
     "policy": "native:sillybunny@3021edcae",
     "deviations": [

@@ -7,7 +7,8 @@ evaluated. Schema:
 [`schemas/trace/0.2/schema.json`](../../../schemas/trace/0.2/schema.json) (`version: "0.2"`).
 Worked example: [`examples/trace/harbor-town.json`](../../../examples/trace/harbor-town.json) (validated).
 
-0.2 folds in the first reference run (rp-core `explain` over a long real chat) and the implementer's feedback.
+0.2 folds in the first reference run (an independent implementation's explain tool over a long real chat) and the
+implementer's feedback.
 The human rendering (§5) was rewritten after the first real user said the 0.1 rendering was hard to read.
 
 A trace answers one question for every entry of every attached book, on every turn: **did this entry reach the
@@ -304,24 +305,7 @@ the same and in the same order. Delivery records, `message`, `in` and how bucket
 **layout**, not lore decisions, and are not compared. `units`, `cost` and `budget` are compared only with the same cost
 method, tokenizer and scale. Traces under different policies are compared only to produce a difference report.
 
-## 7. Mapping from rp-core (informative)
-
-| rp-core `LoreVerdict` | trace |
-|---|---|
-| fired `why` (constant, key, secondary, sticky, recursion) | `via` |
-| `via` on `chance`, `group-lost`, `budget-cut` (reporting field, D-246) | `via` |
-| `disabled`, `delay`, `cooldown` | `eligibility` + same reason |
-| Compendium-routed entry | `eligibility` + `routed` |
-| `no-key-match`, `secondary-logic`, `regex-error`, `exclude-recursion` | `match` + snake_case reason |
-| `no-key-match` with `detail.recursionLimit` | `match` + `recursion_limit` |
-| `chance` with `detail.rolled/needed` | `selection` + `chance`, `roll` |
-| `group-lost` | `selection` + `group_lost` |
-| `budget-cut`, `detail.cost/left` | `admission` + `budget_cut`, `cost` |
-| `budget-cut` with `detail.overflowed` | `admission` + `budget_overflowed` |
-| `trace.lore.unsent` | `placement` + `unbound_outlet` / `unbound_slot` |
-| fired, slot taken, no message (`delivery.missing`) | `placement` + `dropped` |
-
-## 8. Open questions
+## 7. Open questions
 
 - **Evidence spans.** Pointing at the message and offsets that matched is useful, but costs size and can leak text.
 - **Group scope.** `group.name` is bare; a qualified name or a `scope` member would name a shared group's namespace

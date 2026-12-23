@@ -1,6 +1,6 @@
 # Conformance fixture formats (draft)
 
-Four formats, all drafts. The rp-core implementation first built them while it read the Preset 0.1 and Lore 0.1
+Four formats, all drafts. The first independent implementation built them while it read the Preset 0.1 and Lore 0.1
 drafts. MORS adopted the two Preset formats on 2026-12-23 ([decision 0007](../decisions/0007-conformance-formats.md))
 and the two Lore formats with Lore 0.1 revision 2 the same day. Changes go through this repository like any spec
 change.

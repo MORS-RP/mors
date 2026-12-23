@@ -44,8 +44,8 @@ on an open point that the case does not test.
 
 ## How they were made
 
-First written by the rp-core implementation from the Lore 0.1 text, and released here under CC0. The inputs were
-designed first, with no expectations. The expectations were then derived by hand from the text, independently
-twice, and the two derivations were adjudicated item by item; roll values were computed by two independent scripts
-and checked by a third. rp-core's results were compared only afterwards and did not change any expectation: rp-core
+First written by the first independent implementation from the Lore 0.1 text, and released here under CC0. The inputs
+were designed first, with no expectations. The expectations were then derived by hand from the text, independently
+twice, and the two derivations were adjudicated item by item; roll values were computed by two independent scripts and
+checked by a third. That implementation's results were compared only afterwards and did not change any expectation: it
 implements a native policy rather than the portable rules, and its differences are recorded on its side.
