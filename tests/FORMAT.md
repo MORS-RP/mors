@@ -125,31 +125,103 @@ Positions are 1-based line and column in UTF-16 code units.
 
 ## `mors.lore.case` 0.1 — one lore activation
 
-Described in [MORS Lore §8](../spec/lore/0.1/spec.md#8-conformance-tests); no fixtures yet. Shape:
+Described in [MORS Lore §8](../spec/lore/0.1/spec.md#8-conformance-tests); fixtures in [`lore/`](lore/README.md).
+Shape:
 
 ```jsonc
 {
   "format": "mors.lore.case", "version": "0.1", "id": "…", "description": "…",
-  "books": [{ "binding": "char", "kind": "character", "rank": 2, "book": { "path": "…" } }],
+  "policy": "portable",                                                        // proposed
+  "books": [{ "binding": "char", "kind": "character", "rank": 2, "book": { "path": "…" } }],  // or "inline"
   "chat": [
-    { "id": "m0", "name": "Mara", "role": "assistant", "text": "…", "activated": ["char/mill"] },
-    { "id": "m1", "name": "User", "role": "user", "text": "Tell me about the old mill." }
+    { "id": "m0", "name": "Mara", "role": "assistant", "text": "…" },          // the greeting: not a generation
+    { "id": "m1", "name": "User", "role": "user", "text": "…" },
+    { "id": "m2", "name": "Mara", "role": "assistant", "text": "…", "activated": ["char/harbor"] },
+    { "id": "m3", "name": "User", "role": "user", "text": "Tell me about the old mill." }
   ],
-  "greeting": 0, "message_count": 2,
+  "greeting": 0, "message_count": 4,
   "sources": { "character": "", "persona": "", "scenario": "" },
   "evidence": [{ "binding": "char", "entry": "ghosts", "score": 0.82 }],
   "seed": "42",
   "cost": { "kind": "codepoints/4" },            // or { "kind": "fixed", "costs": { "char/mill": 40 } }
   "budget": { "tokens": 1000, "max_entries": 10 },
-  "profile": "keyword",
+  "context": { "tokens": 8000 },                                               // proposed
+  "profile": "extended",
+  "placed": { "slots": ["before_character", "after_character", "at_depth"], "outlets": ["scene"] },   // proposed
+  "author_note": true,                                                         // proposed
+  "names": { "char": "Mara", "user": "User" },                                 // proposed
   "expect": {
-    "by_slot": { "after_character": ["char/mill"] },
+    "by_slot": { "after_character": ["char/harbor"], "at_depth:0:system": [], "named:scene": [] },
     "texts": { "after_character": "…" },
-    "decisions": [{ "entry": "char/ghosts", "stage": "selection", "result": "stopped", "reason": "chance" }],
-    "diagnostics": []
+    "decisions": [{ "entry": "char/mill", "stage": "selection", "result": "stopped", "reason": "chance",
+                    "roll": { "value": 0.9456320051, "needed": 0.5 } },
+                  { "entry": "char/ghosts", "result": "delivered", "via": "tag",
+                    "requires": ["via.tag"] }],                                    // requires: proposed
+    "rolls": [{ "address": ["prob", "char", "mill", "0"], "u": 0.9456320051 }],      // proposed
+    "passes": 1, "budget_used": 12,                                                 // proposed
+    "diagnostics": [{ "code": "lore.unbound_anchor", "level": "warning", "slot": "named:cellar", "fallback": null }]
   }
 }
 ```
 
 `activated` on earlier assistant messages is the activation history that timed effects are derived from. Comparison
 rules are those of `mors.preset.case`.
+
+Proposed (rp-core, 2026-12-23) — members the first Lore cases need; each can be dropped on its own:
+
+- **`policy`** — proposed (rp-core, 2026-12-23): `"portable"` or `"native:<engine>@<version>"`; a runner that
+  doesn't implement the policy reports the case as skipped, never passed (native cases are informative snapshots,
+  decision 0001). Absent: `"portable"`.
+- **`activated`** — proposed (rp-core, 2026-12-23): present (`[]` allowed) exactly on the assistant messages that
+  were generations on the path, listing what each activated; timers count those messages only. Absent: the message
+  is not a generation (greeting, imported or discarded reply).
+- **`message_count`** — proposed (rp-core, 2026-12-23): the count `window` reads. Absent: the length of `chat`.
+- **`placed`** — proposed (rp-core, 2026-12-23): the ordinary slots (`at_depth` stands for every depth) and the
+  named outlets the host prompt places, for Lore §5.1 and step 9. Absent, or a member absent: all of that kind placed.
+- **`author_note`** — proposed (rp-core, 2026-12-23): whether the host's Author's Note is in the prompt; `false`
+  drops `author_note_top` / `author_note_bottom` entries (Lore §5). Absent: `true`.
+- **`names`** — proposed (rp-core, 2026-12-23): `{char, user}` for name substitution in entry content (Lore D2),
+  which `texts` and `codepoints/4` costs see. Absent: content as written; the case must not depend on substitution.
+- **`context`** — proposed (rp-core, 2026-12-23): `{tokens}`, the host's context size in the cost function's units,
+  which a `context_fraction` budget (Lore §3, step 8) reads. The text does not yet say what the fraction is of, so a
+  case that uses it carries a reading. Absent: the case must not use `context_fraction`.
+- **Refs** — proposed (rp-core, 2026-12-23): `"binding/entry"` splits at the first `/`; binding ids contain no `/`.
+- **`codepoints/4`** — proposed (rp-core, 2026-12-23): an entry costs ⌈code points of its content after name
+  substitution ÷ 4⌉; joiners cost nothing. Absent `cost`: `codepoints/4`.
+- **Slot keys** — proposed (rp-core, 2026-12-23): `by_slot` and `texts` keys are slot names, `at_depth:<depth>:<role>`
+  (role always written) or `named:<outlet>`, naming where entries end after Lore §5.1; each listed key compares on
+  its own (ordered list, joined text), `[]` / `""` means empty. Absent key: not compared.
+- **`decisions`** — proposed (rp-core, 2026-12-23): compared by `entry`, not by length; an item may list any Trace
+  0.2 Decision field (`stage` is `stopped_at`; `via`, `pass`, `matched_keys`, `woken_by`, `roll`, `group`, `cost`),
+  and `delivered` means admitted and placed in a slot. Absent entry: not compared. When a ref names several entries
+  (duplicate ids, Lore §3.1), every entry with that ref is compared against the item.
+- **`requires`** — proposed (rp-core, 2026-12-23): on an expected decision, the policy-optional Trace 0.2 values its
+  `via` or `reason` uses, as capability names (`via.tag`, `reason.window`; Trace §1 "Policy-optional values"). A
+  runner whose producer does not claim one of them in `producer.capabilities` leaves that field out of the
+  comparison (`via` for `via.*`, `reason` for `reason.*`) and compares the rest of the item. Like `reading`, it is
+  an annotation and is never compared itself. Absent: every listed field is compared.
+- **`rolls`** — proposed (rp-core, 2026-12-23): the addressed rolls of Lore §6.7, `address` as its parts (pass in
+  decimal), `u` truncated to 10 decimals like Trace `roll.value`; compared by address, `"u": null` means never drawn.
+  Absent: not compared.
+- **`passes`** — proposed (rp-core, 2026-12-23): scan passes that ran, as Trace `passes` (1 = direct scan only).
+  Absent: not compared.
+- **`budget_used`** — proposed (rp-core, 2026-12-23): the cost charged to the run's merged budget, as Trace
+  `budget.used`. Absent: not compared.
+- **Diagnostic items** — proposed (rp-core, 2026-12-23): `code`, `level`, `ref` (an entry ref, or a binding id for a
+  book-level finding), and per code `check` (`lore.invalid`), `feature` (`lore.unsupported`), `slot` and `fallback`
+  (`lore.unbound_anchor`; `slot` in the key syntax, `fallback: null` when dropped). Absent field: not compared.
+
+## `mors.lore.roll-cases` 0.1 — Lore addressed rolls (proposed)
+
+Proposed (rp-core, 2026-12-23). `tests/lore/roll-vectors.json`: `{format, version, description, rows}`, one row per
+addressed roll of Lore §6.7. Each row has an `id`, a `kind`, an `address` (the address parts as a list, the pass in
+decimal; the runner joins them with U+0000 and encodes UTF-8) and a `seed` (decimal string), optional annotations
+`note`, `reading` and `used_by` (never compared), and an `expect`:
+
+- kind `roll`: `h` (64-bit FNV-1a of the address, `0x` + 16 hex digits), `x` (the mixed value, same form) and `u`
+  (the roll as a JSON number);
+- kind `choice`: also `members` (`{ref, weight}` in (binding rank, id) order) in the row, and `u` and `winner` (the
+  first member whose cumulative weight exceeds `u` × total) in `expect`.
+
+A row with a `reading` stands for a roll whose address depends on an open point of the text; the reading names the
+interpretation it assumes.
