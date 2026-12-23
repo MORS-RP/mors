@@ -247,5 +247,9 @@ test('expressions that do not parse, and a history block with an error counts as
   const parse = r.items.filter((i) => i.code === 'logic.parse' && i.check === 'syntax');
   assert.deepEqual(parse.map((i) => [i.where, i.pos.line, i.pos.col]), [
     ['block "history" › when', 1, 4], ['block "dots" › content', 1, 8], ['block "dots" › content', 1, 32]]);
-  assert.deepEqual(r.items.filter((i) => i.code === 'depth_without_history').map((i) => i.path), [`/blocks/${preset.blocks.length - 2}/placement`]);
+  // every block placed at a depth is named, Lantern's own and the new one
+  const depth = preset.blocks.map((b, i) => [b, i]).filter(([b]) => b.placement?.position === 'depth'
+    || Object.values(b.placement?.cases ?? {}).concat(b.placement?.default ?? []).some((c) => c?.position === 'depth')).map(([, i]) => `/blocks/${i}/placement`);
+  assert.ok(depth.includes(`/blocks/${preset.blocks.length - 2}/placement`));
+  assert.deepEqual(r.items.filter((i) => i.code === 'depth_without_history').map((i) => i.path), depth);
 });
