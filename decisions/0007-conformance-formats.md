@@ -12,3 +12,6 @@ all tests.
 
 **Consequences.** Every implementation runs the same files. The formats change only through this repository. A
 "MORS compatible" claim refers to these fixtures.
+
+**Amendment, 2026-12-23.** With Lore 0.1 revision 2, `mors.lore.case` 0.1 (one lore activation) and
+`mors.lore.roll-cases` 0.1 (Lore addressed rolls) join them on the same terms, as described in `tests/FORMAT.md`.

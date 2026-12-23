@@ -25,6 +25,88 @@ Each module is versioned separately. Drafts change without notice until publishe
 - Checker: MORS presets export to SillyTavern chat completion presets with the reader's answers built in
   (`mors-convert --questions`, `--select`; "Use it in SillyTavern" on the check page). The export runs at state level
   S0 and names what it can't carry.
+- Converter: logit bias, reasoning levels and delivery hints cross between SillyTavern and MORS. A preset that carries
+  its bias lists gets `sampling.bias` (token-number entries stay in `native`); all reasoning levels except
+  SillyTavern's default `auto` map to `reasoning_effort`; "squash system messages" becomes
+  `delivery.merge_system_messages` and names in the completion object `delivery.names_field`. On export the bias list
+  is restored under its name, and the notes say to add it in SillyTavern's Logit Bias panel.
+- Converter: in a SillyTavern lorebook group with "prioritize inclusion" entries, every member now picks by order
+  (a MORS group has one rule); the original flags come back on export.
+- Checker, for the 2026-12-23 revisions: nested braced counts multiply to at most 1,000 and no count is above 1,000
+  in lorebook regex triggers and literal `matches()` patterns; comment tags count as nothing in the portable checks;
+  a tag inside any braces or a group opener, and a run of three `{`, are `logic.parse`; `==` between a multi-select
+  option and one value is a `logic.type` warning; `override` on the history block is `block.override_ignored`; broken
+  lorebook parents are `lore.lint` warnings and the entry still works; one finding per entry for duplicate ids,
+  parent cycles and zero weights, which are checked only in books without a namespace and groups that pick by
+  weight; members of a group that pick differently get `group_select`; a repeated regex flag is reported.
+- `tools/validate.py` also validates the lore fixture books and checks every case's book paths.
+
+## Lore 0.1 (draft) — revision 2, 2026-12-23
+- Answers the notes of the first independent implementation (96 points on the algorithm, plus Annex A and the case
+  formats). Section numbers are stable; new: §3.2 Connection data, §6.8 Diagnostics, §6.9 Decisions in a trace.
+- Decided:
+  - text recursion doesn't depend on `scan.sources`: entries with `triggerable_by_lore` match the lore buffer from
+    pass 1 on; `lore` in `sources` is accepted and has no effect in 0.1;
+  - a broken `parent` (unknown id or a cycle) is a `lore.lint` warning; the entry ignores it and still works;
+  - the schema is strict: unknown members are not allowed, app data goes in `extensions` (§4.3 no longer promises
+    to keep unknown members);
+  - `zero_weights` invalidates only in a book without a namespace, for a group that picks by weight; other zero
+    totals use the run-time rule of §6.7;
+  - an invalid entry is reported at eligibility with the Trace reason `invalid` (`regex_errors` lists failing
+    patterns);
+  - the activation history records the admitted set; "activated" (passed selection) and "admitted" (passed the
+    budget) each mean one thing;
+  - a weighted group of a book without a namespace rolls at `"lgroup" ␀ binding ␀ name ␀ pass`.
+- Confirmed against the literal text: sticky entries keep their group; `chat` is scanned only when listed in
+  `sources`; default values don't count as using a condition; a sticky entry doesn't renew itself.
+- Settled, as the cases already read them: passes are numbered from 0; `max_recursion: 0` also stops tags;
+  budget-exempt entries spend budget; diagnostics and their levels (§6.8); one finding per invalid entry and check;
+  `budget_units` is left to the schema; a repeated regex flag fails `regex_pattern`; backtracking matchers run
+  regex triggers under a time budget (`lore.regex_timeout`); connection data as in Preset §12; the roll constants are
+  written out.
+- Author's Note slots: a preset block that names one takes its entries while the note is in the prompt; entries
+  dropped with the note are `unbound_slot` in a trace, with no diagnostic; append slots join as field, `"\n\n"`, slot
+  text; dropped entries are not transformed.
+- Regex triggers follow Preset 0.1 `matches()`: no braced number above 1,000, nested plain groups around a broad atom
+  count as broad wildcards, and nested counted repeats multiply to at most 1,000.
+- Annex A is one `native:sillytavern` annex for SillyTavern and its forks, with a column naming the snapshot or
+  source reading behind each row.
+
+## Preset 0.1 (draft) — revision 4, 2026-12-23
+- Answers the first independent implementation's notes on revision 3 (51 points and 17 readings). Decided:
+  - a continue keeps its snapshot rule (manual commits in, the capture part out); the text now says why;
+  - every item counts for derived profiles, valid or not; text that doesn't parse adds nothing;
+  - a schema-invalid preset is refused as a whole in 0.1;
+  - validators MUST give three warnings that were optional: an unplaced character anchor (§6.3), `override` on the
+    history block (new code `block.override_ignored`), and `==` / `!=` between a multi-select option and a string
+    (`logic.type`);
+  - `merge` treats `null` on either side as `{}`;
+  - `matches()`: along any chain of nested braced quantifiers the counts multiply to at most 1,000; an
+    automaton-based matcher runs every allowed pattern in linear time, and a backtracking one runs each call under a
+    time budget.
+- Clarified, as the fixtures already read them: capture failure reasons (new `not_bool`), tag positions judged by the
+  `u` flag's syntax, a run of three `{` starts the tag at the first two, load-error positions, what an engine that
+  still runs an invalid preset skips, limits, and the `mix64` constants in §7.7.
+- §6.3 rewritten for Author's Note and append slots (see Lore revision 2).
+- New fields: `sampling.bias` (logit bias as text, values from −100 to 100); `reasoning_effort` gains `auto`, `min`
+  and `max`; a top-level `delivery` object with two hints for the adapter, `merge_system_messages` and
+  `names_field`. None of them changes the assembled messages.
+- Schema: an empty string in a transform's `trim` list is allowed (the text already ignored it).
+
+## Trace 0.2 (draft) — revision 2, 2026-12-23
+- New eligibility reason `invalid`, for entries a static check invalidated (`regex_errors` keeps the failing
+  patterns).
+- Timer counts follow the policy: generations under `portable` (Lore §6.4), chat messages under `native:sillytavern`.
+- The portable policy's step-to-stage table lives in Lore §6.9; `unsupported_condition` is required under `portable`;
+  `unbound_slot` also covers Author's Note entries dropped with the note; field rules for `pass`, `matched_keys`,
+  `woken_by`, `group.name`, `cost.left`, `budget.used` and `regex_errors`.
+
+## Tests, 2026-12-23
+- `tests/FORMAT.md`: the members proposed with the Preset revision 3 fixtures are adopted, and so are the two Lore
+  formats (`mors.lore.case`, `mors.lore.roll-cases`; decision 0007 amended). `author_note` is explained in both case
+  formats; the Preset case documents `author_note: null` and the Author's Note and append keys of `lore.anchors`.
+- The held cases `lore-recursion-0-tags-01` and `lore-budget-exempt-02` are released. Cases that the revisions change
+  (the two parent cases, local group roll addresses, `reason: "invalid"`) follow when the fixtures are regenerated.
 
 ## Preset 0.1 (draft) — revision 3, 2026-12-23
 - Answers the 71 points rp-core found in revision 2 (its `feedback/preset-0.1-rev2-notes.md`). Most adopt the

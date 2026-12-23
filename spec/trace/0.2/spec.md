@@ -1,7 +1,9 @@
 # MORS Trace 0.2 — draft
 
-Status: **draft**, 2026-12-22. Part of **MORS — Measurable Open Roleplay Standard**; traces describe how MORS Lore
-books ([MORS Lore](../../lore/0.1/spec.md)) were evaluated. Schema:
+Status: **draft**, 2026-12-22. Revision 2, 2026-12-23: adds the eligibility reason `invalid`, fixes the unit of timer
+counts, and says how the portable policy reports each step of MORS Lore (see the changelog). Part of **MORS —
+Measurable Open Roleplay Standard**; traces describe how MORS Lore books ([MORS Lore](../../lore/0.1/spec.md)) were
+evaluated. Schema:
 [`schemas/trace/0.2/schema.json`](../../../schemas/trace/0.2/schema.json) (`version: "0.2"`).
 Worked example: [`examples/trace/harbor-town.json`](../../../examples/trace/harbor-town.json) (validated).
 
@@ -33,26 +35,37 @@ eligibility ─▶ match ─▶ selection ─▶ admission ─▶ placement ─�
 
 | Stage | Reasons it can stop here |
 |---|---|
-| `eligibility` | `disabled`, `delay`, `cooldown`, `window`, `generation_type`, `character_filter`, `greeting`, `manual_not_requested`, `unsupported_condition`, `routed` |
+| `eligibility` | `disabled`, `invalid`, `delay`, `cooldown`, `window`, `generation_type`, `character_filter`, `greeting`, `manual_not_requested`, `unsupported_condition`, `routed` |
 | `match` | `no_key_match`, `secondary_logic`, `regex_error`, `exclude_recursion`, `recursion_limit` |
 | `selection` | `chance`, `group_lost` |
 | `admission` | `budget_cut` (tried, did not fit), `budget_overflowed` (not tried: the policy stops after the first overflow) |
 | `placement` | `unbound_outlet`, `unbound_slot`, `disallowed_role`, `dropped` |
 
+- `invalid`: the schema or a static check made the entry invalid (MORS Lore §3.1), so it never runs. If it failed
+  the `regex_pattern` check, `regex_errors` lists the failing patterns. `regex_error` (match) is for a policy
+  that finds a broken pattern only when it evaluates it.
 - `routed`: the producer delivers the entry through another channel (for example a memory system) and takes it out
   of the lore run.
 - `dropped`: the entry was placed, but its text did not survive request assembly (for example a macro swallowed the
   outlet). A remapped role is **not** a stop (`placement.status: "remapped"`).
+- `unbound_slot` also covers the entries of the Author's Note slots while the host leaves its Author's Note out
+  (MORS Lore §5). They were never placed, so the reason is not `dropped`.
 - A blank outlet name is a `placement` stop, `unbound_outlet`, with `requested.anchor: "other"`.
 
 **Policy-optional values.** A policy MAY never produce `window`, `generation_type`, `character_filter`, `greeting`,
 `manual_not_requested`, `unsupported_condition`, `routed`, `disallowed_role`, or the vias `regex`, `tag`,
 `semantic`, `manual`. The producer lists the ones it does produce in `producer.capabilities`
-(`reason.<name>`, `via.<name>`). A conformance suite only tests capabilities the producer claims.
+(`reason.<name>`, `via.<name>`). A conformance suite only tests capabilities the producer claims. A producer under the
+`portable` policy that suppresses an entry (MORS Lore §4.2) reports it at eligibility with `unsupported_condition`.
+The `portable` policy never produces `delay`, `regex_error` or `budget_overflowed`: it reports both bounds of
+`window` with `window`, makes an entry with a broken pattern `invalid`, and skips an entry that does not fit and
+continues.
 
 An entry that passed match carries `via`: `constant`, `key`, `secondary`, `regex`, `tag`, `recursion`, `sticky`,
 `semantic` or `manual`. A regex key match SHOULD be reported as `regex`; a producer that cannot tell MAY report
-`key` and does not claim `via.regex`.
+`key` and does not claim `via.regex`. A keyword or regex match is `secondary` when the entry has a `secondary` filter
+(which it passed), else `key` or `regex`. An entry that became a candidate through retrieval evidence (MORS Lore
+§6.3) is `semantic`.
 
 `result` is one of:
 
@@ -60,12 +73,19 @@ An entry that passed match carries `via`: `constant`, `key`, `secondary`, `regex
 - `fired_empty`: it passed every stage but has empty content (a router that only wakes others);
 - `stopped`: with `stopped_at` and `reason`.
 
-**Fires and timers.** An entry that passed selection is a *fire*: timers (sticky, cooldown) start for it as the
-policy defines, **including** when it then stopped at admission or placement if the policy says so (ST and rp-core
-start timers for placement stops, not for budget stops). Timer counts are **messages of chat length**, not turns.
+**Timers.** The policy says which decisions start timers (sticky, cooldown). Under the `portable` policy, a
+generation's activation history is the set of entries it admitted: every entry that passed admission, including
+entries then stopped at placement; a budget stop starts no timer (MORS Lore §6.4). `native:sillytavern` policies
+also start timers for placement stops and not for budget stops. Timer counts are in the policy's unit:
+**generations** under the `portable` policy (MORS Lore §6.4), **chat messages** under policies whose engine counts
+messages, such as `native:sillytavern`.
 
 Stages are a reporting model, not an algorithm. A policy MAY evaluate in another order. It MUST report each entry at
 the stage where its fate was decided.
+
+**The portable policy.** Each step of MORS Lore §6 reports its stops at the stage and reason that the table of
+[Lore §6.9](../../lore/0.1/spec.md#69-decisions-in-a-trace) gives. An entry is reported at the step that removed it, in the
+pass where it became a candidate; an eligible entry that never became one is reported at match.
 
 ## 2. File shape
 
@@ -118,10 +138,10 @@ type Decision = {
   roll?: { value: number; needed: number };            // only when a value was drawn
   group?: { name: string; winner?: Ref };
   cost?: { units: number; left?: number };
-  timers?: { sticky_left?: number; cooldown_left?: number; delay_left?: number };   // in messages
+  timers?: { sticky_left?: number; cooldown_left?: number; delay_left?: number };   // in the policy's unit (§1)
   placement?: { requested: Anchor; status: "bound"|"unbound"|"remapped"|"disallowed"|"dropped"|"empty";
                 delivery?: number; deliveries?: number[] };
-  regex_errors?: string[];                // failing keys as written, never compiler messages
+  regex_errors?: string[];                // failing patterns as written, never compiler messages
   text?: string;                          // only with run.includes_text
   policy_notes?: { policy: string; rule: string; would: Result; detail?: string }[];
 };
@@ -140,20 +160,32 @@ type Diagnostic = { code: string; severity: "info"|"warning"|"error"; ref?: Ref;
 ### Field rules
 
 - **`via`, `pass`, `matched_keys`.** `via` is absent on eligibility and match stops, present otherwise. `pass` and
-  `matched_keys` are present iff the entry reached match. On a match-stage stop, `matched_keys` lists the keys that
-  did match.
+  `matched_keys` are present iff the entry reached match. Passes are numbered from 0, the direct scan, as MORS Lore
+  §6 numbers them. `matched_keys` lists the `text` of each matched primary key as written, in book order
+  (trigger, then key), each once; a matched regex trigger adds its pattern. Secondary keys are not listed, and tag,
+  `always`, sticky, evidence and requested candidates list none. On a match-stage stop, `matched_keys` lists the keys
+  that did match.
 - **`passes`** counts the scan passes that ran (1 = direct scan only, a pass that woke nothing included). Every
-  `pass` is below `passes`, except on `recursion_limit`, whose `pass` is the pass that would have run.
-- **`woken_by`** names the entries accepted in an earlier pass whose text (recursion) or `emits` (tag) matched. This
-  is the creator's first question about recursion. Producers SHOULD fill it.
+  `pass` is below `passes`, except on `recursion_limit`, whose `pass` is the pass that would have run. On
+  `exclude_recursion`, `pass` is the first pass whose lore buffer held the key. On `no_key_match`, `pass` is 0.
+- **`woken_by`** names the entries selected in an earlier pass whose text (recursion) or `emits` (tag) matched; they
+  may still be cut at admission. This is the creator's first question about recursion. Producers SHOULD fill it.
 - **`roll`** is present only when a value was drawn: probability 0 and 1 draw nothing, and a `chance` stop MAY have
   no `roll`. `value` is truncated toward zero to 10 decimals; the pass rule is decided on the unrounded value.
-- **`group`** names the group whose resolution removed the entry. `winner` is the member that won that resolution;
-  if several members were kept together (sticky), it is the first in the policy's order. It need not have been
-  delivered.
+- **`group`** names the group whose resolution removed the entry. `name` is the group's name as written; its scope
+  follows from the entry's binding (a local group) or its book's namespace (a shared group). `winner` is the member
+  that won that resolution; if several members were kept together (sticky), it is the first in the policy's order.
+  It need not have been delivered.
 - **`cost`** SHOULD be present on every decision that reached admission. `left` appears only on admission stops: for
-  `budget_cut`, the room when the entry was tried; for `budget_overflowed`, the room when its turn came, counting
-  ignore-budget text accepted after the overflow.
+  `budget_cut`, the room of the budget that cut the entry (its book's or the merged one) when it was tried, absent
+  when that budget has no limit in cost units; for `budget_overflowed`, the room when its turn came, counting
+  ignore-budget text accepted after the overflow. `left` can be negative: budget-exempt entries are charged without
+  a check.
+- **`budget.used`** is the total cost of the admitted entries, budget-exempt ones included, whether or not the run
+  has a merged budget (`limit: null` without one).
+- **`timers`** count in the policy's unit (§1). `delay_left` belongs to native policies and counts messages.
+- **`regex_errors`** lists failing patterns as written, never compiler messages: on a `regex_error` stop, and on an
+  `invalid` stop when the entry failed the `regex_pattern` check (MORS Lore §3.1).
 - **Author's note anchors** carry `depth` and `role` (the note's place in the chat). They are part of `at`.
 - **`Delivery.units`** is the cost of the bucket's joined text, separators included, wrappers (format strings,
   example headers, the note's own text) excluded. There is no sum rule between `budget.used` and the deliveries.
@@ -166,7 +198,8 @@ type Diagnostic = { code: string; severity: "info"|"warning"|"error"; ref?: Ref;
 ## 3. Rules
 
 **Accounting.** A turn with `status: "ok"` MUST contain exactly one decision per entry of every book read on that
-turn, disabled and routed entries included. Order: books in `run.books` order, entries in book order. Exceptions:
+turn, disabled, invalid and routed entries included. Order: books in `run.books` order, entries in book order.
+Exceptions:
 
 - a book with `shadowed_by` is listed in `run.books` and has no decisions (diagnostic `accounting.book_shadowed`);
 - a book without `entries` (one that exists on some turns only, such as a notes book) is accounted per turn;
@@ -181,7 +214,7 @@ A turn that cannot be built (it no longer fits the window, a continue whose own 
   window and model caps with the **recorded** seed and timer history. If the recomputed delivered set differs from the
   stored one, emit `trace.inputs_changed` with `data.cause` (`preset`, `book:<binding>`, `window`, `history`,
   `model`). `run.seed` MAY be absent.
-- `replayed`: simulated turn by turn over a chat with no stored traces. Timers come from simulated earlier fires.
+- `replayed`: simulated turn by turn over a chat with no stored traces. Timers come from simulated earlier turns.
   Without stored seeds, seeds derive from `run.seed` (diagnostic `replay.simulated_seed`).
 - `preview`: a turn that has not happened, including **the next turn of an existing chat**. A replayed document MAY
   end with a preview turn.
@@ -241,9 +274,11 @@ entries, not only ids. A grid with one column per turn wraps into noise.
 | via `key` / `secondary` | the chat mentioned «mill» |
 | via `recursion` | pulled in by another entry: «harbour» in *Harbor Town* (uses `woken_by`) |
 | via `tag` | pulled in by *Mill* |
-| via `sticky` | still active from an earlier reply (2 more messages) |
+| via `sticky` | still active from an earlier reply (2 more replies) |
 | `disabled` | switched off |
-| `delay` / `cooldown` / `window` | waits until message 10 / resting for 2 more messages / outside its message range |
+| `invalid` | has a mistake, so it never runs: «two entries share this id» |
+| `unsupported_condition` | uses something this app can't do: «probability» |
+| `delay` / `cooldown` / `window` | waits until message 10 / resting for 2 more replies / outside its message range |
 | `no_key_match` | not mentioned in the last 2 messages |
 | `secondary_logic` | mentioned, but its extra condition failed |
 | `exclude_recursion` | only other entries mention it, and it ignores them |
@@ -254,8 +289,12 @@ entries, not only ids. A grid with one column per turn wraps into noise.
 | `budget_cut` | didn't fit: needs 900, 420 left |
 | `budget_overflowed` | not tried: the lore budget was already full |
 | `unbound_outlet` / `unbound_slot` | fired, but your preset never places «hidden» / has no place for it |
+| `unbound_slot` (Author's Note slot) | fired, but the Author's Note is not in the prompt |
 | `dropped` | fired, but its text was lost while the request was built |
 | `routed` | sent another way (memory) |
+
+Timer counts use the policy's unit (§1): "replies" under the `portable` policy, "messages" under policies that count
+messages.
 
 ## 6. Comparing traces (conformance)
 
@@ -285,6 +324,8 @@ method, tokenizer and scale. Traces under different policies are compared only t
 ## 8. Open questions
 
 - **Evidence spans.** Pointing at the message and offsets that matched is useful, but costs size and can leak text.
+- **Group scope.** `group.name` is bare; a qualified name or a `scope` member would name a shared group's namespace
+  without looking at the book.
 - **Correlated fragments** (a JanitorAI entry writing both personality and scenario): one decision with several
   placements is now possible via `placement.deliveries`; is that enough?
 - **Semantic evidence:** provider, rank and score on the decision.
