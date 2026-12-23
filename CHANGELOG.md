@@ -40,6 +40,11 @@ Each module is versioned separately. Drafts change without notice until publishe
   parent cycles and zero weights, which are checked only in books without a namespace and groups that pick by
   weight; members of a group that pick differently get `group_select`; a repeated regex flag is reported.
 - `tools/validate.py` also validates the lore fixture books and checks every case's book paths.
+- All schemas accept `$schema` (the URL of the schema, for editors; engines ignore it). The Preset schema no longer
+  accepts unknown top-level members: an app's data goes in `native` or `extensions`, which is now declared, so a
+  misspelt member is a schema violation (as in Lore). Every example, fixture and converted public preset still passes.
+- `mors-check --format github|sarif|json`: workflow annotations on the lines of the files, SARIF 2.1.0 (checked against
+  the OASIS schema), or the report as JSON. A GitHub Action, `actions/check`, runs it on a repository's files.
 - Checker, for the round-2 revisions: the multi-select lint points at the operator; profiles come only from parsed
   MORS Logic and the members Preset §13 names (descriptions no longer count); a passing transform marked `native` gets
   the info note; `lore.unbound_anchor` at `/blocks`; a history block that repeats an id counts as absent, and an

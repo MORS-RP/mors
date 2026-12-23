@@ -99,6 +99,7 @@ pass where it became a candidate; an eligible entry that never became one is rep
 
 ```ts
 type Trace = {
+  $schema?: string;   // the URL of this schema, for editors; engines ignore it
   format: "mors.trace"; version: "0.2";
   producer: { name: string; version?: string;
               policy: "portable" | `native:${string}`;   // e.g. "native:sillytavern@1.20.1"

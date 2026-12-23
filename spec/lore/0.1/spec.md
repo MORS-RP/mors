@@ -60,6 +60,7 @@ Non-goals for 0.1:
 
 ```ts
 type MorsLore = {
+  $schema?: string;                // the URL of this schema, for editors; engines ignore it
   format: "mors.lore";             // MUST
   version: "0.1";                  // MUST
   book: BookMeta;

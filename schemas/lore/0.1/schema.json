@@ -11,6 +11,10 @@
     "entries"
   ],
   "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "The URL of the schema this document follows, for editors and validators; engines ignore it."
+    },
     "format": {
       "const": "mors.lore"
     },

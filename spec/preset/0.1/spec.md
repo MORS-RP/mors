@@ -66,6 +66,7 @@ type Role = "system" | "user" | "assistant";
 type GenerationType = "normal" | "continue" | "regenerate" | "swipe" | "impersonate" | "quiet";
 
 type Preset = {
+  $schema?: string;              // the URL of this schema, for editors; engines ignore it
   format: "mors.preset";
   version: "0.1";
   id: string;                    // stable identifier chosen by the author (URL or reverse-DNS recommended)
@@ -100,8 +101,9 @@ type Group = { id: Id; label: string; description?: string; parent?: Id; collaps
 
 Ids of options, blocks, captures and transforms share one namespace and MUST be unique across all four. Variable
 names are unique per scope. Choice `value`s are unique within an option. Group ids are unique among groups (a
-namespace of their own); every `group` and `parent` names a declared group, and parents form a tree. Unknown
-top-level members MUST be preserved on re-export and otherwise ignored.
+namespace of their own); every `group` and `parent` names a declared group, and parents form a tree. The schema
+allows no members it does not define, at the top level as everywhere else: an app's own data goes in `native` or
+`extensions` (§12), so a misspelt member is a schema violation instead of being ignored.
 
 **Static checks.** Rules of §3–§10 that the schema can't express (the namespaces above, choice ranges and defaults,
 placement switches, one history block, declared capture variables, option cycles, pattern validity) are static
