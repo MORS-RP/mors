@@ -33,8 +33,16 @@ swipes and branches correctly.
 
 **Order, priority.** Order says where an entry goes; priority says which entries survive when the budget is full.
 
-**Outlet.** A named place for lore that a preset positions; an entry in an outlet appears only where the preset puts
-it.
+**Outlet.** A place for lore that you name yourself, such as `secrets` or `weather_report`, in addition to the
+standard places (see *slot*). It works in two halves:
+
+- in the lorebook, an entry says "send me to the outlet `secrets`";
+- in the preset, a block says "the outlet `secrets` goes here", for example right before the reply.
+
+The entry then appears exactly where the preset put the outlet. If a preset has no block for that outlet, the entry is
+left out on purpose: you hid that text behind an outlet so that it shows up only there. An outlet is not a macro. In
+SillyTavern you write `{{outlet::secrets}}` inside a prompt; in MORS the preset has a block for it instead, and the
+[checker](/check/) creates that block for you when it converts a SillyTavern preset.
 
 **Portable.** Behaviour defined by MORS that every conforming app follows. Behaviour specific to one app is
 documented separately as native.
@@ -43,7 +51,10 @@ documented separately as native.
 
 **Profile.** A named set of features an app implements, such as Keyword or Extended for lorebooks.
 
-**Slot.** A position for lore in the prompt, such as "before the character" or "after the character".
+**Slot.** One of the standard places for lore in the prompt that every preset knows: before or after the
+character description, around the example dialogues, next to the Author's Note, at a depth in the chat, and a few
+more. A lorebook entry picks its slot; the preset decides where each slot goes. If a preset leaves a slot out, its
+entries go after the character description instead, so nothing is lost. Outlets are the slots you name yourself.
 
 **Trace.** A record of what happened on a turn: which entries fired, which were left out, and why.
 

@@ -18,7 +18,8 @@ On every turn, the app looks at the last few messages and asks each entry a seri
 5. **Does it win its group?** Entries in one group compete; only one gets in.
 6. **Does it pull others in?** An entry's text can mention keys of other entries, or fire a tag that wakes them up.
 7. **Does it fit?** When there is more lore than room, entries with lower **priority** are left out first.
-8. **Where does it go?** Before or after the character description, at a depth in the chat, in a named outlet.
+8. **Where does it go?** Before or after the character description, at a depth in the chat, or in a named outlet
+   (a place you name yourself and the preset positions; see the [glossary](/reference/glossary/)).
 
 Every step is written down precisely in the [Lore specification](/spec/lore/0.1/), and a trace shows where each
 entry stopped.
