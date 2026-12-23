@@ -321,6 +321,8 @@ import sky from '../assets/merge-15-sky.svg';
   function bakedPreset(text: string): Node {
     const doc = JSON.parse(text);
     const selection: Record<string, any> = {};
+    // the form is rebuilt after every answer; what the reader opened stays open
+    const ui = { switchesOpen: false };
     const form = h('div', { class: 'mc-questions' });
     const result = h('div', { class: 'mc-convert-result' });
     const update = () => {
@@ -340,7 +342,7 @@ import sky from '../assets/merge-15-sky.svg';
               ? h('span', { class: 'mc-bad' }, `Fix ${wrong.length === 1 ? 'this answer' : 'these answers'} first: ${wrong.map((q: any) => q.question ?? q.label).join('; ')}`)
               : h('span', { class: 'mc-ok' }, `✓ ${plural(on, 'prompt', 'prompts')} with text${scripts ? `, ${plural(scripts, 'regex script', 'regex scripts')}` : ''}`)),
           ...notesList(c.notes).filter(Boolean) as Node[]);
-        form.replaceChildren(...questionFields(presetQuestions(doc, selection), selection, update));
+        form.replaceChildren(...questionFields(presetQuestions(doc, selection), selection, update, ui));
       } catch (e) {
         console.error(e);
         result.replaceChildren(h('p', { class: 'mc-bad' }, 'The export failed. That is a bug in the converter; please tell us what kind of preset it was.'));
@@ -360,7 +362,7 @@ import sky from '../assets/merge-15-sky.svg';
   }
 
   // One field per question; groups get a heading. Answers go into `selection`, and every change rebuilds the export.
-  function questionFields(questions: any[], selection: Record<string, any>, onChange: () => void): Node[] {
+  function questionFields(questions: any[], selection: Record<string, any>, onChange: () => void, ui: { switchesOpen: boolean }): Node[] {
     const out: Node[] = [];
     let group: string | null | undefined;
     const options = questions.filter((q) => q.kind === 'option');
@@ -415,9 +417,11 @@ import sky from '../assets/merge-15-sky.svg';
       out.push(field(q));
     }
     if (switches.length) {
-      out.push(h('details', { class: 'mc-st-settings' }, h('summary', {}, `Block switches (${switches.length})`),
+      const details = h('details', { class: 'mc-st-settings', ...(ui.switchesOpen ? { open: '' } : {}) }, h('summary', {}, `Block switches (${switches.length})`),
         h('p', { class: 'mc-small' }, 'These stay switches in SillyTavern; here you set how they start.'),
-        h('div', { class: 'mc-fields' }, ...switches.map(field))));
+        h('div', { class: 'mc-fields' }, ...switches.map(field))) as HTMLDetailsElement;
+      details.addEventListener('toggle', () => { ui.switchesOpen = details.open; });
+      out.push(details);
     }
     return out;
   }
