@@ -23,7 +23,9 @@ The spec revision of 2026-12-23 changed decisions these fixtures encode. Already
 | A whitespace-only source is empty (AS2) | `lighthouse-layout-01` (`memory_wrap`) |
 | A failed capture set strips nothing (ST4 b) | `ledger-state-01` |
 | `continue` keeps the template part and picks (ST8) | `ledger-continue-01` |
-| Signed numeric strings (FB1), `null` in `add` / `merge` (ST5) | logic rows on numeric strings; none of the cases |
+| Signed numeric strings (FB1), `null` in `add` / `merge` (ST5) | logic rows on numeric strings (`eq.*`); none of the cases |
+| `keys()` in UTF-16 order (G17) | `fn.keys_code_point_order`, `each.map_values_code_point_order` |
+| Postfix on a number literal is a parse error (G27) | `expr.member_on_number_literal` |
 
 Until then, a runner should treat these rows as known failures, not as passes.
 

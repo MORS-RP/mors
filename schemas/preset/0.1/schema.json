@@ -914,12 +914,12 @@
         },
         "pattern": {
           "type": "string",
-          "minLength": 1,
-          "maxLength": 1000
+          "minLength": 1
         },
         "flags": {
           "type": "string",
-          "pattern": "^(?!.*(.).*\\1)[imsu]*$"
+          "pattern": "^[imsu]*$",
+          "description": "Each flag at most once (spec 9.4)."
         },
         "when": {
           "$ref": "#/$defs/Expr"
@@ -963,7 +963,8 @@
         },
         "flags": {
           "type": "string",
-          "pattern": "^(?!.*(.).*\\1)[gimsu]*$"
+          "pattern": "^[gimsu]*$",
+          "description": "Each flag at most once (spec 10)."
         },
         "replace": {
           "type": "string"
