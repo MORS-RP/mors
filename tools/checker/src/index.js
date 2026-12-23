@@ -9,9 +9,11 @@ import { foreignBookFindings, stPresetFindings } from './foreign.js';
 import { ENGINES, ENGINE_NOTE, LORE_FEATURES, loreFeatures, loreProfile, engineSummary } from './engines.js';
 import { MESSAGES, messageFor } from './messages.js';
 import { isObj, arr } from './common.js';
-import { stLoreToMors, morsLoreToSt, ST_SETTINGS_DEFAULTS, ST_VERSION, CONVERSION_NOTES } from './convert/sillytavern-lore.js';
+import { stLoreToMors, morsLoreToSt, ST_SETTINGS_DEFAULTS, ST_VERSION, CONVERSION_NOTES as LORE_NOTES } from './convert/sillytavern-lore.js';
+import { stPresetToMors, PRESET_NOTES } from './convert/sillytavern-preset.js';
 
-export { MESSAGES, ENGINES, ENGINE_NOTE, LORE_FEATURES, ST_SETTINGS_DEFAULTS, ST_VERSION, CONVERSION_NOTES };
+export const CONVERSION_NOTES = { ...LORE_NOTES, ...PRESET_NOTES };
+export { MESSAGES, ENGINES, ENGINE_NOTE, LORE_FEATURES, ST_SETTINGS_DEFAULTS, ST_VERSION };
 
 const LEVEL_RANK = { error: 0, warning: 1, note: 2 };
 const PROFILE_LABEL = { core: 'Core', logic: 'Logic', state: 'State', transforms: 'Transforms' };
@@ -124,7 +126,7 @@ export function checkText(text, { filename } = {}) {
   if (d.kind === 'st-preset') {
     report.name = typeof doc.name === 'string' ? doc.name : null;
     const r = stPresetFindings(doc);
-    return finish({ ...report, verdict: 'foreign', summary: { stats: r.stats } }, [{ code: 'format.foreign', where: 'the file', detail: labelFor(d.kind) }, ...r.items]);
+    return finish({ ...report, verdict: 'foreign', summary: { stats: r.stats }, conversions: ['mors'] }, [{ code: 'format.foreign', where: 'the file', detail: labelFor(d.kind) }, ...r.items]);
   }
   return finish({ ...report, verdict: 'unknown' }, [{ code: 'format.unknown', where: 'the file', detail: describeUnknown(doc) }]);
 }
@@ -147,10 +149,18 @@ function parse(input) {
  */
 export function convertToMors(input, { settings, filename } = {}) {
   const doc = parse(input);
-  const name = isObj(doc.entries) && typeof filename === 'string' ? filename.replace(/\.(json|png)$/i, '') : undefined;
+  const base = typeof filename === 'string' ? filename.replace(/\.(json|png)$/i, '') : undefined;
+  if (detect(doc).kind === 'st-preset') {
+    const { doc: output, notes, from } = stPresetToMors(doc, { name: base });
+    const text = JSON.stringify(output, null, 2) + '\n';
+    const out = fileName(output.name, '.mors.json');
+    return { kind: 'preset', output, text, filename: out, notes, from, check: checkText(text, { filename: out }) };
+  }
+  const name = isObj(doc.entries) ? base : undefined;
   const { doc: output, notes, from } = stLoreToMors(doc, { settings, name });
   const text = JSON.stringify(output, null, 2) + '\n';
-  return { output, text, filename: fileName(output.book.name, '.mors.json'), notes, from, check: checkText(text, { filename: fileName(output.book.name, '.mors.json') }) };
+  const out = fileName(output.book.name, '.mors.json');
+  return { kind: 'lore', output, text, filename: out, notes, from, check: checkText(text, { filename: out }) };
 }
 
 /**

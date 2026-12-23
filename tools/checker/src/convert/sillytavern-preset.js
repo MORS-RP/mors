@@ -1,0 +1,543 @@
+// SPDX-License-Identifier: Apache-2.0
+// SillyTavern chat completion preset -> MORS Preset 0.1.
+//
+// Read from SillyTavern 1.20.1: PromptManager (prompt_order, getPromptCollection: prompts are evaluated in list
+// order, enabled ones only, filtered by injection_trigger), openai.js (preparePromptsForChatCompletion and
+// populateChatCompletion: markers, formats, new-chat and nudge prompts, depth injections ordered by
+// injection_order ascending, prefill), extensions/regex/engine.js (regex scripts) and both macro engines.
+//
+// The result keeps every switch SillyTavern shows (one block toggle per prompt). Turning switches that mean
+// "pick one" into one MORS choice needs the author's intent; the converter does not guess it.
+import { isObj, arr, CONNECTION_NAMES } from '../common.js';
+import { makeCollector } from './notes.js';
+import { parse, variableEvents, translator, toId } from './st-macros.js';
+
+export const ST_PRESET_VERSION = '1.20.1';
+const NATIVE_KEY = `sillytavern@${ST_PRESET_VERSION}`;
+const GEN_TYPES = ['normal', 'continue', 'regenerate', 'swipe', 'impersonate', 'quiet'];
+const ROLES = new Set(['system', 'user', 'assistant']);
+
+const KNOWN_IDS = {
+  main: 'main', nsfw: 'nsfw', jailbreak: 'jailbreak', enhanceDefinitions: 'enhance_definitions',
+  charDescription: 'char_description', charPersonality: 'char_personality', scenario: 'scenario',
+  personaDescription: 'persona_description', worldInfoBefore: 'lore_before', worldInfoAfter: 'lore_after',
+  dialogueExamples: 'examples', chatHistory: 'history',
+};
+
+export const PRESET_NOTES = {
+  toggles: {
+    kind: 'info',
+    text: 'Every prompt you can switch on and off in SillyTavern became a block with its own switch, on or off as in the preset. Switches that mean "pick one of these" are still separate switches; turning them into one choice needs your intent (the agent prompt does this with you).',
+  },
+  headers: {
+    kind: 'info',
+    text: 'These empty prompts look like section headers, so they became groups that organise the blocks below them. Groups change nothing in the prompt.',
+  },
+  turn_vars: {
+    kind: 'changed',
+    text: 'These variables are set before they are read on every turn, so they became turn variables that start empty each turn. In SillyTavern they kept their old value between turns, which only shows if the prompt that sets them is switched off.',
+  },
+  chat_vars: {
+    kind: 'info',
+    text: 'These variables keep their value from turn to turn, as in SillyTavern (they are read before they are set, counted up, or set conditionally). In MORS they are chat state, which apps keep correct across swipes and edits; apps without chat state (S0) read them as empty.',
+  },
+  global_vars: {
+    kind: 'lost',
+    text: 'These global variables are written by the preset. MORS presets can read global values but not write them, so the writes stay as literal text.',
+  },
+  if_truthiness: {
+    kind: 'info',
+    text: 'Conditions: SillyTavern also treats the text "off" as false; MORS treats empty text, 0 and false as false.',
+  },
+  constant_condition: {
+    kind: 'changed',
+    text: 'These conditions are plain text: SillyTavern does not compare anything in them, so they are always true. They were probably written for another app. The MORS preset keeps them always true; rewrite them as MORS options to make them work.',
+  },
+  unknown_macro: {
+    kind: 'lost',
+    text: 'These macros have no MORS equivalent, so they stay as literal text and the model sees them as written. Some come from SillyTavern extensions.',
+  },
+  approximate_macro: {
+    kind: 'changed',
+    text: 'These macros give slightly different text in MORS: {{time}} and {{date}} use 24-hour time and YYYY-MM-DD dates rather than your computer\'s format, and {{notChar}} may list the names in another order.',
+  },
+  pick_key: {
+    kind: 'info',
+    text: '{{pick}} keeps its choice for the whole chat in both apps. In MORS that needs chat state (the State profile); apps without it pick again on every turn.',
+  },
+  whitespace: {
+    kind: 'info',
+    text: 'Whitespace around some tags may differ slightly: MORS removes lines that hold only tags.',
+  },
+  outlet_split: {
+    kind: 'changed',
+    text: 'Text around an outlet ({{outlet::…}}) became separate blocks, so it reaches the model as separate messages (apps may join messages of the same role).',
+  },
+  persona_position: {
+    kind: 'info',
+    text: 'SillyTavern sends the persona description here only when the persona\'s position is "In Story String / Prompt Manager". The MORS preset always places it.',
+  },
+  authors_note: {
+    kind: 'info',
+    text: 'SillyTavern places the Author\'s Note by its own per-chat settings. The MORS preset places it 4 messages from the end, SillyTavern\'s default; move the "Author\'s Note" block if you use another depth.',
+  },
+  prefill: {
+    kind: 'info',
+    text: 'The prefill (start of the reply) is sent only to models that accept one; in SillyTavern that meant Claude.',
+  },
+  names_completion: {
+    kind: 'changed',
+    text: 'SillyTavern sends speaker names in the API\'s name field. MORS has no such field, so names are not written into the messages; the app may still send them.',
+  },
+  send_if_empty: {
+    kind: 'lost',
+    text: '"Send if empty" (a stand-in user message when the last message is the character\'s) has no MORS equivalent yet.',
+  },
+  extension_prompts: {
+    kind: 'info',
+    text: 'Text from SillyTavern extensions (Summarize, Vector Storage, and others) is not part of a preset. In MORS such text comes through channels; add a channel block if you rely on one.',
+  },
+  connection_dropped: {
+    kind: 'info',
+    text: 'Connection settings (proxy, endpoint, model choice, custom headers) were left out: MORS files never carry them.',
+  },
+  native_kept: {
+    kind: 'info',
+    text: 'Settings that only SillyTavern understands (squashing system messages, logit bias, context size, and the like) are kept in the file for the way back.',
+  },
+  other_orders: {
+    kind: 'info',
+    text: 'The preset also has a prompt list for a specific character; the global list was converted.',
+  },
+  unused_prompts: {
+    kind: 'info',
+    text: 'These prompts are in the preset but not in its prompt list, so SillyTavern never sends them. They are kept for the way back, not converted.',
+  },
+  missing_prompt: {
+    kind: 'lost',
+    text: 'The prompt list names these prompts, but the preset doesn\'t contain them.',
+  },
+  unknown_marker: {
+    kind: 'lost',
+    text: 'These placeholders are filled by SillyTavern or an extension in a way MORS does not know.',
+  },
+  separator_macros: {
+    kind: 'changed',
+    text: 'The example separator contains macros. MORS separators are plain text, so the macros stay as written.',
+  },
+  vertep_studio: {
+    kind: 'info',
+    text: 'The file also carries Vertep studio data (options and groups). It is kept for the way back; converting it to MORS options is coming later.',
+  },
+  regex_slash: {
+    kind: 'lost',
+    text: 'These regex scripts only run on slash commands, which MORS does not have.',
+  },
+  regex_bad_flags: {
+    kind: 'lost',
+    text: 'These regex scripts use flags MORS does not allow (only g, i, m, s and u); the others were dropped.',
+  },
+  regex_unreadable: {
+    kind: 'lost',
+    text: 'SillyTavern could not read the find pattern of these scripts either, so they never ran. They are switched off.',
+  },
+  regex_raw_macros: {
+    kind: 'changed',
+    text: 'These scripts put macro values into the pattern as regex syntax ("Substitute: raw"). MORS always inserts values as literal text.',
+  },
+  regex_trim_groups: {
+    kind: 'changed',
+    text: 'SillyTavern removes the trim strings from capture groups ($1, $2…) too; MORS removes them from the whole match only.',
+  },
+  regex_lore_stored: {
+    kind: 'info',
+    text: 'These scripts are set for world info without "prompt only", so SillyTavern never ran them on lore. That input was left out.',
+  },
+};
+
+const notesCollector = () => makeCollector(PRESET_NOTES);
+
+const CONNECTION_KEY = /(proxy|_url$|^url$|^api_url|endpoint|api_?key|password|secret|access_token|_model$|^model$|^chat_completion_source$|^custom_)/i;
+
+/** Copy a value without connection data, at any depth. */
+function scrub(value, dropped) {
+  if (Array.isArray(value)) return value.map((v) => scrub(v, dropped));
+  if (!isObj(value)) return value;
+  const out = {};
+  for (const [k, v] of Object.entries(value)) {
+    if (CONNECTION_NAMES.has(k) || CONNECTION_KEY.test(k)) { dropped.add(k); continue; }
+    out[k] = scrub(v, dropped);
+  }
+  return out;
+}
+
+const SAMPLERS = ['temperature', 'top_p', 'top_k', 'top_a', 'min_p', 'frequency_penalty', 'presence_penalty', 'repetition_penalty'];
+const CONSUMED = new Set(['prompts', 'prompt_order', 'extensions', 'wi_format', 'scenario_format', 'personality_format',
+  'new_chat_prompt', 'new_group_chat_prompt', 'new_example_chat_prompt', 'continue_nudge_prompt', 'group_nudge_prompt',
+  'impersonation_prompt', 'assistant_prefill', 'assistant_impersonation', 'continue_prefill', 'names_behavior',
+  'send_if_empty', 'studio', 'reasoning_effort', 'stop', ...SAMPLERS]);
+
+/** SillyTavern's regexFromString: "/pattern/flags", or a bare pattern without flags. */
+function readFind(input) {
+  if (typeof input !== 'string' || !input) return null;
+  const m = input.match(/^\/([\s\S]+)\/([a-z]*)$/);
+  const pattern = m ? m[1] : input;
+  const flags = m ? m[2] : '';
+  try { new RegExp(pattern, flags); } catch { return null; }
+  return { pattern, flags };
+}
+
+/**
+ * @param {object} input a SillyTavern chat completion preset
+ * @param {{name?: string}} [opts]
+ */
+export function stPresetToMors(input, { name } = {}) {
+  const notes = notesCollector();
+  const prompts = new Map(arr(input.prompts).filter(isObj).map((p) => [p.identifier, p]));
+  const orders = arr(input.prompt_order).filter((o) => isObj(o) && Array.isArray(o.order));
+  const order = orders.find((o) => String(o.character_id) === '100001') ?? orders.reduce((a, b) => (!a || b.order.length > a.order.length ? b : a), null);
+  if (orders.length > 1) notes.add('other_orders');
+  const list = order
+    ? order.order.filter((e) => isObj(e) && typeof e.identifier === 'string')
+    : arr(input.prompts).filter(isObj).map((p) => ({ identifier: p.identifier, enabled: p.enabled !== false }));
+  const listed = new Set(list.map((e) => e.identifier));
+  const unused = [...prompts.values()].filter((p) => !listed.has(p.identifier));
+  unused.forEach((p) => notes.add('unused_prompts', p.name || p.identifier));
+  const str = (v) => (typeof v === 'string' ? v : '');
+  const continuePrefill = input.continue_prefill === true;
+
+  // ---- pass 1: variables, in SillyTavern's evaluation order
+  const texts = [];
+  const hasMarker = (id) => list.some((e) => e.identifier === id);
+  if (hasMarker('scenario')) texts.push([str(input.scenario_format), false]);
+  if (hasMarker('charPersonality')) texts.push([str(input.personality_format), false]);
+  texts.push([str(input.group_nudge_prompt), true], [str(input.impersonation_prompt), true]);
+  for (const e of list) {
+    const p = prompts.get(e.identifier);
+    if (p && !p.marker) texts.push([str(p.content), e.enabled === false || arr(p.injection_trigger).length > 0]);
+  }
+  texts.push([str(input.new_chat_prompt), false], [str(input.new_group_chat_prompt), true], [str(input.continue_nudge_prompt), true],
+    [str(input.assistant_prefill), true], [str(input.assistant_impersonation), true]);
+  const scripts = arr(input.extensions?.regex_scripts).filter(isObj);
+  for (const s of scripts) texts.push([str(s.replaceString), true], [str(s.findRegex), true]);
+  const seen = new Map();
+  const globalNames = new Set();
+  for (const [text, cond] of texts) {
+    if (!text.includes('{{')) continue;
+    const nodes = parse(text);
+    variableEvents(nodes, (v, kind, conditional) => {
+      const info = seen.get(v) ?? { first: kind, firstConditional: conditional || cond, acc: false };
+      if (kind === 'acc') info.acc = true;
+      seen.set(v, info);
+    });
+    collectGlobals(nodes, globalNames);
+  }
+  const usedVarIds = new Set();
+  const vars = new Map();
+  const variables = [];
+  for (const [v, info] of seen) {
+    const scope = info.acc || info.first === 'read' || info.firstConditional ? 'chat' : 'turn';
+    const id = toId(v, usedVarIds, 'var');
+    vars.set(v, { scope, id });
+    variables.push({ name: id, scope, type: 'any', default: '', ...(id !== v ? { description: `SillyTavern variable "${v}"` } : {}) });
+    notes.add(scope === 'turn' ? 'turn_vars' : 'chat_vars', v);
+  }
+  const globals = new Map();
+  for (const g of globalNames) {
+    const id = toId(g, usedVarIds, 'global');
+    globals.set(g, id);
+    variables.push({ name: id, scope: 'global', ...(id !== g ? { description: `SillyTavern global variable "${g}"` } : {}) });
+  }
+
+  // ---- pass 2: blocks
+  const usedIds = new Set(Object.values(KNOWN_IDS));
+  const picks = { n: 0 };
+  const note = (code, detail) => notes.add(code, detail);
+  const T = (text, key, mode = 'template') => translator({ vars, globals, key, mode, note, picks }).template(parse(text));
+  const blocks = [];
+  const groups = [];
+  const nativePrompts = [];
+  let currentGroup;
+  const idFor = (p) => KNOWN_IDS[p.identifier] ?? toId(p.name || p.identifier, usedIds, 'prompt');
+  const placementOf = (p) => {
+    if (p.injection_position !== 1) return undefined;
+    const depth = Number.isInteger(p.injection_depth) && p.injection_depth >= 0 ? p.injection_depth : 4;
+    const ord = typeof p.injection_order === 'number' ? p.injection_order : 100;
+    return { position: 'depth', depth, ...(ord !== 100 ? { order: ord } : {}) };
+  };
+  const common = (p, e, b) => {
+    if (p.role && ROLES.has(p.role) && p.role !== 'system') b.role = p.role;
+    const pl = placementOf(p);
+    if (pl) b.placement = pl;
+    const on = arr(p.injection_trigger).filter((t) => GEN_TYPES.includes(t));
+    if (on.length) b.on = [...new Set(on)];
+    if (currentGroup) b.group = currentGroup;
+    return b;
+  };
+  const marker = (id, title, source, extra = {}) => ({ id, title, source, ...extra });
+
+  for (const e of list) {
+    const p = prompts.get(e.identifier);
+    if (!p) { notes.add('missing_prompt', e.identifier); continue; }
+    const enabled = e.enabled !== false;
+    const title = p.name || e.identifier;
+    // SillyTavern gives these four their own text even when a preset marks them as markers
+    const plainKnown = ['main', 'nsfw', 'jailbreak', 'enhanceDefinitions'].includes(p.identifier);
+    if (plainKnown && !str(p.content).trim() && p.identifier !== 'main' && p.identifier !== 'jailbreak') {
+      nativePrompts.push({ identifier: p.identifier, name: p.name, enabled, empty: true });
+      continue;
+    }
+    if (p.marker && !plainKnown) {
+      currentGroup = undefined; // a header's section ends at the next structural placeholder
+      const id = KNOWN_IDS[p.identifier] ?? toId(p.identifier, usedIds, 'marker');
+      nativePrompts.push({ block: id, identifier: p.identifier, name: p.name, marker: true });
+      const toggle = enabled ? {} : { toggle: { default: false } };
+      const add = (b) => blocks.push(common(p, e, { ...b, ...toggle }));
+      switch (p.identifier) {
+        case 'worldInfoBefore':
+        case 'worldInfoAfter': {
+          const anchor = p.identifier === 'worldInfoBefore' ? 'before_character' : 'after_character';
+          const fmt = str(input.wi_format);
+          const b = marker(id, title, { from: 'lore', anchor });
+          if (fmt && fmt !== '{0}' && fmt.includes('{0}')) b.content = T(fmt.replace('{0}', ''), id).replace('', '{{ source }}');
+          add(b);
+          break;
+        }
+        case 'charDescription': add(marker(id, title, { from: 'card.description' })); break;
+        case 'charPersonality':
+        case 'scenario': {
+          const field = p.identifier === 'scenario' ? 'scenario' : 'personality';
+          const fmt = str(input[`${field}_format`]);
+          const b = marker(id, title, { from: `card.${field}` });
+          if (fmt && fmt.trim().toLowerCase() !== `{{${field}}}`) b.content = T(fmt, id);
+          add(b);
+          break;
+        }
+        case 'personaDescription':
+          add(marker(id, title, { from: 'persona.description' }));
+          notes.add('persona_position');
+          break;
+        case 'dialogueExamples': {
+          const sep = str(input.new_example_chat_prompt);
+          if (sep.includes('{{')) notes.add('separator_macros');
+          const names = namesOf(input.names_behavior, notes);
+          add(marker(toId('lore_before_examples', usedIds), 'Lore before examples', { from: 'lore', anchor: 'before_examples' }));
+          add(marker(id, title, { from: 'examples', ...(sep ? { separator: sep } : {}), ...(names ? { names } : {}) }));
+          add(marker(toId('lore_after_examples', usedIds), 'Lore after examples', { from: 'lore', anchor: 'after_examples' }));
+          break;
+        }
+        case 'chatHistory': {
+          const nc = str(input.new_chat_prompt);
+          const ngc = str(input.new_group_chat_prompt);
+          if (nc || ngc) {
+            const content = nc === ngc ? T(nc, 'new_chat')
+              : `{{#if gen.group}}${T(ngc, 'new_chat')}${nc ? `{{#else}}${T(nc, 'new_chat')}` : ''}{{/if}}`;
+            blocks.push({ id: toId('new_chat', usedIds), title: 'New chat', content, ...toggle });
+          }
+          const names = namesOf(input.names_behavior, notes);
+          blocks.push({ id, title, source: { from: 'history', ...(names ? { names } : {}) }, ...toggle });
+          if (str(input.group_nudge_prompt)) {
+            blocks.push({ id: toId('group_nudge', usedIds), title: 'Group nudge', content: T(str(input.group_nudge_prompt), 'group_nudge'),
+              when: 'gen.group', on: ['normal', 'continue', 'regenerate', 'swipe', 'quiet'] });
+          }
+          blocks.push({ id: toId('authors_note', usedIds), title: 'Author\'s Note', source: { from: 'author_note' }, placement: { position: 'depth', depth: 4 } });
+          notes.add('authors_note');
+          if (str(input.send_if_empty)) notes.add('send_if_empty');
+          break;
+        }
+        default:
+          notes.add('unknown_marker', p.name || p.identifier);
+      }
+      continue;
+    }
+
+    const content = str(p.content);
+    const isOverride = p.identifier === 'main' || p.identifier === 'jailbreak';
+    if (!content.trim() && !isOverride) {
+      // an empty prompt in the list works as a section header
+      const gid = toId(p.name || p.identifier, usedIds, 'group');
+      groups.push({ id: gid, label: title });
+      currentGroup = gid;
+      notes.add('headers', title);
+      nativePrompts.push({ group: gid, identifier: p.identifier, name: p.name, enabled });
+      continue;
+    }
+    const id = idFor(p);
+    nativePrompts.push({ block: id, identifier: p.identifier, name: p.name, ...(p.forbid_overrides ? { forbid_overrides: true } : {}) });
+    const segments = splitOutlets(content);
+    if (segments.length > 1) notes.add('outlet_split', title);
+    segments.forEach((seg, k) => {
+      const bid = k === 0 ? id : toId(`${id}_${k + 1}`, usedIds);
+      const b = { id: bid, title: k === 0 ? title : `${title} (${k + 1})` };
+      if (seg.outlet) b.source = { from: 'lore', anchor: 'named', outlet: seg.outlet };
+      else b.content = T(seg.text, bid);
+      if (k === 0 && isOverride && !p.forbid_overrides) b.override = p.identifier === 'main' ? 'card.system_prompt' : 'card.post_history';
+      // split parts follow the first part's switch
+      if (k === 0) b.toggle = { default: enabled }; else b.when = `opt.${id}`;
+      blocks.push(common(p, e, b));
+    });
+  }
+  if (blocks.some((b) => b.toggle)) notes.add('toggles');
+
+  // generation-type prompts SillyTavern adds at the end
+  if (!continuePrefill && str(input.continue_nudge_prompt)) {
+    blocks.push({ id: toId('continue_nudge', usedIds), title: 'Continue nudge', content: T(str(input.continue_nudge_prompt), 'continue_nudge'), on: ['continue'] });
+  }
+  if (str(input.impersonation_prompt)) {
+    blocks.push({ id: toId('impersonation', usedIds), title: 'Impersonation prompt', content: T(str(input.impersonation_prompt), 'impersonation'), on: ['impersonate'] });
+  }
+  if (str(input.assistant_prefill)) {
+    blocks.push({ id: toId('prefill', usedIds), title: 'Prefill', role: 'assistant', content: T(str(input.assistant_prefill), 'prefill'),
+      when: 'model.prefill', on: continuePrefill ? ['normal', 'regenerate', 'swipe'] : ['normal', 'continue', 'regenerate', 'swipe'] });
+    notes.add('prefill');
+  }
+  if (str(input.assistant_impersonation)) {
+    blocks.push({ id: toId('prefill_impersonation', usedIds), title: 'Impersonation prefill', role: 'assistant',
+      content: T(str(input.assistant_impersonation), 'prefill_impersonation'), when: 'model.prefill', on: ['impersonate'] });
+    notes.add('prefill');
+  }
+  notes.add('extension_prompts');
+
+  // ---- regex scripts -> transforms
+  const transforms = [];
+  const nativeRegex = [];
+  for (const s of scripts) {
+    const label = s.scriptName || s.id || 'regex script';
+    const placements = arr(s.placement);
+    const inputs = [];
+    if (placements.includes(1)) inputs.push('user');
+    if (placements.includes(2) || placements.includes(0)) inputs.push('assistant');
+    if (placements.includes(6)) inputs.push('reasoning');
+    if (placements.includes(5)) {
+      if (s.promptOnly) inputs.push('lore'); else notes.add('regex_lore_stored', label);
+    }
+    if (!inputs.length) { if (placements.includes(3)) notes.add('regex_slash', label); continue; }
+    const effects = s.markdownOnly && s.promptOnly ? ['display', 'prompt'] : s.markdownOnly ? ['display'] : s.promptOnly ? ['prompt'] : ['stored'];
+    const id = toId(s.scriptName || 'regex', usedIds, 'regex');
+    const t = { id, name: label };
+    if (typeof s.description === 'string' && s.description.trim()) t.description = s.description;
+    const found = readFind(s.findRegex);
+    let find = found ? found.pattern : str(s.findRegex) || '(?!)';
+    let flags = found ? found.flags : 'g';
+    if (!found) { notes.add('regex_unreadable', label); t.enabled = false; }
+    if (/[^gimsu]/.test(flags)) { notes.add('regex_bad_flags', label); flags = flags.replace(/[^gimsu]/g, ''); }
+    flags = [...new Set(flags)].join('');
+    const sub = Number(s.substituteRegex) || 0;
+    if (sub === 0) find = find.replace(/\{\{/g, '\\{\\{');
+    else {
+      if (sub === 1 && find.includes('{{')) notes.add('regex_raw_macros', label);
+      find = T(find, id, 'transform');
+    }
+    t.find = find;
+    if (flags !== 'g') t.flags = flags;
+    // SillyTavern leaves $$ and $& as they are; in MORS they mean "$" and "the match", so escape them.
+    let replace = str(s.replaceString).replace(/\$[$&]/g, (m) => (m === '$$' ? '$$$$' : '$$&'));
+    if (replace.includes('{{')) replace = T(replace, id, 'transform');
+    if (replace) t.replace = replace;
+    const trim = arr(s.trimStrings).filter((x) => typeof x === 'string' && x.length);
+    if (trim.length) {
+      t.trim = trim;
+      if (/\$(\d|<)/.test(str(s.replaceString))) notes.add('regex_trim_groups', label);
+    }
+    t.inputs = inputs;
+    t.effects = effects;
+    const depth = {};
+    if (Number.isInteger(s.minDepth) && s.minDepth >= 0) depth.min = s.minDepth;
+    if (Number.isInteger(s.maxDepth) && s.maxDepth >= 0) depth.max = s.maxDepth;
+    if (Object.keys(depth).length && !effects.every((x) => x === 'stored')) t.depth = depth;
+    if (effects.includes('stored') && s.runOnEdit === false) t.on_edit = false;
+    if (s.disabled) t.enabled = false;
+    transforms.push(t);
+    nativeRegex.push({ transform: id, id: s.id, placement: placements });
+  }
+
+  // ---- sampling, native settings
+  const sampling = {};
+  for (const k of SAMPLERS) if (typeof input[k] === 'number') sampling[k] = input[k];
+  if (['low', 'medium', 'high'].includes(input.reasoning_effort)) sampling.reasoning_effort = input.reasoning_effort;
+  if (Array.isArray(input.stop) && input.stop.every((x) => typeof x === 'string') && input.stop.length) sampling.stop = input.stop;
+  const dropped = new Set();
+  const settings = {};
+  for (const [k, v] of Object.entries(input)) {
+    if (CONSUMED.has(k)) continue;
+    if (CONNECTION_NAMES.has(k) || CONNECTION_KEY.test(k)) { dropped.add(k); continue; }
+    settings[k] = scrub(v, dropped);
+  }
+  for (const k of ['names_behavior', 'send_if_empty', 'continue_prefill', 'wi_format', 'scenario_format', 'personality_format']) {
+    if (input[k] !== undefined) settings[k] = input[k];
+  }
+  if (typeof input.reasoning_effort === 'string' && !sampling.reasoning_effort) settings.reasoning_effort = input.reasoning_effort;
+  if (dropped.size) notes.add('connection_dropped');
+  if (Object.keys(settings).length) notes.add('native_kept');
+  const otherExtensions = isObj(input.extensions) ? Object.fromEntries(Object.entries(input.extensions).filter(([k]) => k !== 'regex_scripts')) : {};
+  const native = {
+    [NATIVE_KEY]: {
+      prompt_order: { character_id: order?.character_id ?? 100001, order: list.map((e) => ({ identifier: e.identifier, enabled: e.enabled !== false })) },
+      prompts: nativePrompts,
+      ...(unused.length ? { unused_prompts: scrub(unused, dropped) } : {}),
+      ...(nativeRegex.length ? { regex: nativeRegex } : {}),
+      ...(Object.keys(otherExtensions).length ? { extensions: scrub(otherExtensions, dropped) } : {}),
+      settings,
+    },
+  };
+  if (isObj(input.studio)) {
+    native['vertep@studio'] = scrub(input.studio, dropped);
+    notes.add('vertep_studio');
+  }
+
+  const presetName = name || 'Converted preset';
+  const doc = {
+    format: 'mors.preset',
+    version: '0.1',
+    id: `converted.sillytavern.${toId(presetName, new Set(), 'preset')}`,
+    name: presetName,
+    description: `Converted from a SillyTavern ${ST_PRESET_VERSION} chat completion preset. Choose your own id before sharing.`,
+    ...(groups.length ? { groups } : {}),
+    ...(variables.length ? { variables } : {}),
+    blocks,
+    ...(transforms.length ? { transforms } : {}),
+    ...(Object.keys(sampling).length ? { sampling } : {}),
+    native,
+  };
+  return { doc, notes: notes.list(), from: 'SillyTavern chat completion preset' };
+}
+
+function namesOf(behavior, notes) {
+  if (behavior === -1) return 'none';
+  if (behavior === 2) return 'always';
+  if (behavior === 1) { notes.add('names_completion'); return 'none'; }
+  return undefined; // 0: SillyTavern's default, names in group chats
+}
+
+function collectGlobals(nodes, out) {
+  for (const n of nodes) {
+    if (n.type !== 'macro') continue;
+    if (n.name === 'getglobalvar' && n.args[0]) {
+      const v = n.args[0].map((x) => (x.type === 'text' ? x.text : '\u0000')).join('').trim();
+      if (v && !v.includes('\u0000')) out.add(v);
+    }
+    if (n.name === 'if' && n.args[0]) {
+      const c = n.args[0].map((x) => (x.type === 'text' ? x.text : '\u0000')).join('').trim().replace(/^!\s*/, '');
+      if (/^\$[A-Za-z_][A-Za-z0-9_-]*$/.test(c)) out.add(c.slice(1));
+    }
+    n.args.forEach((a) => collectGlobals(a, out));
+    if (n.content) collectGlobals(n.content, out);
+  }
+}
+
+/** Split prompt text at top-level {{outlet::name}} macros. */
+function splitOutlets(text) {
+  const nodes = parse(text);
+  if (!nodes.some((n) => n.type === 'macro' && n.name === 'outlet' && !n.content)) return [{ text }];
+  const segs = [];
+  let buf = '';
+  for (const n of nodes) {
+    if (n.type === 'macro' && n.name === 'outlet' && !n.content && n.args.length === 1 && n.args[0].every((x) => x.type === 'text')) {
+      if (buf.trim()) segs.push({ text: buf });
+      buf = '';
+      segs.push({ outlet: n.args[0].map((x) => x.text).join('').trim() });
+    } else buf += n.type === 'text' ? n.text : n.raw;
+  }
+  if (buf.trim()) segs.push({ text: buf });
+  return segs;
+}

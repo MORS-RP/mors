@@ -66,6 +66,26 @@ Every conversion returns `notes` in plain language: what doesn't carry over, wha
 in the other app. Behavioural equivalence will be checked against a reference engine once one implements Lore 0.1;
 until then the tests pin the mapping field by field (`test/convert.test.js`).
 
+## Converting SillyTavern presets
+
+`convertToMors()` and `mors-convert` also take SillyTavern chat completion presets (1.20.1). The conversion follows
+SillyTavern's own assembly:
+
+- Every prompt in the prompt list becomes a block, in list order, with a switch that is on or off as in the preset.
+  Markers become sources (character fields, persona, lore before and after, examples with lore around them, chat
+  history with the new-chat prompt before it and the group nudge after it); `main` and post-history instructions
+  keep the card overrides; depth prompts keep depth, order and role; generation-type filters become `on`.
+- Empty prompts in the list become groups (section headers); a group ends at the next placeholder.
+- Macros of both macro engines become MORS Logic: variables, `{{if}}`/`{{else}}` (also `{{#if}}`), `random`, `pick`,
+  `roll`, scoped `{{setvar}}`, comments, `{{trim}}`, names and card fields. A variable that every turn sets before
+  reading becomes a turn variable; the others stay chat state, as in SillyTavern. Macros without a MORS equivalent
+  stay literal in `{{#raw}}` and are listed.
+- Regex scripts become transforms; prefill, continue and impersonation prompts become blocks for those generation
+  types. Connection settings (proxy, endpoint, model, custom headers) are dropped at any depth; settings only
+  SillyTavern understands go to `native["sillytavern@1.20.1"]`.
+
+Switches that mean "pick one" stay separate switches: grouping them into one MORS choice needs the author's intent.
+
 The plain-language text of every finding lives in [`src/messages.js`](src/messages.js); the website's
 "Checker findings" page is generated from it. The checker is a helper for creators, not a conformance suite: the
 normative behaviour is in the specifications and the tests under [`tests/`](../../tests/).

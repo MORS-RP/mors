@@ -18,7 +18,7 @@ import sky from '../assets/merge-15-sky.svg';
 >
   <p class="mc-lead">
     Drop a lorebook or a preset. The checker tells you, in plain words, what to fix and which apps can read every part
-    of it. It reads MORS files, SillyTavern lorebooks and presets, and character cards (JSON or PNG).
+    of it. It reads MORS files, SillyTavern lorebooks and presets (and turns them into MORS), and character cards (JSON or PNG).
   </p>
 
   <Aside type="note" title="Your file stays with you">
@@ -56,6 +56,7 @@ import sky from '../assets/merge-15-sky.svg';
       <button type="button" class="mc-chip" data-example="broken-preset">a preset with mistakes</button>
       <button type="button" class="mc-chip" data-example="broken-lore">a lorebook with mistakes</button>
       <button type="button" class="mc-chip" data-example="st-worldinfo">a SillyTavern lorebook</button>
+      <button type="button" class="mc-chip" data-example="st-preset">a SillyTavern preset</button>
     </p>
 
     <section id="mc-report" class="mc-report" aria-live="polite" hidden></section>
@@ -77,6 +78,7 @@ import sky from '../assets/merge-15-sky.svg';
   import brokenPreset from '../../../tools/checker/test/fixtures/broken-preset.json?raw';
   import brokenLore from '../../../tools/checker/test/fixtures/broken-lore.json?raw';
   import stWorldInfo from '../../../tools/checker/test/fixtures/st-worldinfo-full.json?raw';
+  import stPreset from '../../../tools/checker/test/fixtures/st-preset-full.json?raw';
 
   const EXAMPLES: Record<string, [string, string]> = {
     lantern: [lantern, 'lantern.json'],
@@ -84,6 +86,7 @@ import sky from '../assets/merge-15-sky.svg';
     'broken-preset': [brokenPreset, 'broken-preset.json'],
     'broken-lore': [brokenLore, 'broken-lore.json'],
     'st-worldinfo': [stWorldInfo, 'Lighthouse.json'],
+    'st-preset': [stPreset, 'Harbour Inn.json'],
   };
 
   // The text of the file shown in the report, kept for conversion. It never leaves the page.
@@ -114,7 +117,7 @@ import sky from '../assets/merge-15-sky.svg';
     pass: (r) => ['Ready to share', r.counts.warning ? `No errors. ${plural(r.counts.warning, 'thing is', 'things are')} worth a look.` : 'No errors and nothing to worry about.'],
     fail: (r) => [`${plural(r.counts.error, 'thing', 'things')} to fix before sharing`, 'Apps skip the parts that have errors, or refuse the whole file.'],
     foreign: (r) => ['Not a MORS file yet', r.conversions?.includes('mors')
-      ? 'Below: the same book in MORS, ready to download, and what to know before it travels to other apps.'
+      ? `Below: the same ${r.kind === 'st-preset' ? 'preset' : 'book'} in MORS, ready to download, and what to know before it travels to other apps.`
       : 'Here is what to know before it travels to other apps. Converting presets is coming later.'],
     unknown: (r) => ['The checker can’t read this', r.items[0]?.detail ? `${r.items[0].title}: ${r.items[0].detail}.` : r.items[0]?.title ?? ''],
   };
@@ -267,6 +270,7 @@ import sky from '../assets/merge-15-sky.svg';
     if (!current || !r.conversions) return null;
     const { text, filename } = current;
     if (r.conversions.includes('mors')) {
+      const isPreset = r.kind === 'st-preset';
       const s: Record<string, any> = { ...ST_SETTINGS_DEFAULTS };
       const result = h('div', { class: 'mc-convert-result' });
       const update = () => {
@@ -277,7 +281,7 @@ import sky from '../assets/merge-15-sky.svg';
             h('div', { class: 'mc-convert-row' },
               button(`Download ${c.filename}`, () => download(c.text, c.filename)),
               h('span', { class: ok ? 'mc-ok' : 'mc-bad' }, ok
-                ? `✓ ${plural(c.output.entries.length, 'entry', 'entries')}${offCount(c.output.entries)}, passes the MORS checker`
+                ? `✓ ${isPreset ? plural(c.output.blocks.length, 'block', 'blocks') : plural(c.output.entries.length, 'entry', 'entries') + offCount(c.output.entries)}, passes the MORS checker`
                 : `${plural(c.check.counts.error, 'thing', 'things')} to fix in the new file`),
               button('Check the new file', () => show(c.text, c.filename), 'mc-chip')),
             ...notesList(c.notes).filter(Boolean) as Node[]);
@@ -287,6 +291,12 @@ import sky from '../assets/merge-15-sky.svg';
         }
       };
       update();
+      if (isPreset) {
+        return h('section', { class: 'mc-section mc-convert' },
+          h('h3', {}, 'Your preset in MORS'),
+          h('p', {}, 'The converter keeps every prompt, switch and regex script working the way it did in SillyTavern, and turns its macros into MORS options and logic. Where MORS has no way to say the same thing, it tells you below.'),
+          result);
+      }
       return h('section', { class: 'mc-section mc-convert' },
         h('h3', {}, 'Your book in MORS'),
         h('p', {}, 'The converter keeps the book working the way it did in SillyTavern. Where MORS has no way to say the same thing, it tells you below.'),

@@ -9,6 +9,7 @@
 // Where that is impossible, the converter says so in plain words (notes), and keeps SillyTavern-only data in
 // extensions["x-st"] (Lore D8) so a round trip loses nothing.
 import { isObj, arr } from '../common.js';
+import { makeCollector } from './notes.js';
 
 export const ST_VERSION = '1.20.1';
 
@@ -174,19 +175,7 @@ export const CONVERSION_NOTES = {
   },
 };
 
-function notesCollector() {
-  const map = new Map();
-  return {
-    add(code, label) {
-      if (!CONVERSION_NOTES[code]) throw new Error(`unknown conversion note ${code}`);
-      if (!map.has(code)) map.set(code, []);
-      if (label !== undefined && !map.get(code).includes(label)) map.get(code).push(label);
-    },
-    list(extra = {}) {
-      return [...map.entries()].map(([code, entries]) => ({ code, ...CONVERSION_NOTES[code], entries, ...(extra[code] ?? {}) }));
-    },
-  };
-}
+const notesCollector = () => makeCollector(CONVERSION_NOTES);
 
 // --- SillyTavern -> MORS --------------------------------------------------------------------------------------------
 

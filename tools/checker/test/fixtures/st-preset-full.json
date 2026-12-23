@@ -1,0 +1,509 @@
+{
+  "chat_completion_source": "openrouter",
+  "openrouter_model": "some/model",
+  "reverse_proxy": "https://proxy.example.invalid/v1",
+  "proxy_password": "",
+  "custom_url": "",
+  "temperature": 0.9,
+  "top_p": 0.95,
+  "top_k": 40,
+  "min_p": 0.05,
+  "frequency_penalty": 0.1,
+  "presence_penalty": 0,
+  "repetition_penalty": 1.05,
+  "openai_max_context": 32000,
+  "openai_max_tokens": 800,
+  "squash_system_messages": true,
+  "reasoning_effort": "high",
+  "wi_format": "[Lore]\n{0}",
+  "scenario_format": "[Scenario: {{scenario}}]",
+  "personality_format": "{{personality}}",
+  "new_chat_prompt": "[A new night at the inn begins]",
+  "new_group_chat_prompt": "[The common room fills: {{group}}]",
+  "new_example_chat_prompt": "[Example]",
+  "continue_nudge_prompt": "[Continue from: {{lastChatMessage}}]",
+  "group_nudge_prompt": "[Write only as {{char}} now.]",
+  "impersonation_prompt": "[Write {{user}}'s next line.]",
+  "assistant_prefill": "Ahoy,",
+  "assistant_impersonation": "",
+  "continue_prefill": false,
+  "names_behavior": 2,
+  "send_if_empty": "",
+  "prompts": [
+    {
+      "identifier": "main",
+      "name": "Main Prompt",
+      "system_prompt": true,
+      "role": "system",
+      "content": "You are {{char}}, the keeper of the harbour inn. Write {{user}}'s scenes with care.",
+      "marker": false,
+      "injection_position": 0,
+      "injection_depth": 4,
+      "forbid_overrides": false,
+      "injection_order": 100,
+      "injection_trigger": []
+    },
+    {
+      "identifier": "worldInfoBefore",
+      "name": "World Info (before)",
+      "system_prompt": true,
+      "role": "system",
+      "content": "",
+      "marker": true,
+      "injection_position": 0,
+      "injection_depth": 4,
+      "forbid_overrides": false,
+      "injection_order": 100,
+      "injection_trigger": []
+    },
+    {
+      "identifier": "charDescription",
+      "name": "Char Description",
+      "system_prompt": true,
+      "role": "system",
+      "content": "",
+      "marker": true,
+      "injection_position": 0,
+      "injection_depth": 4,
+      "forbid_overrides": false,
+      "injection_order": 100,
+      "injection_trigger": []
+    },
+    {
+      "identifier": "charPersonality",
+      "name": "Char Personality",
+      "system_prompt": true,
+      "role": "system",
+      "content": "",
+      "marker": true,
+      "injection_position": 0,
+      "injection_depth": 4,
+      "forbid_overrides": false,
+      "injection_order": 100,
+      "injection_trigger": []
+    },
+    {
+      "identifier": "scenario",
+      "name": "Scenario",
+      "system_prompt": true,
+      "role": "system",
+      "content": "",
+      "marker": true,
+      "injection_position": 0,
+      "injection_depth": 4,
+      "forbid_overrides": false,
+      "injection_order": 100,
+      "injection_trigger": []
+    },
+    {
+      "identifier": "personaDescription",
+      "name": "Persona Description",
+      "system_prompt": true,
+      "role": "system",
+      "content": "",
+      "marker": true,
+      "injection_position": 0,
+      "injection_depth": 4,
+      "forbid_overrides": false,
+      "injection_order": 100,
+      "injection_trigger": []
+    },
+    {
+      "identifier": "worldInfoAfter",
+      "name": "World Info (after)",
+      "system_prompt": true,
+      "role": "system",
+      "content": "",
+      "marker": true,
+      "injection_position": 0,
+      "injection_depth": 4,
+      "forbid_overrides": false,
+      "injection_order": 100,
+      "injection_trigger": []
+    },
+    {
+      "identifier": "hdr-style",
+      "name": "── Style: pick one ──",
+      "system_prompt": false,
+      "role": "system",
+      "content": "",
+      "marker": false,
+      "injection_position": 0,
+      "injection_depth": 4,
+      "forbid_overrides": false,
+      "injection_order": 100,
+      "injection_trigger": []
+    },
+    {
+      "identifier": "style-brisk",
+      "name": "Brisk prose",
+      "system_prompt": false,
+      "role": "system",
+      "content": "{{setvar::style::brisk}}Keep sentences short.",
+      "marker": false,
+      "injection_position": 0,
+      "injection_depth": 4,
+      "forbid_overrides": false,
+      "injection_order": 100,
+      "injection_trigger": []
+    },
+    {
+      "identifier": "style-lush",
+      "name": "Lush prose",
+      "system_prompt": false,
+      "role": "system",
+      "content": "{{setvar::style::lush}}Let descriptions breathe.",
+      "marker": false,
+      "injection_position": 0,
+      "injection_depth": 4,
+      "forbid_overrides": false,
+      "injection_order": 100,
+      "injection_trigger": []
+    },
+    {
+      "identifier": "state",
+      "name": "Scene state",
+      "system_prompt": false,
+      "role": "system",
+      "content": "{{// counts turns spent at sea }}{{incvar::sea_turns}}{{trim}}\nWeather: {{random::fog::rain::sun}}.\nTide table: {{random:high,low}}.\nOmen: {{pick::gull::crow::heron}}.\nDice: {{roll:d20}}.",
+      "marker": false,
+      "injection_position": 0,
+      "injection_depth": 4,
+      "forbid_overrides": false,
+      "injection_order": 100,
+      "injection_trigger": []
+    },
+    {
+      "identifier": "mood",
+      "name": "Mood",
+      "system_prompt": false,
+      "role": "system",
+      "content": "{{if .style}}Style: {{getvar::style}}.{{else}}No style chosen.{{/if}}\n{{if !.sea_turns}}Still ashore.{{/if}}\n{{#if {{getvar::style}}{{getvar::flag_storm}}}}Something stirs.{{/if}}\n{{if style == \"brisk\"}}Never fires as meant.{{/if}}\nNow is {{isotime}} on {{isodate}}, a {{weekday}}. Global mood: {{getglobalvar::inn_mood}}.",
+      "marker": false,
+      "injection_position": 0,
+      "injection_depth": 4,
+      "forbid_overrides": false,
+      "injection_order": 100,
+      "injection_trigger": []
+    },
+    {
+      "identifier": "secrets",
+      "name": "Secrets",
+      "system_prompt": false,
+      "role": "system",
+      "content": "Before the secrets.\n{{outlet::secrets}}\nAfter the secrets.",
+      "marker": false,
+      "injection_position": 0,
+      "injection_depth": 4,
+      "forbid_overrides": false,
+      "injection_order": 100,
+      "injection_trigger": []
+    },
+    {
+      "identifier": "odd",
+      "name": "Odd macros",
+      "system_prompt": false,
+      "role": "system",
+      "content": "Context {{maxContext}} tokens; examples {{mesExamples}}; mystery {{lighthouse_status}}; banned {{banned::\"foo\"}}.",
+      "marker": false,
+      "injection_position": 0,
+      "injection_depth": 4,
+      "forbid_overrides": false,
+      "injection_order": 100,
+      "injection_trigger": []
+    },
+    {
+      "identifier": "depth-note",
+      "name": "Depth note",
+      "system_prompt": false,
+      "role": "user",
+      "content": "[Keep the tide in mind.]",
+      "marker": false,
+      "injection_position": 1,
+      "injection_depth": 2,
+      "forbid_overrides": false,
+      "injection_order": 50,
+      "injection_trigger": []
+    },
+    {
+      "identifier": "swipe-only",
+      "name": "Swipe hint",
+      "system_prompt": false,
+      "role": "system",
+      "content": "[Try a different angle this time.]",
+      "marker": false,
+      "injection_position": 0,
+      "injection_depth": 4,
+      "forbid_overrides": false,
+      "injection_order": 100,
+      "injection_trigger": [
+        "swipe",
+        "regenerate"
+      ]
+    },
+    {
+      "identifier": "dialogueExamples",
+      "name": "Chat Examples",
+      "system_prompt": true,
+      "role": "system",
+      "content": "",
+      "marker": true,
+      "injection_position": 0,
+      "injection_depth": 4,
+      "forbid_overrides": false,
+      "injection_order": 100,
+      "injection_trigger": []
+    },
+    {
+      "identifier": "chatHistory",
+      "name": "Chat History",
+      "system_prompt": true,
+      "role": "system",
+      "content": "",
+      "marker": true,
+      "injection_position": 0,
+      "injection_depth": 4,
+      "forbid_overrides": false,
+      "injection_order": 100,
+      "injection_trigger": []
+    },
+    {
+      "identifier": "jailbreak",
+      "name": "Post-History Instructions",
+      "system_prompt": true,
+      "role": "system",
+      "content": "Stay in the scene. {{newline}}Reply as {{char}} only.",
+      "marker": false,
+      "injection_position": 0,
+      "injection_depth": 4,
+      "forbid_overrides": false,
+      "injection_order": 100,
+      "injection_trigger": []
+    },
+    {
+      "identifier": "nsfw",
+      "name": "Auxiliary Prompt",
+      "system_prompt": true,
+      "role": "system",
+      "content": "",
+      "marker": false,
+      "injection_position": 0,
+      "injection_depth": 4,
+      "forbid_overrides": false,
+      "injection_order": 100,
+      "injection_trigger": []
+    },
+    {
+      "identifier": "unused-one",
+      "name": "Unused prompt",
+      "system_prompt": false,
+      "role": "system",
+      "content": "This prompt is not in the list.",
+      "marker": false,
+      "injection_position": 0,
+      "injection_depth": 4,
+      "forbid_overrides": false,
+      "injection_order": 100,
+      "injection_trigger": []
+    }
+  ],
+  "prompt_order": [
+    {
+      "character_id": 100001,
+      "order": [
+        {
+          "identifier": "main",
+          "enabled": true
+        },
+        {
+          "identifier": "worldInfoBefore",
+          "enabled": true
+        },
+        {
+          "identifier": "charDescription",
+          "enabled": true
+        },
+        {
+          "identifier": "charPersonality",
+          "enabled": true
+        },
+        {
+          "identifier": "scenario",
+          "enabled": true
+        },
+        {
+          "identifier": "personaDescription",
+          "enabled": false
+        },
+        {
+          "identifier": "worldInfoAfter",
+          "enabled": true
+        },
+        {
+          "identifier": "hdr-style",
+          "enabled": true
+        },
+        {
+          "identifier": "style-brisk",
+          "enabled": true
+        },
+        {
+          "identifier": "style-lush",
+          "enabled": false
+        },
+        {
+          "identifier": "state",
+          "enabled": true
+        },
+        {
+          "identifier": "mood",
+          "enabled": true
+        },
+        {
+          "identifier": "secrets",
+          "enabled": true
+        },
+        {
+          "identifier": "odd",
+          "enabled": true
+        },
+        {
+          "identifier": "depth-note",
+          "enabled": true
+        },
+        {
+          "identifier": "swipe-only",
+          "enabled": true
+        },
+        {
+          "identifier": "dialogueExamples",
+          "enabled": true
+        },
+        {
+          "identifier": "chatHistory",
+          "enabled": true
+        },
+        {
+          "identifier": "jailbreak",
+          "enabled": true
+        },
+        {
+          "identifier": "nsfw",
+          "enabled": true
+        }
+      ]
+    }
+  ],
+  "extensions": {
+    "regex_scripts": [
+      {
+        "id": "r1",
+        "scriptName": "Hide thinking",
+        "findRegex": "/<think>[\\s\\S]*?<\\/think>/g",
+        "replaceString": "",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": true,
+        "promptOnly": true,
+        "runOnEdit": true,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      {
+        "id": "r2",
+        "scriptName": "Shrink old status",
+        "findRegex": "/<status>([^<]*)<\\/status>/g",
+        "replaceString": "[status: $1] costs $$5 and $& stays",
+        "trimStrings": [
+          "  "
+        ],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": false,
+        "promptOnly": true,
+        "runOnEdit": true,
+        "substituteRegex": 0,
+        "minDepth": 3,
+        "maxDepth": null
+      },
+      {
+        "id": "r3",
+        "scriptName": "Tag the name",
+        "findRegex": "/{{char}} says/gi",
+        "replaceString": "**{{match}}**",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": false,
+        "markdownOnly": false,
+        "promptOnly": false,
+        "runOnEdit": false,
+        "substituteRegex": 2,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      {
+        "id": "r4",
+        "scriptName": "Lore cleanup",
+        "findRegex": "/\\[OOC[^\\]]*\\]/g",
+        "replaceString": "",
+        "trimStrings": [],
+        "placement": [
+          5
+        ],
+        "disabled": false,
+        "markdownOnly": false,
+        "promptOnly": true,
+        "runOnEdit": true,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      {
+        "id": "r5",
+        "scriptName": "Slash only",
+        "findRegex": "/x/g",
+        "replaceString": "y",
+        "trimStrings": [],
+        "placement": [
+          3
+        ],
+        "disabled": false,
+        "markdownOnly": false,
+        "promptOnly": false,
+        "runOnEdit": true,
+        "substituteRegex": 0,
+        "minDepth": null,
+        "maxDepth": null
+      },
+      {
+        "id": "r6",
+        "scriptName": "Sticky flag",
+        "findRegex": "/^Narrator:/y",
+        "replaceString": "",
+        "trimStrings": [],
+        "placement": [
+          2
+        ],
+        "disabled": true,
+        "markdownOnly": true,
+        "promptOnly": false,
+        "runOnEdit": true,
+        "substituteRegex": 1,
+        "minDepth": null,
+        "maxDepth": null
+      }
+    ],
+    "example_ext": {
+      "enabled": true,
+      "api_key": "sk-not-real"
+    }
+  }
+}
