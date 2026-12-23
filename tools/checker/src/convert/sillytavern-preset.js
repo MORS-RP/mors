@@ -39,7 +39,7 @@ export const PRESET_NOTES = {
   },
   chat_vars: {
     kind: 'info',
-    text: 'These variables keep their value from turn to turn, as in SillyTavern (they are read before they are set, counted up, or set conditionally). In MORS they are chat state, which apps keep correct across swipes and edits; apps without chat state (S0) read them as empty.',
+    text: 'These variables keep their value from turn to turn, as in SillyTavern (they are read before they are set, counted up, or set conditionally). In MORS they are chat state, which apps keep correct across swipes and edits; apps without chat state (S0) read them as their starting values, which are empty.',
   },
   global_vars: {
     kind: 'lost',

@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // MORS Preset 0.1 -> a SillyTavern chat completion preset, "baked": the reader's answers are fixed, templates are
 // evaluated with them, and what depends on the chat becomes SillyTavern's own macros ({{char}}, {{description}},
-// {{random::…}}). The result runs in a stock SillyTavern (its default macro engine), at state level S0.
-// Block switches stay switches. What SillyTavern can't express is listed in plain words.
+// {{random::…}}). The result runs in a stock SillyTavern (its default macro engine, 1.17 or newer). Chat state lives
+// in SillyTavern's chat variables (state level S1). Block switches stay switches. What SillyTavern can't express is
+// listed in plain words.
 import { isObj, arr } from '../common.js';
 import { makeCollector } from './notes.js';
 import { parseTemplate, render } from '../template.js';

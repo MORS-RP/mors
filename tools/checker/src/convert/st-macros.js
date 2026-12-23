@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // SillyTavern macros -> MORS Logic.
 //
-// Reads both of SillyTavern's macro dialects (1.20.1): the default engine (macros.js: {{name::arg}}, legacy
-// {{random:a,b}}, {{roll:1d6}}) and the experimental engine (macros/engine: nesting, scoped {{name}}…{{/name}},
-// {{if}}/{{else}}, flags such as {{#if}}, variable shorthands .var and $var).
+// Follows SillyTavern's default macro engine (1.20.1; on by default since 1.17, still called "experimental" in its
+// settings): nesting, scoped {{name}}…{{/name}}, {{if}}/{{else}}, flags such as {{#if}}, variable shorthands .var and
+// $var with their operators, trimmed arguments. The older engine's forms ({{random:a,b}}, {{roll:1d6}}) are read too.
 // Anything that has no MORS equivalent is kept as literal text inside {{#raw}} and reported.
 
 // --- parsing ----------------------------------------------------------------------------------------------------

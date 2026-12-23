@@ -76,10 +76,12 @@ SillyTavern's own assembly:
   history with the new-chat prompt before it and the group nudge after it); `main` and post-history instructions
   keep the card overrides; depth prompts keep depth, order and role; generation-type filters become `on`.
 - Empty prompts in the list become groups (section headers); a group ends at the next placeholder.
-- Macros of both macro engines become MORS Logic: variables, `{{if}}`/`{{else}}` (also `{{#if}}`), `random`, `pick`,
-  `roll`, scoped `{{setvar}}`, comments, `{{trim}}`, names and card fields. A variable that every turn sets before
-  reading becomes a turn variable; the others stay chat state, as in SillyTavern. Macros without a MORS equivalent
-  stay literal in `{{#raw}}` and are listed.
+- Macros become MORS Logic, read as SillyTavern's default macro engine reads them (on by default since 1.17; the
+  older engine's forms are read too): variables with their shorthands and operators (`{{.x == v}}`, `+=`, `++`, `??`),
+  names built from other variables, `{{if}}`/`{{else}}` (also `{{#if}}`), `random`, `pick`, `roll`, scoped
+  `{{setvar}}`, comments, `{{trim}}`, names and card fields. Arguments are trimmed, as SillyTavern trims them. A
+  variable that every turn sets before anything reads it becomes a turn variable; the others stay chat state, as in
+  SillyTavern. Macros without a MORS equivalent stay literal in `{{#raw}}` and are listed.
 - Regex scripts become transforms; prefill, continue and impersonation prompts become blocks for those generation
   types. Connection settings (proxy, endpoint, model, custom headers) are dropped at any depth; settings only
   SillyTavern understands go to `native["sillytavern@1.20.1"]`.
