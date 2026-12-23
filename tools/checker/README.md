@@ -89,6 +89,15 @@ SillyTavern's own assembly:
 
 Switches that mean "pick one" stay separate switches: grouping them into one MORS choice needs the author's intent.
 
+## MORS lorebooks in character cards
+
+`convertToCardBook(book)` and `mors-convert book.mors.json --to card-book` turn a MORS lorebook into a Character
+Card V3 lorebook (`{ "spec": "lorebook_v3", "data": … }`), for a card or a character file that carries one next to
+the MORS file. The entries are written the way SillyTavern writes a card lorebook: card fields for keys, order and
+position, SillyTavern's own settings in each entry's `extensions`, regex keys as `/…/flags` (so `use_regex` is
+false). The book's scan depth, token budget and recursion go into the card's own fields. Such a file converts back to
+MORS with the same entries.
+
 ## MORS presets in SillyTavern
 
 `convertToSillyTavern(preset, { selection })` and `mors-convert preset.mors.json` go the other way: a MORS preset

@@ -60,6 +60,14 @@ export const CONVERSION_NOTES = {
     kind: 'info',
     text: 'Each entry\'s priority copies its order. When the budget runs out, SillyTavern keeps higher-order entries first; MORS decides that with priority.',
   },
+  card_book: {
+    kind: 'info',
+    text: 'This is a Character Card V3 lorebook. Card lorebooks don\'t say how entries are chosen, so apps may fire different entries from the same book; keep the MORS file next to it, which pins that down. Settings of one app are kept in each entry\'s extensions, the way SillyTavern writes them.',
+  },
+  card_regex_keys: {
+    kind: 'info',
+    text: 'These entries have regex keys, written the SillyTavern way (/…/flags). Apps that follow Card V3 to the letter read them as plain text.',
+  },
   card_settings_ignored: {
     kind: 'info',
     text: 'The card\'s lorebook sets its own scan depth, recursion or token budget. SillyTavern ignores those values and uses its global settings, and so does this conversion. To follow the card instead, change the settings above.',
@@ -241,6 +249,7 @@ function stEntryFromCardBook(entry, index) {
     matchCreatorNotes: x.match_creator_notes ?? false,
     triggers: arr(x.triggers),
     ignoreBudget: x.ignore_budget ?? false,
+    ...(isObj(x.character_filter) ? { characterFilter: x.character_filter } : {}),
     useRegex: entry.use_regex === true,
   };
 }
@@ -278,6 +287,9 @@ export function stLoreToMors(input, { settings = {}, name } = {}) {
       cardBook = input.data.character_book;
       bookName = bookName || cardBook?.name || input.data.name;
       from = `Character Card ${input.spec === 'chara_card_v3' ? 'V3' : 'V2'}`;
+    } else if (input.spec === 'lorebook_v3' && isObj(input.data)) {
+      cardBook = input.data;
+      from = 'Character Card V3 lorebook';
     } else {
       cardBook = input;
       from = 'Character Card lorebook';
@@ -617,4 +629,92 @@ export function morsLoreToSt(doc) {
   if (isObj(bookScan.budget)) notes.add('book_budget_lost');
   if (typeof doc.joiner === 'string' && doc.joiner !== '\n') notes.add('joiner_lost');
   return { file: { entries }, notes: notes.list({ st_set_these: { settings } }), settings };
+}
+
+/**
+ * A MORS lorebook as a Character Card V3 lorebook, `{ spec: 'lorebook_v3', data }`, in the shape SillyTavern's
+ * convertWorldInfoToCharacterBook writes: card fields for keys, order and position, and SillyTavern's own settings in
+ * each entry's `extensions` (the reverse of stEntryFromCardBook). Keys stay in SillyTavern's form (`/…/flags` for a
+ * pattern), so `use_regex` is false. The book-level card fields carry the book's scan depth, token budget and whether
+ * recursion is on.
+ */
+export function morsLoreToCardBook(doc) {
+  const { file, notes: stNotes } = morsLoreToSt(doc);
+  const notes = notesCollector();
+  for (const n of stNotes) {
+    if (['st_set_these', 'st_explicit', 'book_budget_lost'].includes(n.code)) continue;
+    if (n.entries.length) n.entries.forEach((e) => notes.add(n.code, e)); else notes.add(n.code);
+  }
+  const scan = isObj(doc.scan) ? doc.scan : {};
+  const regexKeyed = [];
+  const entries = Object.values(file.entries)
+    .sort((a, b) => (a.displayIndex ?? 0) - (b.displayIndex ?? 0) || Number(a.uid) - Number(b.uid))
+    .map((e) => {
+      const keys = arr(e.key);
+      const secondary = arr(e.keysecondary);
+      if ([...keys, ...secondary].some((k) => parseStRegexKey(k))) regexKeyed.push(e.comment || `entry ${e.uid}`);
+      return {
+        id: e.uid,
+        keys,
+        secondary_keys: secondary,
+        comment: e.comment ?? '',
+        content: e.content ?? '',
+        constant: Boolean(e.constant),
+        selective: Boolean(e.selective),
+        insertion_order: e.order ?? 100,
+        enabled: e.disable !== true,
+        position: e.position === 0 ? 'before_char' : 'after_char',
+        use_regex: false,
+        ...(typeof e.caseSensitive === 'boolean' ? { case_sensitive: e.caseSensitive } : {}),
+        extensions: {
+          position: e.position,
+          exclude_recursion: Boolean(e.excludeRecursion),
+          display_index: e.displayIndex,
+          probability: e.probability ?? 100,
+          useProbability: e.useProbability ?? true,
+          depth: e.depth ?? ST_DEFAULT_DEPTH,
+          selectiveLogic: e.selectiveLogic ?? 0,
+          outlet_name: e.outletName ?? '',
+          group: e.group ?? '',
+          group_override: Boolean(e.groupOverride),
+          group_weight: e.groupWeight ?? 100,
+          prevent_recursion: Boolean(e.preventRecursion),
+          delay_until_recursion: e.delayUntilRecursion ?? false,
+          scan_depth: e.scanDepth ?? null,
+          match_whole_words: e.matchWholeWords ?? null,
+          use_group_scoring: e.useGroupScoring ?? null,
+          case_sensitive: e.caseSensitive ?? null,
+          automation_id: e.automationId ?? '',
+          role: e.role ?? 0,
+          vectorized: Boolean(e.vectorized),
+          sticky: e.sticky ?? null,
+          cooldown: e.cooldown ?? null,
+          delay: e.delay ?? null,
+          match_persona_description: Boolean(e.matchPersonaDescription),
+          match_character_description: Boolean(e.matchCharacterDescription),
+          match_character_personality: Boolean(e.matchCharacterPersonality),
+          match_character_depth_prompt: Boolean(e.matchCharacterDepthPrompt),
+          match_scenario: Boolean(e.matchScenario),
+          match_creator_notes: Boolean(e.matchCreatorNotes),
+          triggers: arr(e.triggers),
+          ignore_budget: Boolean(e.ignoreBudget),
+          ...(isObj(e.characterFilter) ? { character_filter: e.characterFilter } : {}),
+        },
+      };
+    });
+  regexKeyed.forEach((label) => notes.add('card_regex_keys', label));
+  notes.add('card_book');
+  const budget = isObj(scan.budget) ? scan.budget : {};
+  if (budget.context_fraction !== undefined && budget.tokens === undefined) notes.add('book_budget_lost');
+  const description = typeof doc.book?.description === 'string' && doc.book.description.trim() ? doc.book.description : undefined;
+  const data = {
+    name: typeof doc.book?.name === 'string' && doc.book.name ? doc.book.name : 'Lorebook',
+    ...(description ? { description } : {}),
+    scan_depth: scan.depth ?? 2,
+    ...(typeof budget.tokens === 'number' ? { token_budget: budget.tokens } : {}),
+    recursive_scanning: (scan.max_recursion ?? 3) !== 0,
+    extensions: {},
+    entries,
+  };
+  return { book: { spec: 'lorebook_v3', data }, notes: notes.list() };
 }

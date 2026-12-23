@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { convertToMors, convertToSillyTavern, checkText, ST_SETTINGS_DEFAULTS as S } from '../src/index.js';
+import { convertToMors, convertToSillyTavern, convertToCardBook, checkText, ST_SETTINGS_DEFAULTS as S } from '../src/index.js';
 import { parseStRegexKey } from '../src/convert/sillytavern-lore.js';
 
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
@@ -155,4 +155,37 @@ test('the report offers the right conversion', () => {
   assert.deepEqual(checkText(read(`${here}card-v2.json`)).conversions, ['mors']);
   assert.deepEqual(checkText(harbor()).conversions, ['sillytavern']);
   assert.deepEqual(checkText(read(`${here}broken-lore.json`)).conversions, []);
+});
+
+test('MORS lorebook -> Character Card V3 lorebook -> MORS keeps every entry', () => {
+  const m1 = convertToMors(read(`${here}st-worldinfo-full.json`), { filename: 'Lighthouse.json' });
+  const card = convertToCardBook(m1.text);
+  assert.equal(card.output.spec, 'lorebook_v3');
+  assert.equal(card.filename, 'Lighthouse.card-lorebook.json');
+  assert.equal(card.output.data.scan_depth, 2);
+  assert.equal(card.output.data.recursive_scanning, true);
+  assert.ok(card.output.data.entries.every((e) => e.use_regex === false && Array.isArray(e.keys)));
+  assert.ok(codes(card.notes).includes('card_book'));
+  const check = checkText(card.text);
+  assert.deepEqual([check.kind, check.label, check.conversions], ['card-book', 'Character Card V3 lorebook', ['mors']]);
+  const m2 = convertToMors(card.text, { filename: 'x.json' });
+  assert.equal(m2.check.verdict, 'pass');
+  // the card carries each entry's scan depth explicitly (2, the book's own), and SillyTavern's UI-only addMemo is not
+  // a card field; everything else comes back as it was
+  const norm = (e) => {
+    const c = structuredClone(e);
+    if (c.activation?.scan?.depth === 2) { delete c.activation.scan.depth; if (!Object.keys(c.activation.scan).length) delete c.activation.scan; }
+    if (c.extensions?.['x-st']) delete c.extensions['x-st'].addMemo;
+    return c;
+  };
+  assert.deepEqual(m2.output.entries.map(norm), m1.output.entries.map(norm));
+});
+
+test('a Card V2 lorebook comes back as the same card entries', () => {
+  const orig = JSON.parse(read(`${here}card-v2.json`)).data.character_book;
+  const back = convertToCardBook(convertToMors(read(`${here}card-v2.json`), { filename: 'card.json' }).text).output.data;
+  // SillyTavern trusts extensions.position over the card's own position, and so does the conversion
+  const pick = (e) => ({ keys: e.keys, content: e.content, order: e.insertion_order, enabled: e.enabled !== false,
+    position: e.extensions?.position ?? (e.position === 'before_char' ? 0 : 1), constant: Boolean(e.constant) });
+  assert.deepEqual(back.entries.map(pick), orig.entries.map(pick));
 });

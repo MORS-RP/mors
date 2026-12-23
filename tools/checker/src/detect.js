@@ -31,6 +31,8 @@ export function detect(doc) {
   if ((doc.spec === 'chara_card_v2' || doc.spec === 'chara_card_v3') && isObj(doc.data)) {
     return { kind: 'card', version: doc.spec === 'chara_card_v3' ? 'V3' : 'V2', card: doc.data, book: doc.data.character_book };
   }
+  // Character Card V3 lorebook export
+  if (doc.spec === 'lorebook_v3' && isObj(doc.data)) return { kind: 'card-book', book: doc.data };
   // SillyTavern World Info: entries keyed by uid
   if (isObj(doc.entries)) {
     const values = Object.values(doc.entries);

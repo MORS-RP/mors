@@ -9,7 +9,7 @@ import { foreignBookFindings, stPresetFindings } from './foreign.js';
 import { ENGINES, ENGINE_NOTE, LORE_FEATURES, loreFeatures, loreProfile, engineSummary } from './engines.js';
 import { MESSAGES, messageFor } from './messages.js';
 import { isObj, arr } from './common.js';
-import { stLoreToMors, morsLoreToSt, ST_SETTINGS_DEFAULTS, ST_VERSION, CONVERSION_NOTES as LORE_NOTES } from './convert/sillytavern-lore.js';
+import { stLoreToMors, morsLoreToSt, morsLoreToCardBook, ST_SETTINGS_DEFAULTS, ST_VERSION, CONVERSION_NOTES as LORE_NOTES } from './convert/sillytavern-lore.js';
 import { stPresetToMors, PRESET_NOTES } from './convert/sillytavern-preset.js';
 import { bakePresetToSt, presetQuestions, BAKE_NOTES } from './convert/to-sillytavern.js';
 
@@ -119,8 +119,10 @@ export function checkText(text, { filename } = {}) {
     return foreignBook({ ...report, label: `Character card ${d.version} with a lorebook` }, d.book, 'card-book');
   }
   if (d.kind === 'st-worldinfo' || d.kind === 'card-book') {
-    report.name = typeof doc.name === 'string' ? doc.name : null;
-    return foreignBook(report, doc, d.kind);
+    const book = d.kind === 'card-book' && isObj(d.book) ? d.book : doc;
+    report.name = typeof book.name === 'string' ? book.name : null;
+    if (doc.spec === 'lorebook_v3') report.label = 'Character Card V3 lorebook';
+    return foreignBook(report, book, d.kind);
   }
   if (d.kind === 'agnai-memory') {
     report.name = doc.name ?? null;
@@ -182,6 +184,17 @@ export function convertToSillyTavern(input, { selection } = {}) {
   }
   const { file, notes, settings } = morsLoreToSt(doc);
   return { kind: 'lore', output: file, text: JSON.stringify(file, null, 2) + '\n', filename: fileName(doc.book?.name, '.json'), notes, settings };
+}
+
+/**
+ * A MORS lorebook as a Character Card V3 lorebook (`{ spec: 'lorebook_v3', data }`), for cards and containers that
+ * carry a card lorebook next to the MORS file.
+ */
+export function convertToCardBook(input) {
+  const doc = parse(input);
+  if (doc?.format !== 'mors.lore') throw new Error('only a MORS lorebook becomes a card lorebook');
+  const { book, notes } = morsLoreToCardBook(doc);
+  return { kind: 'card-book', output: book, text: JSON.stringify(book, null, 2) + '\n', filename: fileName(doc.book?.name, '.card-lorebook.json'), notes };
 }
 
 function foreignBook(report, book, kind) {

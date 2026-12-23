@@ -1,15 +1,17 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
-// mors-convert FILE [--to mors|sillytavern] [-o OUT] [--regex PACK.json]... [--select ID=VALUE]... [SillyTavern settings]
+// mors-convert FILE [--to mors|sillytavern|card-book] [-o OUT] [--regex PACK.json]... [--select ID=VALUE]... [SillyTavern settings]
 // Converts chat completion presets between SillyTavern and MORS Preset 0.1 (MORS -> SillyTavern with the answers built
-// in), and lorebooks between SillyTavern (World Info, card lorebooks, PNG cards) and MORS Lore 0.1.
+// in), and lorebooks between SillyTavern (World Info, card lorebooks, PNG cards) and MORS Lore 0.1; a MORS lorebook
+// also becomes a Character Card V3 lorebook (--to card-book).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { checkText, convertToMors, convertToSillyTavern, presetQuestions, textOf, ST_SETTINGS_DEFAULTS } from './index.js';
+import { checkText, convertToMors, convertToSillyTavern, convertToCardBook, presetQuestions, textOf, ST_SETTINGS_DEFAULTS } from './index.js';
 
-const USAGE = `usage: mors-convert FILE [--to mors|sillytavern] [-o OUT] [--regex PACK.json]... [--select ID=VALUE]...
+const USAGE = `usage: mors-convert FILE [--to mors|sillytavern|card-book] [-o OUT] [--regex PACK.json]... [--select ID=VALUE]...
   A SillyTavern preset, lorebook (World Info) or character card (JSON or PNG) becomes MORS; a MORS lorebook or preset
-  becomes SillyTavern's. --to picks the direction when it isn't clear.
+  becomes SillyTavern's. --to picks the direction when it isn't clear; --to card-book turns a MORS lorebook into a
+  Character Card V3 lorebook (spec lorebook_v3), for a card or container that carries one next to the MORS file.
   --regex PACK.json        regex scripts exported from SillyTavern's Regex extension, converted with a preset
   --select ID=VALUE        an answer for a MORS preset going to SillyTavern: a choice value (several: a,b; none: empty),
                            text, a number, or on/off for a toggle or block switch. Unanswered ones take the defaults.
@@ -61,7 +63,7 @@ try {
     else throw new Error(`unknown argument ${a}`);
   }
   if (!file) throw new Error('no input file');
-  if (to && to !== 'mors' && to !== 'sillytavern') throw new Error('--to takes mors or sillytavern');
+  if (to && !['mors', 'sillytavern', 'card-book'].includes(to)) throw new Error('--to takes mors, sillytavern or card-book');
 } catch (e) {
   console.error(`mors-convert: ${e.message}\n\n${USAGE}`);
   process.exit(2);
@@ -110,13 +112,18 @@ if (target === 'mors' && !report.conversions?.includes('mors')) {
   console.error(`mors-convert: can't convert ${report.label.toLowerCase()} to MORS`);
   process.exit(1);
 }
+if (target === 'card-book' && (report.kind !== 'lore' || !report.conversions?.includes('sillytavern'))) {
+  console.error(report.kind === 'lore' ? 'mors-convert: fix the errors first (run mors-check)' : 'mors-convert: --to card-book needs a MORS lorebook');
+  process.exit(1);
+}
 if (target === 'sillytavern' && !report.conversions?.includes('sillytavern')) {
   console.error(report.kind === 'lore' || report.kind === 'preset' ? 'mors-convert: fix the errors first (run mors-check)' : 'mors-convert: --to sillytavern needs a MORS lorebook or preset');
   process.exit(1);
 }
 const regex = regexFiles.map((f) => readFileSync(f, 'utf8'));
 if (regex.length && report.kind !== 'st-preset') { console.error('mors-convert: --regex goes with a SillyTavern preset'); process.exit(2); }
-const r = target === 'mors' ? convertToMors(text, { settings, filename: basename(file), regex }) : convertToSillyTavern(text, { selection });
+const r = target === 'mors' ? convertToMors(text, { settings, filename: basename(file), regex })
+  : target === 'card-book' ? convertToCardBook(text) : convertToSillyTavern(text, { selection });
 const dest = out ?? join(dirname(file), r.filename);
 writeFileSync(dest, r.text);
 console.error(`wrote ${dest}`);

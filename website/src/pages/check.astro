@@ -72,7 +72,8 @@ import sky from '../assets/merge-15-sky.svg';
 
 <script>
   import {
-    checkBytes, checkText, textOf, convertToMors, convertToSillyTavern, ENGINES, LORE_FEATURES, ST_SETTINGS_DEFAULTS, ST_VERSION,
+    checkBytes, checkText, textOf, convertToMors, convertToSillyTavern, convertToCardBook, ENGINES, LORE_FEATURES, ST_SETTINGS_DEFAULTS,
+    ST_VERSION,
   } from '../../../tools/checker/src/index.js';
   import { presetQuestions } from '../../../tools/checker/src/convert/to-sillytavern.js';
   import lantern from '../../../examples/preset/lantern.json?raw';
@@ -308,11 +309,19 @@ import sky from '../assets/merge-15-sky.svg';
     if (r.conversions.includes('sillytavern') && r.kind === 'preset') return bakedPreset(text);
     if (r.conversions.includes('sillytavern')) {
       const c = convertToSillyTavern(text);
-      return h('section', { class: 'mc-section mc-convert' },
-        h('h3', {}, 'Use it in SillyTavern'),
-        h('p', {}, 'A SillyTavern lorebook (World Info) that behaves like this book. In SillyTavern, open World Info and import the file.'),
-        h('div', { class: 'mc-convert-row' }, button(`Download ${c.filename}`, () => download(c.text, c.filename))),
-        ...notesList(c.notes).filter(Boolean) as Node[]);
+      const card = convertToCardBook(text);
+      const cardNotes = card.notes.filter((n: any) => n.code === 'card_book' || n.code === 'card_regex_keys');
+      return h('div', {},
+        h('section', { class: 'mc-section mc-convert' },
+          h('h3', {}, 'Use it in SillyTavern'),
+          h('p', {}, 'A SillyTavern lorebook (World Info) that behaves like this book. In SillyTavern, open World Info and import the file.'),
+          h('div', { class: 'mc-convert-row' }, button(`Download ${c.filename}`, () => download(c.text, c.filename))),
+          ...notesList(c.notes).filter(Boolean) as Node[]),
+        h('section', { class: 'mc-section mc-convert' },
+          h('h3', {}, 'Put it in a character card'),
+          h('p', {}, 'The same book as a Character Card V3 lorebook, for a card or a character file that carries one next to this MORS file. Card lorebooks are read by many apps, each in its own way.'),
+          h('div', { class: 'mc-convert-row' }, button(`Download ${card.filename}`, () => download(card.text, card.filename))),
+          ...notesList(cardNotes).filter(Boolean) as Node[]));
     }
     return null;
   }
