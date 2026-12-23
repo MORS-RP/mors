@@ -89,20 +89,22 @@ export function checkLogic(src, { kind, where, ctx }) {
 
   const checkExpr = (expr, offset, locals) => {
     for (const n of namesIn(expr)) {
+      // a condition points at the name itself; a tag at its opening braces
+      const at = offset == null ? n.at : offset;
       if (RESERVED.has(n.root) || locals.has(n.root)) continue;
       if (n.call) {
-        if (!FUNCS.has(n.root)) add('logic.parse', `unknown function "${n.root}()"`, offset, 'unknown_function');
-        else if (isCondition && RANDOM.has(n.root)) add('logic.parse', `"${n.root}()" is not allowed in a condition`, offset, 'random_in_condition');
+        if (!FUNCS.has(n.root)) add('logic.parse', `unknown function "${n.root}()"`, at, 'unknown_function');
+        else if (isCondition && RANDOM.has(n.root)) add('logic.parse', `"${n.root}()" is not allowed in a condition`, at, 'random_in_condition');
         else if (n.root === 'choice_label' || n.root === 'choice_text') {
           const arg = expr.slice(n.at).match(/^\w+\s*\(\s*(['"])([^'"]*)\1/);
-          if (!arg || !ctx.choiceIds.has(arg[2])) add('logic.parse', `${n.root}() needs the id of a choice option in quotes`, offset, 'choice_literal');
+          if (!arg || !ctx.choiceIds.has(arg[2])) add('logic.parse', `${n.root}() needs the id of a choice option in quotes`, at, 'choice_literal');
         }
         continue;
       }
-      if (!ROOTS.has(n.root)) { add('logic.parse', `"${n.root}" is not something a template can read`, offset, 'unknown_root'); continue; }
-      if (allowed && !allowed.has(n.root)) { add('logic.parse', `"${n.root}" can't be read here`, offset, 'root_not_allowed'); continue; }
-      if (n.root === 'source' && !ctx.isWrapper) add('logic.parse', '"source" can only be read in a block that has a source', offset, 'source_outside_wrapper');
-      if (n.root === 'opt' && n.path[0] && !ctx.optionIds.has(n.path[0])) add('unknown_option', `opt.${n.path[0]}`, offset);
+      if (!ROOTS.has(n.root)) { add('logic.parse', `"${n.root}" is not something a template can read`, at, 'unknown_root'); continue; }
+      if (allowed && !allowed.has(n.root)) { add('logic.parse', `"${n.root}" can't be read here`, at, 'root_not_allowed'); continue; }
+      if (n.root === 'source' && !ctx.isWrapper) add('logic.parse', '"source" can only be read in a block that has a source', at, 'source_outside_wrapper');
+      if (n.root === 'opt' && n.path[0] && !ctx.optionIds.has(n.path[0])) add('unknown_option', `opt.${n.path[0]}`, at);
     }
   };
 

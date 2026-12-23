@@ -79,13 +79,17 @@ export function portableProblems(source) {
       i++;
       const q = readQuant(i);
       let broadGroup = false;
+      // the group's only content is one broad atom with no quantifier of its own; a group around such a group is the
+      // same ((.) and ((.)) alike), but (.{2}) has quantified content and is not (§10.4 rule 3)
+      const only = g.atoms?.length === 1 && !g.atoms[0].quantified ? g.atoms[0].atom : null;
       if (q) {
         if (g.unbounded && q.max > 1) problems.push('it repeats a group that already contains open-ended repetition (nested repetition)');
         if (q.unbounded) groups[groups.length - 1].unbounded = true;
         // (.)* or (?:[\s\S])+ : a group whose only content is one broad atom counts as a broad wildcard (§10.4 rule 3)
-        broadGroup = q.unbounded && g.atoms?.length === 1 && isBroadAtom(g.atoms[0]);
+        broadGroup = q.unbounded && only !== null && isBroadAtom(only);
         i += q.len;
       }
+      if (groups.length > 1 && !g.zero) groups[groups.length - 1].atoms.push(q ? { atom: '(group)', quantified: true } : only !== null ? { atom: only, quantified: false } : { atom: '(group)', quantified: false }, ...(g.atoms?.length > 1 ? [{ atom: '(group)', quantified: false }] : []));
       if (g.unbounded) groups[groups.length - 1].unbounded = true;
       if (broadGroup) {
         tokens.splice(g.start, tokens.length - g.start);
@@ -99,8 +103,8 @@ export function portableProblems(source) {
     } else {
       atom = c; i++;
     }
-    if (groups.length > 1) groups[groups.length - 1].atoms.push(atom);
     const q = readQuant(i);
+    if (groups.length > 1) groups[groups.length - 1].atoms.push({ atom, quantified: Boolean(q) });
     let broad = false;
     if (q) {
       i += q.len;
@@ -123,6 +127,50 @@ export function portableProblems(source) {
   }
   if (broadCount > 2) problems.push(`it has ${broadCount} broad wildcards like .* (at most 2)`);
   return [...new Set(problems)];
+}
+
+/**
+ * Offsets of the tags in a transform's `find` that stand where an atom may not (§10.3): inside a character class, a
+ * group name, a \k<…> name, quantifier braces or an escape (read with the u flag's syntax: \x, \c and \u need
+ * their characters). Comment tags count like any other tag.
+ */
+export function misplacedTags(source) {
+  const out = [];
+  const tagEnd = (k) => { const e = source.indexOf('}}', k + 2); return e < 0 ? source.length : e + 2; };
+  // scan up to `close`, reporting every tag on the way; returns the offset after `close`
+  const scanTo = (j, close) => {
+    while (j < source.length && source[j] !== close) {
+      if (source.startsWith('{{', j)) { out.push(j); j = tagEnd(j); continue; }
+      j++;
+    }
+    return j + 1;
+  };
+  let i = 0;
+  let inClass = false;
+  while (i < source.length) {
+    if (source.startsWith('{{', i)) { if (inClass) out.push(i); i = tagEnd(i); continue; }
+    const c = source[i];
+    if (c === '\\') {
+      const m = /^(x|u\{|u|c|[pP]\{|k<)/.exec(source.slice(i + 1));
+      if (!m) { i += 2; continue; }
+      let j = i + 1 + m[0].length;
+      const need = { x: 2, u: 4, c: 1 }[m[1]];
+      if (need) {
+        for (let got = 0; got < need && j < source.length; got++) {
+          if (source.startsWith('{{', j)) { out.push(j); j = tagEnd(j); break; }
+          j++;
+        }
+        i = j;
+      } else i = scanTo(j, m[1] === 'k<' ? '>' : '}');
+      continue;
+    }
+    if (inClass) { if (c === ']') inClass = false; i++; continue; }
+    if (c === '[') { inClass = true; i++; if (source[i] === '^') i++; if (source[i] === ']') i++; continue; }
+    if (source.startsWith('(?<', i) && !source.startsWith('(?<=', i) && !source.startsWith('(?<!', i)) { i = scanTo(i + 3, '>'); continue; }
+    if (c === '{' && /^\{(\d+,?\d*|\d*,?\{\{|\d+,?\{\{)/.test(source.slice(i))) { i = scanTo(i + 1, '}'); continue; }
+    i++;
+  }
+  return out;
 }
 
 /** Features that rule out linear-time matching (lorebook regex triggers, captures, matches()). */

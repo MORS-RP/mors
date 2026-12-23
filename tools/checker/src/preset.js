@@ -2,7 +2,7 @@
 // Static checks of a MORS preset (Preset 0.1 §3–§12) and the profiles it needs (§13).
 import { arr, objs, isObj, walk, pointer, CONNECTION_NAMES, foreignTemplateAt } from './common.js';
 import { checkLogic, position } from './logic.js';
-import { portableProblems } from './regex.js';
+import { portableProblems, misplacedTags } from './regex.js';
 
 const SKIP_FOREIGN = new Set(['native', 'extensions', 'when', 'find', 'pattern']);
 
@@ -185,7 +185,11 @@ export function presetFindings(doc) {
         let err = null;
         try { new RegExp(c.pattern, (c.flags ?? '').includes('u') ? c.flags : (c.flags ?? '') + 'u'); } catch (e) { err = String(e.message || e); }
         if (err) add('regex_pattern', `${at} › pattern`, err, { spec: 'preset.invalid', check: 'regex_pattern' });
-        else for (const problem of portableProblems(c.pattern)) add('not_portable', `${at} › pattern`, `${problem}; captures must be portable`, { level: 'error', spec: 'preset.invalid', check: 'capture_not_portable' });
+        else {
+          const problems = portableProblems(c.pattern);
+          if (!(c.flags ?? '').includes('u') && /\\[pP]\{|\\u\{/.test(c.pattern)) problems.push('it uses \\p or \\u{…}, which mean something else without the u flag');
+          for (const problem of problems) add('not_portable', `${at} › pattern`, `${problem}; captures must be portable`, { level: 'error', spec: 'preset.invalid', check: 'capture_not_portable' });
+        }
       }
     }
     if (typeof c.when === 'string') out.push(...checkLogic(c.when, { kind: 'capture-when', where: `${at} › when`, ctx: ctxBase }).map(spec('logic.parse')));
@@ -201,16 +205,29 @@ export function presetFindings(doc) {
     const at = `transform "${t.id}"`;
     checkGroup(t.group, `${at} › group`);
     if (typeof t.find === 'string') {
+      // tags only where an atom may stand (§10.3); a transform with a misplaced or malformed tag is skipped, so it is
+      // not checked for compiling or portability either
+      const misplaced = misplacedTags(t.find).map((k) => ({ code: 'logic.parse', check: 'misplaced_tag', where: `${at} › find`,
+        detail: 'a tag stands inside a character class, a group name, an escape or quantifier braces', pos: position(t.find, k) }));
+      const tagErrors = checkLogic(t.find, { kind: 'transform-template', where: `${at} › find`, ctx: { ...ctxBase, isReplace: false } });
+      out.push(...misplaced.map(spec('logic.parse')), ...tagErrors.map(spec('logic.parse')));
+      if (misplaced.length || tagErrors.some((x) => ['control_in_transform', 'empty_tag', 'unterminated_tag'].includes(x.check))) {
+        if (typeof t.replace === 'string') out.push(...checkLogic(t.replace, { kind: 'transform-template', where: `${at} › replace`, ctx: { ...ctxBase, isReplace: true } }).map(spec('logic.parse')));
+        if (typeof t.when === 'string') out.push(...checkLogic(t.when, { kind: 'capture-when', where: `${at} › when`, ctx: ctxBase }).map(spec('logic.parse')));
+        continue;
+      }
       const r = compileTransform(t.find, t.flags);
+      const whenErrors = typeof t.when === 'string' ? checkLogic(t.when, { kind: 'capture-when', where: `${at} › when`, ctx: ctxBase }) : [];
+      const replaceErrors = typeof t.replace === 'string' ? checkLogic(t.replace, { kind: 'transform-template', where: `${at} › replace`, ctx: { ...ctxBase, isReplace: true } }) : [];
+      const valid = !r.error && !whenErrors.length && !replaceErrors.some((x) => x.code === 'logic.parse');
       const problems = r.legacy ? ['it only works without the u flag (old syntax)'] : portableProblems(t.find);
       // \p, \P and \u{…} mean something else without the u flag (§10.4)
       if (!r.legacy && !(t.flags ?? 'g').includes('u') && /\\[pP]\{|\\u\{/.test(t.find)) problems.push('it uses \\p or \\u{…}, which mean something else without the u flag');
       if (r.error) add('regex_pattern', `${at} › find`, r.error, { spec: 'preset.invalid', check: 'regex_pattern' });
-      else for (const problem of problems) {
-        nonPortable++;
-        add('not_portable', `${at} › find`, problem, { spec: 'transform.not_portable' });
+      else {
+        if (problems.length && valid) nonPortable++;
+        for (const problem of problems) add('not_portable', `${at} › find`, problem, { spec: 'transform.not_portable' });
       }
-      out.push(...checkLogic(t.find, { kind: 'transform-template', where: `${at} › find`, ctx: { ...ctxBase, isReplace: false } }).map(spec('logic.parse')));
     }
     if (typeof t.replace === 'string') out.push(...checkLogic(t.replace, { kind: 'transform-template', where: `${at} › replace`, ctx: { ...ctxBase, isReplace: true } }).map(spec('logic.parse')));
     if (typeof t.when === 'string') out.push(...checkLogic(t.when, { kind: 'capture-when', where: `${at} › when`, ctx: ctxBase }).map(spec('logic.parse')));

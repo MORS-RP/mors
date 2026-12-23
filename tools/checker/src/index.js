@@ -70,15 +70,17 @@ export function checkText(text, { filename } = {}) {
     if (doc.version !== expected) {
       return finish({ ...report, verdict: 'fail' }, [{ code: 'format.version', where: 'version', detail: `the file says ${JSON.stringify(doc.version)}; this checker knows ${expected}` }]);
     }
-    const items = schemaFindings(doc);
+    const items = schemaFindings(doc).map((f) => (d.kind === 'preset' ? { ...f, spec: 'preset.invalid', check: 'schema' } : f));
     if (d.kind === 'preset') {
       items.push(...presetFindings(doc));
       const used = presetProfiles(doc);
       const needs = new Set(used);
       if (needs.has('state')) needs.add('logic');
+      // a declared list is compared as written: State brings Logic, so a list with state but not logic misses it;
+      // an empty list misses Core (§13)
       const listed = arr(doc.requires?.profiles);
-      if (listed.length) {
-        const missing = used.filter((p) => !listed.includes(p) && !(p === 'logic' && listed.includes('state')));
+      if (Array.isArray(doc.requires?.profiles)) {
+        const missing = ['core', 'logic', 'state', 'transforms'].filter((p) => needs.has(p) && !listed.includes(p));
         if (missing.length) items.push({ code: 'requires_profiles', spec: 'preset.profiles', where: 'requires › profiles', detail: `also uses: ${missing.map((p) => PROFILE_LABEL[p]).join(', ')}` });
       }
       report.summary = {

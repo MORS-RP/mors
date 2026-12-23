@@ -175,3 +175,35 @@ test('reserved names: author data is not checked, native and extensions are', ()
   const reserved = r.items.filter((i) => i.code === 'connection_field');
   assert.deepEqual(reserved.map((i) => i.path), ['/native/example@1/endpoint']);
 });
+
+test('preset 0.1 rev 3: tags in find stand only where an atom may (§10.3)', () => {
+  const base = { format: 'mors.preset', version: '0.1', id: 'test.tags', name: 'Tags', options: [{ id: 'mark', type: 'text', label: 'Mark', default: '+' }],
+    blocks: [{ id: 'main', content: 'x' }] };
+  const t = (id, find) => ({ id, find, replace: 'X', inputs: ['assistant'], effects: ['display'] });
+  const doc = { ...base, transforms: [t('ok_lookbehind', '(?<={{ opt.mark }})b'), t('ok_quant', '{{ opt.mark }}{2}'), t('bad_class', '[a{{ opt.mark }}]'),
+    t('bad_name', '(?<{{ opt.mark }}>a)'), t('bad_quant', 'a{2,{{ opt.mark }}}'), t('bad_x', '\\x{{ opt.mark }}'), t('bad_p', '\\p{L{{ opt.mark }}}')] };
+  const r = checkText(JSON.stringify(doc), { filename: 'x.json' });
+  const misplaced = r.items.filter((i) => i.check === 'misplaced_tag');
+  assert.deepEqual(misplaced.map((i) => [i.where.match(/"(.+)"/)[1], i.pos.col]), [['bad_class', 3], ['bad_name', 4], ['bad_quant', 5], ['bad_x', 3], ['bad_p', 5]]);
+  // a transform skipped for a misplaced tag is not checked for portability or compiling
+  assert.ok(!r.items.some((i) => /bad_/.test(i.where) && ['transform.not_portable', 'preset.invalid'].includes(i.spec)));
+});
+
+test('preset 0.1 rev 3: rule 3 on nested groups, capture flags, profiles as declared, requires counts valid transforms', () => {
+  const blocks = [{ id: 'main', content: 'x' }];
+  const T = (id, find, extra = {}) => ({ id, find, replace: '', inputs: ['assistant'], effects: ['display'], ...extra });
+  const check = (doc) => checkText(JSON.stringify({ format: 'mors.preset', version: '0.1', id: 'test.r', name: 'R', blocks, ...doc }), { filename: 'x.json' }).items;
+  const np = check({ transforms: [T('nest', '((.))*((.))*QQQ'), T('pair', '(.{2})*(.)*QQQ')] }).filter((i) => i.spec === 'transform.not_portable');
+  assert.deepEqual(np.map((i) => i.where.match(/"(.+)"/)[1]), ['nest']);
+  const caps = check({ variables: [{ name: 'n', scope: 'chat', default: '' }],
+    captures: [{ id: 'plain', pattern: '\\[N: (\\p{Lu}[a-z]{1,8})\\]', ops: [{ op: 'set', var: 'chat.n', value: '$1' }] },
+      { id: 'with_u', pattern: '\\[M: (\\p{Lu}[a-z]{1,8})\\]', flags: 'u', ops: [{ op: 'set', var: 'chat.n', value: '$1' }] }] });
+  assert.deepEqual(caps.filter((i) => i.check === 'capture_not_portable').map((i) => i.where.match(/"(.+)"/)[1]), ['plain']);
+  const profiles = (requires, extra = {}) => check({ requires, ...extra }).filter((i) => i.spec === 'preset.profiles').length;
+  assert.equal(profiles({ profiles: [] }), 1);
+  assert.equal(profiles({ profiles: ['core', 'state'] }, { variables: [{ name: 'n', scope: 'chat', default: 'x' }] }), 1);
+  assert.equal(profiles({ profiles: ['core', 'logic', 'state'] }, { variables: [{ name: 'n', scope: 'chat', default: 'x' }] }), 0);
+  const req = check({ requires: { transforms: 'portable' }, transforms: [T('when_bad', '(?:ha+)+', { when: 'turn.x' })] });
+  assert.equal(req.filter((i) => i.spec === 'transform.not_portable').length, 1);
+  assert.equal(req.find((i) => i.check === 'root_not_allowed')?.pos?.col, 1);
+});
