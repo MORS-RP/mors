@@ -1,23 +1,29 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
-// mors-check FILE... [--json]          print a report for each file; exit 1 if any MORS file has errors
+// mors-check FILE... [--format text|json|github|sarif]   a report for each file; exit 1 if any MORS file has errors
+//   (github: workflow annotations on the lines of the files; sarif: SARIF 2.1.0 for code scanning; --json = --format json)
 // mors-check PRESET --runs [--select option=value]... [--type swipe] [--group] [--json]
 //                                      which blocks run with these answers; compared with the source app's
 //                                      prompt list when the preset was converted; every answer of every choice
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { checkBytes } from './index.js';
+import { jsonLocations, locate } from './locate.js';
+import pkg from '../package.json' with { type: 'json' };
 import { blocksThatRun, compareWithSource, checkChoices, GEN_TYPES } from './runs.js';
 
 const args = process.argv.slice(2);
-const USAGE = `usage: mors-check FILE... [--json]
+const USAGE = `usage: mors-check FILE... [--format text|json|github|sarif] [--json]
        mors-check PRESET --runs [--select option=value]... [--type normal|continue|regenerate|swipe|impersonate|quiet] [--group] [--json]
        mors-check PRESET --against ORIGINAL.json   compare with the original SillyTavern preset, text by text
   --select option=value   an answer (option=a,b for several; option= for none; a block switch: block_id=true|false)`;
 if (args.includes('--help') || args.includes('-h')) { console.log(USAGE); process.exit(0); }
 const take = (name) => { const k = args.indexOf(name); if (k < 0) return false; args.splice(k, 1); return true; };
 const values = (name) => { const out = []; let k; while ((k = args.indexOf(name)) >= 0) out.push(...args.splice(k, 2).slice(1)); return out; };
-const asJson = take('--json');
+const formatArg = values('--format')[0];
+const format = take('--json') ? 'json' : formatArg ?? 'text';
+const asJson = format === 'json';
+if (!['text', 'json', 'github', 'sarif'].includes(format)) { console.error(`mors-check: --format takes text, json, github or sarif, not "${format}"`); process.exit(2); }
 const against = values('--against')[0];
 const regexPacks = values('--regex');
 const runs = take('--runs');
@@ -84,10 +90,23 @@ if (runs) {
 
 let failed = false;
 const reports = [];
+const located = []; // { file, item, line, col } for github and sarif
 for (const file of files) {
-  const report = checkBytes(new Uint8Array(readFileSync(file)), { filename: basename(file) });
+  const bytes = new Uint8Array(readFileSync(file));
+  const report = checkBytes(bytes, { filename: basename(file) });
   reports.push(report);
   if (report.verdict === 'fail') failed = true;
+  if (format === 'github' || format === 'sarif') {
+    const text = new TextDecoder().decode(bytes).replace(/^\uFEFF/, '');
+    let doc = null;
+    try { doc = JSON.parse(text); } catch { /* not JSON (a PNG card, a broken file): line 1 */ }
+    const locations = doc ? jsonLocations(text) : new Map();
+    for (const item of report.items) {
+      const { line, col } = doc ? locate(item, text, doc, locations) : { line: 1, col: 1 };
+      located.push({ file, item, line, col });
+    }
+    continue;
+  }
   if (asJson) continue;
   const head = { pass: 'PASS', fail: 'FAIL', foreign: 'NOT MORS', unknown: '???' }[report.verdict];
   console.log(`${head}  ${file}  (${report.label}${report.name ? `: ${report.name}` : ''})`);
@@ -101,4 +120,39 @@ for (const file of files) {
   if (report.conversions?.length) console.log(`  can be converted: mors-convert ${basename(file)}`);
 }
 if (asJson) console.log(JSON.stringify(reports.length === 1 ? reports[0] : reports, null, 2));
+if (format === 'github') {
+  // workflow commands: https://docs.github.com/actions/reference/workflow-commands-for-github-actions
+  const data = (v) => String(v).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+  const prop = (v) => data(v).replace(/:/g, '%3A').replace(/,/g, '%2C');
+  for (const { file, item, line, col } of located) {
+    const kind = item.level === 'error' ? 'error' : item.level === 'warning' ? 'warning' : 'notice';
+    const message = `${item.where}${item.detail ? `: ${item.detail}` : ''}. ${item.fix ?? ''}`.trim();
+    console.log(`::${kind} file=${prop(file)},line=${line},col=${col},title=${prop(`MORS: ${item.title}`)}::${data(message)}`);
+  }
+  for (const r of reports) if (r.verdict === 'fail') console.log(`::error title=MORS::${data(`${r.filename ?? ''} does not pass the MORS checker`)}`);
+}
+if (format === 'sarif') {
+  const rules = new Map();
+  for (const { item } of located) {
+    if (!rules.has(item.code)) {
+      rules.set(item.code, { id: item.code, name: item.code, shortDescription: { text: item.title }, fullDescription: { text: item.explain ?? item.title },
+        help: { text: item.fix ?? '' }, helpUri: 'https://docs.mors-rp.org/reference/checker-findings/', defaultConfiguration: { level: item.level } });
+    }
+  }
+  const sarif = {
+    $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
+    version: '2.1.0',
+    runs: [{
+      tool: { driver: { name: 'mors-check', informationUri: 'https://docs.mors-rp.org/check/', version: pkg.version, rules: [...rules.values()] } },
+      results: located.map(({ file, item, line, col }) => ({
+        ruleId: item.code,
+        ruleIndex: [...rules.keys()].indexOf(item.code),
+        level: item.level,
+        message: { text: `${item.title}: ${item.where}${item.detail ? `: ${item.detail}` : ''}` },
+        locations: [{ physicalLocation: { artifactLocation: { uri: file.replace(/\\/g, '/') }, region: { startLine: line, startColumn: col } } }],
+      })),
+    }],
+  };
+  console.log(JSON.stringify(sarif, null, 2));
+}
 process.exit(failed ? 1 : 0);

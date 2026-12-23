@@ -23,6 +23,13 @@ const report = checkText(json, { filename: 'book.json' });
 const { text, notes } = convertToMors(stPresetJson, { filename: 'My preset.json' });
 ```
 
+**In CI and editors.** `--format github` prints GitHub workflow annotations, so each finding appears on its line in
+a pull request; `--format sarif` prints SARIF 2.1.0 for code scanning and other tools; `--format json` (or `--json`)
+the full report. Positions are lines and columns of the file itself, also for a mistake inside a string. A ready
+GitHub Action is in [`actions/check`](../../actions/check/). Editors that read JSON Schema check a MORS file as you
+type when it names its schema: `"$schema": "https://mors-rp.org/schemas/preset/0.1/schema.json"` (the schema URLs go
+live with each module's release).
+
 In this repository (`tools/checker`): `npm ci`, then `npm test` (it copies the repository's `schemas/` into the
 package first; `npm run schemas` does only that), then `node src/cli.js FILE`.
 

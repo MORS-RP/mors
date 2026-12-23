@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: Apache-2.0
+name: MORS check
+description: Check MORS lorebooks and presets (and other apps' files) with mors-check; findings appear on the lines of the pull request.
+author: MORS editors
+branding:
+  icon: check-circle
+  color: blue
+inputs:
+  files:
+    description: Files to check, as space-separated glob patterns (bash globstar), relative to the repository root.
+    default: "**/*.mors.json"
+  version:
+    description: Version of the npm package @mors-rp/tools to run.
+    default: latest
+  sarif:
+    description: "Also write a SARIF file to this path (for github/codeql-action/upload-sarif). Empty: no SARIF."
+    default: ""
+  fail-on-error:
+    description: Fail the step when a MORS file has errors.
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+    - name: mors-check
+      shell: bash
+      env:
+        MORS_FILES: ${{ inputs.files }}
+        MORS_VERSION: ${{ inputs.version }}
+        MORS_SARIF: ${{ inputs.sarif }}
+        MORS_FAIL: ${{ inputs.fail-on-error }}
+      run: |
+        set -uo pipefail
+        shopt -s globstar nullglob
+        files=()
+        read -ra patterns <<< "$MORS_FILES"
+        for p in "${patterns[@]}"; do
+          for f in $p; do [ -f "$f" ] && files+=("$f"); done
+        done
+        if [ "${#files[@]}" -eq 0 ]; then
+          echo "::notice title=MORS::No files matched: $MORS_FILES"
+          exit 0
+        fi
+        pkg="@mors-rp/tools@${MORS_VERSION}"
+        npx -y -p "$pkg" mors-check --format github "${files[@]}"
+        status=$?
+        if [ -n "$MORS_SARIF" ]; then
+          npx -y -p "$pkg" mors-check --format sarif "${files[@]}" > "$MORS_SARIF" || true
+        fi
+        if [ "$status" -ne 0 ] && [ "$MORS_FAIL" = "true" ]; then exit "$status"; fi
+        exit 0
