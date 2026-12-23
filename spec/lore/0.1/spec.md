@@ -1,8 +1,8 @@
-# MORS Lore — v0 draft
+# MORS Lore 0.1 — draft
 
 Part of **MORS — Measurable Open Roleplay Standard**.
 
-Status: **draft for discussion**, 2026-12-22. Errata from two independent reviews are applied; a full v0.1 revision
+Status: **draft for discussion**, 2026-12-22. Errata from two independent reviews are applied; a full revision (0.2)
 is pending.
 Machine-readable schema: [`schemas/lore/0.1/schema.json`](../../../schemas/lore/0.1/schema.json).
 
@@ -17,19 +17,19 @@ Goals:
 1. **One file that every engine can read**, from keyword engines (SillyTavern, Risu, Chub, Wyvern, Agnai)
    to scripted ones (JanitorAI) and retrieval-only ones (Saucepan). Each reads as much as it supports.
 2. **Defined behaviour, not just defined fields.** V2/V3 standardised the field names and left matching and
-   insertion "up to the application". v0 specifies the activation algorithm, so two conforming engines given the
+   insertion "up to the application". Lore 0.1 specifies the activation algorithm, so two conforming engines given the
    same chat, book and seed activate the same entries in the same order.
 3. **Losses are explicit.** A consumer declares which profile it implements; anything above that profile is
    preserved but not executed, and the consumer can say so.
-4. **Superset of Character Card V2/V3 lorebooks.** Every V2/V3 `character_book` converts to v0 without loss of
+4. **Superset of Character Card V2/V3 lorebooks.** Every V2/V3 `character_book` converts to Lore without loss of
    behaviour that V2/V3 actually define.
 5. **Conformance tests are part of the standard** (section 8).
 
-Non-goals for v0:
+Non-goals for 0.1:
 
-- Story state (variables, rules, scripts). Reserved as a separate module (section 9). The only state v0 knows is
+- Story state (variables, rules, scripts). Reserved as a separate module (section 9). The only state 0.1 knows is
   the timed-effects bookkeeping in the Extended profile.
-- Prompt assembly. Where a slot sits in the final prompt belongs to the future preset standard; v0 only names
+- Prompt assembly. Where a slot sits in the final prompt belongs to the future preset standard; 0.1 only names
   the slots (section 5).
 - Executable code inside a lorebook.
 
@@ -207,7 +207,7 @@ namespaced by book (`{book.id or name}/{entry.id}`). Merge-order policy for ties
 
 ## 7. Mapping from existing formats
 
-| v0 | V2/V3 | SillyTavern (native) | Risu | Agnai | JanitorAI | Wyvern | Saucepan |
+| Lore 0.1 | V2/V3 | SillyTavern (native) | Risu | Agnai | JanitorAI | Wyvern | Saucepan |
 |---|---|---|---|---|---|---|---|
 | `id` | `id` (opt.) | `uid` | `id` (opt.) | — (index) | — | `entry_id` | chapter `id` |
 | `title` | `name` | `comment` | `comment` | `name` | `name` | `comment` | chapter `title` |
@@ -229,7 +229,7 @@ namespaced by book (`{book.id or name}/{entry.id}`). Merge-order policy for ties
 | `scan.depth` | `scan_depth` / `@@scan_depth` | `scanDepth` | book `scanDepth` | — | `WINDOW_DEPTH` | — | — |
 | `whole_words` | — | `matchWholeWords` | `fullWordMatching` | — | always (ASCII only) | `whole_words_only` | — |
 
-V3 decorators with no v0 field (`@@is_greeting`, `@@is_user_icon`, `@@disable_ui_prompt`, `@@instruct_depth`
+V3 decorators with no Lore field (`@@is_greeting`, `@@is_user_icon`, `@@disable_ui_prompt`, `@@instruct_depth`
 and Risu-only ones) are preserved in `extensions["x-ccv3"].decorators` as strings.
 
 ### 7.1 Marinara Engine and Lumiverse
@@ -245,32 +245,32 @@ Lumiverse [Keywords & Activation](https://lumiverse.chat/guides/world-books/keyw
 [Advanced Features](https://lumiverse.chat/guides/world-books/advanced-features/) and
 [Creating Entries](https://lumiverse.chat/guides/world-books/creating-entries/).
 
-| v0 | Marinara Engine | Lumiverse | Difference from v0 |
+| Lore 0.1 | Marinara Engine | Lumiverse | Difference from Lore 0.1 |
 |---|---|---|---|
 | `title` | entry Name | entry name | — |
 | `content` | Content (prompt macros allowed) | content | Marinara expands macros beyond `{{char}}`/`{{user}}` (Q5) |
 | `comment` | — (Description is read only by the Knowledge Router agent, never by the main model) | Comment | Marinara Description is an agent hint, not an author note; preserve it in `extensions` |
-| `parent` | entry folders (nestable, each with an enable switch) | — | a disabled folder stops its entries; v0 `parent` is organisation only, so converters must set `enabled: false` on the children |
-| `enabled` | Enabled; plus per-chat entry switches | enabled | per-chat overrides have no v0 field |
-| `mode` | entry type Normal / Constant / Selective | constant | Selective = `triggered` + `secondary`; Constant still obeys timing and probability, as v0 `always` does |
+| `parent` | entry folders (nestable, each with an enable switch) | — | a disabled folder stops its entries; Lore `parent` is organisation only, so converters must set `enabled: false` on the children |
+| `enabled` | Enabled; plus per-chat entry switches | enabled | per-chat overrides have no Lore field |
+| `mode` | entry type Normal / Constant / Selective | constant | Selective = `triggered` + `secondary`; Constant still obeys timing and probability, as Lore `always` does |
 | keyword keys | Primary Keys (chips) | primary keywords (comma list) | — |
-| `whole_words` | Whole Words, default **off** | Match Whole Words, default **off**; global force switch | v0 default is `true` |
+| `whole_words` | Whole Words, default **off** | Match Whole Words, default **off**; global force switch | Lore default is `true` |
 | `case_sensitive` | Case Sensitive, default off | Case Sensitive, default off; global force switch | — |
 | regex | Regex toggle | Use Regex | — |
-| `secondary` | Selective + AND Any / AND All / NOT Any / NOT All | AND / **OR** / NOT / NOT All | Lumiverse OR (primary or secondary) has no v0 equivalent; Lumiverse has no AND All |
+| `secondary` | Selective + AND Any / AND All / NOT Any / NOT All | AND / **OR** / NOT / NOT All | Lumiverse OR (primary or secondary) has no Lore equivalent; Lumiverse has no AND All |
 | `order` | Order, default 100, lower earlier; also decides budget trimming | Order value, lower first within a position and depth | — |
-| `priority` | — | Priority; Min Priority cut-off (constants exempt) | Marinara keeps Constant entries first, then entries matching the latest messages, then the rest by Order, skipping any that do not fit; Min Priority has no v0 field |
-| `probability` | Probability %, default 100 | Probability % behind a Use Probability toggle | ×1/100; Lumiverse rolls before delay/cooldown checks (v0 checks them first) |
+| `priority` | — | Priority; Min Priority cut-off (constants exempt) | Marinara keeps Constant entries first, then entries matching the latest messages, then the rest by Order, skipping any that do not fit; Min Priority has no Lore field |
+| `probability` | Probability %, default 100 | Probability % behind a Use Probability toggle | ×1/100; Lumiverse rolls before delay/cooldown checks (Lore checks them first) |
 | `group` | Group: one entry per reply | Group, Group Weight, Group Override (applied after probability) | Marinara guide documents no weights or selection mode |
-| `timing` | Sticky, Cooldown, Delay, **Ephemeral** (counts activations) | Sticky, Cooldown, Delay | Ephemeral is stored state with no v0 field (Q10). Lumiverse Delay means the keyword must appear for N consecutive turns, not v0's minimum chat length |
-| `placement` | Before character definitions (default) / After character definitions / @ Depth (default 4, role default System) / Outlet | Before / After Main Prompt, Before / After Author's Note, At Depth (with role), Before / After Example Messages | Marinara maps 1:1 to v0 `before_character` / `after_character` / `at_depth` / `named`. Per the Lumiverse Positions & Depth guide, its Author's Note positions have no v0 slot and it lists no named outlet; its position codes 0–6 match SillyTavern's `position` 0–6, so a converter can reuse that mapping |
-| `scan.depth` | book Scan Depth, default **2**, 0 = whole chat | Global Scan Depth, default **unlimited**; per-entry override | v0 default 4; per-entry depth does not limit Lumiverse vector retrieval |
+| `timing` | Sticky, Cooldown, Delay, **Ephemeral** (counts activations) | Sticky, Cooldown, Delay | Ephemeral is stored state with no Lore field (Q10). Lumiverse Delay means the keyword must appear for N consecutive turns, not Lore's minimum chat length |
+| `placement` | Before character definitions (default) / After character definitions / @ Depth (default 4, role default System) / Outlet | Before / After Main Prompt, Before / After Author's Note, At Depth (with role), Before / After Example Messages | Marinara maps 1:1 to Lore `before_character` / `after_character` / `at_depth` / `named`. Per the Lumiverse Positions & Depth guide, its Author's Note positions have no Lore slot and it lists no named outlet; its position codes 0–6 match SillyTavern's `position` 0–6, so a converter can reuse that mapping |
+| `scan.depth` | book Scan Depth, default **2**, 0 = whole chat | Global Scan Depth, default **unlimited**; per-entry override | Lore default 4; per-entry depth does not limit Lumiverse vector retrieval |
 | `scan.max_recursion` | Recursive (default **off**), Max Depth 1–10, default 3 | Max Recursion Passes, default 3 | Marinara recursion is opt-in per book |
-| `scan.budget` | Token Budget per book (default 2048) and per chat (default 8192); 0 = none | Max Token Budget, default unlimited; constants never dropped | v0 has one budget over the merged pool and can drop `always` entries; Marinara also has per-book caps |
-| — | Entry Limit per book (1–1000, default 100) | Max Activated Entries (constants count but are never evicted) | v0 has no entry-count cap |
+| `scan.budget` | Token Budget per book (default 2048) and per chat (default 8192); 0 = none | Max Token Budget, default unlimited; constants never dropped | Lore has one budget over the merged pool and can drop `always` entries; Marinara also has per-book caps |
+| — | Entry Limit per book (1–1000, default 100) | Max Activated Entries (constants count but are never evicted) | Lore has no entry-count cap |
 | `semantic` trigger | Vectors (per book), Vector Limit (default 10), No Vector per entry | vectorized entries | Marinara adds meaning matches alongside keywords; Lumiverse describes vector matching as used instead of exact keywords (Q3) |
-| — | Decision activation: a Decision model judges a yes/no statement; **Require** filters an entry that already qualifies, **Trigger** is an extra activation route | — | no v0 equivalent; an LLM-judged condition (Q3, section 9) |
-| — | — | `wi-exclude` regions skipped by scanning | no v0 equivalent |
+| — | Decision activation: a Decision model judges a yes/no statement; **Require** filters an entry that already qualifies, **Trigger** is an extra activation route | — | no Lore equivalent; an LLM-judged condition (Q3, section 9) |
+| — | — | `wi-exclude` regions skipped by scanning | no Lore equivalent |
 | book scope | Global / Linked (character, persona) / per chat; lorebook sets | world books | Marinara: a book cannot be both global and linked |
 
 ## 8. Conformance tests
@@ -300,10 +300,10 @@ suite, or character counts, so results don't depend on the engine's model.
 This test format is also the first deterministic component of an agentic RP benchmark: it checks that the
 harness gives the model the right lore, separately from what the model does with it.
 
-## 9. Reserved: state module (v0.2+)
+## 9. Reserved: state module (0.2+)
 
 Saucepan Playbooks (variables, rules before/after a reply, LLM-judged conditions, Lua) and JanitorAI scripts show
-real demand for story state. v0 reserves `book.state` and `activation.when` (a condition over state variables)
+real demand for story state. Lore reserves `book.state` and `activation.when` (a condition over state variables)
 and defines nothing in them. Design questions: declarative rules vs a sandboxed language, LLM-judged conditions
 and their reproducibility, and rollback on regenerate.
 
@@ -340,12 +340,12 @@ and their reproducibility, and rollback on regenerate.
 
 ## 11. Open questions
 
-- **Q1** Probability before or after group selection? (v0 says before; ST/JAI docs recommend 100% inside groups
+- **Q1** Probability before or after group selection? (0.1 says before; ST/JAI docs recommend 100% inside groups
   to avoid "double randomness".)
 - **Q2** Whole-word matching for scripts without word separators (CJK, Thai): turn it off automatically, or use
   segmentation (ICU)?
 - **Q3** Is `semantic` a trigger type, or a separate selection stage that runs after keywords? How do we test it?
-- **Q4** Slots depend on the not-yet-written preset standard. Is the slot list enough, or should v0 wait for it?
+- **Q4** Slots depend on the not-yet-written preset standard. Is the slot list enough, or should Lore wait for it?
 - **Q5** Which macros are allowed in `content`? Proposal: only `{{char}}` and `{{user}}`, everything else literal.
 - **Q6** Budget needs a tokenizer. Keep tokens (non-portable) or switch to characters?
 - **Q7** Live books (Saucepan updates attached books in place) vs frozen copies: is `book.revision` enough?

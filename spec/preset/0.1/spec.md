@@ -1,7 +1,7 @@
-# MORS Preset — v0 draft
+# MORS Preset 0.1 — draft
 
 `format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet.
-Companion documents: [MORS Lore v0](../../lore/0.1/spec.md), [MORS Trace 0.2](../../trace/0.2/spec.md).
+Companion documents: [MORS Lore 0.1](../../lore/0.1/spec.md), [MORS Trace 0.2](../../trace/0.2/spec.md).
 Schema: [`schemas/preset/0.1/schema.json`](../../../schemas/preset/0.1/schema.json).
 Example: [`examples/preset/lantern.json`](../../../examples/preset/lantern.json).
 Decision records: [`decisions/`](../../../decisions/).
@@ -23,12 +23,12 @@ Goals:
 5. **Regex transforms as the community uses them today**, with a portable safety profile.
 6. **Measurable.** Every decision the engine makes is recordable in MORS Trace.
 
-Non-goals for v0:
+Non-goals for 0.1:
 
 - Text-completion / instruct templates (separate module, planned).
 - Connection settings: endpoints, keys, proxies. Forbidden (section 12).
 - The display rendering contract (sanitiser, style isolation) and interactive output (buttons, forks): later
-  modules; v0 only fixes the security floor (section 11).
+  modules; 0.1 only fixes the security floor (section 11).
 - Group chat beyond the basic variables in 7.4.
 - Executable code of any kind. Not later, never (section 11, decision D-JS).
 
@@ -284,7 +284,7 @@ says. Anchors are the ones MORS Trace uses. A lore anchor that the preset doesn'
 `before_character` / `after_character` at all.
 
 `channel` sources are named host features that produce text for the prompt: summaries, long-term memory recalls,
-tracker panels, world events. Names are free-form in v0 (`"summary"`, `"world_events"`); a registry may follow. An
+tracker panels, world events. Names are free-form in 0.1 (`"summary"`, `"world_events"`); a registry may follow. An
 unknown channel produces empty text and `source.unknown_channel` (info).
 
 ### 6.4 Name substitution in data
@@ -360,7 +360,7 @@ Every name in an expression starts at one of these roots. An unknown root is a l
 | `opt` | option values (§4.1) | no |
 | `turn` | turn variables: start at their declared default (or `null`) in every assembly, never persisted | yes |
 | `chat` | chat state for the current history (§9) | yes, staged (§9.3) |
-| `global` | the host's cross-chat store | no (v0) |
+| `global` | the host's cross-chat store | no (0.1) |
 | `char`, `user` | character and persona names | no |
 | `card` | `name`, `description`, `personality`, `scenario`, `tags` (list) | no |
 | `persona` | `name`, `description`, `pronouns` (map: `subject`, `object`, `possessive`; `null` if unset) | no |
@@ -516,7 +516,7 @@ trace lists everything removed.
 |---|---|---|
 | `turn` | one assembly | templates |
 | `chat` | the chat, **per history** (9.6) | templates (staged) and captures |
-| `global` | the host's cross-chat store | nobody, in v0 (read-only) |
+| `global` | the host's cross-chat store | nobody, in 0.1 (read-only) |
 
 ### 9.2 Declarations
 
@@ -838,7 +838,7 @@ Lumiverse's `memory` input (text written to long-term memory) has no MORS equiva
   already write it in every engine. A Jinja subset is not pursued.
 - ~~**Q2. Truthiness of `"0"` and `"false"`.**~~ **Decided (2026-12-22): falsy**, as in 7.4. Captured state is text,
   and `"0"` / `"false"` must test false. Engines that treat every non-empty string as true need a conformance fix.
-- ~~**Q3. Global writes.**~~ **Decided (2026-12-22): read-only in v0.** Global state can't follow a chat's history
+- ~~**Q3. Global writes.**~~ **Decided (2026-12-22): read-only in 0.1.** Global state can't follow a chat's history
   (a swipe in one chat can't roll back another chat), so presets don't write it. Revisit only with a concrete need.
 - ~~**Q4. Message edits.**~~ **Decided (2026-12-22): edits keep the commit; S2 engines offer an explicit reprocess
   action and manual commits** (9.7).
@@ -847,4 +847,4 @@ Lumiverse's `memory` input (text written to long-term memory) has no MORS equiva
   repetition (keep them as `native`, or relax).
 - **Q6. Block toggles share the option namespace** (4.4). Simple; a separate `blocks.*` root is the alternative.
 - **Q7. Interactive output and display contract.** Buttons, drafts, forks and the sanitiser profile: next modules.
-- **Q8. Instruct / text completion module.** Planned (decided 22.12: chat messages only in v0).
+- **Q8. Instruct / text completion module.** Planned (decided 22.12: chat messages only in 0.1).

@@ -1,12 +1,12 @@
-# MORS Trace — v0.2 draft
+# MORS Trace 0.2 — draft
 
 Status: **draft**, 2026-12-22. Part of **MORS — Measurable Open Roleplay Standard**; traces describe how MORS Lore
 books ([MORS Lore](../../lore/0.1/spec.md)) were evaluated. Schema:
 [`schemas/trace/0.2/schema.json`](../../../schemas/trace/0.2/schema.json) (`version: "0.2"`).
 Worked example: [`examples/trace/harbor-town.json`](../../../examples/trace/harbor-town.json) (validated).
 
-v0.2 folds in the first reference run (rp-core `explain` over a long real chat) and the implementer's feedback.
-The human rendering (§5) was rewritten after the first real user said the v0.1 rendering was hard to read.
+0.2 folds in the first reference run (rp-core `explain` over a long real chat) and the implementer's feedback.
+The human rendering (§5) was rewritten after the first real user said the 0.1 rendering was hard to read.
 
 A trace answers one question for every entry of every attached book, on every turn: **did this entry reach the
 model, and if not, where and why did it stop?** It is the shared output of three things:

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 The MORS contributors
-"""MORS Preset v0 sketch: template parser, static checker and assembler.
+"""MORS Preset 0.1 sketch: template parser, static checker and assembler.
 
-Non-normative. It exists to test the draft spec (preset-v0-spec.md): if the grammar is ambiguous or a rule can't
+Non-normative. It exists to test the draft spec (spec/preset/0.1/spec.md): if the grammar is ambiguous or a rule can't
 be implemented, it shows up here first. The reference implementation is rp-core.
 
 Usage:

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://mors-rp.org/schemas/trace/0.2/schema.json",
-  "title": "MORS Trace v0.2 (draft)",
-  "description": "Shape only. Semantics, ordering and comparison rules are in trace-v0-spec.md.",
+  "title": "MORS Trace 0.2 (draft)",
+  "description": "Shape only. Semantics, ordering and comparison rules are in spec/trace/0.2/spec.md.",
   "type": "object",
   "required": [
     "format",

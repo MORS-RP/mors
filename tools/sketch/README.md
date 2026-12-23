@@ -1,6 +1,6 @@
 # MORS Preset sketch (non-normative)
 
-A small Python parser, checker and assembler written together with the MORS Preset v0 draft, to find gaps in the
+A small Python parser, checker and assembler written together with the MORS Preset 0.1 draft, to find gaps in the
 text. It is **not** a reference implementation and not maintained as one; the specification is the authority.
 
 ```

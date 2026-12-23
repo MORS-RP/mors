@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://mors-rp.org/schemas/lore/0.1/schema.json",
-  "title": "MORS Lore v0.1 (draft)",
-  "description": "Draft schema. See lorebook-v0-spec.md for semantics; the schema checks shape only.",
+  "title": "MORS Lore 0.1 (draft)",
+  "description": "Draft schema. See spec/lore/0.1/spec.md for semantics; the schema checks shape only.",
   "type": "object",
   "required": [
     "format",
@@ -83,7 +83,7 @@
           }
         },
         "state": {
-          "description": "Reserved for the state module (v0.2+). Consumers MUST preserve and MUST NOT interpret."
+          "description": "Reserved for the state module (0.2+). Consumers MUST preserve and MUST NOT interpret."
         }
       },
       "additionalProperties": false
@@ -449,7 +449,7 @@
           "default": false
         },
         "when": {
-          "description": "Reserved for the state module (v0.2+). Consumers MUST preserve and MUST NOT interpret."
+          "description": "Reserved for the state module (0.2+). Consumers MUST preserve and MUST NOT interpret."
         }
       },
       "additionalProperties": false
