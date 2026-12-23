@@ -4,3 +4,7 @@ dist/
 src/content/docs/guides/
 src/content/docs/reference/
 src/content/docs/spec/
+src/content/docs/agents/
+public/skills/
+public/llms.txt
+public/llms-full.txt

@@ -79,7 +79,7 @@ test('macros become MORS Logic', () => {
   assert.match(mood, /\{\{ time\.time \}\} on \{\{ time\.date \}\}, a \{\{ time\.weekday \}\}\. Global mood: \{\{ global\.inn_mood \}\}/);
   const odd = block(doc, 'odd_macros').content;
   assert.match(odd, /Context \{\{ model\.context \}\} tokens; examples \{\{#raw\}\}\{\{mesExamples\}\}\{\{\/raw\}\}/);
-  assert.equal(block(doc, 'jailbreak').content, 'Stay in the scene. \nReply as {{ char }} only.');
+  assert.equal(block(doc, 'jailbreak').content, 'Stay in the scene. \nReply as {{char}} only.');
 });
 
 test('regex scripts become transforms', () => {
@@ -127,7 +127,7 @@ test('macro parsing: nesting, scopes, dialects', () => {
   const vars = new Map([['x', { scope: 'turn', id: 'x' }], ['n', { scope: 'chat', id: 'n' }]]);
   const notes = [];
   const T = (s) => translator({ vars, globals: new Map(), key: 'b', mode: 'template', note: (c) => notes.push(c), picks: { n: 0 } }).template(parse(s));
-  assert.equal(T('{{#setvar::x}}a {{char}} b{{/setvar}}'), '{{#set turn.x}}a {{ char }} b{{/set}}');
+  assert.equal(T('{{#setvar::x}}a {{char}} b{{/setvar}}'), '{{#set turn.x}}a {{char}} b{{/set}}');
   assert.equal(T('{{setvar::x::{{getvar::n}}!}}'), "{{#set turn.x = (chat.n ~ '!')}}");
   assert.equal(T('{{if {{getvar::x}}::yes}}'), '{{#if turn.x}}yes{{/if}}');
   assert.equal(T('{{addvar::n::2}}'), '{{#set chat.n = number(default(chat.n, 0)) + 2}}');

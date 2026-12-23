@@ -147,11 +147,11 @@ function parse(input) {
  * @param {string|object} input
  * @param {{settings?: object, filename?: string}} [opts]
  */
-export function convertToMors(input, { settings, filename } = {}) {
+export function convertToMors(input, { settings, filename, regex } = {}) {
   const doc = parse(input);
   const base = typeof filename === 'string' ? filename.replace(/\.(json|png)$/i, '') : undefined;
   if (detect(doc).kind === 'st-preset') {
-    const { doc: output, notes, from } = stPresetToMors(doc, { name: base });
+    const { doc: output, notes, from } = stPresetToMors(doc, { name: base, regex: (regex ?? []).map(parse) });
     const text = JSON.stringify(output, null, 2) + '\n';
     const out = fileName(output.name, '.mors.json');
     return { kind: 'preset', output, text, filename: out, notes, from, check: checkText(text, { filename: out }) };

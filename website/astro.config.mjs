@@ -40,6 +40,14 @@ export default defineConfig({
           label: 'Guides for creators',
           items: [{ slug: 'guides/lorebooks' }, { slug: 'guides/preset-options' }],
         },
+        {
+          label: 'For agents',
+          items: [
+            { label: 'Work with an AI agent', slug: 'agents' },
+            { label: 'Instructions for creators', slug: 'agents/creator' },
+            { label: 'Instructions for app developers', slug: 'agents/engine' },
+          ],
+        },
         { label: 'Reference', items: [{ slug: 'reference/glossary' }, { slug: 'reference/checker-findings' }] },
         {
           label: 'Specifications',

@@ -43,4 +43,6 @@ MORS is a **draft**. Nothing breaks if you ignore it for now. If you want to get
 2. Read [Declare your choices](/guides/preset-options/) if you write presets with lots of switches.
 3. Drop a book or preset you already have into the [checker](/check/). It reads SillyTavern files and character
    cards too, and points out the settings that behave differently from app to app.
-4. Keep the [glossary](/reference/glossary/) at hand for the words used here.
+4. Working with an AI agent? Give it [the instructions for creators](/agents/creator/): it converts your preset or
+   lorebook and asks you which switches belong together.
+5. Keep the [glossary](/reference/glossary/) at hand for the words used here.

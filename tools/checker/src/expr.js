@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: Apache-2.0
+// MORS Logic expressions (Preset §7.2–§7.5): a parser and an evaluator for conditions.
+// Values the evaluator can't know without a chat (chat state, history, random draws) are UNKNOWN, and UNKNOWN
+// spreads through operators, so a caller can tell "false" from "depends on the chat".
+
+export const UNKNOWN = Symbol('unknown');
+
+// --- lexer ------------------------------------------------------------------------------------------------------
+const PUNCT = ['==', '!=', '<=', '>=', '<', '>', '(', ')', '[', ']', ',', '.', '?', ':', '+', '-', '*', '/', '%', '~'];
+const WORDS = new Set(['and', 'or', 'not', 'in', 'true', 'false', 'null']);
+
+function lex(src) {
+  const out = [];
+  let i = 0;
+  while (i < src.length) {
+    const c = src[i];
+    if (/\s/.test(c)) { i++; continue; }
+    if (c === "'" || c === '"') {
+      let s = '';
+      let j = i + 1;
+      for (; j < src.length && src[j] !== c; j++) {
+        if (src[j] === '\\') {
+          const e = src[++j];
+          if (e === 'n') s += '\n';
+          else if (e === 't') s += '\t';
+          else if (e === 'u') { const m = src.slice(j).match(/^u\{([0-9a-fA-F]{1,6})\}/); if (!m) throw new SyntaxError('bad escape'); s += String.fromCodePoint(parseInt(m[1], 16)); j += m[0].length - 1; }
+          else if (e === '\\' || e === "'" || e === '"') s += e;
+          else throw new SyntaxError('bad escape');
+        } else s += src[j];
+      }
+      if (j >= src.length) throw new SyntaxError('unterminated string');
+      out.push({ t: 'str', v: s });
+      i = j + 1;
+      continue;
+    }
+    const num = src.slice(i).match(/^\d+(\.\d+)?/);
+    if (num) { out.push({ t: 'num', v: Number(num[0]) }); i += num[0].length; continue; }
+    const name = src.slice(i).match(/^[A-Za-z][A-Za-z0-9_]*/);
+    if (name) { out.push(WORDS.has(name[0]) ? { t: name[0] } : { t: 'name', v: name[0] }); i += name[0].length; continue; }
+    const p = PUNCT.find((x) => src.startsWith(x, i));
+    if (!p) throw new SyntaxError(`unexpected "${c}"`);
+    out.push({ t: p });
+    i += p.length;
+  }
+  out.push({ t: 'end' });
+  return out;
+}
+
+// --- parser -----------------------------------------------------------------------------------------------------
+export function parseExpr(src) {
+  const toks = lex(src);
+  let k = 0;
+  const peek = () => toks[k];
+  const eat = (t) => { if (toks[k].t !== t) throw new SyntaxError(`expected ${t}`); return toks[k++]; };
+  const expr = () => ternary();
+  const ternary = () => {
+    const c = or();
+    if (peek().t !== '?') return c;
+    k++;
+    const a = expr();
+    eat(':');
+    return { op: '?:', c, a, b: expr() };
+  };
+  const or = () => { let l = and(); while (peek().t === 'or') { k++; l = { op: 'or', l, r: and() }; } return l; };
+  const and = () => { let l = not(); while (peek().t === 'and') { k++; l = { op: 'and', l, r: not() }; } return l; };
+  const not = () => { if (peek().t === 'not') { k++; return { op: 'not', x: not() }; } return cmp(); };
+  const cmp = () => {
+    const l = concat();
+    const t = peek().t;
+    if (['==', '!=', '<', '<=', '>', '>=', 'in'].includes(t)) { k++; return { op: t, l, r: concat() }; }
+    if (t === 'not' && toks[k + 1].t === 'in') { k += 2; return { op: 'not in', l, r: concat() }; }
+    return l;
+  };
+  const concat = () => { let l = sum(); while (peek().t === '~') { k++; l = { op: '~', l, r: sum() }; } return l; };
+  const sum = () => { let l = product(); while (['+', '-'].includes(peek().t)) { const op = toks[k++].t; l = { op, l, r: product() }; } return l; };
+  const product = () => { let l = unary(); while (['*', '/', '%'].includes(peek().t)) { const op = toks[k++].t; l = { op, l, r: unary() }; } return l; };
+  const unary = () => (peek().t === '-' ? (k++, { op: 'neg', x: unary() }) : postfix());
+  const postfix = () => {
+    const t = peek();
+    let node;
+    if (t.t === 'str' || t.t === 'num') { k++; return { op: 'lit', v: t.v }; }
+    if (t.t === 'true' || t.t === 'false' || t.t === 'null') { k++; return { op: 'lit', v: t.t === 'null' ? null : t.t === 'true' }; }
+    if (t.t === 'name') {
+      k++;
+      if (peek().t === '(') {
+        k++;
+        const args = [];
+        if (peek().t !== ')') { args.push(expr()); while (peek().t === ',') { k++; args.push(expr()); } }
+        eat(')');
+        node = { op: 'call', f: t.v, args };
+      } else node = { op: 'name', v: t.v };
+    } else if (t.t === '[') {
+      k++;
+      const items = [];
+      if (peek().t !== ']') { items.push(expr()); while (peek().t === ',') { k++; items.push(expr()); } }
+      eat(']');
+      node = { op: 'list', items };
+    } else if (t.t === '(') { k++; node = expr(); eat(')'); } else throw new SyntaxError('unexpected token');
+    for (;;) {
+      if (peek().t === '.') {
+        k++;
+        const n = toks[k++];
+        const key = n.t === 'name' ? n.v : WORDS.has(n.t) ? n.t : null;
+        if (key === null) throw new SyntaxError('expected a name after "."');
+        node = { op: 'get', x: node, key: { op: 'lit', v: key } };
+      } else if (peek().t === '[') { k++; const key = expr(); eat(']'); node = { op: 'get', x: node, key }; } else break;
+    }
+    return node;
+  };
+  const tree = expr();
+  if (peek().t !== 'end') throw new SyntaxError('unexpected text after the expression');
+  return tree;
+}
+
+// --- values (§7.4) ----------------------------------------------------------------------------------------------
+const NUMERIC = /^[+-]?[0-9]+(\.[0-9]+)?$/;
+const isNumeric = (v) => typeof v === 'number' || (typeof v === 'string' && NUMERIC.test(v));
+const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+
+export function truthy(v) {
+  if (v === UNKNOWN) return UNKNOWN;
+  if (v === null || v === false || v === 0 || v === '') return false;
+  if (typeof v === 'string' && (v === '0' || v.toLowerCase() === 'false')) return false;
+  if (Array.isArray(v)) return v.length > 0;
+  if (isMap(v)) return Object.keys(v).length > 0;
+  return true;
+}
+
+export function equal(a, b) {
+  if (isNumeric(a) && isNumeric(b)) return Number(a) === Number(b);
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((x, i) => equal(x, b[i]));
+  if (isMap(a) && isMap(b)) {
+    const ka = Object.keys(a);
+    return ka.length === Object.keys(b).length && ka.every((k) => k in b && equal(a[k], b[k]));
+  }
+  return a === b;
+}
+
+export function text(v) {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'string') return v;
+  if (typeof v === 'number') return Object.is(v, -0) ? '0' : String(v);
+  if (typeof v === 'boolean') return String(v);
+  if (Array.isArray(v)) return v.map(text).join(', ');
+  return JSON.stringify(v);
+}
+
+const FUNCS = {
+  len: (x) => (x === null ? 0 : typeof x === 'string' ? [...x].length : Array.isArray(x) ? x.length : isMap(x) ? Object.keys(x).length : null),
+  has: (x) => truthy(x),
+  lower: (s) => (typeof s === 'string' ? s.toLowerCase() : null),
+  upper: (s) => (typeof s === 'string' ? s.toUpperCase() : null),
+  trim: (s) => (typeof s === 'string' ? s.trim() : null),
+  contains: (s, t) => (typeof s === 'string' && typeof t === 'string' ? s.includes(t) : null),
+  starts_with: (s, t) => (typeof s === 'string' && typeof t === 'string' ? s.startsWith(t) : null),
+  ends_with: (s, t) => (typeof s === 'string' && typeof t === 'string' ? s.endsWith(t) : null),
+  number: (x) => (isNumeric(x) ? Number(x) : null),
+  text: (x) => text(x),
+  join: (l, sep) => (Array.isArray(l) ? l.map(text).join(typeof sep === 'string' ? sep : '') : null),
+  push: (l, x) => (Array.isArray(l) ? [...l, x] : null),
+  remove: (l, x) => (Array.isArray(l) ? l.filter((y) => !equal(y, x)) : null),
+  keys: (m) => (isMap(m) ? Object.keys(m).sort() : null),
+  abs: (n) => (isNumeric(n) ? Math.abs(Number(n)) : null),
+};
+
+/**
+ * Evaluate an expression. `roots` maps root names to values; a root that is UNKNOWN (or missing) makes the result
+ * UNKNOWN wherever it matters.
+ */
+export function evaluate(src, roots) {
+  const tree = typeof src === 'string' ? parseExpr(src) : src;
+  const ev = (n) => {
+    switch (n.op) {
+      case 'lit': return n.v;
+      case 'name': return n.v in roots ? roots[n.v] : UNKNOWN;
+      case 'list': { const items = n.items.map(ev); return items.includes(UNKNOWN) ? UNKNOWN : items; }
+      case 'get': {
+        const x = ev(n.x);
+        const key = ev(n.key);
+        if (x === UNKNOWN || key === UNKNOWN) return UNKNOWN;
+        if (x === null) return null;
+        if (Array.isArray(x)) { const i = Number(key); if (!Number.isInteger(i)) return null; const j = i < 0 ? x.length + i : i; return j >= 0 && j < x.length ? x[j] : null; }
+        if (isMap(x)) return Object.hasOwn(x, key) ? x[key] : null;
+        return null;
+      }
+      case 'call': {
+        if (n.f === 'default') { const x = ev(n.args[0]); if (x === UNKNOWN) return UNKNOWN; return x === null || x === '' ? ev(n.args[1]) : x; }
+        const f = FUNCS[n.f];
+        if (!f) return UNKNOWN; // random, pick, choice_text…: not decidable without a run
+        const args = n.args.map(ev);
+        return args.includes(UNKNOWN) ? UNKNOWN : f(...args);
+      }
+      case 'not': { const t = truthy(ev(n.x)); return t === UNKNOWN ? UNKNOWN : !t; }
+      case 'and': {
+        const l = truthy(ev(n.l));
+        if (l === false) return false;
+        const r = truthy(ev(n.r));
+        if (r === false) return false;
+        return l === UNKNOWN || r === UNKNOWN ? UNKNOWN : true;
+      }
+      case 'or': {
+        const l = truthy(ev(n.l));
+        if (l === true) return true;
+        const r = truthy(ev(n.r));
+        if (r === true) return true;
+        return l === UNKNOWN || r === UNKNOWN ? UNKNOWN : false;
+      }
+      case '?:': { const c = truthy(ev(n.c)); return c === UNKNOWN ? UNKNOWN : ev(c ? n.a : n.b); }
+      default: break;
+    }
+    const l = ev(n.l ?? n.x);
+    const r = n.r ? ev(n.r) : undefined;
+    if (l === UNKNOWN || r === UNKNOWN) return UNKNOWN;
+    switch (n.op) {
+      case '==': return equal(l, r);
+      case '!=': return !equal(l, r);
+      case '<': case '<=': case '>': case '>=': {
+        if (!isNumeric(l) || !isNumeric(r)) return false;
+        const a = Number(l); const b = Number(r);
+        return n.op === '<' ? a < b : n.op === '<=' ? a <= b : n.op === '>' ? a > b : a >= b;
+      }
+      case 'in': case 'not in': {
+        let res;
+        if (Array.isArray(r)) res = r.some((x) => equal(x, l));
+        else if (isMap(r)) res = typeof l === 'string' && Object.hasOwn(r, l);
+        else if (typeof r === 'string') res = l !== null && r.includes(text(l));
+        else res = false;
+        return n.op === 'in' ? res : !res;
+      }
+      case '~': return text(l) + text(r);
+      case 'neg': return isNumeric(l) ? -Number(l) : null;
+      default: {
+        if (!isNumeric(l) || !isNumeric(r)) return null;
+        const a = Number(l); const b = Number(r);
+        const v = n.op === '+' ? a + b : n.op === '-' ? a - b : n.op === '*' ? a * b : n.op === '/' ? (b === 0 ? null : a / b) : b === 0 ? null : a % b;
+        return v === null || !Number.isFinite(v) ? null : v;
+      }
+    }
+  };
+  return ev(tree);
+}

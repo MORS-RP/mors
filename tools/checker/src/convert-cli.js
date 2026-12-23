@@ -1,13 +1,17 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
-// mors-convert FILE [--to mors|sillytavern] [-o OUT] [SillyTavern settings]
-// Converts lorebooks between SillyTavern (World Info, card lorebooks, PNG cards) and MORS Lore 0.1.
+// mors-convert FILE [--to mors|sillytavern] [-o OUT] [--regex PACK.json]... [SillyTavern settings]
+// Converts SillyTavern chat completion presets to MORS Preset 0.1, and lorebooks between SillyTavern (World Info,
+// card lorebooks, PNG cards) and MORS Lore 0.1.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { checkText, convertToMors, convertToSillyTavern, textOf, ST_SETTINGS_DEFAULTS } from './index.js';
 
-const USAGE = `usage: mors-convert FILE [--to mors|sillytavern] [-o OUT]
-SillyTavern settings the book was used with (for --to mors; defaults are a fresh SillyTavern install):
+const USAGE = `usage: mors-convert FILE [--to mors|sillytavern] [-o OUT] [--regex PACK.json]...
+  A SillyTavern preset, lorebook (World Info) or character card (JSON or PNG) becomes MORS; a MORS lorebook becomes a
+  SillyTavern lorebook. --to picks the direction when it isn't clear.
+  --regex PACK.json        regex scripts exported from SillyTavern's Regex extension, converted with a preset
+SillyTavern settings a lorebook was used with (defaults are a fresh SillyTavern install):
   --st-depth N            scan depth (${ST_SETTINGS_DEFAULTS.depth})
   --st-whole-words on|off match whole words (${ST_SETTINGS_DEFAULTS.matchWholeWords ? 'on' : 'off'})
   --st-case on|off        case-sensitive keys (${ST_SETTINGS_DEFAULTS.caseSensitive ? 'on' : 'off'})
@@ -21,6 +25,7 @@ const settings = {};
 let to = null;
 let out = null;
 let file = null;
+const regexFiles = [];
 const onOff = (v, flag) => {
   if (v !== 'on' && v !== 'off') throw new Error(`${flag} takes on or off`);
   return v === 'on';
@@ -36,6 +41,7 @@ try {
     const v = () => { if (i + 1 >= args.length) throw new Error(`${a} needs a value`); return args[++i]; };
     if (a === '--to') to = v();
     else if (a === '-o' || a === '--out') out = v();
+    else if (a === '--regex') regexFiles.push(v());
     else if (a === '--st-depth') settings.depth = num(v(), a);
     else if (a === '--st-whole-words') settings.matchWholeWords = onOff(v(), a);
     else if (a === '--st-case') settings.caseSensitive = onOff(v(), a);
@@ -66,7 +72,9 @@ if (target === 'sillytavern' && !report.conversions?.includes('sillytavern')) {
   console.error(report.kind === 'lore' ? 'mors-convert: fix the errors first (run mors-check)' : 'mors-convert: --to sillytavern needs a MORS lorebook');
   process.exit(1);
 }
-const r = target === 'mors' ? convertToMors(text, { settings, filename: basename(file) }) : convertToSillyTavern(text);
+const regex = regexFiles.map((f) => readFileSync(f, 'utf8'));
+if (regex.length && report.kind !== 'st-preset') { console.error('mors-convert: --regex goes with a SillyTavern preset'); process.exit(2); }
+const r = target === 'mors' ? convertToMors(text, { settings, filename: basename(file), regex }) : convertToSillyTavern(text);
 const dest = out ?? join(dirname(file), r.filename);
 writeFileSync(dest, r.text);
 console.error(`wrote ${dest}`);

@@ -6,7 +6,7 @@
   "license": "Apache-2.0",
   "description": "Checks MORS lorebooks and presets and explains the results in plain language. Runs in the browser or in Node.",
   "exports": { ".": "./src/index.js" },
-  "bin": { "mors-check": "./src/cli.js", "mors-convert": "./src/convert-cli.js" },
+  "bin": { "mors-check": "./src/cli.js", "mors-convert": "./src/convert-cli.js", "mors-choices": "./src/choices-cli.js" },
   "scripts": { "test": "node --test test/*.test.js" },
   "dependencies": { "ajv": "^8.17.1" }
 }

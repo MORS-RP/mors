@@ -27,7 +27,7 @@ const KNOWN_IDS = {
 export const PRESET_NOTES = {
   toggles: {
     kind: 'info',
-    text: 'Every prompt you can switch on and off in SillyTavern became a block with its own switch, on or off as in the preset. Switches that mean "pick one of these" are still separate switches; turning them into one choice needs your intent (the agent prompt does this with you).',
+    text: 'Every prompt you can switch on and off in SillyTavern became a block with its own switch, on or off as in the preset. Switches that mean "pick one of these" are still separate switches: only you know which belong together. The MORS tools can suggest groups for you to confirm (mors-choices, or the instructions for AI agents).',
   },
   headers: {
     kind: 'info',
@@ -129,6 +129,14 @@ export const PRESET_NOTES = {
     kind: 'info',
     text: 'The file also carries Vertep studio data (options and groups). It is kept for the way back; converting it to MORS options is coming later.',
   },
+  regex_mentioned: {
+    kind: 'lost',
+    text: 'The preset\'s own text mentions regex scripts, but the file contains none. If the preset relies on a separate regex pack, convert it together with the preset (export it from SillyTavern\'s Regex extension).',
+  },
+  regex_added: {
+    kind: 'info',
+    text: 'Regex scripts from a separate file were converted together with the preset.',
+  },
   regex_slash: {
     kind: 'lost',
     text: 'These regex scripts only run on slash commands, which MORS does not have.',
@@ -191,8 +199,14 @@ function readFind(input) {
  * @param {object} input a SillyTavern chat completion preset
  * @param {{name?: string}} [opts]
  */
-export function stPresetToMors(input, { name } = {}) {
+export function stPresetToMors(source, { name, regex = [] } = {}) {
   const notes = notesCollector();
+  // regex scripts exported separately (SillyTavern's Regex extension) are converted with the preset
+  const extra = regex.flatMap((r) => (Array.isArray(r) ? r : isObj(r) && Array.isArray(r.regex_scripts) ? r.regex_scripts : isObj(r) && r.findRegex ? [r] : []));
+  const input = extra.length
+    ? { ...source, extensions: { ...(isObj(source.extensions) ? source.extensions : {}), regex_scripts: [...arr(source.extensions?.regex_scripts), ...extra] } }
+    : source;
+  if (extra.length) notes.add('regex_added', `${extra.length} script${extra.length === 1 ? '' : 's'}`);
   const prompts = new Map(arr(input.prompts).filter(isObj).map((p) => [p.identifier, p]));
   const orders = arr(input.prompt_order).filter((o) => isObj(o) && Array.isArray(o.order));
   const order = orders.find((o) => String(o.character_id) === '100001') ?? orders.reduce((a, b) => (!a || b.order.length > a.order.length ? b : a), null);
@@ -219,6 +233,7 @@ export function stPresetToMors(input, { name } = {}) {
   texts.push([str(input.new_chat_prompt), false], [str(input.new_group_chat_prompt), true], [str(input.continue_nudge_prompt), true],
     [str(input.assistant_prefill), true], [str(input.assistant_impersonation), true]);
   const scripts = arr(input.extensions?.regex_scripts).filter(isObj);
+  if (!scripts.length && [...prompts.values()].some((p) => /\bregex\b/i.test(str(p.content)))) notes.add('regex_mentioned');
   for (const s of scripts) texts.push([str(s.replaceString), true], [str(s.findRegex), true]);
   const seen = new Map();
   const globalNames = new Set();
@@ -491,7 +506,7 @@ export function stPresetToMors(input, { name } = {}) {
     version: '0.1',
     id: `converted.sillytavern.${toId(presetName, new Set(), 'preset')}`,
     name: presetName,
-    description: `Converted from a SillyTavern ${ST_PRESET_VERSION} chat completion preset. Choose your own id before sharing.`,
+    description: `Converted from a SillyTavern chat completion preset by the MORS converter (which follows SillyTavern ${ST_PRESET_VERSION}). Choose your own id before sharing.`,
     ...(groups.length ? { groups } : {}),
     ...(variables.length ? { variables } : {}),
     blocks,

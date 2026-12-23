@@ -379,6 +379,10 @@ export function translator(ctx) {
       case 'newline': return '\n';
       case 'space': return ' ';
       case 'noop': return '';
+      case 'char':
+      case 'user':
+        if (!n.args.length) return `{{${n.name}}}`; // the familiar name tokens stay as creators write them
+        return `{{ ${valueExpr(n)} }}`;
       default:
         return `{{ ${valueExpr(n)} }}`;
     }
