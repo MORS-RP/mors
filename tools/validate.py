@@ -86,6 +86,9 @@ def check_documents(validators):
         targets.append(path)
     for path in glob.glob(os.path.join(ROOT, "tests", "*", "presets", "*.json")):
         targets.append(path)
+    # lore fixture books (Lore §8): the static-check cases break §3.1 rules, never the schema
+    for pattern in (("tests", "lore", "books", "*.json"), ("tests", "lore", "native", "*", "books", "*.json")):
+        targets.extend(glob.glob(os.path.join(ROOT, *pattern)))
     for path in sorted(targets):
         doc = load(path)
         if not isinstance(doc, dict):
@@ -119,6 +122,10 @@ def check_fixtures():
             p = preset.get("path") if isinstance(preset, dict) else None
             if p and not os.path.exists(os.path.normpath(os.path.join(os.path.dirname(path), p))):
                 fail(f"{rel(path)}: preset path {p!r} does not exist")
+            for i, b in enumerate(doc.get("books", []) if isinstance(doc.get("books"), list) else []):
+                bp = b.get("book", {}).get("path") if isinstance(b, dict) and isinstance(b.get("book"), dict) else None
+                if bp and not os.path.exists(os.path.normpath(os.path.join(os.path.dirname(path), bp))):
+                    fail(f"{rel(path)}: books/{i}/book/path {bp!r} does not exist")
             if "seed" in doc and not isinstance(doc["seed"], str):
                 fail(f"{rel(path)}: seed must be a string")
 

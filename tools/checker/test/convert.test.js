@@ -36,7 +36,10 @@ test('SillyTavern World Info -> MORS: a valid book, every loss named', () => {
   assert.equal(storm.activation.probability, 0.6);
   assert.deepEqual(storm.activation.window, { min_messages: 4 });
   assert.deepEqual(storm.activation.timing, { sticky: 2, cooldown: 1 });
-  assert.deepEqual(storm.activation.group, { names: ['weather'], weight: 30 });
+  // its group has a "prioritize inclusion" entry, so every member picks by order; the flag comes back on export
+  assert.deepEqual(storm.activation.group, { names: ['weather'], weight: 30, select: 'order' });
+  assert.ok(codes(r.notes).includes('group_override_mixed'));
+  assert.equal(storm.extensions['x-st'].groupOverride, false);
   assert.equal(byTitle['Harbour rules'].activation.mode, 'always');
   assert.equal(byTitle['Harbour rules'].activation.budget_exempt, true);
   assert.deepEqual(byTitle['Harbour rules'].placement, { slot: 'author_note_top' });

@@ -126,6 +126,38 @@ test('SillyTavern -> MORS -> SillyTavern keeps the prompts (except what needs ch
   assert.deepEqual(names(back), names(st).filter((n) => n !== 'Slash only'));
 });
 
+test('logit bias, reasoning levels and delivery hints cross both ways', () => {
+  const st = JSON.parse(readFileSync(`${here}st-preset-full.json`, 'utf8'));
+  Object.assign(st, { reasoning_effort: 'max', names_behavior: 1, bias_preset_selected: 'Calm' });
+  st.bias_presets = { Calm: [{ id: 'a', text: ' shivers', value: -50 }, { id: 'b', text: '[1234, 99]', value: -100 },
+    { id: 'c', text: 'ozone', value: -100 }], Other: [] };
+  const m = convertToMors(JSON.stringify(st), { filename: 'Bias.json' });
+  assert.equal(m.check.verdict, 'pass', JSON.stringify(m.check.items.filter((i) => i.level === 'error')));
+  assert.equal(m.output.sampling.reasoning_effort, 'max');
+  assert.deepEqual(m.output.sampling.bias, [{ text: ' shivers', value: -50 }, { text: 'ozone', value: -100 }]);
+  assert.deepEqual(m.output.delivery, { merge_system_messages: true, names_field: true });
+  assert.ok(codes(m.notes).includes('bias_native'));
+  const back = convertToSillyTavern(m.text).output;
+  assert.equal(back.reasoning_effort, 'max');
+  assert.equal(back.names_behavior, 1);
+  assert.equal(back.squash_system_messages, true);
+  assert.equal(back.bias_preset_selected, 'Calm');
+  assert.deepEqual(back.bias_presets, st.bias_presets);
+  // an edited list keeps ids by text, and the token-number entries follow
+  const doc = JSON.parse(m.text);
+  doc.sampling.bias = [{ text: 'ozone', value: -80 }, { text: 'smirk', value: -20 }];
+  doc.delivery.merge_system_messages = false;
+  const edited = convertToSillyTavern(JSON.stringify(doc));
+  assert.deepEqual(edited.output.bias_presets.Calm, [{ id: 'c', text: 'ozone', value: -80 }, { text: 'smirk', value: -20 },
+    { id: 'b', text: '[1234, 99]', value: -100 }]);
+  assert.equal(edited.output.squash_system_messages, false);
+  assert.ok(codes(edited.notes).includes('bias_separate'));
+  // SillyTavern's "auto" is its default: MORS says nothing, and it comes back from native
+  const auto = convertToMors(JSON.stringify({ ...st, reasoning_effort: 'auto' }), { filename: 'Auto.json' });
+  assert.equal(auto.output.sampling?.reasoning_effort, undefined);
+  assert.equal(convertToSillyTavern(auto.text).output.reasoning_effort, 'auto');
+});
+
 test('random functions become SillyTavern macros where they can', () => {
   const doc = {
     format: 'mors.preset', version: '0.1', id: 'test.random', name: 'Random',

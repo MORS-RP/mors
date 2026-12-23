@@ -72,6 +72,10 @@ export const CONVERSION_NOTES = {
     kind: 'changed',
     text: 'These entries also scan the character\'s description or personality. MORS scans both together ("character"), so they may now also match the other field.',
   },
+  group_override_mixed: {
+    kind: 'changed',
+    text: 'In SillyTavern only the entries marked "prioritize inclusion" compete in these groups. MORS gives a group one rule, so these entries now compete too, by order. An entry with a higher order than the marked ones can now win.',
+  },
   group_both_rules: {
     kind: 'changed',
     text: 'These entries use both group scoring and "prioritize inclusion". MORS picks one rule per group; the conversion keeps "prioritize inclusion" (highest order wins).',
@@ -288,6 +292,11 @@ export function stLoreToMors(input, { settings = {}, name } = {}) {
   }
   stEntries.sort((a, b) => (a.displayIndex ?? Infinity) - (b.displayIndex ?? Infinity) || Number(a.uid) - Number(b.uid));
 
+  // SillyTavern: in a group with "prioritize inclusion" entries, only those compete, by order. A MORS group has one
+  // rule, so every member of such a group picks by order (Lore §6 step 6)
+  const namesOf = (e) => (typeof e.group === 'string' ? [...new Set(e.group.split(',').map((g) => g.trim()).filter(Boolean))] : []);
+  const overrideGroups = new Set(stEntries.filter((e) => e.groupOverride && e.disable !== true).flatMap(namesOf));
+
   const usedIds = new Set();
   const entries = stEntries.map((e, index) => {
     let id = String(e.uid ?? index);
@@ -355,6 +364,11 @@ export function stLoreToMors(input, { settings = {}, name } = {}) {
       if (e.groupOverride) {
         group.select = 'order';
         if (scoring) { notes.add('group_both_rules', label); xst.useGroupScoring = true; }
+      } else if (groupNames.some((g) => overrideGroups.has(g))) {
+        group.select = 'order';
+        xst.groupOverride = false;
+        if (scoring) xst.useGroupScoring = true;
+        notes.add('group_override_mixed', label);
       } else if (scoring) group.select = 'score';
       activation.group = group;
     }
@@ -548,7 +562,7 @@ export function morsLoreToSt(doc) {
       if (a.group) {
         e.group = arr(a.group.names).join(',');
         if (typeof a.group.weight === 'number') e.groupWeight = a.group.weight;
-        e.groupOverride = a.group.select === 'order';
+        e.groupOverride = a.group.select === 'order' && xst.groupOverride !== false;
         e.useGroupScoring = a.group.select === 'score' || (a.group.select === 'order' && xst.useGroupScoring === true);
       }
       if (a.recursion?.triggerable_by_lore === false) e.excludeRecursion = true;

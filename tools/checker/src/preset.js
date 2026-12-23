@@ -79,7 +79,8 @@ export function presetFindings(doc) {
   // --- options (§4)
   const choiceIds = new Set(options.filter(({ item }) => item.type === 'choice').map(({ item }) => item.id));
   const optionIds = new Set([...options.map(({ item }) => item.id), ...blocks.filter(({ item }) => isObj(item.toggle)).map(({ item }) => item.id)]);
-  const ctxBase = { choiceIds, optionIds, chatVars };
+  const multiIds = new Set(options.filter(({ item }) => item.type === 'choice' && choiceRange(item).max > 1).map(({ item }) => item.id));
+  const ctxBase = { choiceIds, optionIds, chatVars, multiIds };
   const optionDeps = new Map();
   for (const { item: o } of options) {
     const at = `option "${o.id}"`;
@@ -148,9 +149,12 @@ export function presetFindings(doc) {
   const historyBlocks = blocks.filter(({ item }) => item.source?.from === 'history');
   historyBlocks.slice(1).forEach(({ item }) => add('history_blocks', `block "${item.id}"`, `"${historyBlocks[0].item.id}" already places the chat history`, { spec: 'preset.invalid', check: 'history_blocks' }));
   const anchors = new Set();
-  for (const { item: b } of blocks) {
+  for (const { item: b, index: bi } of blocks) {
     const at = `block "${b.id}"`;
     checkGroup(b.group, `${at} › group`);
+    if (b.source?.from === 'history' && b.override !== undefined) {
+      add('override_ignored', `${at} › override`, 'the chat history block ignores "override"', { spec: 'block.override_ignored', path: `/blocks/${bi}/override` });
+    }
     if (b.source?.from === 'lore' && typeof b.source.anchor === 'string') anchors.add(b.source.anchor);
     const isWrapper = isObj(b.source) && b.source.from !== 'history';
     if (typeof b.content === 'string') {
@@ -254,7 +258,7 @@ export function presetFindings(doc) {
 }
 
 function spec(code) {
-  return (f) => ({ ...f, spec: f.code === 'unknown_option' ? undefined : code });
+  return (f) => ({ ...f, spec: f.code === 'unknown_option' ? undefined : f.code === 'logic.type' ? 'logic.type' : code });
 }
 
 const SINGULAR = { blocks: 'block', options: 'option', captures: 'capture', transforms: 'transform', variables: 'variable',

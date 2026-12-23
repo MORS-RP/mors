@@ -27,9 +27,13 @@ export function compileError(pattern, flags = '') {
   }
 }
 
-/** Problems with the portable profile (empty list = portable). Tags {{ … }} count as one literal character. */
+const COMMENT_TAG = /\{\{~?\s*\/\/[\s\S]*?\}\}/g;
+/** The pattern with each comment tag removed and each other tag as one literal character (§10.4). */
+const withTagsReplaced = (source) => source.replace(COMMENT_TAG, '').replace(/\{\{[\s\S]*?\}\}/g, 'x');
+
+/** Problems with the portable profile (empty list = portable). Output tags count as one literal character. */
 export function portableProblems(source) {
-  const p = source.replace(/\{\{[\s\S]*?\}\}/g, 'x');
+  const p = withTagsReplaced(source);
   const problems = [];
   if (p.length > 1000) problems.push(`it is ${p.length} characters long (at most 1000)`);
   if (/\(\?[ims-]+:/.test(p)) problems.push('it uses modifier groups, newer than ES2018');
@@ -166,11 +170,69 @@ export function misplacedTags(source) {
     }
     if (inClass) { if (c === ']') inClass = false; i++; continue; }
     if (c === '[') { inClass = true; i++; if (source[i] === '^') i++; if (source[i] === ']') i++; continue; }
-    if (source.startsWith('(?<', i) && !source.startsWith('(?<=', i) && !source.startsWith('(?<!', i)) { i = scanTo(i + 3, '>'); continue; }
-    if (c === '{' && /^\{(\d+,?\d*|\d*,?\{\{|\d+,?\{\{)/.test(source.slice(i))) { i = scanTo(i + 1, '}'); continue; }
+    // a group opener or name, from "(?" to its ":", "=", "!" or ">"
+    if (source.startsWith('(?', i)) {
+      let j = i + 2;
+      while (j < source.length && !':=!>'.includes(source[j])) {
+        if (source.startsWith('{{', j)) { out.push(j); j = tagEnd(j); continue; }
+        j++;
+      }
+      i = j + 1;
+      continue;
+    }
+    // braces: after an unescaped "{" that does not start a tag, up to the "}" that closes it (u-flag syntax)
+    if (c === '{') { i = scanTo(i + 1, '}'); continue; }
     i++;
   }
   return out;
+}
+
+/**
+ * Counted repeats a linear-time matcher accepts (Preset §7.5 matches(), inherited by Lore §6.2): no braced count above
+ * 1,000, and along any chain of nested braced quantifiers a product of counts of at most 1,000. The count of {n} and
+ * {n,} is n, of {m,n} it is n; a count of 0 counts as 1. `*`, `+` and `?` don't count.
+ */
+export function countProblems(source) {
+  const p = withTagsReplaced(source);
+  const problems = [];
+  const frames = [{ inner: 1 }];
+  const quant = (at) => {
+    const m = p.slice(at).match(/^\{(\d+)(,(\d*))?\}\??/);
+    if (!m) return { len: 0, count: 1 };
+    const n = m[3] === undefined || m[3] === '' ? Number(m[1]) : Number(m[3]);
+    for (const x of [m[1], m[3]].filter((v) => v)) if (Number(x) > 1000) problems.push(`a repeat count of ${x} (at most 1,000 here)`);
+    return { len: m[0].length, count: Math.max(n, 1) };
+  };
+  let i = 0;
+  while (i < p.length) {
+    const c = p[i];
+    if (c === '\\') {
+      const m = p.slice(i).match(/^\\([pPu]\{[^}]*\}|k<[^>]+>|c[A-Za-z]|x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)/);
+      i += m[0].length;
+    } else if (c === '[') {
+      let j = i + 1;
+      if (p[j] === '^') j++;
+      if (p[j] === ']') j++;
+      while (j < p.length && p[j] !== ']') j += p[j] === '\\' ? 2 : 1;
+      i = j + 1;
+    } else if (c === '(') {
+      frames.push({ inner: 1 });
+      i += (p.slice(i).match(/^\((\?(:|=|!|<=|<!|<[A-Za-z_][\w]*>))?/))[0].length;
+      continue;
+    } else if (c === ')') {
+      const g = frames.length > 1 ? frames.pop() : { inner: 1 };
+      const q = quant(i + 1);
+      const top = frames[frames.length - 1];
+      top.inner = Math.max(top.inner, g.inner * q.count);
+      i += 1 + q.len;
+      continue;
+    } else i++;
+    const q = quant(i);
+    if (q.len) { const top = frames[frames.length - 1]; top.inner = Math.max(top.inner, q.count); i += q.len; }
+  }
+  const product = Math.max(...frames.map((f) => f.inner));
+  if (product > 1000 && !problems.length) problems.push(`nested repeat counts multiply to ${product} (at most 1,000)`);
+  return [...new Set(problems)];
 }
 
 /** Features that rule out linear-time matching (lorebook regex triggers, captures, matches()). */

@@ -108,6 +108,7 @@ test('connection settings never reach the file; SillyTavern-only settings are ke
   }
   const native = doc.native['sillytavern@1.20.1'];
   assert.equal(native.settings.squash_system_messages, true);
+  assert.deepEqual(doc.delivery, { merge_system_messages: true });
   assert.equal(native.settings.openai_max_context, undefined);
   assert.deepEqual(doc.budget, { reply_tokens: 800, context_tokens: 32000 });
   assert.deepEqual(native.extensions, { example_ext: { enabled: true } });

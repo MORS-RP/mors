@@ -73,12 +73,41 @@ test('schema problems are explained once, for the branch the file meant', () => 
 test('a broken lorebook reports every planted problem', () => {
   const r = checkText(read(`${here}broken-lore.json`));
   assert.equal(r.verdict, 'fail');
-  for (const c of ['duplicate_id', 'unknown_parent', 'parent_cycle', 'regex_pattern', 'window_range', 'zero_weights']) {
+  for (const c of ['duplicate_id', 'regex_pattern', 'window_range', 'zero_weights']) {
     assert.ok(codes(r, 'error').includes(c), `missing error ${c}`);
   }
-  for (const c of ['macro_in_content', 'never_fires']) assert.ok(codes(r, 'warning').includes(c), `missing warning ${c}`);
+  // a broken parent only organises the book wrong: a lint, and the entry still works (Lore §3.1)
+  for (const c of ['macro_in_content', 'never_fires', 'unknown_parent', 'parent_cycle']) assert.ok(codes(r, 'warning').includes(c), `missing warning ${c}`);
+  assert.ok(r.items.filter((i) => ['unknown_parent', 'parent_cycle'].includes(i.code)).every((i) => i.spec === 'lore.lint'));
   for (const c of ['probability_in_group', 'explicit_scan', 'recursion_zero', 'named_outlet']) assert.ok(codes(r, 'note').includes(c), `missing note ${c}`);
   assert.ok(r.items.filter((i) => i.level === 'error').every((i) => i.spec === 'lore.invalid' || i.code === 'schema'));
+});
+
+test('revision checks: nested counts, comment tags, braces, three braces, multi-select ==, history override', () => {
+  const lore = { format: 'mors.lore', version: '0.1', book: { name: 'b' }, entries: [
+    { id: 'a', content: 'x', activation: { mode: 'triggered', triggers: [{ type: 'regex', pattern: '(?:a{100}){11}' }] } },
+    { id: 'b', content: 'x', activation: { mode: 'triggered', triggers: [{ type: 'regex', pattern: '(?:a{10}){100}' }] } }] };
+  const lr = checkText(JSON.stringify(lore));
+  assert.deepEqual(lr.items.filter((i) => i.code === 'regex_pattern').map((i) => i.where), ['entry "a" › trigger 1']);
+  const preset = JSON.parse(read(`${repo}examples/preset/lantern.json`));
+  preset.options.push({ id: 'cast', type: 'choice', label: 'Cast', max: 2, choices: [{ value: 'x', label: 'X' }, { value: 'y', label: 'Y' }] });
+  preset.blocks.push({ id: 'eq', content: '{{#if opt.cast == \'x\'}}x{{/if}}' });
+  preset.blocks.push({ id: 'tri', content: 'a{{{ opt.cast }}}' });
+  preset.blocks.push({ id: 'pat', content: '{{ matches(char, \'(?:a{100}){11}\') }}' });
+  const hist = preset.blocks.find((b) => b.source?.from === 'history');
+  hist.override = 'card.system_prompt';
+  preset.transforms = [...(preset.transforms ?? []),
+    { id: 'cm', find: '.*{{// c }}.*', replace: '', inputs: ['assistant'], effects: ['display'], profile: 'portable' },
+    { id: 'br', find: 'a{ {{ opt.cast }} }', replace: '', inputs: ['assistant'], effects: ['display'], profile: 'portable' }];
+  const r = checkText(JSON.stringify(preset));
+  const got = (code) => r.items.filter((i) => i.code === code);
+  assert.ok(got('logic.type').some((i) => i.where === 'block "eq" › when' || i.where.startsWith('block "eq"')));
+  assert.ok(got('logic.parse').some((i) => i.check === 'triple_brace'));
+  assert.ok(got('logic.parse').some((i) => i.check === 'pattern_not_allowed'));
+  assert.ok(got('logic.parse').some((i) => i.check === 'misplaced_tag' && i.where.includes('"br"')));
+  assert.ok(got('not_portable').some((i) => i.where.includes('"cm"')), JSON.stringify(r.items.map((i) => [i.code, i.where])));
+  assert.ok(!r.items.some((i) => i.code === 'schema'), JSON.stringify(r.items.filter((i) => i.code === 'schema')));
+  assert.deepEqual(got('override_ignored').map((i) => i.spec), ['block.override_ignored']);
 });
 
 test('budget with two units is reported once', () => {

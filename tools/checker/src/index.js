@@ -90,8 +90,7 @@ export function checkText(text, { filename } = {}) {
       };
     } else if (d.kind === 'lore') {
       const lore = loreFindings(doc);
-      if (items.some((f) => f.path === '/scan/budget')) items.push(...lore.filter((f) => f.code !== 'budget_units'));
-      else items.push(...lore);
+      items.push(...lore);
       const features = loreFeatures(doc);
       report.summary = {
         stats: [count(doc.entries, 'entry', 'entries')].filter(Boolean),

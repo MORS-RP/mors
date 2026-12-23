@@ -136,6 +136,18 @@ export const MESSAGES = {
     explain: 'A {{ }} tag is unbalanced, names something that does not exist, or writes where it may not. The app skips the whole block rather than sending broken text to the model.',
     fix: 'Fix the tag named in the finding.',
   },
+  'logic.type': {
+    level: 'warning',
+    title: 'A condition can never be true',
+    explain: 'The condition compares an option that takes several answers with one answer. Such an option holds a list, so == is never true and != is always true.',
+    fix: 'Write \'value\' in opt.<name> to ask whether that answer is picked.',
+  },
+  'override_ignored': {
+    level: 'warning',
+    title: 'The chat history block ignores "override"',
+    explain: 'Card fields can override some blocks, but never the chat history. The "override" setting on it does nothing.',
+    fix: 'Remove "override" from the chat history block.',
+  },
   'unknown_option': {
     level: 'warning',
     title: 'Reads an option that does not exist',
@@ -167,21 +179,27 @@ export const MESSAGES = {
     fix: 'Add a block with a lore source for one of those anchors.',
   },
   'unknown_parent': {
-    level: 'error',
+    level: 'warning',
     title: 'An entry\'s parent does not exist',
-    explain: 'The entry names a parent entry that is not in the book.',
+    explain: 'The entry names a parent entry that is not in the book. The parent only organises the book, so apps ignore it and the entry still works.',
     fix: 'Fix the parent id, or remove it.',
   },
   'parent_cycle': {
-    level: 'error',
+    level: 'warning',
     title: 'Entries are their own ancestors',
-    explain: 'Following "parent" leads back to the same entry.',
+    explain: 'Following "parent" leads back to the same entry. Apps ignore these parents; the entries still work.',
     fix: 'Make parents form a tree.',
+  },
+  'group_select': {
+    level: 'warning',
+    title: 'A group\'s members pick in different ways',
+    explain: 'Members of one group name different ways to pick a winner (by weight, by order, by score). The group uses the way of its first member, sorted by id.',
+    fix: 'Give every member of the group the same "select".',
   },
   'zero_weights': {
     level: 'error',
     title: 'A group can never pick anyone',
-    explain: 'Every member of the group has weight 0.',
+    explain: 'Every member of the group has weight 0, and the group picks by weight.',
     fix: 'Give at least one member a weight above 0.',
   },
   'window_range': {
@@ -189,12 +207,6 @@ export const MESSAGES = {
     title: 'Impossible chat length range',
     explain: 'The minimum chat length is larger than the maximum, so the entry can never fire.',
     fix: 'Swap or adjust the two numbers.',
-  },
-  'budget_units': {
-    level: 'error',
-    title: 'Two budget units at once',
-    explain: 'A budget is given either in tokens or as a share of the context, not both.',
-    fix: 'Keep one of them.',
   },
   'explicit_scan': {
     level: 'note',

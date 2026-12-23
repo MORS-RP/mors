@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Static checks of a MORS lorebook (Lore 0.1 §3.1) and notes for creators about behaviour that differs between apps.
 import { objs, isObj, walk, pointer, CONNECTION_NAMES, foreignTemplateAt, firstMacro } from './common.js';
-import { compileError, portableProblems, backtrackingFeatures } from './regex.js';
+import { compileError, portableProblems, backtrackingFeatures, countProblems } from './regex.js';
 import { position } from './logic.js';
 
 const entryLabel = (e, index) => {
@@ -11,9 +11,11 @@ const entryLabel = (e, index) => {
 
 /** Problems with a lorebook regex trigger (§6.2); empty when the pattern is allowed. */
 export function loreRegexProblems(pattern, flags = '') {
+  if (typeof flags === 'string' && new Set(flags).size !== flags.length) return ['it repeats a flag'];
   const err = compileError(pattern, flags);
   if (err) return [err];
-  return [...backtrackingFeatures(pattern).map((f) => `uses ${f}, which lorebook patterns can't`), ...portableProblems(pattern)];
+  return [...backtrackingFeatures(pattern).map((f) => `uses ${f}, which lorebook patterns can't`), ...portableProblems(pattern),
+    ...countProblems(pattern)];
 }
 
 export function loreFindings(doc) {
@@ -21,17 +23,24 @@ export function loreFindings(doc) {
   const add = (code, where, detail, extra = {}) => out.push({ code, where, detail, ...extra });
   const entries = objs(doc.entries);
   const inv = (check) => ({ spec: 'lore.invalid', check });
+  const lint = (check) => ({ spec: 'lore.lint', check });
 
-  // duplicate ids, parents
+  // duplicate ids: every entry that shares the id is invalid, one finding each (§3.1)
   const ids = new Map();
+  const byId = new Map();
   for (const { item: e, index } of entries) {
     if (typeof e.id !== 'string') continue;
-    if (ids.has(e.id)) add('duplicate_id', entryLabel(e, index), `entry ${ids.get(e.id) + 1} has the same id`, inv('duplicate_id'));
-    else ids.set(e.id, index);
+    if (!byId.has(e.id)) byId.set(e.id, []);
+    byId.get(e.id).push(index);
+    if (!ids.has(e.id)) ids.set(e.id, index);
+  }
+  for (const { item: e, index } of entries) {
+    const same = typeof e.id === 'string' ? byId.get(e.id).filter((i) => i !== index) : [];
+    if (same.length) add('duplicate_id', entryLabel(e, index), `${same.map((i) => `entry ${i + 1}`).join(', ')} ${same.length === 1 ? 'has' : 'have'} the same id`, inv('duplicate_id'));
   }
   const parentOf = new Map(entries.map(({ item }) => [item.id, item.parent]));
   for (const { item: e, index } of entries) {
-    if (e.parent !== undefined && !ids.has(e.parent)) add('unknown_parent', `${entryLabel(e, index)} › parent`, `no entry has the id "${e.parent}"`, inv('unknown_parent'));
+    if (e.parent !== undefined && !ids.has(e.parent)) add('unknown_parent', `${entryLabel(e, index)} › parent`, `no entry has the id "${e.parent}"`, lint('unknown_parent'));
   }
   const cyclic = new Set();
   for (const start of parentOf.keys()) {
@@ -43,7 +52,9 @@ export function loreFindings(doc) {
       p = parentOf.get(p);
     }
   }
-  if (cyclic.size) add('parent_cycle', 'entries', `these entries are their own ancestors: ${[...cyclic].map((x) => `"${x}"`).join(', ')}`, inv('parent_cycle'));
+  for (const { item: e, index } of entries) {
+    if (cyclic.has(e.id)) add('parent_cycle', `${entryLabel(e, index)} › parent`, 'following "parent" leads back to this entry', lint('parent_cycle'));
+  }
 
   // per entry
   const groups = new Map();
@@ -62,7 +73,7 @@ export function loreFindings(doc) {
     if (isObj(a.group)) {
       for (const name of Array.isArray(a.group.names) ? a.group.names : []) {
         if (!groups.has(name)) groups.set(name, []);
-        groups.get(name).push({ e, index, weight: typeof a.group.weight === 'number' ? a.group.weight : 100 });
+        groups.get(name).push({ e, index, weight: typeof a.group.weight === 'number' ? a.group.weight : 100, select: a.group.select ?? 'weight' });
       }
       if (typeof a.probability === 'number' && a.probability < 1) {
         add('probability_in_group', at, `chance ${Math.round(a.probability * 100)}% in group ${(a.group.names ?? []).map((n) => `"${n}"`).join(', ')}`);
@@ -78,12 +89,19 @@ export function loreFindings(doc) {
       if (macro) add('macro_in_content', `${at} › content`, `${macro.text} will reach the model as written`, { pos: position(e.content, macro.at) });
     }
   }
+  // a group uses the select of its first member in id order (§6 step 6); members that disagree get a lint. Only a
+  // group the book holds whole (no namespace) that picks by weight can be checked for zero weights (§3.1)
+  const ownGroups = typeof doc.book?.namespace !== 'string';
   for (const [name, members] of groups) {
-    if (members.length && members.every((m) => m.weight === 0)) add('zero_weights', `group "${name}"`, `all ${members.length} members have weight 0`, inv('zero_weights'));
-  }
-  const budget = doc.scan?.budget;
-  if (isObj(budget) && budget.tokens !== undefined && budget.context_fraction !== undefined) {
-    add('budget_units', 'scan › budget', 'both "tokens" and "context_fraction" are set', inv('budget_units'));
+    const sorted = [...members].sort((x, y) => (String(x.e.id) < String(y.e.id) ? -1 : String(x.e.id) > String(y.e.id) ? 1 : 0));
+    const select = sorted[0]?.select ?? 'weight';
+    const selects = [...new Set(members.map((m) => m.select))];
+    if (selects.length > 1) {
+      add('group_select', `group "${name}"`, `members pick by ${selects.map((s) => `"${s}"`).join(' and ')}; the group uses "${select}"`, lint('group_select'));
+    }
+    if (ownGroups && members.length && select === 'weight' && members.every((m) => m.weight === 0)) {
+      for (const m of members) add('zero_weights', `${entryLabel(m.e, m.index)} › group`, `every member of group "${name}" has weight 0`, inv('zero_weights'));
+    }
   }
 
   // notes for creators

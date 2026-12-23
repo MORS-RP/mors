@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Light checks of MORS Logic templates (Preset §7): balanced tags, roots, functions, write targets, option names.
 // Not a full parser: it finds the mistakes creators make most often and points at them.
+import { compileError, portableProblems, backtrackingFeatures, countProblems } from './regex.js';
 
 export const ROOTS = new Set(['opt', 'turn', 'chat', 'global', 'char', 'user', 'card', 'persona', 'gen', 'model',
   'history', 'time', 'group', 'source']);
@@ -22,7 +23,7 @@ function scanTags(src) {
       if (k < 0) { tags.push({ at: j, head: '#raw', unclosed: true }); break; }
       i = k + 8; continue;
     }
-    if (src.startsWith('{{//', j) || src.startsWith('{{~//', j)) {
+    if (/^\{\{~?\s*\/\//.test(src.slice(j, j + 64))) {
       const k = src.indexOf('}}', j);
       if (k < 0) { tags.push({ at: j, head: '//', unclosed: true }); break; }
       i = k + 2; continue;
@@ -43,6 +44,37 @@ function scanTags(src) {
     i = k + 2;
   }
   return tags;
+}
+
+/**
+ * The string literal that is the second argument of a call whose "(" is at `open`, decoded, with its offset; null
+ * when that argument is not a plain literal.
+ */
+function literalSecondArg(expr, open) {
+  let i = open + 1;
+  let depth = 0;
+  for (; i < expr.length; i++) {
+    const c = expr[i];
+    if (c === '"' || c === "'") { const q = c; for (i++; i < expr.length && expr[i] !== q; i++) if (expr[i] === '\\') i++; continue; }
+    if (c === '(' || c === '[' || c === '{') depth++;
+    else if (c === ')' || c === ']' || c === '}') { if (depth === 0) return null; depth--; }
+    else if (c === ',' && depth === 0) break;
+  }
+  const m = expr.slice(i + 1).match(/^\s*(['"])((?:\\.|(?!\1)[^\\])*)\1\s*\)/);
+  if (!m) return null;
+  const at = i + 1 + m[0].indexOf(m[1]);
+  const value = m[2].replace(/\\(u\{([0-9a-fA-F]{1,6})\}|u([0-9a-fA-F]{4})|.)/g, (x, e, cp, u4) => {
+    if (cp || u4) return String.fromCodePoint(parseInt(cp || u4, 16));
+    return { n: '\n', t: '\t', r: '\r' }[e] ?? e;
+  });
+  return { value, at };
+}
+
+/** Why a literal matches() pattern is not allowed (Preset §7.5); empty when it is. */
+export function matchesProblems(pattern) {
+  const err = compileError(pattern, 'u');
+  if (err) return [err];
+  return [...backtrackingFeatures(pattern).map((f) => `uses ${f}`), ...portableProblems(pattern), ...countProblems(pattern)];
 }
 
 /** Position (1-based line and column) of an offset. */
@@ -95,7 +127,11 @@ export function checkLogic(src, { kind, where, ctx }) {
       if (n.call) {
         if (!FUNCS.has(n.root)) add('logic.parse', `unknown function "${n.root}()"`, at, 'unknown_function');
         else if (isCondition && RANDOM.has(n.root)) add('logic.parse', `"${n.root}()" is not allowed in a condition`, at, 'random_in_condition');
-        else if (n.root === 'choice_label' || n.root === 'choice_text') {
+        else if (n.root === 'matches') {
+          const lit = literalSecondArg(expr, expr.indexOf('(', n.at));
+          const problems = lit ? matchesProblems(lit.value) : [];
+          if (problems.length) add('logic.parse', `the pattern given to matches() is not allowed: ${problems[0]}`, offset == null ? lit.at : offset, 'pattern_not_allowed');
+        } else if (n.root === 'choice_label' || n.root === 'choice_text') {
           const arg = expr.slice(n.at).match(/^\w+\s*\(\s*(['"])([^'"]*)\1/);
           if (!arg || !ctx.choiceIds.has(arg[2])) add('logic.parse', `${n.root}() needs the id of a choice option in quotes`, at, 'choice_literal');
         }
@@ -105,6 +141,13 @@ export function checkLogic(src, { kind, where, ctx }) {
       if (allowed && !allowed.has(n.root)) { add('logic.parse', `"${n.root}" can't be read here`, at, 'root_not_allowed'); continue; }
       if (n.root === 'source' && !ctx.isWrapper) add('logic.parse', '"source" can only be read in a block that has a source', at, 'source_outside_wrapper');
       if (n.root === 'opt' && n.path[0] && !ctx.optionIds.has(n.path[0])) add('unknown_option', `opt.${n.path[0]}`, at);
+    }
+    // == or != between a multi-select choice and a string literal is never true (§4.1)
+    const blanked = expr.replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g, (m) => m[0] + ' '.repeat(m.length - 2) + m[0]);
+    const eqs = /\bopt\.([A-Za-z0-9_]+)\s*(==|!=)\s*['"]|['"]\s*(==|!=)\s*opt\.([A-Za-z0-9_]+)\b/g;
+    for (let m; (m = eqs.exec(blanked));) {
+      const id = m[1] ?? m[4];
+      if (ctx.multiIds?.has(id)) add('logic.type', `opt.${id} is a list of picks, so ${m[2] ?? m[3]} with one value is never true; use 'value' in opt.${id}`, offset == null ? m.index : offset, 'multi_select_equals');
     }
   };
 
@@ -120,6 +163,7 @@ export function checkLogic(src, { kind, where, ctx }) {
     const h = t.head;
     let m;
     if (h === '' ) { add('logic.parse', 'an empty {{ }} tag', t.at, 'empty_tag'); continue; }
+    if (h.startsWith('{')) { add('logic.parse', 'three { in a row: the first two open a tag, and the third is inside it', src.indexOf('{', t.at + 2), 'triple_brace'); continue; }
     if (isTransform) {
       if (/^[#/]/.test(h)) { add('logic.parse', `{{${h.split(/\s/)[0]}}} can't be used in a transform (only {{ value }} tags)`, t.at, 'control_in_transform'); continue; }
       if (h === 'match' && ctx.isReplace) continue;

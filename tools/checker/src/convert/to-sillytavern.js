@@ -68,6 +68,10 @@ export const BAKE_NOTES = {
   transform_state: { kind: 'changed', text: 'These transforms depend on chat state; they are kept and always run.' },
   transform_effects: { kind: 'changed', text: 'SillyTavern can\'t change the stored text and the display with one script; the stored change was kept.' },
   macro_lookalike: { kind: 'info', text: 'This text contains {{…}} or <% … %> that SillyTavern, or one of its extensions, may read as its own macro or code.' },
+  bias_separate: {
+    kind: 'info',
+    text: 'SillyTavern keeps logit bias lists in its own settings; a preset only names the list it uses. Add these entries in its Logit Bias panel, under the list name the preset selects.',
+  },
   switch_baked: {
     kind: 'changed',
     text: 'The text of these blocks depends on block switches. It was built with the switches as you set them here, so flipping those switches in SillyTavern won\'t update it; export again instead.',
@@ -880,11 +884,15 @@ function bakeOnce(doc, selection, spill) {
   const s = isObj(doc.sampling) ? doc.sampling : {};
   for (const k of ['temperature', 'top_p', 'top_k', 'top_a', 'min_p', 'frequency_penalty', 'presence_penalty', 'repetition_penalty']) if (typeof s[k] === 'number') settings[k] = s[k];
   if (s.reasoning_effort) settings.reasoning_effort = s.reasoning_effort;
+  const delivery = isObj(doc.delivery) ? doc.delivery : {};
+  if (typeof delivery.merge_system_messages === 'boolean') settings.squash_system_messages = delivery.merge_system_messages;
   if (Array.isArray(s.stop)) settings.stop = s.stop;
   if (Number.isInteger(doc.budget?.reply_tokens)) settings.openai_max_tokens = doc.budget.reply_tokens;
   if (Number.isInteger(doc.budget?.context_tokens)) settings.openai_max_context = doc.budget.context_tokens;
   const keep = isObj(native?.settings) ? native.settings : {};
   for (const [k, v] of Object.entries(keep)) if (!(k in settings) && !(k === 'names_behavior' && namesSet)) settings[k] = v;
+  if (delivery.names_field === true) settings.names_behavior = 1;
+  if (Array.isArray(s.bias) && s.bias.length) Object.assign(settings, biasToSt(s.bias, keep, notes));
   // the continue nudge SillyTavern keeps while continue prefill is on (it has no block in MORS)
   if (!settings.continue_nudge_prompt && typeof keep.continue_nudge_prompt === 'string') settings.continue_nudge_prompt = keep.continue_nudge_prompt;
   if (!('names_behavior' in settings)) settings.names_behavior = 0;
@@ -925,4 +933,28 @@ export function presetQuestions(doc, selection = {}) {
       group: b.group ? groups.get(b.group) ?? b.group : null, active: true, value: Boolean(opt[b.id]) });
   }
   return questions;
+}
+
+const TOKEN_IDS = /^\s*\[[\d\s,]*\]\s*$/;
+const portableBias = (e) => isObj(e) && typeof e.text === 'string' && e.text && typeof e.value === 'number' && !TOKEN_IDS.test(e.text) && e.value >= -100 && e.value <= 100;
+
+/**
+ * `sampling.bias` as SillyTavern's selected logit bias list. A list the preset came with is reused as it was when
+ * MORS still says the same thing, so ids and token-number entries survive; otherwise the MORS entries replace its
+ * portable ones (ids kept by text) and the token-number entries follow.
+ */
+function biasToSt(bias, keep, notes) {
+  const name = typeof keep.bias_preset_selected === 'string' && keep.bias_preset_selected ? keep.bias_preset_selected : 'MORS';
+  const lists = isObj(keep.bias_presets) ? structuredClone(keep.bias_presets) : {};
+  const old = Array.isArray(lists[name]) ? lists[name] : [];
+  const same = (a, b) => a.length === b.length && a.every((e, i) => e.text === b[i].text && e.value === b[i].value);
+  if (!same(old.filter(portableBias), bias)) {
+    const ids = new Map(old.filter(portableBias).map((e) => [e.text, e.id]));
+    lists[name] = [
+      ...bias.map((e) => ({ ...(ids.has(e.text) && ids.get(e.text) ? { id: ids.get(e.text) } : {}), text: e.text, value: e.value })),
+      ...old.filter((e) => isObj(e) && !portableBias(e)),
+    ];
+  }
+  for (const e of bias) notes.add('bias_separate', `"${e.text}" ${e.value > 0 ? '+' : ''}${e.value}`);
+  return { bias_preset_selected: name, bias_presets: lists };
 }

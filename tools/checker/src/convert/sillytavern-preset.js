@@ -98,9 +98,9 @@ export const PRESET_NOTES = {
     kind: 'info',
     text: 'The prefill (start of the reply) is sent only to models that accept one; in SillyTavern that meant Claude.',
   },
-  names_completion: {
-    kind: 'changed',
-    text: 'SillyTavern sends speaker names in the API\'s name field. MORS has no such field, so names are not written into the messages; the app may still send them.',
+  bias_native: {
+    kind: 'info',
+    text: 'These logit bias entries are token numbers or go past -100…100. They only fit one model\'s tokenizer, so they are kept for the way back but other apps won\'t use them.',
   },
   send_if_empty: {
     kind: 'lost',
@@ -116,7 +116,7 @@ export const PRESET_NOTES = {
   },
   native_kept: {
     kind: 'info',
-    text: 'Settings MORS has no field for yet (squashing system messages, logit bias, and the like) are kept in the file for the way back; apps that understand them can read them there.',
+    text: 'Settings MORS has no field for yet are kept in the file for the way back; apps that understand them can read them there.',
   },
   budget_hints: {
     kind: 'info',
@@ -219,6 +219,7 @@ const CONSUMED = new Set(['openai_max_tokens', 'openai_max_context', 'prompts', 
   'new_chat_prompt', 'new_group_chat_prompt', 'new_example_chat_prompt', 'continue_nudge_prompt', 'group_nudge_prompt',
   'impersonation_prompt', 'assistant_prefill', 'assistant_impersonation', 'continue_prefill', 'names_behavior',
   'send_if_empty', 'studio', 'reasoning_effort', 'stop', ...SAMPLERS]);
+const TOKEN_IDS = /^\s*\[[\d\s,]*\]\s*$/;
 
 /**
  * A SillyTavern regex script that only sets chat variables from what it matches in the model's replies, as a MORS
@@ -406,7 +407,7 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
         case 'dialogueExamples': {
           const sep = str(input.new_example_chat_prompt);
           if (sep.includes('{{')) notes.add('separator_macros');
-          const names = namesOf(input.names_behavior, notes);
+          const names = namesOf(input.names_behavior);
           add(marker(toId('lore_before_examples', usedIds), 'Lore before examples', { from: 'lore', anchor: 'before_examples' }));
           add(marker(id, title, { from: 'examples', ...(sep ? { separator: sep } : {}), ...(names ? { names } : {}) }));
           add(marker(toId('lore_after_examples', usedIds), 'Lore after examples', { from: 'lore', anchor: 'after_examples' }));
@@ -421,7 +422,7 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
             newChatBlock = toId('new_chat', usedIds);
             blocks.push({ id: newChatBlock, title: 'New chat', content, ...toggle });
           }
-          const names = namesOf(input.names_behavior, notes);
+          const names = namesOf(input.names_behavior);
           blocks.push({ id, title, source: { from: 'history', ...(names ? { names } : {}) }, ...toggle });
           if (str(input.group_nudge_prompt)) {
             blocks.push({ id: toId('group_nudge', usedIds), title: 'Group nudge', content: T(str(input.group_nudge_prompt), 'group_nudge'),
@@ -575,7 +576,23 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
   if (Number.isInteger(input.openai_max_tokens) && input.openai_max_tokens > 0) budget.reply_tokens = input.openai_max_tokens;
   if (Number.isInteger(input.openai_max_context) && input.openai_max_context > 0) budget.context_tokens = input.openai_max_context;
   if (Object.keys(budget).length) notes.add('budget_hints');
-  if (['low', 'medium', 'high'].includes(input.reasoning_effort)) sampling.reasoning_effort = input.reasoning_effort;
+  // SillyTavern's "auto" is its default and says nothing, so it stays in native
+  if (['min', 'low', 'medium', 'high', 'max'].includes(input.reasoning_effort)) sampling.reasoning_effort = input.reasoning_effort;
+  // A SillyTavern preset names a logit bias list; the list itself is in the file only when it carries the app's
+  // lists too. Token numbers ("[123, 456]") fit one tokenizer and stay in native with the lists.
+  const biasList = isObj(input.bias_presets) && typeof input.bias_preset_selected === 'string' ? input.bias_presets[input.bias_preset_selected] : undefined;
+  if (Array.isArray(biasList)) {
+    const bias = [];
+    for (const e of biasList) {
+      if (!isObj(e) || typeof e.text !== 'string' || !e.text || typeof e.value !== 'number' || !Number.isFinite(e.value)) continue;
+      if (TOKEN_IDS.test(e.text) || e.value < -100 || e.value > 100) { notes.add('bias_native', e.text); continue; }
+      bias.push({ text: e.text, value: e.value });
+    }
+    if (bias.length) sampling.bias = bias;
+  }
+  const delivery = {};
+  if (input.squash_system_messages === true) delivery.merge_system_messages = true;
+  if (input.names_behavior === 1) delivery.names_field = true;
   if (Array.isArray(input.stop) && input.stop.every((x) => typeof x === 'string') && input.stop.length) sampling.stop = input.stop;
   const dropped = new Set();
   const settings = {};
@@ -624,15 +641,16 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
     ...(transforms.length ? { transforms } : {}),
     ...(Object.keys(sampling).length ? { sampling } : {}),
     ...(Object.keys(budget).length ? { budget } : {}),
+    ...(Object.keys(delivery).length ? { delivery } : {}),
     native,
   };
   return { doc, notes: notes.list(), from: 'SillyTavern chat completion preset' };
 }
 
-function namesOf(behavior, notes) {
+function namesOf(behavior) {
   if (behavior === -1) return 'none';
   if (behavior === 2) return 'always';
-  if (behavior === 1) { notes.add('names_completion'); return 'none'; }
+  if (behavior === 1) return 'none'; // names go in the API's name field instead: delivery.names_field
   return undefined; // 0: SillyTavern's default, names in group chats
 }
 
