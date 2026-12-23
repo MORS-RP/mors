@@ -136,6 +136,12 @@ export const MESSAGES = {
     explain: 'A {{ }} tag is unbalanced, names something that does not exist, or writes where it may not. The app skips the whole block rather than sending broken text to the model.',
     fix: 'Fix the tag named in the finding.',
   },
+  'native_but_portable': {
+    level: 'note',
+    title: 'Marked native, but works everywhere',
+    explain: 'This transform says it needs one app\'s own regex features, but its pattern passes the portable checks, so every app can run it.',
+    fix: 'Nothing to fix. You can drop "profile": "native" if you like.',
+  },
   'logic.type': {
     level: 'warning',
     title: 'A condition can never be true',

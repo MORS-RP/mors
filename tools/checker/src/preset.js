@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Static checks of a MORS preset (Preset 0.1 §3–§12) and the profiles it needs (§13).
 import { arr, objs, isObj, walk, pointer, CONNECTION_NAMES, foreignTemplateAt, placeholdersIn } from './common.js';
-import { checkLogic, position } from './logic.js';
+import { checkLogic, position, tagHeads } from './logic.js';
 import { portableProblems, misplacedTags } from './regex.js';
 
 const SKIP_FOREIGN = new Set(['native', 'extensions', 'when', 'find', 'pattern']);
@@ -33,10 +33,12 @@ export function presetFindings(doc) {
 
   // --- one namespace for options, blocks, captures and transforms (§3)
   const owners = new Map();
+  const laterDuplicate = new Set(); // block indexes that are the later of two items sharing an id (invalid, §3)
   for (const [kind, list] of [['option', options], ['block', blocks], ['capture', captures], ['transform', transforms]]) {
-    for (const { item } of list) {
+    for (const { item, index } of list) {
       if (typeof item.id !== 'string') continue;
       const first = owners.get(item.id);
+      if (first && kind === 'block') laterDuplicate.add(index);
       if (first) add('duplicate_id', `${kind} "${item.id}"`, `the id "${item.id}" is already used by ${first}`, { spec: 'preset.invalid', check: 'duplicate_id' });
       else owners.set(item.id, `${kind} "${item.id}"`);
     }
@@ -175,14 +177,16 @@ export function presetFindings(doc) {
         const unknown = Object.keys(p.cases ?? {}).filter((k) => !values.has(k));
         if (unknown.length) add('placement_switch', `${at} › placement`, `${unknown.map((v) => `"${v}"`).join(', ')} is not an answer of "${p.by}"`, { spec: 'preset.invalid', check: 'placement_switch' });
       }
-      usesDepth = [...Object.values(p.cases ?? {}), p.default].some((c) => c?.position === 'depth');
+      // an invalid switch counts only by its default (§14)
+      const switchOk = target && target.type === 'choice' && choiceRange(target).max === 1;
+      usesDepth = (switchOk ? [...Object.values(p.cases ?? {}), p.default] : [p.default]).some((c) => c?.position === 'depth');
     } else if (isObj(p) && p.position === 'depth') usesDepth = true;
     if (usesDepth) depthBlocks.push({ at, bi });
   }
   // §5.4, §14: once per block with a depth placement when there is no valid history block (an invalid one counts as
   // absent: a load error in its own text)
   const broken = (id) => out.some((f) => f.code === 'logic.parse' && f.where.startsWith(`block "${id}" `));
-  const validHistory = historyBlocks.length > 0 && !broken(historyBlocks[0].item.id);
+  const validHistory = historyBlocks.length > 0 && !broken(historyBlocks[0].item.id) && !laterDuplicate.has(historyBlocks[0].index);
   if (!validHistory) {
     for (const { at, bi } of depthBlocks) {
       add('depth_without_history', at, historyBlocks.length ? 'this block is placed at a depth, but the chat history block has an error' : 'this block is placed at a depth, but there is no chat history block',
@@ -190,7 +194,7 @@ export function presetFindings(doc) {
     }
   }
   if (blocks.length && !anchors.has('before_character') && !anchors.has('after_character')) {
-    add('no_character_anchor', 'the preset', 'no block has a lore source for "before_character" or "after_character"', { spec: 'lore.unbound_anchor' });
+    add('no_character_anchor', 'the preset', 'no block has a lore source for "before_character" or "after_character"', { spec: 'lore.unbound_anchor', path: '/blocks' });
   }
 
   // --- captures (§9.4)
@@ -218,7 +222,7 @@ export function presetFindings(doc) {
 
   // --- transforms (§10)
   let nonPortable = 0;
-  for (const { item: t } of transforms) {
+  for (const { item: t, index: tidx } of transforms) {
     const at = `transform "${t.id}"`;
     checkGroup(t.group, `${at} › group`);
     if (typeof t.find === 'string') {
@@ -244,6 +248,9 @@ export function presetFindings(doc) {
       else {
         if (problems.length && valid) nonPortable++;
         for (const problem of problems) add('not_portable', `${at} › find`, problem, { spec: 'transform.not_portable' });
+        if (!problems.length && t.profile === 'native') {
+          add('native_but_portable', `${at} › profile`, 'declared native, but the pattern passes the portable checks', { spec: 'transform.not_portable', level: 'note', path: `/transforms/${tidx}/profile` });
+        }
       }
     }
     if (typeof t.replace === 'string') out.push(...checkLogic(t.replace, { kind: 'transform-template', where: `${at} › replace`, ctx: { ...ctxBase, isReplace: true } }).map(spec('logic.parse')));
@@ -294,16 +301,28 @@ export function describeParts(doc, parts) {
 
 /** Profiles a preset uses (§13 table); State includes Logic, so `logic` appears only when used directly. */
 export function presetProfiles(doc) {
-  const texts = [];
-  walk(doc, (parts, key, value) => {
-    if (typeof value === 'string' && !parts.some((p) => p === 'native' || p === 'extensions')) texts.push(value);
-  });
-  const all = texts.join('\n');
+  // §13: profiles come from the members §13 names and from the MORS Logic in templates and expressions (tag heads,
+  // whole conditions), never from other text; a unit with a parse error adds nothing of its own
+  const SYNTAX = new Set(['syntax', 'unbalanced', 'unterminated_tag', 'empty_tag', 'triple_brace', 'misplaced_tag', 'unknown_tag']);
+  const units = [];
+  const unit = (src, kind) => {
+    if (typeof src !== 'string') return;
+    const errs = checkLogic(src, { kind, where: '', ctx: { choiceIds: new Set(), optionIds: new Set(), chatVars: new Set(), multiIds: new Set(), isWrapper: true } });
+    if (errs.some((e) => e.code === 'logic.parse' && SYNTAX.has(e.check))) return;
+    const logic = kind === 'template' || kind === 'transform-template' ? tagHeads(src).join('\n') : src;
+    units.push(logic.replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g, "''"));
+  };
+  for (const { item: b } of objs(doc.blocks)) { unit(b.content, 'template'); unit(b.when, 'when'); }
+  for (const { item: o } of objs(doc.options)) unit(o.when, 'option-when');
+  for (const { item: c } of objs(doc.captures)) unit(c.when, 'capture-when');
+  for (const { item: t } of objs(doc.transforms)) { unit(t.when, 'capture-when'); unit(t.find, 'transform-template'); unit(t.replace, 'transform-template'); }
+  const all = units.join('\n');
   const used = new Set(['core']);
-  if (/\{\{~?\s*#set\s+turn\./.test(all) || /\{\{~?\s*#each\s/.test(all) || /\b(random|weighted|randint|roll)\s*\(/.test(all) ||
+  if (/^#set\s+turn\./m.test(all) || /^#each\s/m.test(all) || /\b(random|weighted|randint|roll)\s*\(/.test(all) ||
       objs(doc.blocks).some(({ item }) => item.evaluate !== undefined && item.evaluate !== 'normal')) used.add('logic');
   if (objs(doc.variables).some(({ item }) => item.scope === 'chat') || /\bchat\.[a-z]/.test(all) || /\bpick\s*\(/.test(all) ||
       arr(doc.captures).length || ['S1', 'S2'].includes(doc.requires?.state)) used.add('state');
   if (arr(doc.transforms).length) used.add('transforms');
+  if (used.has('state')) used.add('logic'); // State brings Logic
   return ['core', 'logic', 'state', 'transforms'].filter((p) => used.has(p));
 }

@@ -78,6 +78,11 @@ export function matchesProblems(pattern) {
   return [...backtrackingFeatures(pattern).map((f) => `uses ${f}`), ...portableProblems(pattern), ...countProblems(pattern)];
 }
 
+/** The MORS Logic inside a template: the heads of its tags (comments and #raw sections left out). */
+export function tagHeads(src) {
+  return scanTags(String(src ?? '')).filter((t) => !t.unclosed).map((t) => t.head);
+}
+
 /** Position (1-based line and column) of an offset. */
 export function position(src, offset) {
   const before = src.slice(0, offset).split(/\r\n|\r|\n/);
@@ -165,7 +170,9 @@ export function checkLogic(src, { kind, where, ctx }) {
     const eqs = /\bopt\.([A-Za-z0-9_]+)\s*(==|!=)\s*['"]|['"]\s*(==|!=)\s*opt\.([A-Za-z0-9_]+)\b/g;
     for (let m; (m = eqs.exec(blanked));) {
       const id = m[1] ?? m[4];
-      if (ctx.multiIds?.has(id)) add('logic.type', `opt.${id} is a list of picks, so ${m[2] ?? m[3]} with one value is never true; use 'value' in opt.${id}`, offset == null ? m.index : offset, 'multi_select_equals');
+      const op = m[2] ?? m[3];
+      // §4.1: the lint points at the operator, whichever side the option stands on
+      if (ctx.multiIds?.has(id)) add('logic.type', `opt.${id} is a list of picks, so ${op} with one value is never true; use 'value' in opt.${id}`, base + m.index + m[0].indexOf(op), 'multi_select_equals');
     }
   };
 

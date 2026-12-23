@@ -100,9 +100,9 @@ export function loreFindings(doc) {
     const sorted = [...members].sort((x, y) => (String(x.e.id) < String(y.e.id) ? -1 : String(x.e.id) > String(y.e.id) ? 1 : 0));
     const firstValid = sorted.find((m) => !invalidAt.has(entryLabel(m.e, m.index))) ?? sorted[0];
     const select = firstValid?.select ?? 'weight';
-    const selects = [...new Set(members.map((m) => m.select))];
-    if (selects.length > 1) {
-      add('group_select', `group "${name}"`, `members pick by ${selects.map((s) => `"${s}"`).join(' and ')}; the group uses "${select}"`, lint('group_select'));
+    // one finding per member whose select differs from the group's (L1, Lore §6.8)
+    for (const m of members) {
+      if (m.select !== select) add('group_select', `${entryLabel(m.e, m.index)} › group`, `picks by "${m.select}", but group "${name}" uses "${select}" (its first valid member's)`, lint('group_select'));
     }
     if (ownGroups && members.length && select === 'weight' && members.every((m) => m.weight === 0)) {
       for (const m of members) add('zero_weights', `${entryLabel(m.e, m.index)} › group`, `every member of group "${name}" has weight 0`, inv('zero_weights'));
