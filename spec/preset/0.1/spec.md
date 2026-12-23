@@ -521,7 +521,7 @@ All functions are pure, except the random ones, which consume draws (7.7).
 | `lower(s)`, `upper(s)`, `trim(s)` | string case and whitespace |
 | `contains(s, t)`, `starts_with(s, t)`, `ends_with(s, t)` | string tests |
 | `replace(s, a, b)` | replace every literal occurrence of `a` |
-| `matches(s, pattern)` | regex test with flag `u`; `pattern` must be portable (§10.4) and use no lookaround and no backreferences, so it runs in linear time. A literal pattern is checked at load (invalid or not allowed: `logic.parse` at the pattern literal); a computed one at run time (invalid or not allowed: `false` + `logic.type`) |
+| `matches(s, pattern)` | regex test with flag `u`; `pattern` must be portable (§10.4), use no lookaround and no backreferences, and have no number above 1,000 in a braced quantifier, so it runs in linear time. A literal pattern is checked at load (invalid or not allowed: `logic.parse` at the pattern literal); a computed one at run time (invalid or not allowed: `false` + `logic.type`) |
 | `split(s, sep)`, `join(list, sep)` | `split(s, '')` gives code points |
 | `number(x)` | number from a number or numeric string, else `null` (no diagnostic: `number` is how a template tests a value) |
 | `text(x)` | output text of `x` (7.6) |
@@ -744,8 +744,10 @@ sign; nothing else is interpreted (`$&` and `{{match}}` are literal here). Captu
 as MORS Logic, now or when read later.
 
 **Operations.**
-- `as` converts the text: `json` must parse; `number` must be a numeric string (7.4); `bool` is the text's
-  truthiness. `as` is allowed on `set`, `push` and `remove` only; `append` takes text.
+- `as` converts the text: `json` must parse; `number` must be a numeric string (7.4); `bool` must be one of `true`,
+  `false`, `yes`, `no`, `on`, `off`, `1`, `0` (ASCII case-insensitive, after trimming whitespace), and gives `true`
+  for the first of each pair. Anything else fails the operation, so `[FLAG: maybe]` stays visible instead of
+  silently becoming `true`. `as` is allowed on `set`, `push` and `remove` only; `append` takes text.
 - `set` overwrites; `unset` sets `null`; `remove` deletes every element equal to the value (7.4 equality);
   `append` concatenates text; `pop` and `shift` on an empty list do nothing. A list operation on `null` stores the
   resulting list (`[]` for `remove`, `pop` and `shift`).
@@ -760,7 +762,8 @@ as MORS Logic, now or when read later.
   variable declared without a default can be counted and merged into.
 - An operation **fails** only when it is impossible: a list operation on a non-list, `add` of non-numeric text or to
   a non-numeric value, `merge` with a non-map on either side, an `as` conversion that fails (invalid JSON, text that
-  is not numeric for `number`), a failed `patch`, a non-map in the way of a key path.
+  is not numeric for `number`, text outside the list for `bool`), a failed `patch`, a non-map in the way of a key
+  path.
 
 **Algorithm**, for each accepted assistant reply. `R` is the text the model returned, without the prefill (a host
 that shows the prefill as part of the message still runs captures on the returned text only). The stored message is

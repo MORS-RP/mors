@@ -39,7 +39,9 @@ Each module is versioned separately. Drafts change without notice until publishe
   - tags in `find` may stand only where an atom may;
   - capture timeouts are `capture.error` only, with one budget per capture;
   - `as` is not allowed on `append` (schema change);
-  - only valid transforms count for `requires.transforms: "portable"`.
+  - only valid transforms count for `requires.transforms: "portable"`;
+  - capture `as: "bool"` accepts `true/false/yes/no/on/off/1/0` and fails on anything else (was truthiness);
+  - `matches()` patterns have no braced number above 1,000 (transforms keep 1,000,000).
 - `tests/FORMAT.md` describes what the Logic table uses (annotations, inputs, expanders, `check` contexts), stopped
   replies, `commit: null`, partial state and history commits.
 
