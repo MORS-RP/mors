@@ -11,6 +11,7 @@
 import { isObj, arr, CONNECTION_NAMES } from '../common.js';
 import { makeCollector } from './notes.js';
 import { parse, variableEvents, translator, toId } from './st-macros.js';
+import { compileError, portableProblems, backtrackingFeatures } from '../regex.js';
 
 export const ST_PRESET_VERSION = '1.20.1';
 const NATIVE_KEY = `sillytavern@${ST_PRESET_VERSION}`;
@@ -181,6 +182,10 @@ export const PRESET_NOTES = {
     kind: 'changed',
     text: 'These scripts put macro values into the pattern as regex syntax ("Substitute: raw"). MORS always inserts values as literal text.',
   },
+  regex_capture: {
+    kind: 'info',
+    text: 'These regex scripts set chat variables from the model\'s replies (trackers), so they became MORS captures. Apps with chat state keep those values right across swipes and edits.',
+  },
   regex_trim_groups: {
     kind: 'changed',
     text: 'SillyTavern removes the trim strings from capture groups ($1, $2…) too; MORS removes them from the whole match only.',
@@ -214,6 +219,38 @@ const CONSUMED = new Set(['openai_max_tokens', 'openai_max_context', 'prompts', 
   'new_chat_prompt', 'new_group_chat_prompt', 'new_example_chat_prompt', 'continue_nudge_prompt', 'group_nudge_prompt',
   'impersonation_prompt', 'assistant_prefill', 'assistant_impersonation', 'continue_prefill', 'names_behavior',
   'send_if_empty', 'studio', 'reasoning_effort', 'stop', ...SAMPLERS]);
+
+/**
+ * A SillyTavern regex script that only sets chat variables from what it matches in the model's replies, as a MORS
+ * capture; null when it does anything else (other text in the replacement, trimmed groups, macros in the pattern, a
+ * pattern outside the portable profile).
+ */
+function asCapture(s, { placements, vars, str }) {
+  if (!(placements.includes(2) || placements.includes(0)) || s.markdownOnly || s.promptOnly || s.disabled) return null;
+  if (arr(s.trimStrings).some((x) => typeof x === 'string' && x) || (Number(s.substituteRegex) || 0) !== 0) return null;
+  const found = readFind(s.findRegex);
+  if (!found || /[^gimsu]/.test(found.flags)) return null;
+  const flags = [...new Set(found.flags.replace(/g/g, ''))].join('');
+  if (compileError(found.pattern, flags) || portableProblems(found.pattern).length || backtrackingFeatures(found.pattern).length) return null;
+  let rest = str(s.replaceString);
+  let keep = false;
+  const k = /^\s*(\{\{match\}\}|\$0)/i.exec(rest) ?? /(\{\{match\}\}|\$0)\s*$/i.exec(rest);
+  if (k) { keep = true; rest = rest.slice(0, k.index) + rest.slice(k.index + k[0].length); }
+  const nodes = parse(rest).filter((n) => !(n.type === 'text' && !n.text.trim()));
+  if (!nodes.length) return null;
+  const ops = [];
+  for (const n of nodes) {
+    if (n.type !== 'macro' || n.name !== 'setvar' || n.args[0]?.some((x) => x.type !== 'text')) return null;
+    const value = n.content ?? n.args[1];
+    if (!value || value.some((x) => x.type !== 'text') || (!n.content && n.args.length !== 2)) return null;
+    const v = vars.get(value && n.args[0].map((x) => x.text).join('').trim());
+    if (!v || v.scope !== 'chat') return null;
+    // SillyTavern's $1, $<name> and {{match}}; any other "$" is a dollar sign ("$$" in a capture template)
+    const text = value.map((x) => x.text).join('').replace(/\{\{match\}\}/gi, '$0').replace(/\$(?!\d|<)/g, '$$$$');
+    ops.push({ op: 'set', var: `chat.${v.id}`, value: text });
+  }
+  return { id: '', pattern: found.pattern, ...(flags ? { flags } : {}), ops, ...(keep ? { strip: false } : {}) };
+}
 
 /** SillyTavern's regexFromString: "/pattern/flags", or a bare pattern without flags. */
 function readFind(input) {
@@ -452,8 +489,9 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
   }
   notes.add('extension_prompts');
 
-  // ---- regex scripts -> transforms
+  // ---- regex scripts -> transforms (and captures)
   const transforms = [];
+  const captures = [];
   const nativeRegex = [];
   for (const s of scripts) {
     const label = s.scriptName || s.id || 'regex script';
@@ -466,6 +504,15 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
       if (s.promptOnly) inputs.push('lore'); else notes.add('regex_lore_stored', label);
     }
     if (!inputs.length) { if (placements.includes(3)) notes.add('regex_slash', label); continue; }
+    // a tracker: a script on the model's replies whose replacement only sets chat variables from the match
+    const cap = asCapture(s, { placements, vars, str });
+    if (cap) {
+      cap.id = toId(s.scriptName || 'capture', usedIds, 'capture');
+      captures.push(cap);
+      nativeRegex.push({ capture: cap.id, id: s.id, name: s.scriptName, placement: placements });
+      notes.add('regex_capture', label);
+      continue;
+    }
     const effects = s.markdownOnly && s.promptOnly ? ['display', 'prompt'] : s.markdownOnly ? ['display'] : s.promptOnly ? ['prompt'] : ['stored'];
     const id = toId(s.scriptName || 'regex', usedIds, 'regex');
     const t = { id, name: label };
@@ -570,6 +617,7 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
     ...(groups.length ? { groups } : {}),
     ...(variables.length ? { variables } : {}),
     blocks,
+    ...(captures.length ? { captures } : {}),
     ...(transforms.length ? { transforms } : {}),
     ...(Object.keys(sampling).length ? { sampling } : {}),
     ...(Object.keys(budget).length ? { budget } : {}),

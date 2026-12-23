@@ -82,8 +82,9 @@ SillyTavern's own assembly:
   `{{setvar}}`, comments, `{{trim}}`, names and card fields. Arguments are trimmed, as SillyTavern trims them. A
   variable that every turn sets before anything reads it becomes a turn variable; the others stay chat state, as in
   SillyTavern. Macros without a MORS equivalent stay literal in `{{#raw}}` and are listed.
-- Regex scripts become transforms; prefill, continue and impersonation prompts become blocks for those generation
-  types. Connection settings (proxy, endpoint, model, custom headers) are dropped at any depth; settings only
+- Regex scripts become transforms; a script on the model's replies whose replacement only sets chat variables from
+  the match (`{{setvar::mood::$1}}`, a tracker) becomes a MORS capture. Prefill, continue and impersonation prompts
+  become blocks for those generation types. Connection settings (proxy, endpoint, model, custom headers) are dropped at any depth; settings only
   SillyTavern understands go to `native["sillytavern@1.20.1"]`.
 
 Switches that mean "pick one" stay separate switches: grouping them into one MORS choice needs the author's intent.
@@ -107,8 +108,10 @@ node src/convert-cli.js lantern.json --select muses=cook,liar --select planning=
 - Chat state becomes SillyTavern chat variables: reads are `{{getvar}}`, writes `{{setvar}}`/`{{addvar}}`, conditions
   on it `{{#if}}` with variable comparisons (`{{.mood == calm}}`), and a first prompt sets the declared starting
   values. That is state level S1: SillyTavern keeps the values in the chat but swipes and deletions don't undo them.
-  Turn values built inside such conditions become variables too, reset at the start of every generation. Captures
-  are left out.
+  Turn values built inside such conditions become variables too, reset at the start of every generation.
+- Captures that set a value become regex scripts on the model's replies: `{{#setvar::mood}}$1{{/setvar}}`, the tag
+  removed unless the capture keeps it, a condition on chat state wrapped in `{{#if}}`. SillyTavern runs these scripts
+  again on every streamed chunk, so captures that add, append or change lists are left out and listed.
 - Sources map to SillyTavern's markers and their wrappers (`wi_format`, `scenario_format`, `personality_format`);
   the text right before the chat history with a group-chat variant becomes the new-chat texts; continue,
   impersonation, group-nudge and prefill blocks after the history become SillyTavern's fields for them.

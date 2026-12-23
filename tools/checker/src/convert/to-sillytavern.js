@@ -55,7 +55,16 @@ export const BAKE_NOTES = {
     text: 'These blocks show text from app features (summaries, memory). In SillyTavern use the matching extension, such as Summarize.',
   },
   group_only: { kind: 'lost', text: 'These blocks run only in group chats; a SillyTavern preset can\'t test that, so they were left out.' },
-  captures_lost: { kind: 'lost', text: 'Captures (state read from the model\'s replies) don\'t exist in SillyTavern presets and are left out.' },
+  captures_st: {
+    kind: 'changed',
+    text: 'These captures became SillyTavern regex scripts: they read the tag in the model\'s reply, put the value into a chat variable and remove the tag. Like the other chat variables here, swipes don\'t undo them (S1). SillyTavern reads the captured text as macros, so a {{…}} the model writes inside a tag would run.',
+  },
+  capture_ops_lost: {
+    kind: 'lost',
+    text: 'SillyTavern runs reply scripts again on every streamed chunk, so only captures that set a value can become scripts. These add to a value, change a list or a key, and were left out; their tags stay in the reply.',
+  },
+  capture_when: { kind: 'changed', text: 'These captures have a condition. In SillyTavern the tag is removed even when it is false; only the change waits for it.' },
+  capture_bool: { kind: 'changed', text: 'SillyTavern keeps the captured text as written (yes, on, 1) rather than turning it into true or false.' },
   transform_state: { kind: 'changed', text: 'These transforms depend on chat state; they are kept and always run.' },
   transform_effects: { kind: 'changed', text: 'SillyTavern can\'t change the stored text and the display with one script; the stored change was kept.' },
   macro_lookalike: { kind: 'info', text: 'This text contains {{…}} or <% … %> that SillyTavern, or one of its extensions, may read as its own macro or code.' },
@@ -817,7 +826,47 @@ function bakeOnce(doc, selection, spill) {
       minDepth: t.depth?.min ?? null, maxDepth: t.depth?.max ?? null,
     });
   }
-  if (arr(doc.captures).length) notes.add('captures_lost');
+  // ---- captures -> regex scripts on the model's replies that set chat variables (and remove the tag)
+  // SillyTavern runs these scripts again on every streamed chunk, over the whole text so far, so only captures whose
+  // operations give the same result when repeated (set, unset) can become scripts.
+  const captureScripts = [];
+  for (const c of arr(doc.captures).filter(isObj)) {
+    const label = c.id;
+    const ops = arr(c.ops).filter(isObj);
+    const target = (op) => (typeof op.var === 'string' ? /^chat\.([A-Za-z][A-Za-z0-9_]*)$/.exec(op.var)?.[1] : null);
+    if (!ops.length || ops.some((op) => !['set', 'unset'].includes(op.op) || !target(op) || !chatNames.includes(target(op)))) {
+      notes.add('capture_ops_lost', label);
+      continue;
+    }
+    let wrap = (t) => t;
+    if (typeof c.when === 'string') {
+      const v = truthy(evalKnown(c.when, {}));
+      if (v === false) continue;
+      if (v !== true) {
+        const cond = renderer(label).stCond(parseExpr(c.when), {}, c.when);
+        if (cond === false) continue;
+        if (cond !== true) { notes.add('capture_when', label); wrap = (t) => renderer(label).emitIf(cond, () => t, () => ''); }
+      }
+    }
+    // MORS capture template -> SillyTavern replacement: $0, $1…, $<name> are the same; "$$" is a dollar sign
+    const value = (t) => String(t ?? '').replace(/\$\$/g, '$');
+    const body = ops.map((op) => {
+      const nm = stName(target(op));
+      if (op.op === 'unset') return `{{setvar::${nm}::}}`;
+      if (op.as === 'bool') notes.add('capture_bool', label);
+      // scoped and with # so the captured text keeps its spaces and may hold "::"
+      return `{{#setvar::${nm}}}${value(op.value)}{{/setvar}}`;
+    }).join('');
+    const flags = [...new Set(`g${typeof c.flags === 'string' ? c.flags : ''}`)].join('');
+    const nat = arr(native?.regex).find((x) => isObj(x) && x.capture === c.id);
+    captureScripts.push({
+      id: typeof nat?.id === 'string' && nat.id ? nat.id : `mors-capture-${c.id}`,
+      scriptName: typeof nat?.name === 'string' && nat.name ? nat.name : `Capture: ${c.id}`, findRegex: `/${String(c.pattern).replace(/(^|[^\\])\//g, '$1\\/')}/${flags}`,
+      replaceString: `${c.strip === false ? '{{match}}' : ''}${wrap(body)}`, trimStrings: [], placement: [2], disabled: false,
+      markdownOnly: false, promptOnly: false, runOnEdit: true, substituteRegex: 0, minDepth: null, maxDepth: null,
+    });
+  }
+  if (captureScripts.length) { for (const x of captureScripts) notes.add('captures_st', x.scriptName.replace(/^Capture: /, '')); scripts.unshift(...captureScripts); }
   const usesEngine = (t) => typeof t === 'string' && /\{\{#if |\{\{#setvar::|\{\{\.[A-Za-z_]/.test(t);
   if (prompts.some((p) => usesEngine(p.content)) || Object.values(settings).some(usesEngine) || scripts.some((x) => usesEngine(x.replaceString))) notes.add('needs_engine');
 

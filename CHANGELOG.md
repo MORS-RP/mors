@@ -15,6 +15,10 @@ Each module is versioned separately. Drafts change without notice until publishe
     with `{{#if}}` for conditions on it; turn values that hold macros keep them; regex replacements and `{{trim}}` come
     back as written; regex script ids and variable names are restored from `native`.
   - Check page: "pick up to N" is enforced before download; the switched-on count reads the 100001 prompt list.
+- Converter: captures cross to SillyTavern and back. A capture that sets a value becomes a regex script on the
+  model's replies that fills a chat variable and removes the tag; a SillyTavern tracker script of that shape becomes
+  a MORS capture. Captures that add, append or change lists stay out (SillyTavern reruns reply scripts while
+  streaming) and are listed.
 - Tests: the native lore snapshots are named for the build they were taken from, `native:sillybunny@3021edcae`
   (`tests/lore/native/sillybunny/`); snapshots of SillyTavern itself will get `native:sillytavern@<version>`.
   Trace 0.2's policy example now reads `native:sillytavern@1.20.1`.

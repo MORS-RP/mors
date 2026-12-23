@@ -57,12 +57,15 @@ test('Lantern with the default answers becomes a working SillyTavern preset', ()
   assert.equal(f.openai_max_tokens, 900);
   // transforms became regex scripts
   const scripts = f.extensions.regex_scripts;
-  assert.equal(scripts.length, 3);
+  assert.equal(scripts.length, 4);
+  // the mood capture became a script on the model's replies that sets the chat variable and removes the tag
+  assert.deepEqual([scripts[0].scriptName, scripts[0].replaceString, scripts[0].placement, scripts[0].markdownOnly, scripts[0].promptOnly],
+    ['Capture: mood', '{{#setvar::mood}}$1{{/setvar}}', [2], false, false]);
   const sign = scripts.find((s) => s.scriptName === 'Signboard card');
   assert.equal(sign.findRegex, '/<sign>([^<]{1,300})<\\/sign>/g');
   assert.equal(sign.markdownOnly, true);
   assert.deepEqual(sign.placement, [2]);
-  for (const c of ['baked', 'chat_state', 'assumed_condition', 'switches_live', 'wrapper_always', 'channel_lost', 'captures_lost', 'macro_lookalike']) {
+  for (const c of ['baked', 'chat_state', 'assumed_condition', 'switches_live', 'wrapper_always', 'channel_lost', 'captures_st', 'capture_ops_lost', 'macro_lookalike']) {
     assert.ok(codes(r.notes).includes(c), c);
   }
 });

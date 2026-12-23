@@ -121,3 +121,40 @@ test('turn values built inside conditions on chat state become SillyTavern varia
   assert.equal(init.content, '{{setvar::line::}}');
   assert.equal(r.st.prompt_order[0].order[0].identifier, 'mors_chat_defaults');
 });
+
+test('a tracker script (setvar from the reply) becomes a MORS capture, and a capture becomes a tracker script', () => {
+  const tracker = { id: 'mood-id', scriptName: 'Mood tracker', findRegex: '/\\[MOOD: ([^\\]\\n]{1,40})\\]/g', replaceString: '{{setvar::mood::$1}}',
+    placement: [2], disabled: false, markdownOnly: false, promptOnly: false, runOnEdit: true, substituteRegex: 0, trimStrings: [] };
+  const keep = { ...tracker, id: 'place-id', scriptName: 'Place tracker', findRegex: '/\\[PLACE: ([^\\]\\n]{1,40})\\]/g', replaceString: '{{match}}{{setvar::place::$1}}' };
+  const r = roundTrip(['Mood: {{getvar::mood}}; place: {{getvar::place}}'], { extensions: { regex_scripts: [tracker, keep] } });
+  assert.deepEqual(r.mors.captures.map((c) => [c.pattern, c.ops, c.strip]), [
+    ['\\[MOOD: ([^\\]\\n]{1,40})\\]', [{ op: 'set', var: 'chat.mood', value: '$1' }], undefined],
+    ['\\[PLACE: ([^\\]\\n]{1,40})\\]', [{ op: 'set', var: 'chat.place', value: '$1' }], false],
+  ]);
+  assert.ok(!r.mors.transforms);
+  assert.ok(codes(r.morsNotes).includes('regex_capture'));
+  const back = r.st.extensions.regex_scripts;
+  assert.deepEqual(back.map((s) => [s.id, s.scriptName, s.replaceString, s.placement, s.markdownOnly, s.promptOnly]), [
+    ['mood-id', 'Mood tracker', '{{#setvar::mood}}$1{{/setvar}}', [2], false, false],
+    ['place-id', 'Place tracker', '{{match}}{{#setvar::place}}$1{{/setvar}}', [2], false, false],
+  ]);
+  assert.ok(codes(r.notes).includes('captures_st'));
+});
+
+test('captures SillyTavern cannot repeat safely while streaming stay out, and a condition on chat state wraps the change', () => {
+  const doc = {
+    format: 'mors.preset', version: '0.1', id: 'test.captures', name: 'Captures',
+    variables: [{ name: 'mood', scope: 'chat', default: '' }, { name: 'gold', scope: 'chat', type: 'number', default: 0 }, { name: 'awake', scope: 'chat', default: 'yes' }],
+    blocks: [{ id: 'a', content: 'Mood {{ chat.mood }}, gold {{ chat.gold }}.' }, { id: 'history', source: { from: 'history' } }],
+    captures: [
+      { id: 'mood', pattern: '\\[MOOD: ([a-z]+)\\]', ops: [{ op: 'set', var: 'chat.mood', value: '$1' }], when: 'chat.awake' },
+      { id: 'gold', pattern: '\\[GOLD: \\+(\\d+)\\]', ops: [{ op: 'add', var: 'chat.gold', value: '$1' }] },
+    ],
+  };
+  const r = convertToSillyTavern(doc);
+  const scripts = r.output.extensions.regex_scripts;
+  assert.equal(scripts.length, 1);
+  assert.equal(scripts[0].replaceString, '{{#if .awake}}{{#setvar::mood}}$1{{/setvar}}{{/if}}');
+  assert.deepEqual(r.notes.find((n) => n.code === 'capture_ops_lost').entries, ['gold']);
+  assert.deepEqual(r.notes.find((n) => n.code === 'capture_when').entries, ['mood']);
+});
