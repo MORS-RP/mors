@@ -1,4 +1,9 @@
-# MORS — Measurable Open Roleplay Standard
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="website/src/assets/mors-header-dark.svg">
+    <img src="website/src/assets/mors-header.svg" alt="MORS — Measurable Open Roleplay Standard" width="640">
+  </picture>
+</h1>
 
 Open, engine-neutral formats for AI roleplay. A lorebook or a preset written once should run the same in every
 engine, and every decision an engine makes about it should be something you can record and compare.
@@ -13,6 +18,23 @@ Planned: instruct / text-completion formats, display and interactive output, an 
 that measures the harness separately from the model.
 
 Website: https://mors-rp.org
+
+## Check a file
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center"><img src="website/src/assets/merge-06-baltic.svg" width="96" alt=""><br><sub>Waiting for a file</sub></td>
+    <td align="center"><img src="website/src/assets/merge-11-mint.svg" width="96" alt=""><br><sub>Ready to share</sub></td>
+    <td align="center"><img src="website/src/assets/merge-13-honey.svg" width="96" alt=""><br><sub>Things to fix</sub></td>
+    <td align="center"><img src="website/src/assets/merge-15-sky.svg" width="96" alt=""><br><sub>Not a MORS file yet</sub></td>
+  </tr>
+</table>
+</div>
+
+Drop a lorebook or a preset on the [checker](https://docs.mors-rp.org/check/). Merge, the MORS walrus, tells you in
+plain words what to fix and which apps can read every part of it, and turns SillyTavern files into MORS and back. The
+file never leaves your browser.
 
 ## Principles
 
