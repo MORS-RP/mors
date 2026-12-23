@@ -2,7 +2,7 @@
 // Notes for files from other apps: SillyTavern World Info and chat completion presets, Character Card V2/V3
 // lorebooks, Agnai memory books. These files are not MORS, so nothing here is an error of the file itself; the notes
 // say which settings mean different things elsewhere, and which features other apps lack.
-import { arr, isObj, walk, CONNECTION_NAMES, foreignTemplateAt, firstMacro } from './common.js';
+import { arr, isObj, walk, CONNECTION_NAMES, foreignTemplateAt, firstMacro, placeholdersIn } from './common.js';
 import { loreRegexProblems } from './lore.js';
 
 const ST_REGEX_KEY = /^\/([\s\S]+)\/([a-z]*)$/;
@@ -109,15 +109,22 @@ export function stPresetFindings(doc) {
   const prompts = arr(doc.prompts).filter(isObj);
   const macroNames = new Set();
   const foreign = [];
+  const slots = new Map();
   for (const p of prompts) {
     const text = typeof p.content === 'string' ? p.content : '';
     if (foreignTemplateAt(text) >= 0) foreign.push(p.name || p.identifier || 'a prompt');
+    for (const x of placeholdersIn(text)) slots.set(x, p.name || p.identifier || 'a prompt');
     for (const m of text.matchAll(/\{\{\s*([a-zA-Z_]+)(::|\s|\}\})/g)) {
       const name = m[1].toLowerCase();
       if (!['char', 'user', 'original'].includes(name)) macroNames.add(name);
     }
   }
   if (foreign.length) out.push({ code: 'foreign_template', where: listOf(foreign), detail: 'prompt text contains <% … %>' });
+  if (slots.size) {
+    const names = [...slots.keys()];
+    out.push({ code: 'extension_placeholders', where: listOf([...new Set(slots.values())]),
+      detail: `${names.length} slot${names.length === 1 ? '' : 's'}: ${names.slice(0, 6).join(', ')}${names.length > 6 ? ', …' : ''}` });
+  }
   if (macroNames.size) out.push({ code: 'app_macros', where: 'prompts', detail: [...macroNames].sort().slice(0, 12).map((n) => `{{${n}}}`).join(', ') });
   walk(doc, (parts, key, value) => {
     if (typeof key === 'string' && CONNECTION_NAMES.has(key) && typeof value === 'string' && value.trim()) {

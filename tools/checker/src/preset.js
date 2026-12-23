@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Static checks of a MORS preset (Preset 0.1 §3–§12) and the profiles it needs (§13).
-import { arr, objs, isObj, walk, pointer, CONNECTION_NAMES, foreignTemplateAt } from './common.js';
+import { arr, objs, isObj, walk, pointer, CONNECTION_NAMES, foreignTemplateAt, placeholdersIn } from './common.js';
 import { checkLogic, position } from './logic.js';
 import { portableProblems, misplacedTags } from './regex.js';
 
@@ -159,6 +159,8 @@ export function presetFindings(doc) {
     const isWrapper = isObj(b.source) && b.source.from !== 'history';
     if (typeof b.content === 'string') {
       out.push(...checkLogic(b.content, { kind: 'template', where: `${at} › content`, ctx: { ...ctxBase, isWrapper } }).map(spec('logic.parse')));
+      const slots = placeholdersIn(b.content);
+      if (slots.length) add('placeholder_text', `${at} › content`, `${slots.slice(0, 6).join(', ')}${slots.length > 6 ? ', …' : ''}`);
     }
     if (typeof b.when === 'string') out.push(...checkLogic(b.when, { kind: 'when', where: `${at} › when`, ctx: ctxBase }).map(spec('logic.parse')));
     const p = b.placement;

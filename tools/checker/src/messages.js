@@ -262,6 +262,18 @@ export const MESSAGES = {
     explain: 'MORS lorebooks run regex keys in a way that is always fast. This key uses features that need a slower engine (lookaround, backreferences), is outside the portable profile, or does not work with the u flag.',
     fix: 'Simplify the key, or split it into several plain keys.',
   },
+  'extension_placeholders': {
+    level: 'warning',
+    title: 'Slots an extension fills in',
+    explain: 'Some prompts contain [[…]] slots. In the app they come from, an extension fills them in while you chat; any app without that extension sends them to the model as written.',
+    fix: 'Keep the extension where you use it. To make the preset work elsewhere, write that text into the preset itself, as blocks and options.',
+  },
+  'placeholder_text': {
+    level: 'note',
+    title: 'Text in [[…]] reaches the model as written',
+    explain: 'MORS gives [[…]] no meaning. If an app extension used to fill these slots in, other apps will send them to the model unchanged.',
+    fix: 'If the slot was filled by an extension, write its text into the preset as blocks and options.',
+  },
   'app_macros': {
     level: 'note',
     title: 'Uses this app\'s macros',

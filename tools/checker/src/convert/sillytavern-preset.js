@@ -8,7 +8,7 @@
 //
 // The result keeps every switch SillyTavern shows (one block toggle per prompt). Turning switches that mean
 // "pick one" into one MORS choice needs the author's intent; the converter does not guess it.
-import { isObj, arr, CONNECTION_NAMES } from '../common.js';
+import { isObj, arr, CONNECTION_NAMES, placeholdersIn } from '../common.js';
 import { makeCollector } from './notes.js';
 import { parse, variableEvents, translator, toId } from './st-macros.js';
 import { compileError, portableProblems, backtrackingFeatures } from '../regex.js';
@@ -105,6 +105,10 @@ export const PRESET_NOTES = {
   send_if_empty: {
     kind: 'lost',
     text: '"Send if empty" (a stand-in user message when the last message is the character\'s) has no MORS equivalent yet.',
+  },
+  extension_placeholders: {
+    kind: 'lost',
+    text: 'These prompts contain [[…]] slots that a SillyTavern extension fills in while you chat. The MORS file keeps them as written, so another app (or SillyTavern without that extension) sends them to the model as plain text. Write that text into the preset, as blocks and options, to make it travel.',
   },
   extension_prompts: {
     kind: 'info',
@@ -285,6 +289,11 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
   const listed = new Set(list.map((e) => e.identifier));
   const unused = [...prompts.values()].filter((p) => !listed.has(p.identifier));
   unused.forEach((p) => notes.add('unused_prompts', p.name || p.identifier));
+  for (const e of list) {
+    const p = prompts.get(e.identifier);
+    const found = p ? placeholdersIn(p.content) : [];
+    if (found.length) notes.add('extension_placeholders', `${p.name || p.identifier}: ${found.join(', ')}`);
+  }
   const str = (v) => (typeof v === 'string' ? v : '');
   const continuePrefill = input.continue_prefill === true;
 

@@ -146,3 +146,17 @@ test('macro parsing: nesting, scopes, dialects', () => {
   assert.equal(T('{{if .x}}A{{if .n}}B{{else}}C{{/if}}{{else}}D{{/if}}'), '{{#if turn.x~}}A{{#if chat.n~}}B{{~#else~}}C{{~/if}}{{~#else~}}D{{~/if}}');
   assert.equal(T('<% if (a) { %>b<% } %>'), '<% if (a) { %>b<% } %>');
 });
+
+test('[[…]] slots an extension fills in are named before and after conversion', () => {
+  const st = JSON.parse(read(`${here}st-preset-full.json`));
+  const p = st.prompts.find((x) => x.identifier === 'main');
+  p.content = `${p.content}\n[[weather_slot]]\n[[mood_slot]]`;
+  const text = JSON.stringify(st);
+  const f = checkText(text).items.find((i) => i.code === 'extension_placeholders');
+  assert.ok(f, 'the SillyTavern check names the slots');
+  assert.match(f.detail, /2 slots: \[\[weather_slot\]\], \[\[mood_slot\]\]/);
+  const m = convertToMors(text, { filename: 'Slots.json' });
+  assert.ok(codes(m.notes).includes('extension_placeholders'));
+  assert.equal(m.check.verdict, 'pass');
+  assert.ok(m.check.items.some((i) => i.code === 'placeholder_text' && i.level === 'note'));
+});

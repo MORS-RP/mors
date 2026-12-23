@@ -33,3 +33,9 @@ export function firstMacro(text) {
   }
   return null;
 }
+
+/** `[[name]]` slots that an app extension fills in at run time; other apps send them as written. */
+export const PLACEHOLDER = /\[\[[^\[\]\n]{1,60}\]\]/g;
+export function placeholdersIn(text) {
+  return typeof text === 'string' ? [...new Set(text.match(PLACEHOLDER) ?? [])] : [];
+}
