@@ -47,7 +47,9 @@ SillyTavern you write `{{outlet::secrets}}` inside a prompt; in MORS the preset 
 **Portable.** Behaviour defined by MORS that every conforming app follows. Behaviour specific to one app is
 documented separately as native.
 
-**Preset.** Everything that turns a character card, lore and chat into the messages sent to the model.
+**Preset.** Everything that turns a character card, lore and chat into the messages sent to the model. Some character
+formats use the word for something else, a saved combination of a character's variants; in MORS it always means
+the prompt preset.
 
 **Profile.** A named set of features an app implements, such as Keyword or Extended for lorebooks.
 
