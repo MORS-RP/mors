@@ -11,8 +11,10 @@ import { MESSAGES, messageFor } from './messages.js';
 import { isObj, arr } from './common.js';
 import { stLoreToMors, morsLoreToSt, ST_SETTINGS_DEFAULTS, ST_VERSION, CONVERSION_NOTES as LORE_NOTES } from './convert/sillytavern-lore.js';
 import { stPresetToMors, PRESET_NOTES } from './convert/sillytavern-preset.js';
+import { bakePresetToSt, presetQuestions, BAKE_NOTES } from './convert/to-sillytavern.js';
 
-export const CONVERSION_NOTES = { ...LORE_NOTES, ...PRESET_NOTES };
+export const CONVERSION_NOTES = { ...LORE_NOTES, ...PRESET_NOTES, ...BAKE_NOTES };
+export { presetQuestions };
 export { MESSAGES, ENGINES, ENGINE_NOTE, LORE_FEATURES, ST_SETTINGS_DEFAULTS, ST_VERSION };
 
 const LEVEL_RANK = { error: 0, warning: 1, note: 2 };
@@ -103,7 +105,7 @@ export function checkText(text, { filename } = {}) {
     const warnings = items.filter((f) => (f.level ?? messageFor(f.code).level) === 'warning').length;
     const appSpecific = Object.keys(isObj(doc.native) ? doc.native : {}).length + Object.keys(isObj(doc.extensions) ? doc.extensions : {}).length;
     if (!errors && !warnings && !appSpecific) items.push({ code: 'portable_ok', where: 'the file', detail: '' });
-    const conversions = d.kind === 'lore' && !errors ? ['sillytavern'] : [];
+    const conversions = (d.kind === 'lore' || d.kind === 'preset') && !errors ? ['sillytavern'] : [];
     return finish({ ...report, verdict: errors ? 'fail' : 'pass', conversions }, items);
   }
 
@@ -164,13 +166,21 @@ export function convertToMors(input, { settings, filename, regex } = {}) {
 }
 
 /**
- * Convert a MORS lorebook to a SillyTavern World Info file (import it in SillyTavern's World Info panel).
+ * Convert a MORS lorebook to a SillyTavern World Info file (import it in SillyTavern's World Info panel), or a MORS
+ * preset to a SillyTavern chat completion preset with the reader's answers built in (`selection`: {optionId: value},
+ * {blockId: true|false} for block switches; missing answers take the preset's defaults).
  * @param {string|object} input
+ * @param {{selection?: object}} [opts]
  */
-export function convertToSillyTavern(input) {
+export function convertToSillyTavern(input, { selection } = {}) {
   const doc = parse(input);
+  if (doc?.format === 'mors.preset') {
+    const { file, notes } = bakePresetToSt(doc, { selection: selection ?? {} });
+    return { kind: 'preset', output: file, text: JSON.stringify(file, null, 2) + '\n', filename: fileName(doc.name ?? 'preset', '.json'), notes,
+      questions: presetQuestions(doc, selection ?? {}) };
+  }
   const { file, notes, settings } = morsLoreToSt(doc);
-  return { output: file, text: JSON.stringify(file, null, 2) + '\n', filename: fileName(doc.book?.name, '.json'), notes, settings };
+  return { kind: 'lore', output: file, text: JSON.stringify(file, null, 2) + '\n', filename: fileName(doc.book?.name, '.json'), notes, settings };
 }
 
 function foreignBook(report, book, kind) {

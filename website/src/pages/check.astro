@@ -19,6 +19,7 @@ import sky from '../assets/merge-15-sky.svg';
   <p class="mc-lead">
     Drop a lorebook or a preset. The checker tells you, in plain words, what to fix and which apps can read every part
     of it. It reads MORS files, SillyTavern lorebooks and presets (and turns them into MORS), and character cards (JSON or PNG).
+    MORS lorebooks and presets turn into SillyTavern files too.
   </p>
 
   <Aside type="note" title="Your file stays with you">
@@ -73,6 +74,7 @@ import sky from '../assets/merge-15-sky.svg';
   import {
     checkBytes, checkText, textOf, convertToMors, convertToSillyTavern, ENGINES, LORE_FEATURES, ST_SETTINGS_DEFAULTS, ST_VERSION,
   } from '../../../tools/checker/src/index.js';
+  import { presetQuestions } from '../../../tools/checker/src/convert/to-sillytavern.js';
   import lantern from '../../../examples/preset/lantern.json?raw';
   import harborTown from '../../../examples/lore/harbor-town.json?raw';
   import brokenPreset from '../../../tools/checker/test/fixtures/broken-preset.json?raw';
@@ -118,7 +120,7 @@ import sky from '../assets/merge-15-sky.svg';
     fail: (r) => [`${plural(r.counts.error, 'thing', 'things')} to fix before sharing`, 'Apps skip the parts that have errors, or refuse the whole file.'],
     foreign: (r) => ['Not a MORS file yet', r.conversions?.includes('mors')
       ? `Below: the same ${r.kind === 'st-preset' ? 'preset' : 'book'} in MORS, ready to download, and what to know before it travels to other apps.`
-      : 'Here is what to know before it travels to other apps. Converting presets is coming later.'],
+      : 'Here is what to know before it travels to other apps.'],
     unknown: (r) => ['The checker can’t read this', r.items[0]?.detail ? `${r.items[0].title}: ${r.items[0].detail}.` : r.items[0]?.title ?? ''],
   };
   const SECTIONS: Array<[string, string]> = [['error', 'Fix before sharing'], ['warning', 'Worth a look'], ['note', 'Good to know']];
@@ -302,6 +304,7 @@ import sky from '../assets/merge-15-sky.svg';
         h('p', {}, 'The converter keeps the book working the way it did in SillyTavern. Where MORS has no way to say the same thing, it tells you below.'),
         settingsForm(s, update), result);
     }
+    if (r.conversions.includes('sillytavern') && r.kind === 'preset') return bakedPreset(text);
     if (r.conversions.includes('sillytavern')) {
       const c = convertToSillyTavern(text);
       return h('section', { class: 'mc-section mc-convert' },
@@ -311,6 +314,102 @@ import sky from '../assets/merge-15-sky.svg';
         ...notesList(c.notes).filter(Boolean) as Node[]);
     }
     return null;
+  }
+
+  // A MORS preset for SillyTavern: the reader answers the preset's questions, and the answers are built in.
+  function bakedPreset(text: string): Node {
+    const doc = JSON.parse(text);
+    const selection: Record<string, any> = {};
+    const form = h('div', { class: 'mc-questions' });
+    const result = h('div', { class: 'mc-convert-result' });
+    const update = () => {
+      try {
+        const c = convertToSillyTavern(doc, { selection });
+        const f = c.output;
+        const on = f.prompt_order[0].order.filter((o: any) => o.enabled && f.prompts.find((p: any) => p.identifier === o.identifier)?.content).length;
+        const scripts = f.extensions?.regex_scripts?.length ?? 0;
+        result.replaceChildren(
+          h('div', { class: 'mc-convert-row' },
+            button(`Download ${c.filename}`, () => download(c.text, c.filename)),
+            h('span', { class: 'mc-ok' }, `✓ ${plural(on, 'prompt', 'prompts')} with text${scripts ? `, ${plural(scripts, 'regex script', 'regex scripts')}` : ''}`)),
+          ...notesList(c.notes).filter(Boolean) as Node[]);
+        form.replaceChildren(...questionFields(presetQuestions(doc, selection), selection, update));
+      } catch (e) {
+        console.error(e);
+        result.replaceChildren(h('p', { class: 'mc-bad' }, 'The export failed. That is a bug in the converter; please tell us what kind of preset it was.'));
+      }
+    };
+    update();
+    const asks = presetQuestions(doc, selection).length;
+    return h('section', { class: 'mc-section mc-convert' },
+      h('h3', {}, 'Use it in SillyTavern'),
+      h('p', {}, 'A SillyTavern chat completion preset built from this one. ',
+        asks ? 'Answer the preset’s questions first: SillyTavern has no place for them, so your answers are built into the file. ' : '',
+        'It uses only SillyTavern’s standard macros, so no extensions are needed. In SillyTavern, open AI Response Configuration and import it under Chat Completion Presets.'),
+      asks ? form : null, result);
+  }
+
+  // One field per question; groups get a heading. Answers go into `selection`, and every change rebuilds the export.
+  function questionFields(questions: any[], selection: Record<string, any>, onChange: () => void): Node[] {
+    const out: Node[] = [];
+    let group: string | null | undefined;
+    const options = questions.filter((q) => q.kind === 'option');
+    const switches = questions.filter((q) => q.kind === 'switch');
+    const set = (q: any, v: any) => { selection[q.id] = v; onChange(); };
+    const field = (q: any) => {
+      const id = `mc-q-${q.id}`;
+      const off = !q.active;
+      const label = h('span', { class: 'mc-q-label' }, q.question ?? q.label);
+      const hint = q.description || off ? h('span', { class: 'mc-small mc-q-hint' }, off ? 'Doesn’t apply with your other answers.' : q.description) : null;
+      if (q.type === 'toggle') {
+        const el = h('input', { type: 'checkbox', id, ...(q.value ? { checked: '' } : {}), ...(off ? { disabled: '' } : {}) }) as HTMLInputElement;
+        el.addEventListener('change', () => set(q, el.checked));
+        return h('label', { class: 'mc-q mc-q-toggle', for: id }, el, h('span', {}, label, hint));
+      }
+      if (q.type === 'choice' && q.max > 1) {
+        const picked = new Set(Array.isArray(q.value) ? q.value : []);
+        const boxes = q.choices.map((c: any) => {
+          const el = h('input', { type: 'checkbox', ...(picked.has(c.value) ? { checked: '' } : {}), ...(off ? { disabled: '' } : {}) }) as HTMLInputElement;
+          el.addEventListener('change', () => {
+            if (el.checked) picked.add(c.value); else picked.delete(c.value);
+            set(q, q.choices.map((x: any) => x.value).filter((v: string) => picked.has(v)));
+          });
+          return h('label', { class: 'mc-q-choice', title: c.description ?? '' }, el, h('span', {}, c.label));
+        });
+        const limits = q.min === q.max ? `pick ${q.max}` : q.min ? `pick ${q.min} to ${q.max}` : `pick up to ${q.max}`;
+        const warn = picked.size > q.max || picked.size < q.min ? h('span', { class: 'mc-bad mc-small' }, ` ${limits}, please`) : null;
+        return h('fieldset', { class: 'mc-q' }, h('legend', {}, label, h('span', { class: 'mc-small' }, ` (${limits})`), warn), hint, h('div', { class: 'mc-q-choices' }, ...boxes));
+      }
+      if (q.type === 'choice') {
+        const el = h('select', { id, ...(off ? { disabled: '' } : {}) }) as HTMLSelectElement;
+        if (q.min === 0) el.append(h('option', { value: '' }, '(none)'));
+        for (const c of q.choices) el.append(h('option', { value: c.value, ...(q.value === c.value ? { selected: '' } : {}) }, c.label));
+        if (q.value === null) el.value = '';
+        el.addEventListener('change', () => set(q, el.value || null));
+        return h('label', { class: 'mc-q', for: id }, label, hint, el);
+      }
+      if (q.type === 'number') {
+        const el = h('input', { type: 'number', id, value: String(q.value ?? ''), ...(q.minimum !== null ? { min: String(q.minimum) } : {}),
+          ...(q.maximum !== null ? { max: String(q.maximum) } : {}), ...(q.step ? { step: String(q.step) } : { step: 'any' }), ...(off ? { disabled: '' } : {}) }) as HTMLInputElement;
+        el.addEventListener('change', () => { if (el.value !== '' && Number.isFinite(Number(el.value))) set(q, Number(el.value)); });
+        return h('label', { class: 'mc-q', for: id }, label, hint, el);
+      }
+      const attrs = { id, ...(q.placeholder ? { placeholder: q.placeholder } : {}), ...(q.max_length ? { maxlength: String(q.max_length) } : {}), ...(off ? { disabled: '' } : {}) };
+      const el = (q.multiline ? h('textarea', { ...attrs, rows: '3' }) : h('input', { ...attrs, type: 'text' })) as HTMLInputElement;
+      el.value = q.value ?? '';
+      el.addEventListener('change', () => set(q, el.value));
+      return h('label', { class: 'mc-q', for: id }, label, hint, el);
+    };
+    for (const q of options) {
+      if (q.group !== group) { group = q.group; if (group) out.push(h('p', { class: 'mc-q-group' }, group)); }
+      out.push(field(q));
+    }
+    if (switches.length) {
+      out.push(h('details', { class: 'mc-st-settings' }, h('summary', {}, `Block switches (${switches.length})`),
+        h('p', { class: 'mc-small' }, 'These stay switches in SillyTavern; here you set how they start.'),
+        h('div', { class: 'mc-fields' }, ...switches.map(field))));
+    }
+    return out;
   }
 
   function show(text: string, filename?: string, scroll = true) {
@@ -462,6 +561,24 @@ import sky from '../assets/merge-15-sky.svg';
   .mc-notes li > p { margin: 0 !important; }
   .mc-note-entries, .mc-settings-list { font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
   .mc-settings-list { margin: 0.2rem 0 0 !important; }
+  .mc-questions { display: grid; gap: 0.75rem; }
+  .mc-questions > * { margin: 0 !important; }
+  .mc-q { display: grid; gap: 0.3rem; margin: 0 !important; padding: 0; border: 0; font-size: var(--sl-text-sm); }
+  .mc-q legend { padding: 0; margin-bottom: 0.3rem; }
+  .mc-q-label { font-weight: 700; color: var(--sl-color-white); }
+  .mc-q-hint { display: block; }
+  .mc-q-toggle { display: flex; align-items: flex-start; gap: 0.5rem; }
+  .mc-q-toggle > span { display: grid; gap: 0.1rem; }
+  .mc-q-group { font-family: var(--mors-heading-font); font-weight: 800; color: var(--sl-color-gray-2); margin-top: 0.5rem !important; }
+  .mc-q-choices { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; }
+  .mc-q-choice { display: flex; align-items: center; gap: 0.4rem; margin: 0 !important; }
+  .mc-q select, .mc-q input[type='text'], .mc-q input[type='number'], .mc-q textarea {
+    max-width: 32rem; padding: 0.3rem 0.5rem; font: inherit; color: var(--sl-color-white); background: var(--sl-color-black);
+    border: 1px solid var(--sl-color-gray-4); border-radius: 0.4rem;
+  }
+  .mc-q input[type='number'] { width: 7rem; }
+  .mc-q input[type='checkbox'], .mc-q-choice input { width: 1.1rem; height: 1.1rem; accent-color: var(--sl-color-accent); flex: none; margin: 0.1rem 0 0; }
+  .mc-q [disabled] { opacity: 0.5; }
   .mc-foot { margin-top: 2.5rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
   @media (max-width: 40rem) {
     .mc-drop { flex-direction: column; text-align: center; }

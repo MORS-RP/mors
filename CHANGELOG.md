@@ -5,6 +5,9 @@ Each module is versioned separately. Drafts change without notice until publishe
 ## Unreleased
 - Lore 0.1: section 7.1 maps Marinara Engine and Lumiverse.
 - All modules: versions are named by module and number ("Lore 0.1"), no more "v0"; schema descriptions point at the spec paths in this repository.
+- Checker: MORS presets export to SillyTavern chat completion presets with the reader's answers built in
+  (`mors-convert --questions`, `--select`; "Use it in SillyTavern" on the check page). The export runs at state level
+  S0 and names what it can't carry.
 
 ## Preset 0.1 (draft) — revision 3, 2026-12-23
 - Answers the 71 points rp-core found in revision 2 (its `feedback/preset-0.1-rev2-notes.md`). Most adopt the

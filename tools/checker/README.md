@@ -86,6 +86,31 @@ SillyTavern's own assembly:
 
 Switches that mean "pick one" stay separate switches: grouping them into one MORS choice needs the author's intent.
 
+## MORS presets in SillyTavern
+
+`convertToSillyTavern(preset, { selection })` and `mors-convert preset.mors.json` go the other way: a MORS preset
+becomes a SillyTavern chat completion preset that works in a stock SillyTavern (only its default macro engine, no
+extensions). SillyTavern has no place for a preset's questions, so the export is **baked**:
+
+```sh
+node src/convert-cli.js lantern.json --questions                        # the questions and their current answers
+node src/convert-cli.js lantern.json --select muses=cook,liar --select planning=on -o "Lantern.json"
+```
+
+- Answers (choices, text, numbers, toggles) are built in: templates are evaluated with them. Block switches stay
+  SillyTavern switches, starting as answered; text that depends on other switches is listed.
+- What depends on the chat becomes SillyTavern's own macros: names, card fields, persona, last messages, date and
+  time, `random`/`weighted`/`randint`/`roll`/`pick`, global variables, lore outlets. Conditions on the chat (its
+  length, the generation type, group chats) are decided as for an ongoing one-on-one chat and listed.
+- The preset runs at state level S0: chat variables keep their starting values; captures are left out.
+- Sources map to SillyTavern's markers and their wrappers (`wi_format`, `scenario_format`, `personality_format`);
+  the text right before the chat history with a group-chat variant becomes the new-chat texts; continue,
+  impersonation, group-nudge and prefill blocks after the history become SillyTavern's fields for them.
+- Transforms become regex scripts. Data in `native["sillytavern@…"]` (prompt identifiers, headers, settings) is
+  used, so SillyTavern -> MORS -> SillyTavern gives back the same prompts apart from what needs chat state.
+
+`presetQuestions(preset, selection)` lists the questions (options and block switches) with their answers, for a form.
+
 The plain-language text of every finding lives in [`src/messages.js`](src/messages.js); the website's
 "Checker findings" page is generated from it. The checker is a helper for creators, not a conformance suite: the
 normative behaviour is in the specifications and the tests under [`tests/`](../../tests/).

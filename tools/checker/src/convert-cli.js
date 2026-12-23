@@ -1,16 +1,19 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: Apache-2.0
-// mors-convert FILE [--to mors|sillytavern] [-o OUT] [--regex PACK.json]... [SillyTavern settings]
-// Converts SillyTavern chat completion presets to MORS Preset 0.1, and lorebooks between SillyTavern (World Info,
-// card lorebooks, PNG cards) and MORS Lore 0.1.
+// mors-convert FILE [--to mors|sillytavern] [-o OUT] [--regex PACK.json]... [--select ID=VALUE]... [SillyTavern settings]
+// Converts chat completion presets between SillyTavern and MORS Preset 0.1 (MORS -> SillyTavern with the answers built
+// in), and lorebooks between SillyTavern (World Info, card lorebooks, PNG cards) and MORS Lore 0.1.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { checkText, convertToMors, convertToSillyTavern, textOf, ST_SETTINGS_DEFAULTS } from './index.js';
+import { checkText, convertToMors, convertToSillyTavern, presetQuestions, textOf, ST_SETTINGS_DEFAULTS } from './index.js';
 
-const USAGE = `usage: mors-convert FILE [--to mors|sillytavern] [-o OUT] [--regex PACK.json]...
-  A SillyTavern preset, lorebook (World Info) or character card (JSON or PNG) becomes MORS; a MORS lorebook becomes a
-  SillyTavern lorebook. --to picks the direction when it isn't clear.
+const USAGE = `usage: mors-convert FILE [--to mors|sillytavern] [-o OUT] [--regex PACK.json]... [--select ID=VALUE]...
+  A SillyTavern preset, lorebook (World Info) or character card (JSON or PNG) becomes MORS; a MORS lorebook or preset
+  becomes SillyTavern's. --to picks the direction when it isn't clear.
   --regex PACK.json        regex scripts exported from SillyTavern's Regex extension, converted with a preset
+  --select ID=VALUE        an answer for a MORS preset going to SillyTavern: a choice value (several: a,b; none: empty),
+                           text, a number, or on/off for a toggle or block switch. Unanswered ones take the defaults.
+  --questions              list a MORS preset's questions and current answers, then stop
 SillyTavern settings a lorebook was used with (defaults are a fresh SillyTavern install):
   --st-depth N            scan depth (${ST_SETTINGS_DEFAULTS.depth})
   --st-whole-words on|off match whole words (${ST_SETTINGS_DEFAULTS.matchWholeWords ? 'on' : 'off'})
@@ -26,6 +29,8 @@ let to = null;
 let out = null;
 let file = null;
 const regexFiles = [];
+const selectSpecs = [];
+let listQuestions = false;
 const onOff = (v, flag) => {
   if (v !== 'on' && v !== 'off') throw new Error(`${flag} takes on or off`);
   return v === 'on';
@@ -42,6 +47,8 @@ try {
     if (a === '--to') to = v();
     else if (a === '-o' || a === '--out') out = v();
     else if (a === '--regex') regexFiles.push(v());
+    else if (a === '--select') selectSpecs.push(v());
+    else if (a === '--questions') listQuestions = true;
     else if (a === '--st-depth') settings.depth = num(v(), a);
     else if (a === '--st-whole-words') settings.matchWholeWords = onOff(v(), a);
     else if (a === '--st-case') settings.caseSensitive = onOff(v(), a);
@@ -63,18 +70,50 @@ try {
 const text = textOf(new Uint8Array(readFileSync(file)));
 if (text === null) { console.error('mors-convert: this PNG has no character card inside'); process.exit(1); }
 const report = checkText(text, { filename: basename(file) });
-const target = to ?? (report.kind === 'lore' ? 'sillytavern' : 'mors');
+const target = to ?? (report.kind === 'lore' || report.kind === 'preset' ? 'sillytavern' : 'mors');
+if ((selectSpecs.length || listQuestions) && report.kind !== 'preset') { console.error('mors-convert: --select and --questions go with a MORS preset'); process.exit(2); }
+let selection = {};
+if (report.kind === 'preset') {
+  const doc = JSON.parse(text);
+  const known = new Map(presetQuestions(doc).map((q) => [q.id, q]));
+  try {
+    for (const spec of selectSpecs) {
+      const m = /^([^=]+)=(.*)$/s.exec(spec);
+      if (!m) throw new Error(`--select takes ID=VALUE, not "${spec}"`);
+      const q = known.get(m[1].trim());
+      if (!q) throw new Error(`no option or block switch "${m[1].trim()}" (see --questions)`);
+      const raw = m[2].trim();
+      if (q.type === 'toggle') { if (!['on', 'off', 'true', 'false'].includes(raw)) throw new Error(`${q.id} takes on or off`); selection[q.id] = raw === 'on' || raw === 'true'; }
+      else if (q.type === 'number') { const n = Number(raw); if (raw === '' || !Number.isFinite(n)) throw new Error(`${q.id} takes a number`); selection[q.id] = n; }
+      else if (q.type === 'text') selection[q.id] = m[2];
+      else {
+        const values = raw ? raw.split(',').map((x) => x.trim()) : [];
+        const bad = values.find((x) => !q.choices.some((c) => c.value === x));
+        if (bad) throw new Error(`${q.id} has no answer "${bad}"; answers: ${q.choices.map((c) => c.value).join(', ')}`);
+        selection[q.id] = q.max === 1 ? values[0] ?? null : values;
+      }
+    }
+  } catch (e) { console.error(`mors-convert: ${e.message}`); process.exit(2); }
+  if (listQuestions) {
+    for (const q of presetQuestions(doc, selection)) {
+      const value = Array.isArray(q.value) ? q.value.join(',') || '(none)' : q.value === null ? '(none)' : typeof q.value === 'boolean' ? (q.value ? 'on' : 'off') : JSON.stringify(q.value);
+      const answers = q.choices ? `  [${q.choices.map((c) => c.value).join(', ')}]` : '';
+      console.log(`${q.id} = ${value}${q.active ? '' : '  (does not apply now)'}  -- ${q.kind === 'switch' ? 'block switch' : q.type}: ${q.label}${answers}`);
+    }
+    process.exit(0);
+  }
+}
 if (target === 'mors' && !report.conversions?.includes('mors')) {
   console.error(`mors-convert: can't convert ${report.label.toLowerCase()} to MORS`);
   process.exit(1);
 }
 if (target === 'sillytavern' && !report.conversions?.includes('sillytavern')) {
-  console.error(report.kind === 'lore' ? 'mors-convert: fix the errors first (run mors-check)' : 'mors-convert: --to sillytavern needs a MORS lorebook');
+  console.error(report.kind === 'lore' || report.kind === 'preset' ? 'mors-convert: fix the errors first (run mors-check)' : 'mors-convert: --to sillytavern needs a MORS lorebook or preset');
   process.exit(1);
 }
 const regex = regexFiles.map((f) => readFileSync(f, 'utf8'));
 if (regex.length && report.kind !== 'st-preset') { console.error('mors-convert: --regex goes with a SillyTavern preset'); process.exit(2); }
-const r = target === 'mors' ? convertToMors(text, { settings, filename: basename(file), regex }) : convertToSillyTavern(text);
+const r = target === 'mors' ? convertToMors(text, { settings, filename: basename(file), regex }) : convertToSillyTavern(text, { selection });
 const dest = out ?? join(dirname(file), r.filename);
 writeFileSync(dest, r.text);
 console.error(`wrote ${dest}`);

@@ -43,7 +43,7 @@ export const MESSAGES = {
   'format.foreign': {
     level: 'note',
     title: 'Not a MORS file yet',
-    explain: 'The checker recognised a file from another app. It can point out settings that mean different things in other apps; converting the file to MORS is coming later.',
+    explain: 'The checker recognised a file from another app. It can point out settings that mean different things in other apps, and convert lorebooks, cards and chat completion presets to MORS.',
     fix: 'Read the notes below; nothing needs to change today.',
   },
   'schema': {

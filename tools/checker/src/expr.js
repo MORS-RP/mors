@@ -161,13 +161,31 @@ const FUNCS = {
   remove: (l, x) => (Array.isArray(l) ? l.filter((y) => !equal(y, x)) : null),
   keys: (m) => (isMap(m) ? Object.keys(m).sort() : null),
   abs: (n) => (isNumeric(n) ? Math.abs(Number(n)) : null),
+  slice: (l, start, end) => {
+    if (!Array.isArray(l) || !isNumeric(start)) return null;
+    const n = l.length;
+    const norm = (i) => { let x = Math.trunc(Number(i)); if (x < 0) x += n; return Math.min(Math.max(x, 0), n); };
+    return l.slice(norm(start), end === undefined ? n : norm(end));
+  },
+  split: (s, sep) => (typeof s === 'string' && typeof sep === 'string' ? (sep === '' ? [...s] : s.split(sep)) : null),
+  replace: (s, a, b) => (typeof s === 'string' && typeof a === 'string' && typeof b === 'string' ? (a === '' ? s : s.split(a).join(b)) : null),
+  round: (n, d = 0) => {
+    if (!isNumeric(n) || !isNumeric(d)) return null;
+    const f = 10 ** Number(d);
+    const x = Number(n) * f;
+    return (Math.sign(x) * Math.round(Math.abs(x))) / f;
+  },
+  min: (...a) => { const l = a.length === 1 && Array.isArray(a[0]) ? a[0] : a; return l.length && l.every(isNumeric) ? Math.min(...l.map(Number)) : null; },
+  max: (...a) => { const l = a.length === 1 && Array.isArray(a[0]) ? a[0] : a; return l.length && l.every(isNumeric) ? Math.max(...l.map(Number)) : null; },
+  get: (m, k, d = null) => (isMap(m) ? (Object.hasOwn(m, k) ? m[k] : d) : null),
+  matches: (s, p) => { if (typeof s !== 'string' || typeof p !== 'string') return null; try { return new RegExp(p, 'u').test(s); } catch { return false; } },
 };
 
 /**
  * Evaluate an expression. `roots` maps root names to values; a root that is UNKNOWN (or missing) makes the result
  * UNKNOWN wherever it matters.
  */
-export function evaluate(src, roots) {
+export function evaluate(src, roots, extra = {}) {
   const tree = typeof src === 'string' ? parseExpr(src) : src;
   const ev = (n) => {
     switch (n.op) {
@@ -185,7 +203,7 @@ export function evaluate(src, roots) {
       }
       case 'call': {
         if (n.f === 'default') { const x = ev(n.args[0]); if (x === UNKNOWN) return UNKNOWN; return x === null || x === '' ? ev(n.args[1]) : x; }
-        const f = FUNCS[n.f];
+        const f = extra[n.f] ?? FUNCS[n.f];
         if (!f) return UNKNOWN; // random, pick, choice_text…: not decidable without a run
         const args = n.args.map(ev);
         return args.includes(UNKNOWN) ? UNKNOWN : f(...args);

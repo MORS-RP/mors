@@ -35,7 +35,8 @@ npx -y -p @mors-rp/check mors-check FILE.mors.json --runs     # which blocks run
 npx -y -p @mors-rp/check mors-check FILE.mors.json --against ORIGINAL.json
                                                               # did any text, source, role or placement change?
 npx -y -p @mors-rp/check mors-convert FILE [--regex PACK.json] # SillyTavern preset / lorebook / card -> MORS;
-                                                              # a MORS lorebook -> SillyTavern
+                                                              # a MORS lorebook or preset -> SillyTavern
+                                                              # (presets: --questions, --select ID=VALUE)
 npx -y -p @mors-rp/check mors-choices FILE.mors.json          # switches that look like one choice (add --json)
 npx -y -p @mors-rp/check mors-choices FILE.mors.json --apply CHOICES.json -o OUT.json
 ```
