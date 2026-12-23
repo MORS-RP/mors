@@ -127,7 +127,7 @@ export const PRESET_NOTES = {
   },
   unknown_marker: {
     kind: 'lost',
-    text: 'These placeholders are filled by SillyTavern or an extension in a way MORS does not know.',
+    text: 'These placeholders are filled by the app the preset was made for (or by an extension) in a way the converter does not know, so they are left out.',
   },
   separator_macros: {
     kind: 'changed',
@@ -548,7 +548,7 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
     version: '0.1',
     id: `converted.sillytavern.${toId(presetName, new Set(), 'preset')}`,
     name: presetName,
-    description: `Converted from a SillyTavern chat completion preset by the MORS converter (which follows SillyTavern ${ST_PRESET_VERSION}). Choose your own id before sharing.`,
+    description: `Converted from a chat completion preset in SillyTavern format by the MORS converter (which follows SillyTavern ${ST_PRESET_VERSION}). Choose your own id before sharing.`,
     ...(groups.length ? { groups } : {}),
     ...(variables.length ? { variables } : {}),
     blocks,

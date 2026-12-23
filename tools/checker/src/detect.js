@@ -11,7 +11,7 @@ const LABELS = {
   'st-worldinfo': 'SillyTavern lorebook (World Info)',
   card: 'Character card',
   'card-book': 'Character card lorebook',
-  'st-preset': 'SillyTavern chat completion preset',
+  'st-preset': 'Chat completion preset (SillyTavern format)',
   'agnai-memory': 'Agnai memory book',
   unknown: 'Unknown file',
 };
