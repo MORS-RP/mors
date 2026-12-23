@@ -340,11 +340,14 @@ import sky from '../assets/merge-15-sky.svg';
       }
     };
     update();
-    const asks = presetQuestions(doc, selection).length;
+    const asked = presetQuestions(doc, selection);
+    const asks = asked.length;
+    const options = asked.filter((q: any) => q.kind === 'option').length;
     return h('section', { class: 'mc-section mc-convert' },
       h('h3', {}, 'Use it in SillyTavern'),
       h('p', {}, 'A SillyTavern chat completion preset built from this one. ',
-        asks ? 'Answer the preset’s questions first: SillyTavern has no place for them, so your answers are built into the file. ' : '',
+        options ? 'Answer the preset’s questions first: SillyTavern has no place for them, so your answers are built into the file. '
+          : asks ? 'Its block switches stay switches in SillyTavern; below you can set how they start. ' : '',
         'It uses only SillyTavern’s standard macros, so no extensions are needed. In SillyTavern, open AI Response Configuration and import it under Chat Completion Presets.'),
       asks ? form : null, result);
   }
