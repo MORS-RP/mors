@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+# Copyright 2026 The MORS contributors
+"""Repository checks for MORS: schemas, examples, fixtures, links.
+
+Usage: python3 tools/validate.py            (from the repository root; needs `jsonschema`)
+Exit code 0 when everything passes, 1 otherwise.
+"""
+import glob
+import json
+import os
+import re
+import sys
+
+from jsonschema import Draft202012Validator
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ID_BASE = "https://mors-rp.org/schemas/"
+CONNECTION_NAMES = {"api_key", "apiKey", "secret_key", "access_token", "password", "proxy", "proxy_password",
+                    "reverse_proxy", "endpoint", "custom_url", "api_url", "base_url"}
+problems = []
+
+
+def fail(msg):
+    problems.append(msg)
+
+
+def rel(path):
+    return os.path.relpath(path, ROOT)
+
+
+def load(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception as e:  # noqa: BLE001
+        fail(f"{rel(path)}: not valid JSON ({e})")
+        return None
+
+
+def walk_keys(value, path=""):
+    if isinstance(value, dict):
+        for k, v in value.items():
+            yield f"{path}/{k}", k
+            yield from walk_keys(v, f"{path}/{k}")
+    elif isinstance(value, list):
+        for i, v in enumerate(value):
+            yield from walk_keys(v, f"{path}/{i}")
+
+
+def check_schemas():
+    validators = {}
+    for path in sorted(glob.glob(os.path.join(ROOT, "schemas", "*", "*", "schema.json"))):
+        schema = load(path)
+        if schema is None:
+            continue
+        module, version = path.split(os.sep)[-3:-1]
+        want = f"{ID_BASE}{module}/{version}/schema.json"
+        if schema.get("$id") != want:
+            fail(f"{rel(path)}: $id is {schema.get('$id')!r}, expected {want!r}")
+        try:
+            Draft202012Validator.check_schema(schema)
+        except Exception as e:  # noqa: BLE001
+            fail(f"{rel(path)}: invalid schema ({e.message if hasattr(e, 'message') else e})")
+            continue
+        validators[(module, version)] = Draft202012Validator(schema)
+    return validators
+
+
+def validate_doc(validator, path, doc):
+    for err in sorted(validator.iter_errors(doc), key=lambda e: list(e.path)):
+        fail(f"{rel(path)}: {'/'.join(map(str, err.path)) or '(root)'}: {err.message}")
+
+
+def check_documents(validators):
+    targets = []
+    for path in glob.glob(os.path.join(ROOT, "examples", "**", "*.json"), recursive=True):
+        targets.append(path)
+    for path in glob.glob(os.path.join(ROOT, "tests", "*", "presets", "*.json")):
+        targets.append(path)
+    for path in sorted(targets):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        fmt, version = doc.get("format"), doc.get("version")
+        module = {"mors.preset": "preset", "mors.lore": "lore", "mors.trace": "trace"}.get(fmt)
+        if module is None:
+            fail(f"{rel(path)}: unknown format {fmt!r}")
+            continue
+        v = validators.get((module, version))
+        if v is None:
+            fail(f"{rel(path)}: no schema for {fmt} {version}")
+            continue
+        validate_doc(v, path, doc)
+        for p, key in walk_keys(doc):
+            if key in CONNECTION_NAMES and "/extensions/" not in p and "/native/" not in p:
+                fail(f"{rel(path)}: {p}: reserved connection field name {key!r} (Preset §12)")
+    # the example inside the Lore spec
+    spec = os.path.join(ROOT, "spec", "lore", "0.1", "spec.md")
+    if os.path.exists(spec):
+        m = re.search(r"## 10\. Example\n\n```json\n(.*?)\n```", open(spec, encoding="utf-8").read(), re.S)
+        if m and ("lore", "0.1") in validators:
+            validate_doc(validators[("lore", "0.1")], spec + " (section 10)", json.loads(m.group(1)))
+
+
+def check_fixtures():
+    for path in sorted(glob.glob(os.path.join(ROOT, "tests", "**", "*.json"), recursive=True)):
+        doc = load(path)
+        if isinstance(doc, dict) and doc.get("format") in ("mors.preset.case", "mors.lore.case"):
+            preset = doc.get("preset", {})
+            p = preset.get("path") if isinstance(preset, dict) else None
+            if p and not os.path.exists(os.path.normpath(os.path.join(os.path.dirname(path), p))):
+                fail(f"{rel(path)}: preset path {p!r} does not exist")
+            if "seed" in doc and not isinstance(doc["seed"], str):
+                fail(f"{rel(path)}: seed must be a string")
+
+
+def check_links():
+    for md in sorted(glob.glob(os.path.join(ROOT, "**", "*.md"), recursive=True)):
+        text = open(md, encoding="utf-8").read()
+        for link in re.findall(r"\]\(([^)\s]+)\)", text):
+            if link.startswith(("http://", "https://", "mailto:", "#")):
+                continue
+            target = link.split("#")[0]
+            if target and not os.path.exists(os.path.normpath(os.path.join(os.path.dirname(md), target))):
+                fail(f"{rel(md)}: broken link {link}")
+
+
+def main():
+    validators = check_schemas()
+    check_documents(validators)
+    check_fixtures()
+    check_links()
+    if problems:
+        print(f"{len(problems)} problem(s):")
+        for p in problems:
+            print("  -", p)
+        return 1
+    print(f"ok: {len(validators)} schemas, examples, fixtures and links")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

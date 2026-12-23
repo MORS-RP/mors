@@ -1,0 +1,19 @@
+{
+  "name": "@mors-rp/schemas",
+  "version": "0.0.0-draft",
+  "description": "JSON Schemas of MORS, the Measurable Open Roleplay Standard (Lore, Preset, Trace).",
+  "license": "CC0-1.0",
+  "homepage": "https://mors-rp.org",
+  "repository": { "type": "git", "url": "git+https://github.com/MORS-RP/mors.git", "directory": "packages/schemas" },
+  "keywords": ["mors", "roleplay", "lorebook", "world-info", "preset", "json-schema"],
+  "private": true,
+  "files": ["lore", "preset", "trace", "README.md"],
+  "exports": {
+    "./lore/0.1": "./lore/0.1/schema.json",
+    "./preset/0.1": "./preset/0.1/schema.json",
+    "./trace/0.2": "./trace/0.2/schema.json"
+  },
+  "scripts": {
+    "prepack": "node copy-schemas.mjs"
+  }
+}

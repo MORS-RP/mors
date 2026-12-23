@@ -31,7 +31,8 @@ schemas/<module>/<version>/schema.json JSON Schemas, published at https://mors-r
 tests/                                 conformance fixtures and their formats (drafts)
 examples/                              original examples
 decisions/                             decision records
-tools/                                 tools (planned)
+tools/                                 repository checks; validators and converters (planned)
+packages/schemas/                      the npm package @mors-rp/schemas (draft)
 ```
 
 ## Implementations
