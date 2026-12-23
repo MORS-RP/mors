@@ -1,0 +1,33 @@
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "org.mors-rp.tests.broken",
+  "name": "Broken on purpose",
+  "groups": [{ "id": "style", "label": "Style" }, { "id": "a", "label": "A", "parent": "b" }, { "id": "b", "label": "B", "parent": "a" }],
+  "variables": [{ "name": "mood", "scope": "chat" }],
+  "options": [
+    { "id": "pov", "label": "Point of view", "type": "choice", "group": "styel",
+      "choices": [{ "value": "first", "label": "First" }, { "value": "first", "label": "Also first" }], "max": 3 },
+    { "id": "length", "label": "Length", "type": "choice", "choices": [{ "value": "short", "label": "Short" }, { "value": "long", "label": "Long" }], "default": "medium" },
+    { "id": "heat", "label": "Heat", "type": "number", "minimum": 5, "maximum": 1 },
+    { "id": "ping", "label": "Ping", "type": "toggle", "when": "opt.pong" },
+    { "id": "pong", "label": "Pong", "type": "toggle", "when": "opt.ping" }
+  ],
+  "blocks": [
+    { "id": "main", "content": "You are {{ char }}. {{#if opt.pov == 'first'}}Write in first person." },
+    { "id": "mood", "content": "{{ mood }} {{ opt.tone }}", "when": "random(1, 2) == 1" },
+    { "id": "pov", "content": "dup id" },
+    { "id": "note", "content": "Keep it short.", "placement": { "by": "pov", "cases": { "third": { "position": "depth", "depth": 2 } } } },
+    { "id": "old", "content": "<% if (x) { %>old code<% } %>" },
+    { "id": "history", "source": { "from": "history" } },
+    { "id": "history_again", "source": { "from": "history" } },
+    { "id": "setter", "content": "{{#set chat.unknown = 1}}" }
+  ],
+  "captures": [
+    { "id": "cap", "pattern": "<mood>(.*)(.*)</mood>", "ops": [{ "op": "set", "var": "chat.feeling", "value": "$1" }] }
+  ],
+  "transforms": [
+    { "id": "tidy", "find": "{{#if opt.pov}}x{{/if}}", "inputs": ["assistant"], "effects": ["display"] }
+  ],
+  "extensions": { "example.conn": { "api_key": "sk-not-a-real-key" } }
+}

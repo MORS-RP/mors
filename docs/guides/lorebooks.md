@@ -45,6 +45,8 @@ and which apps.
 
 ## Checklist before you share a book
 
+The [checker](/check/) goes through most of this list for you.
+
 - Scan depth and whole-word matching are set explicitly.
 - Entries that must always be present are budget-exempt; important ones have a priority.
 - Entry text contains no macros except `{{char}}` and `{{user}}`, and no hidden instructions in comments.

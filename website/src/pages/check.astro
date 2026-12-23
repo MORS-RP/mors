@@ -1,0 +1,317 @@
+---
+// SPDX-License-Identifier: Apache-2.0
+// The checker page. Everything happens in the browser: the file is read locally and never sent anywhere.
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { Aside } from '@astrojs/starlight/components';
+import baltic from '../assets/merge-06-baltic.svg';
+import mint from '../assets/merge-11-mint.svg';
+import honey from '../assets/merge-13-honey.svg';
+import sky from '../assets/merge-15-sky.svg';
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'Check before you share',
+    description: 'Drop a lorebook or a preset to see what to fix and which apps can read every part of it. Your file never leaves your computer.',
+    tableOfContents: false,
+  }}
+>
+  <p class="mc-lead">
+    Drop a lorebook or a preset. The checker tells you, in plain words, what to fix and which apps can read every part
+    of it. It reads MORS files, SillyTavern lorebooks and presets, and character cards (JSON or PNG).
+  </p>
+
+  <Aside type="note" title="Your file stays with you">
+    The check runs inside this page. Your file is not uploaded, stored or sent anywhere, so private books are safe to
+    check.
+  </Aside>
+
+  <div
+    class="mc"
+    id="mors-check"
+    data-mood-idle={baltic.src}
+    data-mood-pass={mint.src}
+    data-mood-fail={honey.src}
+    data-mood-foreign={sky.src}
+  >
+    <label class="mc-drop" id="mc-drop" for="mc-file">
+      <img src={baltic.src} alt="" width="96" height="96" class="mc-drop-merge" />
+      <span class="mc-drop-text">
+        <span class="mc-drop-title">Drop a file here</span>
+        <span class="mc-drop-sub">or click to choose one · .json or a .png character card</span>
+      </span>
+      <input id="mc-file" class="mc-visually-hidden" type="file" accept=".json,.png,application/json,image/png" />
+    </label>
+
+    <details class="mc-paste">
+      <summary>Paste JSON instead</summary>
+      <textarea id="mc-text" rows="8" spellcheck="false" aria-label="JSON to check" placeholder='{ "format": "mors.lore", ... }'></textarea>
+      <button type="button" id="mc-run" class="mc-button">Check</button>
+    </details>
+
+    <p class="mc-examples">
+      <span>Or try an example:</span>
+      <button type="button" class="mc-chip" data-example="lantern">a MORS preset</button>
+      <button type="button" class="mc-chip" data-example="broken-preset">a preset with mistakes</button>
+      <button type="button" class="mc-chip" data-example="broken-lore">a lorebook with mistakes</button>
+      <button type="button" class="mc-chip" data-example="st-worldinfo">a SillyTavern lorebook</button>
+    </p>
+
+    <section id="mc-report" class="mc-report" aria-live="polite" hidden></section>
+  </div>
+
+  <p class="mc-foot">
+    Every finding is explained in <a href="/reference/checker-findings/">Checker findings</a>. App developers: the same
+    checks run in Node, from <a href="https://github.com/MORS-RP/mors/tree/main/tools/checker"><code>tools/checker</code></a>
+    in the repository.
+  </p>
+</StarlightPage>
+
+<script>
+  import { checkBytes, checkText, ENGINES, LORE_FEATURES } from '../../../tools/checker/src/index.js';
+  import lantern from '../../../examples/preset/lantern.json?raw';
+  import brokenPreset from '../../../tools/checker/test/fixtures/broken-preset.json?raw';
+  import brokenLore from '../../../tools/checker/test/fixtures/broken-lore.json?raw';
+  import stWorldInfo from '../../../tools/checker/test/fixtures/st-worldinfo.json?raw';
+
+  const EXAMPLES: Record<string, [string, string]> = {
+    lantern: [lantern, 'lantern.json'],
+    'broken-preset': [brokenPreset, 'broken-preset.json'],
+    'broken-lore': [brokenLore, 'broken-lore.json'],
+    'st-worldinfo': [stWorldInfo, 'harbor-world-info.json'],
+  };
+
+  const root = document.getElementById('mors-check') as HTMLElement;
+  const report = document.getElementById('mc-report') as HTMLElement;
+  const drop = document.getElementById('mc-drop') as HTMLElement;
+  const input = document.getElementById('mc-file') as HTMLInputElement;
+  const moods = {
+    idle: root.dataset.moodIdle!,
+    pass: root.dataset.moodPass!,
+    fail: root.dataset.moodFail!,
+    foreign: root.dataset.moodForeign!,
+    unknown: root.dataset.moodForeign!,
+  };
+
+  type Child = Node | string | null | undefined | false;
+  function h(tag: string, attrs: Record<string, string> = {}, ...children: Child[]) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    for (const c of children) if (c !== null && c !== undefined && c !== false) el.append(c);
+    return el;
+  }
+  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+  const HEADLINE: Record<string, (r: any) => [string, string]> = {
+    pass: (r) => ['Ready to share', r.counts.warning ? `No errors. ${plural(r.counts.warning, 'thing is', 'things are')} worth a look.` : 'No errors and nothing to worry about.'],
+    fail: (r) => [`${plural(r.counts.error, 'thing', 'things')} to fix before sharing`, 'Apps skip the parts that have errors, or refuse the whole file.'],
+    foreign: () => ['Not a MORS file yet', 'Here is what to know before it travels to other apps. Converting files to MORS is coming later.'],
+    unknown: (r) => ['The checker can’t read this', r.items[0]?.detail ? `${r.items[0].title}: ${r.items[0].detail}.` : r.items[0]?.title ?? ''],
+  };
+  const SECTIONS: Array<[string, string]> = [['error', 'Fix before sharing'], ['warning', 'Worth a look'], ['note', 'Good to know']];
+  const SYMBOL: Record<string, [string, string]> = {
+    yes: ['✓', 'yes'], partly: ['≈', 'partly'], no: ['✗', 'no'], '?': ['?', 'not documented'],
+  };
+  const VERDICT: Record<string, string> = { full: 'All', partly: 'Mostly', loses: 'Loses some', unknown: 'Not sure' };
+
+  function item(i: any) {
+    const where = i.where && i.where !== 'the file' ? h('code', {}, i.where) : null;
+    const pos = i.pos ? ` · line ${i.pos.line}, column ${i.pos.col}` : '';
+    const dev = i.spec ? `${i.spec}${i.check && i.check !== i.spec ? ` · ${i.check}` : ''}` : i.code;
+    return h('li', { class: `mc-item mc-${i.level}` },
+      h('p', { class: 'mc-item-title' }, i.title),
+      (where || pos) && h('p', { class: 'mc-where' }, where, pos),
+      i.detail && h('p', { class: 'mc-detail' }, i.detail),
+      i.fix && i.level !== 'note' && h('p', { class: 'mc-fix' }, h('strong', {}, 'How to fix: '), i.fix),
+      (i.explain || i.fix) && h('details', { class: 'mc-why' },
+        h('summary', {}, i.level === 'note' ? 'More' : 'Why this matters'),
+        i.explain && h('p', {}, i.explain),
+        i.fix && i.level === 'note' && h('p', {}, i.fix),
+        h('p', { class: 'mc-dev' }, 'For app developers: ', h('code', {}, dev))));
+  }
+
+  function engineTable(s: any) {
+    const head = h('tr', {}, h('th', { scope: 'col' }, 'Feature'), ...ENGINES.map((e: string) => h('th', { scope: 'col' }, e)));
+    const rows = s.features.map((f: any) => h('tr', {},
+      h('th', { scope: 'row' }, f.label, f.note ? h('span', { class: 'mc-fnote' }, f.note) : null),
+      ...s.engines.map((e: any) => {
+        const i = ENGINES.indexOf(e.name);
+        const v = (LORE_FEATURES as any)[f.key].support[i];
+        const [sym, word] = SYMBOL[v];
+        return h('td', { class: `mc-cell mc-${v === '?' ? 'unknown' : v}`, title: `${e.name}: ${word}` }, sym, h('span', { class: 'mc-visually-hidden' }, ` ${word}`));
+      })));
+    const verdict = h('tr', { class: 'mc-verdict-row' }, h('th', { scope: 'row' }, 'Reads every part'),
+      ...s.engines.map((e: any) => h('td', { class: `mc-v-${e.verdict}` }, VERDICT[e.verdict])));
+    return h('div', { class: 'mc-table-wrap' }, h('table', { class: 'mc-table' }, h('thead', {}, head), h('tbody', {}, ...rows, verdict)));
+  }
+
+  function portability(r: any) {
+    const s = r.summary ?? {};
+    const parts: Child[] = [];
+    if (s.profiles) {
+      parts.push(h('p', {}, 'An app needs these parts of MORS Preset to run it: ',
+        ...s.profiles.flatMap((p: string, i: number) => [i ? ' ' : '', h('span', { class: 'mc-badge' }, p === 'State' ? `State (${s.state} or better)` : p)])));
+      parts.push(h('p', { class: 'mc-small' }, 'Apps say which parts they support, for example “MORS Preset 0.1: Core, Logic”. ',
+        h('a', { href: '/spec/preset/0.1/#13-conformance-profiles' }, 'What the parts mean')));
+    }
+    if (s.profile) {
+      parts.push(h('p', {}, 'Lowest level of MORS Lore that reads it as meant: ', h('span', { class: 'mc-badge' }, s.profile), ' ',
+        h('a', { class: 'mc-small', href: '/spec/lore/0.1/#41-profiles' }, 'What the levels mean')));
+    }
+    if (s.features) {
+      if (s.features.length) {
+        parts.push(h('p', {}, r.verdict === 'foreign'
+          ? 'Which apps have every lorebook feature this file uses:'
+          : 'Which apps can express every feature this lorebook uses, in their own format:'));
+        parts.push(engineTable(s));
+        parts.push(h('p', { class: 'mc-small' }, '✓ yes · ≈ partly (see the note) · ✗ no · ? not documented. ', s.engineNote, ' ',
+          h('a', { href: 'https://github.com/MORS-RP/mors/issues' }, 'Report a correction')));
+      } else {
+        parts.push(h('p', {}, 'It uses only the basics (keys, order, the usual places in the prompt), which every app with lorebooks reads.'));
+      }
+    }
+    return parts.length ? h('section', { class: 'mc-section' }, h('h3', {}, 'Where it works'), ...parts) : null;
+  }
+
+  function render(r: any, scroll = true) {
+    const [title, sub] = HEADLINE[r.verdict](r);
+    const kicker = `${r.label}${r.name ? ` · ${r.name}` : ''}${r.filename ? ` · ${r.filename}` : ''}`;
+    const stats = r.summary?.stats?.length ? h('ul', { class: 'mc-stats' }, ...r.summary.stats.map((s: string) => h('li', {}, s))) : null;
+    const head = h('div', { class: `mc-head mc-head-${r.verdict}` },
+      h('img', { src: moods[r.verdict as keyof typeof moods] ?? moods.idle, alt: '', width: '120', height: '120' }),
+      h('div', {}, h('p', { class: 'mc-kicker' }, kicker), h('h2', {}, title), h('p', { class: 'mc-sub' }, sub), stats));
+    const sections = SECTIONS.map(([level, label]) => {
+      // The headline already says what the first finding of an unreadable file says, and that a file is not MORS.
+      const list = r.items.filter((i: any) => i.level === level && !(r.verdict === 'unknown' && i === r.items[0]) && i.code !== 'format.foreign');
+      return list.length ? h('section', { class: 'mc-section' }, h('h3', {}, `${label} (${list.length})`), h('ul', { class: 'mc-list' }, ...list.map(item))) : null;
+    });
+    report.replaceChildren(head, ...sections.filter(Boolean) as Node[], portability(r) ?? '');
+    report.hidden = false;
+    if (scroll) report.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function failSafely(fn: () => any, scroll = true) {
+    try {
+      render(fn(), scroll);
+    } catch (e) {
+      console.error(e);
+      report.replaceChildren(h('div', { class: 'mc-head mc-head-unknown' }, h('img', { src: moods.unknown, alt: '', width: '120', height: '120' }),
+        h('div', {}, h('h2', {}, 'The checker tripped over this file'), h('p', { class: 'mc-sub' }, 'That is a bug in the checker, not necessarily in your file. ',
+          h('a', { href: 'https://github.com/MORS-RP/mors/issues' }, 'Tell us'), ' what kind of file it was (no need to share the file itself).'))));
+      report.hidden = false;
+    }
+  }
+
+  async function checkFile(file: File) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    failSafely(() => checkBytes(bytes, { filename: file.name }));
+  }
+
+  input.addEventListener('change', () => { if (input.files?.[0]) checkFile(input.files[0]); input.value = ''; });
+  for (const type of ['dragenter', 'dragover']) drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.add('mc-over'); });
+  for (const type of ['dragleave', 'drop']) drop.addEventListener(type, () => drop.classList.remove('mc-over'));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); const f = (e as DragEvent).dataTransfer?.files?.[0]; if (f) checkFile(f); });
+  // A file dropped next to the zone should not make the browser leave the page.
+  window.addEventListener('dragover', (e) => e.preventDefault());
+  window.addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (f) checkFile(f); });
+  document.getElementById('mc-run')!.addEventListener('click', () => {
+    const text = (document.getElementById('mc-text') as HTMLTextAreaElement).value;
+    if (text.trim()) failSafely(() => checkText(text, { filename: undefined }));
+  });
+  // /check/#example=broken-lore opens with that example checked (links in the guides use this).
+  const fromHash = location.hash.match(/^#example=([a-z-]+)$/);
+  if (fromHash && EXAMPLES[fromHash[1]]) {
+    const [text, name] = EXAMPLES[fromHash[1]];
+    failSafely(() => checkText(text, { filename: name }), false);
+  }
+  for (const b of root.querySelectorAll<HTMLButtonElement>('[data-example]')) {
+    b.addEventListener('click', () => {
+      const [text, name] = EXAMPLES[b.dataset.example!];
+      failSafely(() => checkText(text, { filename: name }));
+    });
+  }
+</script>
+
+<style is:global>
+  .mc-lead { font-size: var(--sl-text-lg); }
+  .mc-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .mc { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-top: 1.5rem; }
+  .mc > *, .mc-report > *, .mc-section, .mc-head > div { min-width: 0; }
+  .mc-drop {
+    display: flex; align-items: center; gap: 1.25rem; padding: 1.5rem; cursor: pointer;
+    border: 2px dashed var(--sl-color-gray-4); border-radius: 1rem; background: var(--sl-color-gray-6);
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .mc-drop:hover, .mc-drop:focus-within, .mc-drop.mc-over { border-color: var(--sl-color-accent); background: var(--sl-color-accent-low); }
+  .mc-drop-merge { width: 96px; height: 96px; border-radius: 1rem; flex: none; }
+  .mc-drop-text { display: grid; gap: 0.25rem; }
+  .mc-drop-title { font-family: var(--mors-heading-font); font-weight: 800; font-size: var(--sl-text-2xl); color: var(--sl-color-white); }
+  .mc-drop-sub { color: var(--sl-color-gray-2); }
+  .mc-paste summary { cursor: pointer; color: var(--sl-color-gray-2); }
+  .mc-paste textarea {
+    display: block; width: 100%; margin: 0.75rem 0; padding: 0.75rem; font-family: var(--sl-font-mono); font-size: var(--sl-text-sm);
+    color: var(--sl-color-white); background: var(--sl-color-gray-6); border: 1px solid var(--sl-color-gray-5); border-radius: 0.5rem;
+  }
+  .mc-button, .mc-chip {
+    font: inherit; cursor: pointer; border-radius: 999px; border: 1px solid var(--sl-color-accent);
+    padding: 0.3rem 0.9rem; color: var(--sl-color-white); background: transparent;
+  }
+  .mc-button { background: var(--sl-color-accent); color: var(--sl-color-black); font-weight: 700; padding: 0.4rem 1.2rem; }
+  .mc-chip:hover { background: var(--sl-color-accent-low); }
+  .mc-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; color: var(--sl-color-gray-2); }
+  .mc-examples > * { margin: 0 !important; }
+  .mc-report { margin-top: 1rem; scroll-margin-top: 5rem; }
+  .mc-report > * + * { margin-top: 1.5rem; }
+  .mc-head { display: flex; gap: 1.25rem; align-items: center; padding: 1.25rem; border-radius: 1rem; border: 1px solid var(--sl-color-gray-5); background: var(--sl-color-gray-6); }
+  .mc-head img { width: 120px; height: 120px; border-radius: 1rem; flex: none; margin: 0 !important; }
+  .mc-head h2 { margin: 0.1rem 0 0.25rem; font-size: var(--sl-text-3xl); line-height: 1.15; }
+  .mc-head-pass { border-color: var(--sl-color-green); }
+  .mc-head-fail { border-color: #ffcc00; }
+  .mc-kicker { margin: 0 !important; color: var(--sl-color-gray-3); font-size: var(--sl-text-sm); }
+  .mc-sub { margin: 0 !important; color: var(--sl-color-gray-2); }
+  .mc-stats { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0; margin: 0.6rem 0 0 !important; list-style: none; }
+  .mc-stats li { margin: 0 !important; padding: 0.1rem 0.6rem; border-radius: 999px; background: var(--sl-color-gray-5); font-size: var(--sl-text-sm); }
+  .mc-section h3 { font-size: var(--sl-text-xl); margin-bottom: 0.5rem; }
+  .mc-list { list-style: none; padding: 0; display: grid; gap: 0.6rem; }
+  .mc-list .mc-item { margin: 0; }
+  .mc-item { padding: 0.75rem 1rem; border-radius: 0.6rem; border-inline-start: 4px solid var(--sl-color-gray-4); background: var(--sl-color-gray-6); }
+  .mc-item > * { margin: 0 !important; }
+  .mc-item > * + * { margin-top: 0.3rem !important; }
+  .mc-error { border-inline-start-color: var(--sl-color-red); }
+  .mc-warning { border-inline-start-color: #ffcc00; }
+  .mc-note { border-inline-start-color: var(--sl-color-accent); }
+  .mc-item-title { font-weight: 700; color: var(--sl-color-white); }
+  .mc-where { font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+  .mc-where code { font-size: inherit; overflow-wrap: anywhere; }
+  .mc-detail { overflow-wrap: anywhere; }
+  .mc-fix { color: var(--sl-color-gray-2); }
+  .mc-why summary { cursor: pointer; color: var(--sl-color-accent); font-size: var(--sl-text-sm); }
+  .mc-why p { margin: 0.35rem 0 0; color: var(--sl-color-gray-2); }
+  .mc-dev, .mc-small { font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); }
+  .mc-badge { display: inline-block; padding: 0.05rem 0.6rem; border-radius: 999px; background: var(--sl-color-accent-low); color: var(--sl-color-accent-high); font-weight: 700; }
+  .mc-table-wrap { overflow-x: auto; }
+  .mc-table { border-collapse: collapse; font-size: var(--sl-text-sm); width: 100%; display: table !important; }
+  .mc-table th, .mc-table td { padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--sl-color-gray-5); text-align: center; }
+  .mc-table thead th { font-size: var(--sl-text-xs); vertical-align: bottom; line-height: 1.2; }
+  .mc-table tbody th { text-align: start; font-weight: 700; }
+  .mc-fnote { display: block; font-weight: 400; font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); }
+  .mc-cell { font-weight: 800; font-size: var(--sl-text-base); }
+  .mc-cell.mc-yes { color: var(--sl-color-green); }
+  .mc-cell.mc-partly { color: #ffcc00; }
+  .mc-cell.mc-no { color: var(--sl-color-red); }
+  .mc-cell.mc-unknown { color: var(--sl-color-gray-3); }
+  .mc-verdict-row td { font-size: var(--sl-text-xs); font-weight: 700; }
+  .mc-v-full { color: var(--sl-color-green); }
+  .mc-v-partly { color: #ffcc00; }
+  .mc-v-loses { color: var(--sl-color-red); }
+  .mc-v-unknown { color: var(--sl-color-gray-3); }
+  :root[data-theme='light'] .mc-head-fail, :root[data-theme='light'] .mc-warning { border-color: #b38f00; }
+  :root[data-theme='light'] .mc-cell.mc-partly, :root[data-theme='light'] .mc-v-partly { color: #8a6d00; }
+  :root[data-theme='light'] .mc-item.mc-warning { border-color: transparent; border-inline-start-color: #b38f00; }
+  .mc-foot { margin-top: 2.5rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+  @media (max-width: 40rem) {
+    .mc-drop { flex-direction: column; text-align: center; }
+    .mc-head { flex-direction: column; align-items: flex-start; }
+    .mc-head img { width: 88px; height: 88px; }
+  }
+</style>

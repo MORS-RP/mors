@@ -1,0 +1,10 @@
+{
+  "temperature": 1,
+  "reverse_proxy": "https://proxy.example.invalid/v1",
+  "proxy_password": "",
+  "prompts": [
+    { "identifier": "main", "name": "Main Prompt", "role": "system", "content": "Write as {{char}}. {{setvar::mood::calm}}{{getvar::mood}}" },
+    { "identifier": "jailbreak", "name": "Notes", "role": "system", "content": "<% if (true) { %>always<% } %>" }
+  ],
+  "prompt_order": [{ "character_id": 100001, "order": [{ "identifier": "main", "enabled": true }, { "identifier": "jailbreak", "enabled": false }] }]
+}

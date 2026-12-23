@@ -26,8 +26,8 @@ MORS writes down one set of rules, with tests. An app that follows them gives th
 - **Files are safe to open.** MORS files contain no code; nothing in a preset or lorebook can run on your machine.
 
 :::note[Merge says]
-You don't have to write MORS by hand. Your app will export it, and the checker will tell you if anything won't carry
-over.
+You don't have to write MORS by hand. Your app will export it, and the [checker](/check/) will tell you if anything
+won't carry over.
 :::
 
 ## What MORS is not
@@ -41,4 +41,6 @@ MORS is a **draft**. Nothing breaks if you ignore it for now. If you want to get
 
 1. Read [A lorebook that works everywhere](/guides/lorebooks/): a few habits make your books portable already today.
 2. Read [Declare your choices](/guides/preset-options/) if you write presets with lots of switches.
-3. Keep the [glossary](/reference/glossary/) at hand for the words used here.
+3. Drop a book or preset you already have into the [checker](/check/). It reads SillyTavern files and character
+   cards too, and points out the settings that behave differently from app to app.
+4. Keep the [glossary](/reference/glossary/) at hand for the words used here.

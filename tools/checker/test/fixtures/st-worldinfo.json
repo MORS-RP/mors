@@ -1,0 +1,7 @@
+{
+  "entries": {
+    "0": { "uid": 0, "key": ["lighthouse"], "keysecondary": [], "comment": "Lighthouse", "content": "A white tower on the cliff.", "constant": false, "selective": true, "selectiveLogic": 0, "order": 100, "position": 0, "disable": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "matchWholeWords": null, "scanDepth": null, "sticky": 0, "cooldown": 0, "delay": 0 },
+    "1": { "uid": 1, "key": ["/storm(?=s)/i"], "keysecondary": ["night"], "comment": "Storm", "content": "Storms come at night. {{random::rain,hail}}", "constant": false, "selective": true, "selectiveLogic": 3, "order": 100, "position": 4, "disable": false, "probability": 50, "useProbability": true, "depth": 2, "group": "weather", "matchWholeWords": true, "scanDepth": 3, "sticky": 2, "cooldown": 0, "delay": 5 },
+    "2": { "uid": 2, "key": ["keeper"], "keysecondary": [], "comment": "Keeper", "content": "The keeper.", "constant": false, "selective": false, "selectiveLogic": 0, "order": 100, "position": 7, "outletName": "people", "disable": false, "probability": 100, "useProbability": true, "depth": 4, "group": "", "matchWholeWords": false, "scanDepth": 2, "sticky": 0, "cooldown": 0, "delay": 0 }
+  }
+}

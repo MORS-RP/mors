@@ -1,9 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
+// The checker page imports the checker from ../tools/checker; its one dependency (ajv) comes from the website's
+// own node_modules, so the site builds with a single `npm ci` here.
+const ajv = fileURLToPath(new URL('./node_modules/ajv', import.meta.url));
+
 export default defineConfig({
   site: 'https://mors-rp.org',
+  vite: {
+    resolve: { alias: { ajv } },
+    optimizeDeps: { include: ['ajv/dist/2020.js'] },
+    server: { fs: { allow: ['..'] } },
+  },
   integrations: [
     starlight({
       title: 'MORS',
@@ -25,12 +35,12 @@ export default defineConfig({
         './src/styles/mors.css',
       ],
       sidebar: [
-        { label: 'Start here', items: [{ slug: 'guides/start-here' }] },
+        { label: 'Start here', items: [{ slug: 'guides/start-here' }, { label: 'Check a file', link: '/check/' }] },
         {
           label: 'Guides for creators',
           items: [{ slug: 'guides/lorebooks' }, { slug: 'guides/preset-options' }],
         },
-        { label: 'Reference', items: [{ slug: 'reference/glossary' }] },
+        { label: 'Reference', items: [{ slug: 'reference/glossary' }, { slug: 'reference/checker-findings' }] },
         {
           label: 'Specifications',
           items: [

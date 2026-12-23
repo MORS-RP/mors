@@ -4,6 +4,7 @@
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, normalize, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MESSAGES } from '../../tools/checker/src/messages.js';
 
 const site = dirname(dirname(fileURLToPath(import.meta.url)));
 const repo = dirname(site);
@@ -85,4 +86,36 @@ for (const module of readdirSync(join(repo, 'spec'))) {
     specs++;
   }
 }
-console.log(`synced ${guides} guide page(s) and ${specs} specification(s)`);
+// Checker findings: one section per finding, generated from the checker's own messages.
+const LEVEL = { error: 'Must fix', warning: 'Worth a look', note: 'Good to know' };
+const findings = Object.entries(MESSAGES);
+const page = [
+  '---',
+  'title: Checker findings',
+  'description: Everything the MORS checker can report, what it means, and how to fix it.',
+  'editUrl: false',
+  '---',
+  '',
+  'Every finding the [checker](/check/) can report, in the words it uses. Findings come in three kinds:',
+  '',
+  '- **Must fix** (error): apps skip the part that has it, or refuse the file.',
+  '- **Worth a look** (warning): the file works, but may behave differently from what you meant, or differently in some apps.',
+  '- **Good to know** (note): nothing is wrong; the note explains something that apps handle differently.',
+  '',
+  ...['error', 'warning', 'note'].flatMap((level) => [
+    `## ${LEVEL[level]}`,
+    '',
+    ...findings.filter(([, m]) => m.level === level).flatMap(([code, m]) => [
+      `### ${m.title}`,
+      '',
+      m.explain,
+      '',
+      ...(m.fix ? [`**How to fix:** ${m.fix}`, ''] : []),
+      `<small>Code: \`${code}\`</small>`,
+      '',
+    ]),
+  ]),
+].join('\n');
+write('reference/checker-findings.md', page);
+
+console.log(`synced ${guides} guide page(s), ${specs} specification(s) and ${findings.length} checker findings`);

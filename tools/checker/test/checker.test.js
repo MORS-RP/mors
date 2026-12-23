@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: Apache-2.0
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { checkText, checkBytes, MESSAGES } from '../src/index.js';
+import { portableProblems } from '../src/regex.js';
+import { checkLogic } from '../src/logic.js';
+
+const repo = fileURLToPath(new URL('../../../', import.meta.url));
+const here = fileURLToPath(new URL('./fixtures/', import.meta.url));
+const read = (p) => readFileSync(p, 'utf8');
+const codes = (r, level) => r.items.filter((i) => !level || i.level === level).map((i) => i.code);
+
+function loreExample() {
+  const spec = read(`${repo}spec/lore/0.1/spec.md`);
+  const section = spec.slice(spec.indexOf('## 10. Example'), spec.indexOf('## 11.'));
+  return section.match(/```json\n([\s\S]*?)```/)[1];
+}
+
+test('the examples and fixture presets have no errors', () => {
+  const files = [`${repo}examples/preset/lantern.json`, `${repo}examples/trace/harbor-town.json`,
+    ...readdirSync(`${repo}tests/preset/presets`).map((f) => `${repo}tests/preset/presets/${f}`)];
+  for (const f of files) {
+    const r = checkText(read(f), { filename: f });
+    assert.equal(r.verdict, 'pass', `${f}: ${JSON.stringify(r.items.filter((i) => i.level === 'error'))}`);
+  }
+  const lore = checkText(loreExample());
+  assert.equal(lore.verdict, 'pass', JSON.stringify(lore.items));
+  assert.equal(lore.summary.profile, 'Extended');
+});
+
+test('fixtures that test warnings get them', () => {
+  const signpost = checkText(read(`${repo}tests/preset/presets/signpost.json`));
+  assert.ok(codes(signpost, 'warning').includes('not_portable'));
+  const lighthouse = checkText(read(`${repo}tests/preset/presets/lighthouse-layout.json`));
+  const ft = lighthouse.items.find((i) => i.code === 'foreign_template');
+  assert.ok(ft && ft.pos.line >= 1 && ft.spec === 'foreign_template');
+});
+
+test('a broken preset reports every planted problem', () => {
+  const r = checkText(read(`${here}broken-preset.json`));
+  assert.equal(r.verdict, 'fail');
+  const errors = codes(r, 'error');
+  for (const c of ['duplicate_id', 'group_cycle', 'unknown_group', 'duplicate_choice', 'choice_range', 'option_default',
+    'number_range', 'option_cycle', 'history_blocks', 'logic.parse', 'placement_switch', 'not_portable', 'capture_var', 'connection_field']) {
+    assert.ok(errors.includes(c), `missing error ${c}`);
+  }
+  for (const c of ['unknown_option', 'no_character_anchor', 'foreign_template']) assert.ok(codes(r, 'warning').includes(c), `missing warning ${c}`);
+  const details = r.items.map((i) => i.detail).join('\n');
+  assert.match(details, /\{\{#if\}\} is never closed/);
+  assert.match(details, /"random\(\)" is not allowed in a condition/);
+  assert.match(details, /can't be used in a transform/);
+  assert.ok(r.items.every((i) => i.title && i.explain !== undefined));
+});
+
+test('schema problems are explained once, for the branch the file meant', () => {
+  const doc = JSON.parse(read(`${repo}examples/preset/lantern.json`));
+  doc.options.push({ id: 'weird', label: 'W', type: 'slider' });
+  doc.options.push({ id: 'tog', label: 'T', type: 'toggle', default: 'yes' });
+  doc.blocks.push({ id: 'empty_one' });
+  doc.blocks[0].palcement = 1;
+  const r = checkText(JSON.stringify(doc));
+  const schema = r.items.filter((i) => i.code === 'schema');
+  assert.equal(schema.length, 4, JSON.stringify(schema, null, 1));
+  const text = schema.map((i) => `${i.where}: ${i.detail}`).join('\n');
+  assert.match(text, /option "weird" › type: "slider" is not allowed; use one of: "choice", "toggle", "text", "number"/);
+  assert.match(text, /option "tog" › default: should be true or false/);
+  assert.match(text, /block "empty_one": needs at least one of: "content", "source"/);
+  assert.match(text, /the field "palcement" is not part of the standard/);
+});
+
+test('a broken lorebook reports every planted problem', () => {
+  const r = checkText(read(`${here}broken-lore.json`));
+  assert.equal(r.verdict, 'fail');
+  for (const c of ['duplicate_id', 'unknown_parent', 'parent_cycle', 'regex_pattern', 'window_range', 'zero_weights']) {
+    assert.ok(codes(r, 'error').includes(c), `missing error ${c}`);
+  }
+  for (const c of ['macro_in_content', 'never_fires']) assert.ok(codes(r, 'warning').includes(c), `missing warning ${c}`);
+  for (const c of ['probability_in_group', 'explicit_scan', 'recursion_zero', 'named_outlet']) assert.ok(codes(r, 'note').includes(c), `missing note ${c}`);
+  assert.ok(r.items.filter((i) => i.level === 'error').every((i) => i.spec === 'lore.invalid' || i.code === 'schema'));
+});
+
+test('budget with two units is reported once', () => {
+  const doc = { format: 'mors.lore', version: '0.1', book: { name: 'b' }, scan: { budget: { tokens: 10, context_fraction: 0.5 } }, entries: [] };
+  const r = checkText(JSON.stringify(doc));
+  assert.equal(r.items.filter((i) => i.level === 'error').length, 1);
+});
+
+test('other apps: SillyTavern World Info, cards, presets', () => {
+  const wi = checkText(read(`${here}st-worldinfo.json`));
+  assert.equal(wi.verdict, 'foreign');
+  assert.equal(wi.kind, 'st-worldinfo');
+  for (const c of ['delay_is_min_length', 'whole_words_unset', 'named_outlet', 'probability_in_group', 'foreign_regex']) assert.ok(codes(wi).includes(c), c);
+  const features = wi.summary.features.map((f) => f.key);
+  for (const f of ['regex', 'secondary_logic', 'probability', 'group', 'timing', 'window_min', 'at_depth', 'named']) assert.ok(features.includes(f), f);
+  const st = wi.summary.engines.find((e) => e.name === 'SillyTavern');
+  assert.ok(st.verdict === 'full' || st.verdict === 'partly' || st.verdict === 'unknown');
+
+  const card = checkText(read(`${here}card-v2.json`));
+  assert.equal(card.kind, 'card');
+  assert.equal(card.name, 'Ferry Pilot');
+  assert.ok(codes(card).includes('delay_is_min_length'));
+
+  const preset = checkText(read(`${here}st-preset.json`));
+  assert.equal(preset.kind, 'st-preset');
+  assert.ok(codes(preset, 'error').includes('connection_field'));
+  assert.ok(codes(preset).includes('foreign_template'));
+  assert.ok(codes(preset).includes('app_macros'));
+});
+
+test('PNG cards are read from their tEXt chunk', () => {
+  const chunk = (type, data) => {
+    const len = new Uint8Array(4);
+    new DataView(len.buffer).setUint32(0, data.length);
+    return [...len, ...new TextEncoder().encode(type), ...data, 0, 0, 0, 0];
+  };
+  const b64 = Buffer.from(read(`${here}card-v2.json`), 'utf8').toString('base64');
+  const text = [...new TextEncoder().encode('chara'), 0, ...new TextEncoder().encode(b64)];
+  const sig = [137, 80, 78, 71, 13, 10, 26, 10];
+  const png = new Uint8Array([...sig, ...chunk('IHDR', new Array(13).fill(0)), ...chunk('tEXt', text), ...chunk('IEND', [])]);
+  assert.equal(checkBytes(png, { filename: 'ferry.png' }).name, 'Ferry Pilot');
+  const empty = new Uint8Array([...sig, ...chunk('IHDR', new Array(13).fill(0)), ...chunk('IEND', [])]);
+  assert.deepEqual(codes(checkBytes(empty)), ['png.no_card']);
+});
+
+test('files that are not presets or lorebooks', () => {
+  assert.deepEqual(codes(checkText('{"format": "mors.preset",')), ['json.invalid']);
+  assert.deepEqual(codes(checkText('{"format": "mors.preset", "version": "9", "id": "x", "name": "n", "blocks": []}')), ['format.version']);
+  assert.deepEqual(codes(checkText('{"hello": 1}')), ['format.unknown']);
+  const caseFile = readdirSync(`${repo}tests/preset/cases`)[0];
+  assert.deepEqual(codes(checkText(read(`${repo}tests/preset/cases/${caseFile}`))), ['format.test']);
+});
+
+test('every code used has a message', () => {
+  const sources = readdirSync(fileURLToPath(new URL('../src/', import.meta.url))).map((f) => read(fileURLToPath(new URL(`../src/${f}`, import.meta.url))));
+  const used = new Set();
+  for (const s of sources) for (const m of s.matchAll(/(?:(?<![.\w])add\(|code: )\s*'([a-z_.]+)'/g)) used.add(m[1]);
+  assert.ok(used.size > 30, `only found ${used.size} codes`);
+  for (const c of used) assert.ok(MESSAGES[c], `no message for ${c}`);
+});
+
+test('portable profile (Preset §10.4)', () => {
+  assert.deepEqual(portableProblems('<b>([^<]*)</b>'), []);
+  assert.deepEqual(portableProblems('(.*)x(.*)'), []);
+  assert.equal(portableProblems('(.*)(.*)').length, 1);
+  assert.equal(portableProblems('.*a.*b.*c').length, 1);
+  assert.equal(portableProblems('(a+)+').length, 1);
+  assert.equal(portableProblems('a{1,2000000}').length, 1);
+  assert.deepEqual(portableProblems('{{ opt.name }}.*'), []);
+});
+
+test('logic checks (Preset §7.8)', () => {
+  const ctx = { choiceIds: new Set(['tone']), optionIds: new Set(['tone']), chatVars: new Set(['hp']) };
+  assert.deepEqual(checkLogic('{{#if opt.tone == "dry"}}x{{#else}}y{{/if}}', { kind: 'template', where: 'w', ctx }), []);
+  assert.deepEqual(checkLogic('{{ choice_label("tone", opt.tone) }}', { kind: 'template', where: 'w', ctx }), []);
+  assert.equal(checkLogic('{{ choice_label(opt.tone) }}', { kind: 'template', where: 'w', ctx })[0].check, 'choice_literal');
+  assert.equal(checkLogic('turn.x', { kind: 'when', where: 'w', ctx })[0].check, 'root_not_allowed');
+  assert.equal(checkLogic('{{ source }}', { kind: 'template', where: 'w', ctx })[0].check, 'source_outside_wrapper');
+  assert.deepEqual(checkLogic('{{#set chat.hp = 3}}{{#raw}}{{nope}}{{/raw}}{{// note }}', { kind: 'template', where: 'w', ctx }), []);
+  assert.equal(checkLogic('{{ "}}" }} {{ nope() }}', { kind: 'template', where: 'w', ctx })[0].check, 'unknown_function');
+});

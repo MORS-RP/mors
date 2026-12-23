@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: Apache-2.0
+// MORS checker: one call turns a file into a report that people can read.
+// Runs the same in Node and in the browser; nothing is sent anywhere.
+import { detect, labelFor, cardFromPng, MORS_FORMATS } from './detect.js';
+import { schemaFindings } from './schema.js';
+import { presetFindings, presetProfiles } from './preset.js';
+import { loreFindings } from './lore.js';
+import { foreignBookFindings, stPresetFindings } from './foreign.js';
+import { ENGINES, ENGINE_NOTE, LORE_FEATURES, loreFeatures, loreProfile, engineSummary } from './engines.js';
+import { MESSAGES, messageFor } from './messages.js';
+import { isObj, arr } from './common.js';
+
+export { MESSAGES, ENGINES, ENGINE_NOTE, LORE_FEATURES };
+
+const LEVEL_RANK = { error: 0, warning: 1, note: 2 };
+const PROFILE_LABEL = { core: 'Core', logic: 'Logic', state: 'State', transforms: 'Transforms' };
+
+function finish(report, raw) {
+  const seen = new Set();
+  const items = [];
+  for (const f of raw) {
+    const key = `${f.code}\u0000${f.where}\u0000${f.detail}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const m = messageFor(f.code);
+    items.push({ ...f, level: f.level ?? m.level, title: m.title, explain: m.explain, fix: m.fix });
+  }
+  items.sort((a, b) => LEVEL_RANK[a.level] - LEVEL_RANK[b.level]);
+  const counts = { error: 0, warning: 0, note: 0 };
+  for (const i of items) counts[i.level]++;
+  return { ...report, items, counts };
+}
+
+function jsonError(text, e) {
+  const m = String(e.message).match(/position (\d+)/);
+  let detail = String(e.message).replace(/^JSON\.parse: /, '');
+  if (m) {
+    const before = text.slice(0, Number(m[1])).split(/\r\n|\r|\n/);
+    detail = `the problem is near line ${before.length}, column ${before.at(-1).length + 1}`;
+  }
+  return detail;
+}
+
+const featureList = (keys) => keys.map((k) => ({ key: k, label: LORE_FEATURES[k].label, note: LORE_FEATURES[k].note }));
+
+/**
+ * Check the text of a file.
+ * @param {string} text
+ * @param {{filename?: string}} [opts]
+ */
+export function checkText(text, { filename } = {}) {
+  const base = { filename, kind: 'unknown', label: labelFor('unknown'), name: null, version: null, summary: {} };
+  let doc;
+  try {
+    doc = JSON.parse(text.replace(/^﻿/, ''));
+  } catch (e) {
+    return finish({ ...base, kind: 'invalid', label: 'Not JSON', verdict: 'unknown' }, [{ code: 'json.invalid', where: 'the file', detail: jsonError(text, e) }]);
+  }
+  const d = detect(doc);
+  const report = { ...base, kind: d.kind, label: labelFor(d.kind), version: d.version ?? null };
+
+  if (d.kind === 'preset' || d.kind === 'lore' || d.kind === 'trace') {
+    const expected = MORS_FORMATS[`mors.${d.kind}`];
+    report.name = d.kind === 'lore' ? doc.book?.name ?? null : doc.name ?? doc.id ?? null;
+    if (doc.version !== expected) {
+      return finish({ ...report, verdict: 'fail' }, [{ code: 'format.version', where: 'version', detail: `the file says ${JSON.stringify(doc.version)}; this checker knows ${expected}` }]);
+    }
+    const items = schemaFindings(doc);
+    if (d.kind === 'preset') {
+      items.push(...presetFindings(doc));
+      const used = presetProfiles(doc);
+      const needs = new Set(used);
+      if (needs.has('state')) needs.add('logic');
+      const listed = arr(doc.requires?.profiles);
+      if (listed.length) {
+        const missing = used.filter((p) => !listed.includes(p) && !(p === 'logic' && listed.includes('state')));
+        if (missing.length) items.push({ code: 'requires_profiles', where: 'requires › profiles', detail: `also uses: ${missing.map((p) => PROFILE_LABEL[p]).join(', ')}` });
+      }
+      report.summary = {
+        stats: [count(doc.options, 'option'), count(doc.blocks, 'block'), count(doc.captures, 'capture'), count(doc.transforms, 'transform')].filter(Boolean),
+        profiles: ['core', 'logic', 'state', 'transforms'].filter((p) => needs.has(p)).map((p) => PROFILE_LABEL[p]),
+        state: doc.requires?.state ?? (needs.has('state') ? 'S1' : 'S0'),
+      };
+    } else if (d.kind === 'lore') {
+      const lore = loreFindings(doc);
+      if (items.some((f) => f.path === '/scan/budget')) items.push(...lore.filter((f) => f.code !== 'budget_units'));
+      else items.push(...lore);
+      const features = loreFeatures(doc);
+      report.summary = {
+        stats: [count(doc.entries, 'entry', 'entries')].filter(Boolean),
+        profile: loreProfile(features, doc),
+        features: featureList(features),
+        engines: features.length ? engineSummary(features) : [],
+        engineNote: ENGINE_NOTE,
+      };
+    } else {
+      report.summary = { stats: [count(doc.events ?? doc.entries, 'event')].filter(Boolean) };
+    }
+    const errors = items.filter((f) => (f.level ?? messageFor(f.code).level) === 'error').length;
+    const warnings = items.filter((f) => (f.level ?? messageFor(f.code).level) === 'warning').length;
+    const appSpecific = Object.keys(isObj(doc.native) ? doc.native : {}).length + Object.keys(isObj(doc.extensions) ? doc.extensions : {}).length;
+    if (!errors && !warnings && !appSpecific) items.push({ code: 'portable_ok', where: 'the file', detail: '' });
+    return finish({ ...report, verdict: errors ? 'fail' : 'pass' }, items);
+  }
+
+  if (d.kind === 'mors-test') return finish({ ...report, verdict: 'unknown', name: doc.name ?? null }, [{ code: 'format.test', where: 'format', detail: doc.format }]);
+
+  if (d.kind === 'card') {
+    report.name = d.card.name ?? null;
+    report.label = `Character card ${d.version}`;
+    if (!isObj(d.book) || !arr(d.book.entries).length) return finish({ ...report, verdict: 'foreign' }, [{ code: 'card_no_book', where: 'the card', detail: '' }]);
+    return foreignBook({ ...report, label: `Character card ${d.version} with a lorebook` }, d.book, 'card-book');
+  }
+  if (d.kind === 'st-worldinfo' || d.kind === 'card-book') {
+    report.name = typeof doc.name === 'string' ? doc.name : null;
+    return foreignBook(report, doc, d.kind);
+  }
+  if (d.kind === 'agnai-memory') {
+    report.name = doc.name ?? null;
+    return finish({ ...report, verdict: 'foreign', summary: { stats: [count(doc.entries, 'entry', 'entries')] } }, [{ code: 'format.foreign', where: 'the file', detail: labelFor(d.kind) }]);
+  }
+  if (d.kind === 'st-preset') {
+    report.name = typeof doc.name === 'string' ? doc.name : null;
+    const r = stPresetFindings(doc);
+    return finish({ ...report, verdict: 'foreign', summary: { stats: r.stats } }, [{ code: 'format.foreign', where: 'the file', detail: labelFor(d.kind) }, ...r.items]);
+  }
+  return finish({ ...report, verdict: 'unknown' }, [{ code: 'format.unknown', where: 'the file', detail: describeUnknown(doc) }]);
+}
+
+function foreignBook(report, book, kind) {
+  const r = foreignBookFindings(book, kind);
+  const summary = {
+    stats: [`${r.entryCount} ${r.entryCount === 1 ? 'entry' : 'entries'} switched on`],
+    features: featureList(Object.keys(LORE_FEATURES).filter((k) => r.features.includes(k))),
+    engines: r.features.length ? engineSummary(Object.keys(LORE_FEATURES).filter((k) => r.features.includes(k))) : [],
+    engineNote: ENGINE_NOTE,
+  };
+  return finish({ ...report, verdict: 'foreign', summary }, [{ code: 'format.foreign', where: 'the file', detail: report.label }, ...r.items]);
+}
+
+function count(list, one, many = `${one}s`) {
+  const n = Array.isArray(list) ? list.length : 0;
+  return n ? `${n} ${n === 1 ? one : many}` : null;
+}
+
+function describeUnknown(doc) {
+  if (Array.isArray(doc)) return 'the file is a list, not an object';
+  if (!isObj(doc)) return 'the file holds a single value, not an object';
+  const keys = Object.keys(doc).slice(0, 6);
+  return keys.length ? `its top-level fields are: ${keys.map((k) => `"${k}"`).join(', ')}` : 'the file is an empty object';
+}
+
+/**
+ * Check the bytes of a file (JSON, or a PNG character card).
+ * @param {Uint8Array} bytes
+ * @param {{filename?: string}} [opts]
+ */
+export function checkBytes(bytes, { filename } = {}) {
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) {
+    const text = cardFromPng(bytes);
+    if (text === null) return finish({ filename, kind: 'png', label: 'PNG picture', name: null, version: null, verdict: 'unknown', summary: {} }, [{ code: 'png.no_card', where: 'the picture', detail: '' }]);
+    return checkText(text, { filename });
+  }
+  return checkText(new TextDecoder('utf-8').decode(bytes), { filename });
+}

@@ -1,0 +1,270 @@
+// SPDX-License-Identifier: Apache-2.0
+// Static checks of a MORS preset (Preset 0.1 §3–§12) and the profiles it needs (§13).
+import { arr, objs, isObj, walk, pointer, CONNECTION_NAMES, foreignTemplateAt } from './common.js';
+import { checkLogic, position } from './logic.js';
+import { portableProblems } from './regex.js';
+
+const SKIP_FOREIGN = new Set(['native', 'extensions', 'when', 'find', 'pattern']);
+
+/** Effective min and max of a choice option (§4). */
+export function choiceRange(o) {
+  const min = typeof o.min === 'number' ? o.min : 1;
+  const max = typeof o.max === 'number' ? o.max : Math.max(1, min);
+  return { min, max };
+}
+
+function compileTransform(find, flags) {
+  const source = find.replace(/\{\{[\s\S]*?\}\}/g, '(?:x)');
+  const f = (flags ?? 'g').replace(/[gy]/g, '');
+  try { new RegExp(source, f.replace('u', '')); } catch (e) { return { error: String(e.message || e) }; }
+  try { new RegExp(source, f.includes('u') ? f : f + 'u'); } catch { return { legacy: true }; }
+  return {};
+}
+
+export function presetFindings(doc) {
+  const out = [];
+  const add = (code, where, detail, extra = {}) => out.push({ code, where, detail, ...extra });
+  const options = objs(doc.options);
+  const blocks = objs(doc.blocks);
+  const captures = objs(doc.captures);
+  const transforms = objs(doc.transforms);
+  const groups = objs(doc.groups);
+  const variables = objs(doc.variables);
+
+  // --- one namespace for options, blocks, captures and transforms (§3)
+  const owners = new Map();
+  for (const [kind, list] of [['option', options], ['block', blocks], ['capture', captures], ['transform', transforms]]) {
+    for (const { item } of list) {
+      if (typeof item.id !== 'string') continue;
+      const first = owners.get(item.id);
+      if (first) add('duplicate_id', `${kind} "${item.id}"`, `the id "${item.id}" is already used by ${first}`, { spec: 'preset.invalid', check: 'duplicate_id' });
+      else owners.set(item.id, `${kind} "${item.id}"`);
+    }
+  }
+
+  // --- groups (§3)
+  const groupIds = new Set();
+  for (const { item } of groups) {
+    if (groupIds.has(item.id)) add('duplicate_id', `group "${item.id}"`, 'two groups share this id', { spec: 'preset.invalid', check: 'duplicate_group' });
+    groupIds.add(item.id);
+  }
+  const checkGroup = (g, where) => {
+    if (g !== undefined && !groupIds.has(g)) add('unknown_group', where, `no group "${g}" is declared`, { spec: 'preset.invalid', check: 'unknown_group' });
+  };
+  for (const { item } of groups) checkGroup(item.parent, `group "${item.id}" › parent`);
+  const parentOf = new Map(groups.map(({ item }) => [item.id, item.parent]));
+  const inCycle = new Set();
+  for (const start of parentOf.keys()) {
+    const seen = new Set([start]);
+    let g = parentOf.get(start);
+    while (g !== undefined && parentOf.has(g)) {
+      if (g === start) { inCycle.add(start); break; }
+      if (seen.has(g)) break;
+      seen.add(g);
+      g = parentOf.get(g);
+    }
+  }
+  if (inCycle.size) add('group_cycle', 'groups', `these groups contain each other: ${[...inCycle].map((g) => `"${g}"`).join(', ')}`, { spec: 'preset.invalid', check: 'group_cycle' });
+
+  // --- variables (§9.2)
+  const varKeys = new Set();
+  const chatVars = new Set();
+  for (const { item } of variables) {
+    const key = `${item.scope}.${item.name}`;
+    if (varKeys.has(key)) add('duplicate_id', `variable "${item.name}"`, `declared twice with scope "${item.scope}"`, { spec: 'preset.invalid', check: 'duplicate_variable' });
+    varKeys.add(key);
+    if (item.scope === 'chat') chatVars.add(item.name);
+  }
+
+  // --- options (§4)
+  const choiceIds = new Set(options.filter(({ item }) => item.type === 'choice').map(({ item }) => item.id));
+  const optionIds = new Set([...options.map(({ item }) => item.id), ...blocks.filter(({ item }) => isObj(item.toggle)).map(({ item }) => item.id)]);
+  const ctxBase = { choiceIds, optionIds, chatVars };
+  const optionDeps = new Map();
+  for (const { item: o } of options) {
+    const at = `option "${o.id}"`;
+    checkGroup(o.group, `${at} › group`);
+    if (o.type === 'choice' && Array.isArray(o.choices)) {
+      const values = new Set();
+      for (const c of o.choices) {
+        if (!isObj(c)) continue;
+        if (values.has(c.value)) add('duplicate_choice', at, `the answer value "${c.value}" appears twice`, { spec: 'preset.invalid', check: 'duplicate_choice' });
+        values.add(c.value);
+      }
+      const { min, max } = choiceRange(o);
+      const n = o.choices.length;
+      if (min > max) add('choice_range', at, `"min" (${min}) is larger than "max" (${max})`, { spec: 'preset.invalid', check: 'choice_range' });
+      else if (max > n) add('choice_range', at, `"max" is ${max}, but there ${n === 1 ? 'is only 1 answer' : `are only ${n} answers`}`, { spec: 'preset.invalid', check: 'choice_range' });
+      else if (min > n) add('choice_range', at, `"min" is ${min}, but there are only ${n} answers`, { spec: 'preset.invalid', check: 'choice_range' });
+      if (o.default !== undefined) {
+        const list = [].concat(o.default);
+        const unknown = list.filter((v) => !values.has(v));
+        if (unknown.length) add('option_default', `${at} › default`, `${unknown.map((v) => `"${v}"`).join(', ')} is not one of the answers`, { spec: 'preset.invalid', check: 'option_default' });
+        else if (new Set(list).size !== list.length) add('option_default', `${at} › default`, 'the default lists an answer twice', { spec: 'preset.invalid', check: 'option_default' });
+        else if (list.length < min || list.length > max) {
+          add('option_default', `${at} › default`, `the default has ${list.length} answer${list.length === 1 ? '' : 's'}; this option takes ${min === max ? min : `${min} to ${max}`}`, { spec: 'preset.invalid', check: 'option_default' });
+        }
+      }
+    }
+    if (o.type === 'number') {
+      const lo = o.minimum;
+      const hi = o.maximum;
+      const intOk = (a, b) => Math.ceil(a ?? -Infinity) <= Math.floor(b ?? Infinity);
+      if (lo !== undefined && hi !== undefined && lo > hi) add('number_range', at, `"minimum" (${lo}) is larger than "maximum" (${hi})`, { spec: 'preset.invalid', check: 'number_range' });
+      else if (o.integer && !intOk(lo, hi)) add('number_range', at, `no whole number lies between ${lo} and ${hi}`, { spec: 'preset.invalid', check: 'number_range' });
+      else {
+        const declared = o.default !== undefined;
+        const d = declared ? o.default : (lo ?? 0);
+        const bad = (typeof d === 'number') && ((lo !== undefined && d < lo) || (hi !== undefined && d > hi) || (o.integer && !Number.isInteger(d)));
+        if (bad) {
+          add('option_default', declared ? `${at} › default` : at, declared ? `the default ${d} is outside the allowed range` : `without a "default", the option starts at ${d}, which is not allowed: add a "default"`, { spec: 'preset.invalid', check: 'option_default' });
+        }
+      }
+    }
+    if (o.type === 'text' && typeof o.default === 'string' && typeof o.max_length === 'number' && [...o.default].length > o.max_length) {
+      add('option_default', `${at} › default`, `the default is longer than "max_length" (${o.max_length})`, { spec: 'preset.invalid', check: 'option_default' });
+    }
+    if (typeof o.when === 'string') {
+      out.push(...checkLogic(o.when, { kind: 'option-when', where: `${at} › when`, ctx: ctxBase }).map(spec('logic.parse')));
+      optionDeps.set(o.id, [...o.when.matchAll(/\bopt\.([a-z][a-z0-9_]*)/g)].map((m) => m[1]));
+    }
+  }
+  // option `when` cycles (§4.3)
+  const cyc = new Set();
+  for (const start of optionDeps.keys()) {
+    const stack = [...(optionDeps.get(start) ?? [])];
+    const seen = new Set();
+    while (stack.length) {
+      const x = stack.pop();
+      if (x === start) { cyc.add(start); break; }
+      if (seen.has(x)) continue;
+      seen.add(x);
+      stack.push(...(optionDeps.get(x) ?? []));
+    }
+  }
+  if (cyc.size) add('option_cycle', 'options', `these options depend on each other: ${[...cyc].map((x) => `"${x}"`).join(', ')}`, { spec: 'preset.invalid', check: 'option_cycle' });
+
+  // --- blocks (§5, §6)
+  const historyBlocks = blocks.filter(({ item }) => item.source?.from === 'history');
+  historyBlocks.slice(1).forEach(({ item }) => add('history_blocks', `block "${item.id}"`, `"${historyBlocks[0].item.id}" already places the chat history`, { spec: 'preset.invalid', check: 'history_blocks' }));
+  const anchors = new Set();
+  for (const { item: b } of blocks) {
+    const at = `block "${b.id}"`;
+    checkGroup(b.group, `${at} › group`);
+    if (b.source?.from === 'lore' && typeof b.source.anchor === 'string') anchors.add(b.source.anchor);
+    const isWrapper = isObj(b.source) && b.source.from !== 'history';
+    if (typeof b.content === 'string') {
+      out.push(...checkLogic(b.content, { kind: 'template', where: `${at} › content`, ctx: { ...ctxBase, isWrapper } }).map(spec('logic.parse')));
+    }
+    if (typeof b.when === 'string') out.push(...checkLogic(b.when, { kind: 'when', where: `${at} › when`, ctx: ctxBase }).map(spec('logic.parse')));
+    const p = b.placement;
+    let usesDepth = false;
+    if (isObj(p) && 'by' in p) {
+      const target = options.find(({ item }) => item.id === p.by)?.item;
+      if (!target || target.type !== 'choice') add('placement_switch', `${at} › placement`, `"${p.by}" is not a choice option`, { spec: 'preset.invalid', check: 'placement_switch' });
+      else if (choiceRange(target).max !== 1) add('placement_switch', `${at} › placement`, `"${p.by}" allows more than one answer`, { spec: 'preset.invalid', check: 'placement_switch' });
+      else {
+        const values = new Set(arr(target.choices).map((c) => c?.value));
+        const unknown = Object.keys(p.cases ?? {}).filter((k) => !values.has(k));
+        if (unknown.length) add('placement_switch', `${at} › placement`, `${unknown.map((v) => `"${v}"`).join(', ')} is not an answer of "${p.by}"`, { spec: 'preset.invalid', check: 'placement_switch' });
+      }
+      usesDepth = [...Object.values(p.cases ?? {}), p.default].some((c) => c?.position === 'depth');
+    } else if (isObj(p) && p.position === 'depth') usesDepth = true;
+    if (usesDepth && historyBlocks.length === 0) add('depth_without_history', at, 'this block is placed at a depth, but there is no chat history block', { spec: 'block.depth_without_history' });
+  }
+  if (blocks.length && !anchors.has('before_character') && !anchors.has('after_character')) {
+    add('no_character_anchor', 'the preset', 'no block has a lore source for "before_character" or "after_character"', { spec: 'lore.unbound_anchor' });
+  }
+
+  // --- captures (§9.4)
+  for (const { item: c } of captures) {
+    const at = `capture "${c.id}"`;
+    if (typeof c.pattern === 'string') {
+      if (c.pattern.includes('{{')) add('regex_pattern', `${at} › pattern`, 'capture patterns can\'t contain {{ }} tags', { spec: 'preset.invalid', check: 'capture_tags' });
+      else {
+        let err = null;
+        try { new RegExp(c.pattern, (c.flags ?? '').includes('u') ? c.flags : (c.flags ?? '') + 'u'); } catch (e) { err = String(e.message || e); }
+        if (err) add('regex_pattern', `${at} › pattern`, err, { spec: 'preset.invalid', check: 'regex_pattern' });
+        else for (const problem of portableProblems(c.pattern)) add('not_portable', `${at} › pattern`, `${problem}; captures must be portable`, { level: 'error', spec: 'preset.invalid', check: 'capture_not_portable' });
+      }
+    }
+    if (typeof c.when === 'string') out.push(...checkLogic(c.when, { kind: 'capture-when', where: `${at} › when`, ctx: ctxBase }).map(spec('logic.parse')));
+    objs(c.ops).forEach(({ item: op, index }) => {
+      const m = typeof op.var === 'string' && op.var.match(/^chat\.([a-z][a-z0-9_]*)/);
+      if (m && !chatVars.has(m[1])) add('capture_var', `${at} › operation ${index + 1}`, `chat.${m[1]} is not declared in "variables"`, { spec: 'preset.invalid', check: 'capture_var' });
+    });
+  }
+
+  // --- transforms (§10)
+  let nonPortable = 0;
+  for (const { item: t } of transforms) {
+    const at = `transform "${t.id}"`;
+    checkGroup(t.group, `${at} › group`);
+    if (typeof t.find === 'string') {
+      const r = compileTransform(t.find, t.flags);
+      const problems = r.legacy ? ['it only works without the u flag (old syntax)'] : portableProblems(t.find);
+      if (r.error) add('regex_pattern', `${at} › find`, r.error, { spec: 'preset.invalid', check: 'regex_pattern' });
+      else for (const problem of problems) {
+        nonPortable++;
+        add('not_portable', `${at} › find`, problem, { spec: 'transform.not_portable' });
+      }
+      out.push(...checkLogic(t.find, { kind: 'transform-template', where: `${at} › find`, ctx: { ...ctxBase, isReplace: false } }).map(spec('logic.parse')));
+    }
+    if (typeof t.replace === 'string') out.push(...checkLogic(t.replace, { kind: 'transform-template', where: `${at} › replace`, ctx: { ...ctxBase, isReplace: true } }).map(spec('logic.parse')));
+    if (typeof t.when === 'string') out.push(...checkLogic(t.when, { kind: 'capture-when', where: `${at} › when`, ctx: ctxBase }).map(spec('logic.parse')));
+  }
+  if (nonPortable && doc.requires?.transforms === 'portable') {
+    add('not_portable', 'requires › transforms', 'the preset says its transforms are portable, but some are not', { spec: 'transform.not_portable' });
+  }
+
+  // --- foreign templates (§11) and connection data (§12), anywhere in the file
+  walk(doc, (parts, key, value) => {
+    if (typeof key === 'string' && CONNECTION_NAMES.has(key)) {
+      add('connection_field', describeParts(doc, parts), `the field "${key}" is reserved for connection settings`, { spec: 'preset.invalid', check: 'connection_field', path: pointer(parts) });
+    }
+    if (typeof value === 'string' && !parts.some((p) => SKIP_FOREIGN.has(p))) {
+      const i = foreignTemplateAt(value);
+      if (i >= 0) add('foreign_template', describeParts(doc, parts), 'contains <% … %>', { spec: 'foreign_template', pos: position(value, i), path: pointer(parts) });
+    }
+  });
+
+  return out;
+}
+
+function spec(code) {
+  return (f) => ({ ...f, spec: f.code === 'unknown_option' ? undefined : code });
+}
+
+const SINGULAR = { blocks: 'block', options: 'option', captures: 'capture', transforms: 'transform', variables: 'variable',
+  groups: 'group', choices: 'answer', ops: 'operation' };
+
+export function describeParts(doc, parts) {
+  const labels = [];
+  let node = doc;
+  for (const key of parts) {
+    const next = node?.[key];
+    if (Array.isArray(node)) {
+      const name = isObj(next) ? next.id ?? next.name ?? next.value : undefined;
+      const prev = labels.pop() ?? 'item';
+      labels.push(name !== undefined ? `${SINGULAR[prev] ?? prev} "${name}"` : `${SINGULAR[prev] ?? prev} ${key + 1}`);
+    } else labels.push(String(key));
+    node = next;
+  }
+  return labels.join(' › ') || 'the file';
+}
+
+/** Profiles a preset uses (§13 table); State includes Logic, so `logic` appears only when used directly. */
+export function presetProfiles(doc) {
+  const texts = [];
+  walk(doc, (parts, key, value) => {
+    if (typeof value === 'string' && !parts.some((p) => p === 'native' || p === 'extensions')) texts.push(value);
+  });
+  const all = texts.join('\n');
+  const used = new Set(['core']);
+  if (/\{\{~?\s*#set\s+turn\./.test(all) || /\{\{~?\s*#each\s/.test(all) || /\b(random|weighted|randint|roll)\s*\(/.test(all) ||
+      objs(doc.blocks).some(({ item }) => item.evaluate !== undefined)) used.add('logic');
+  if (objs(doc.variables).some(({ item }) => item.scope === 'chat') || /\{\{~?\s*#set\s+chat\./.test(all) || /\bpick\s*\(/.test(all) ||
+      arr(doc.captures).length || ['S1', 'S2'].includes(doc.requires?.state)) used.add('state');
+  if (arr(doc.transforms).length) used.add('transforms');
+  return ['core', 'logic', 'state', 'transforms'].filter((p) => used.has(p));
+}

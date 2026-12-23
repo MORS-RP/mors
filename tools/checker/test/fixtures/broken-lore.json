@@ -1,0 +1,19 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": { "name": "Broken book" },
+  "scan": { "max_recursion": 0 },
+  "entries": [
+    { "id": "harbor", "content": "The harbor. {{getvar::weather}}", "activation": { "mode": "triggered", "triggers": [{ "type": "keyword", "keys": ["harbor"] }] } },
+    { "id": "harbor", "content": "Same id.", "activation": { "mode": "always" } },
+    { "id": "child", "content": "x", "parent": "nobody" },
+    { "id": "loop1", "content": "x", "parent": "loop2" },
+    { "id": "loop2", "content": "x", "parent": "loop1" },
+    { "id": "look", "content": "x", "activation": { "mode": "triggered", "triggers": [{ "type": "regex", "pattern": "(?<!un)happy" }] } },
+    { "id": "w1", "content": "x", "activation": { "mode": "always", "group": { "names": ["weather"], "weight": 0 } } },
+    { "id": "w2", "content": "x", "activation": { "mode": "always", "probability": 0.5, "group": { "names": ["weather"], "weight": 0 } } },
+    { "id": "late", "content": "x", "activation": { "mode": "always", "window": { "min_messages": 10, "max_messages": 2 } } },
+    { "id": "silent", "content": "x", "activation": { "mode": "triggered" } },
+    { "id": "outlet", "content": "x", "placement": { "slot": "named", "name": "secrets" } }
+  ]
+}
