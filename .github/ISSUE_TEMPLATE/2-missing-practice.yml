@@ -1,0 +1,40 @@
+name: Something MORS can't express yet
+description: Presets, lorebooks or apps already do this in practice, and MORS has no way to say it.
+title: "[Practice] "
+labels: ["proposal", "practice"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Proposals backed by real use move fastest. Until a new version covers it, the editors look for a
+        workaround (usually an `extensions` field), so that nothing is lost when files move between apps.
+        **Share only files you are allowed to share**, and no private chats.
+  - type: input
+    id: apps
+    attributes:
+      label: Where is it used?
+      description: The app or apps, with versions.
+      placeholder: SillyTavern 1.20.1; also in …
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example
+      description: A link to a public file, or a small example you wrote, that uses it.
+    validations:
+      required: true
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: What happens in the app
+      description: What the feature does, step by step, as a user would see it.
+    validations:
+      required: true
+  - type: textarea
+    id: gap
+    attributes:
+      label: Why MORS can't express it
+      description: Which fields or rules you tried, and where they fall short.
+    validations:
+      required: true

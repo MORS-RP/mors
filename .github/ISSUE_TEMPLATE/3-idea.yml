@@ -1,0 +1,28 @@
+name: New idea
+description: Something new for MORS that isn't common practice yet.
+title: "[Idea] "
+labels: ["proposal", "idea"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        New ideas are welcome and go into the normal queue; proposals with real use (the "Something MORS can't
+        express yet" form) come first. Consider starting in Discussions if the idea is still taking shape.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: Who has it, and what do they do today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: The idea
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Effect on existing files and apps
+      description: What would existing files, apps and the tests have to change?

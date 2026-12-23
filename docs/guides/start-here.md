@@ -35,6 +35,8 @@ won't carry over.
 - Not a new app, and not a hub. MORS is a shared language between the apps you already use.
 - Not owned by one app. Any app can implement it, open or closed source, for free.
 
+For the modules, the plans and how MORS is run, read [What is MORS](/guides/what-is-mors/).
+
 ## What to do today
 
 MORS is a **draft**. Nothing breaks if you ignore it for now. If you want to get ready:

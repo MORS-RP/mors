@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and open discussion
+    url: https://github.com/MORS-RP/mors/discussions
+    about: How do I…? Is this a good idea? Ask here before opening an issue.
+  - name: Check a file
+    url: https://docs.mors-rp.org/check/
+    about: The checker explains what to fix in a lorebook or preset, in your browser.
+  - name: Security problem
+    url: https://github.com/MORS-RP/mors/blob/main/CONTRIBUTING.md#security
+    about: Report it privately to security@mors-rp.org, not in an issue.

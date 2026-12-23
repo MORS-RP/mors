@@ -1,0 +1,160 @@
+---
+title: What is MORS
+description: MORS in detail. The modules that exist today and the ones planned, the tools you can use now, how to start as a creator or as an app developer, and how the standard is run.
+---
+
+**MORS** (Measurable Open Roleplay Standard) is a shared description of the files AI roleplay runs on, and of how an
+app must use them. It starts with lorebooks and presets: the parts that differ most from app to app today.
+
+This page is the long version. For the short one, see [MORS in two minutes](/guides/start-here/).
+
+## The problem
+
+A lorebook or a preset is written for one app. In another app it may still load, but it behaves differently: other
+entries fire, the budget cuts other text, a switch means something else, a variable is lost. Creators rewrite popular
+presets by hand for every app, the copies drift apart, and when something goes wrong nobody can say why.
+
+MORS writes down one set of rules for these files, with tests, so that:
+
+- **a file made in one app works the same in another**, and when it can't, you are told exactly what is lost;
+- **you can see why something happened**: which lore entry reached the model on which turn, and which didn't;
+- **apps can be compared** on the same input, the way the "M" in the name promises.
+
+MORS is not an app, not a hub and not a company. It is a set of documents, tests and free tools that any app can
+use, open or closed source.
+
+## The modules
+
+MORS is split into modules, so that each part can be adopted on its own. Every module is a **draft** today: it can
+still change, and feedback now shapes it.
+
+| Module | What it describes | Version |
+|---|---|---|
+| [Lore](/spec/lore/0.1/) | lorebooks (world info): entries, keys, when an entry fires, where its text goes, budgets | 0.1, draft |
+| [Preset](/spec/preset/0.1/) | turning a card, lore and chat into the messages sent to the model: options, blocks, logic, chat state, regex rules | 0.1, draft (revision 3) |
+| [Trace](/spec/trace/0.2/) | a record of what each lore entry did on a turn and why | 0.2, draft |
+
+### Lore
+
+A MORS lorebook is a list of entries with keys, conditions and a place in the prompt. The specification defines how
+an app decides which entries fire, in which order, what happens when the budget is full, and how entries chain into
+each other. Apps say how much they implement:
+
+- **Core**: entries with text; the app chooses them by its own means (for example retrieval);
+- **Keyword**: keys, secondary keys, scan depth, order and priority, budgets: what most apps do today;
+- **Extended**: regex keys, groups, probability, timers, recursion, insertion at a depth, named outlets.
+
+The behaviour of today's apps that differs from the portable rules is written down too, so a book can be moved
+between them knowingly. Read [A lorebook that works everywhere](/guides/lorebooks/) for the habits that already help.
+
+### Preset
+
+A MORS preset describes how the prompt is built: blocks of text in order, the character card, persona, lore and chat
+history in their places, messages inserted at a depth. On top of that:
+
+- **Options**: the questions a preset asks its readers (point of view, length, which narrators), shown as a form
+  instead of "switch on exactly one of these blocks". See [Declare your choices](/guides/preset-options/).
+- **MORS Logic**: a small template language for conditions and values. It always finishes, gives the same result
+  for the same input, and can't run code or reach anything outside the preset.
+- **Chat state**: values a preset remembers during a chat, filled from the model's replies (captures) or by the
+  preset itself, kept right across swipes and branches. See [Presets that remember](/guides/chat-state/).
+- **Transforms**: find-and-replace rules for what the reader sees, what the model sees, or what is stored, like the
+  regex scripts apps have today.
+
+Apps claim parts of it in the same way: Core, Logic, State (at a level S1 or S2), Transforms.
+
+### Trace
+
+A trace is a record of one turn: for every lore entry, whether it reached the model and, if not, at which step it
+stopped and why ("its key didn't match", "the budget was full", "it lost its group"). Two apps that produce traces
+for the same input can be compared line by line. This is also how MORS checks itself.
+
+## What is planned
+
+These are directions, not dates. Each will start as a draft that anyone can comment on.
+
+- **Instruct and text completion**: the formats used with local models (templates, stop strings, sequences).
+- **Display and interactive output**: how a reply can show trackers, cards or choices without code in the file.
+- **An agent interface**: how background helpers (summarisers, chroniclers, memory keepers) read and write a chat in a
+  way any app can host.
+- **Character cards**: how cards, lorebooks and presets fit together, building on Character Card V3 rather than
+  replacing it.
+- **A benchmark** that measures the app (how it builds prompts and uses lore) separately from the model.
+- **A permissively licensed library** that apps can embed, written from the specification and the tests.
+
+## Tools you can use today
+
+You don't have to write MORS by hand, and nothing has to change in your app first.
+
+- **The [checker](/check/)** reads MORS files, SillyTavern lorebooks and chat completion presets, and character cards
+  (JSON or PNG). It explains in plain words what to fix and which apps can read every part of a file. Your file
+  stays in your browser.
+- **Converters** turn SillyTavern lorebooks, cards and presets into MORS and back. A MORS preset can go back to
+  SillyTavern with your answers to its questions built in; its chat state becomes SillyTavern chat variables. Every
+  conversion lists what changed and what doesn't carry over.
+- **Instructions for AI agents** let an agent convert your preset with you, asking which switches belong together.
+  See [Work with an AI agent](/agents/).
+- **Conformance tests** in the [repository](https://github.com/MORS-RP/mors/tree/main/tests): inputs with the
+  expected result, for app developers to run against their code. A reference implementation is being built against
+  them.
+- **JSON Schemas** for every module, for editors and validators.
+
+## How to start
+
+### If you make lorebooks or presets
+
+1. Drop a file you already have into the [checker](/check/). It points out the settings that behave differently from
+   app to app, and offers a MORS version.
+2. Read the guide for your kind of file: [lorebooks](/guides/lorebooks/), [preset options](/guides/preset-options/),
+   [chat state](/guides/chat-state/).
+3. If your preset has many switches, let an [AI agent](/agents/creator/) help you turn them into questions.
+4. Keep sharing the version your readers' app understands, and the MORS file next to it. When their app reads MORS,
+   they won't need the copy.
+
+### If you build an app
+
+1. Read the specification of the module you care about. Lore and the Core and Keyword profiles are the smallest
+   start; Preset Core is next.
+2. Run the conformance tests. Their format is described in
+   [tests/FORMAT.md](https://github.com/MORS-RP/mors/blob/main/tests/FORMAT.md).
+3. State what you implement, for example "MORS Lore 0.1: Keyword" or "MORS Preset 0.1: Core, Logic, State (S1)".
+   Partial support is fine; saying what is missing is the point.
+4. If your app does something on purpose that the portable rules don't, it can be documented as your app's native
+   behaviour, so files can still move in and out of it.
+5. Give an AI agent the [instructions for app developers](/agents/engine/) if you want help mapping your app to MORS.
+
+Found something the text doesn't decide, or two apps that disagree for good reasons? That is the most useful thing
+you can report. Open an issue in the [repository](https://github.com/MORS-RP/mors/issues).
+
+## How MORS is run
+
+- **Editors** keep the documents, decide when a discussion doesn't settle, and cut releases. They also build
+  roleplay software, like most people who care about these files. That is why the rules below exist.
+- **No app owns a rule.** The specifications describe behaviour, never products. What one app does differently goes
+  into a separate, clearly marked description of that app, on equal terms with every other app.
+- **Changes need evidence.** A proposal shows where the practice is used, with an example file, and comes with a
+  test. Features of the Extended profiles become stable only when two independent implementations pass the same
+  tests.
+- **Versions don't change after release.** A fix after publication is a new version.
+- **Licences**: the specifications and guides are CC BY 4.0; schemas, tests, examples and the agent instructions are
+  CC0 (public domain); the tools are Apache-2.0. Anyone can implement MORS, free of charge, open or closed source.
+
+## Questions people ask
+
+**Isn't this just another standard?** It tries hard not to replace anything. Your app keeps its own format;
+converters go both ways; and MORS is measured by tests rather than declared complete. If it doesn't make moving files
+easier, it has failed.
+
+**Why can't MORS files run code?** A file you download from a stranger should be as safe to open as a picture.
+MORS Logic always finishes and has no access to anything outside the preset, so a file can be checked, compared and
+explained before anything runs. Apps keep any power they want in their own extensions.
+
+**Does my app support MORS?** Not natively yet: the standard is a draft and app authors are reviewing it. The
+checker and the converters work with SillyTavern files today.
+
+**Who decides?** The editors, in public, in the repository's issues. Every accepted or rejected proposal gets a short
+written decision. See [GOVERNANCE.md](https://github.com/MORS-RP/mors/blob/main/GOVERNANCE.md).
+
+:::note[Merge says]
+Every term on this page is in the [glossary](/reference/glossary/), in plain words.
+:::

@@ -9,6 +9,10 @@ MORS is maintained by its editors:
 Editors merge changes, decide when discussion doesn't converge, and cut releases. New editors are added by the
 existing editors.
 
+## Conduct
+
+Every MORS space follows the [code of conduct](CODE_OF_CONDUCT.md). The editors moderate.
+
 ## Decisions
 
 Changes are discussed in issues and pull requests. Substantial decisions are recorded in `decisions/` with their

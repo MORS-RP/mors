@@ -1,0 +1,42 @@
+name: Problem in a specification
+description: The text contradicts itself, is unclear, leaves a case open, or describes an app wrongly.
+title: "[Spec] "
+labels: ["spec", "errata"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reading closely. These reports are handled first; a fix to a published version comes as a
+        patch release.
+  - type: dropdown
+    id: module
+    attributes:
+      label: Module
+      options: [Lore, Preset, Trace, Tests (fixtures or their format), Other]
+    validations:
+      required: true
+  - type: input
+    id: section
+    attributes:
+      label: Section
+      description: The section number or heading, and the version.
+      placeholder: Preset 0.1, §9.6 State levels
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong
+      description: Quote the sentence and say why it is a problem.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example
+      description: An input that shows it, and the results you get from the different readings (or from two apps).
+      render: json
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested fix

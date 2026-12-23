@@ -1,0 +1,35 @@
+name: Bug in the checker or a converter
+description: The check page, mors-check, mors-convert or mors-choices did something wrong.
+title: "[Tools] "
+labels: ["tools", "bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please make the input as small as you can. **Don't attach private chats, or files you may not share**; a
+        reduced example you wrote is best.
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Tool
+      options: [Check page, mors-check, mors-convert, mors-choices, Other]
+    validations:
+      required: true
+  - type: input
+    id: input
+    attributes:
+      label: Kind of file
+      placeholder: SillyTavern chat completion preset; MORS lorebook; PNG character card …
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What you did, what you expected, what happened
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Minimal example
+      render: json

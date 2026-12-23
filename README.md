@@ -80,4 +80,5 @@ The name and logo: [TRADEMARK.md](TRADEMARK.md).
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [GOVERNANCE.md](GOVERNANCE.md). Contact: hello@mors-rp.org.
+See [CONTRIBUTING.md](CONTRIBUTING.md), [GOVERNANCE.md](GOVERNANCE.md) and the [code of conduct](CODE_OF_CONDUCT.md).
+Contact: hello@mors-rp.org.

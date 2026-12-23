@@ -121,7 +121,7 @@ for (const module of readdirSync(join(repo, 'spec'))) {
   const SITE = (process.env.SITE_URL || 'https://docs.mors-rp.org').replace(/\/$/, '');
   const specFiles = readdirSync(join(repo, 'spec')).flatMap((m) => readdirSync(join(repo, 'spec', m)).map((v) => ({ m, v })));
   const guideFiles = walk(join(repo, 'docs')).filter((f) => f.endsWith('.md')).map((f) => relative(repo, f).split('\\').join('/'));
-  const ORDER = ['docs/guides/start-here.md', 'docs/guides/lorebooks.md', 'docs/guides/preset-options.md', 'docs/guides/chat-state.md'];
+  const ORDER = ['docs/guides/start-here.md', 'docs/guides/what-is-mors.md', 'docs/guides/lorebooks.md', 'docs/guides/preset-options.md', 'docs/guides/chat-state.md'];
   const rank = (p) => (ORDER.includes(p) ? ORDER.indexOf(p) : p.startsWith('docs/reference/') ? 10 : 20);
   guideFiles.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   const titleOf = (text) => (text.match(/^title:\s*(.+)$/m)?.[1] ?? text.match(/^# (.+)$/m)?.[1] ?? '').replace(/^"|"$/g, '');
