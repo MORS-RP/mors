@@ -6,7 +6,7 @@ name: pages
 on:
   push:
     branches: [main]
-    paths: ['website/**', 'docs/**', 'spec/**', 'skills/**', 'examples/**', 'tools/checker/**', '.github/workflows/pages.yml']
+    paths: ['website/**', 'docs/**', 'spec/**', 'schemas/**', 'skills/**', 'examples/**', 'tools/checker/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:

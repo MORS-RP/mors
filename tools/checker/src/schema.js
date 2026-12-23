@@ -5,9 +5,9 @@
 // Most branches are picked by a field such as `type`, `from`, `slot` or `op`, so we pick the branch the file meant,
 // validate against that branch alone, and report only its errors.
 import Ajv2020 from 'ajv/dist/2020.js';
-import presetSchema from '../../../schemas/preset/0.1/schema.json' with { type: 'json' };
-import loreSchema from '../../../schemas/lore/0.1/schema.json' with { type: 'json' };
-import traceSchema from '../../../schemas/trace/0.2/schema.json' with { type: 'json' };
+import presetSchema from '../schemas/preset/0.1/schema.json' with { type: 'json' };
+import loreSchema from '../schemas/lore/0.1/schema.json' with { type: 'json' };
+import traceSchema from '../schemas/trace/0.2/schema.json' with { type: 'json' };
 
 const ajv = new Ajv2020({ allErrors: true, strict: false, verbose: true });
 const roots = { 'mors.preset': presetSchema, 'mors.lore': loreSchema, 'mors.trace': traceSchema };

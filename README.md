@@ -56,10 +56,10 @@ examples/                              original examples
 decisions/                             decision records
 docs/                                  guides for creators, pages for agents (published on the site)
 tools/validate.py                      repository checks
-tools/checker/                         checker and converters (the site's /check page; mors-check, mors-convert, mors-choices)
+tools/checker/                         checker and converters, the npm package @mors-rp/tools (the site's /check page; mors-check, mors-convert, mors-choices)
 skills/                                instructions for AI agents (creators, app developers)
 website/                               the documentation site, docs.mors-rp.org
-packages/schemas/                      the npm package @mors-rp/schemas (draft)
+packages/schemas/                      the npm package @mors-rp/schemas
 ```
 
 ## Implementations

@@ -5,7 +5,7 @@
   "license": "Apache-2.0",
   "description": "The MORS website: guides for creators, the specifications and the file checker.",
   "scripts": {
-    "sync": "node scripts/sync-content.mjs",
+    "sync": "node scripts/sync-content.mjs && node ../tools/checker/scripts/copy-schemas.mjs",
     "dev": "npm run sync && ASTRO_TELEMETRY_DISABLED=1 astro dev",
     "build": "npm run sync && ASTRO_TELEMETRY_DISABLED=1 astro build",
     "preview": "astro preview"

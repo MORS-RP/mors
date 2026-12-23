@@ -19,7 +19,7 @@ Pick the instructions for what you want, copy them into your agent, and give it 
 - **An agent that can run commands**, such as a coding agent on your computer (Claude Code, Codex, Cursor and the
   like) or a cloud agent with a shell. A chat assistant without code execution can still follow the creator
   instructions if you use the [checker](/check/) yourself and paste it the results.
-- **Node.js 20 or newer**, for the MORS tools (`npx -y -p @mors-rp/check mors-check`, `mors-convert`,
+- **Node.js 20 or newer**, for the MORS tools (`npx -y -p @mors-rp/tools mors-check`, `mors-convert`,
   `mors-choices`).
 - **Your file stays with you.** The tools run on your computer; nothing is uploaded.
 

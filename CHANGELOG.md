@@ -40,6 +40,9 @@ Each module is versioned separately. Drafts change without notice until publishe
   parent cycles and zero weights, which are checked only in books without a namespace and groups that pick by
   weight; members of a group that pick differently get `group_select`; a repeated regex flag is reported.
 - `tools/validate.py` also validates the lore fixture books and checks every case's book paths.
+- npm: the checker and converters become the package `@mors-rp/tools` (was the private `@mors-rp/check`); it carries
+  its own copy of the schemas and has no install scripts. `@mors-rp/schemas` is ready too. Both are published from
+  GitHub Actions with provenance when an `npm-v<version>` tag is pushed.
 - Converter: a MORS lorebook becomes a Character Card V3 lorebook (`spec: lorebook_v3`; `mors-convert --to card-book`,
   "Put it in a character card" on the check page), and such files are read back. Card lorebooks keep `character_filter`.
 - Checker: `[[…]]` slots that an app extension fills in are named: a warning on SillyTavern presets, a "doesn't carry

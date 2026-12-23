@@ -4,3 +4,5 @@ __pycache__/
 packages/schemas/lore/
 packages/schemas/preset/
 packages/schemas/trace/
+packages/schemas/LICENSE
+*.tgz

@@ -1,12 +1,53 @@
 {
-  "name": "@mors-rp/check",
-  "version": "0.0.0-draft",
-  "private": true,
+  "name": "@mors-rp/tools",
+  "version": "0.1.0",
   "type": "module",
   "license": "Apache-2.0",
-  "description": "Checks MORS lorebooks and presets and explains the results in plain language. Runs in the browser or in Node.",
-  "exports": { ".": "./src/index.js" },
-  "bin": { "mors-check": "./src/cli.js", "mors-convert": "./src/convert-cli.js", "mors-choices": "./src/choices-cli.js" },
-  "scripts": { "test": "node --test test/*.test.js" },
-  "dependencies": { "ajv": "^8.17.1" }
+  "description": "Check and convert MORS lorebooks and presets: plain-language reports, SillyTavern ⇄ MORS converters, Character Card V3 lorebook export. Runs in the browser or in Node.",
+  "keywords": [
+    "mors",
+    "roleplay",
+    "sillytavern",
+    "lorebook",
+    "world-info",
+    "preset",
+    "character-card",
+    "converter",
+    "validator"
+  ],
+  "homepage": "https://docs.mors-rp.org/check/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MORS-RP/mors.git",
+    "directory": "tools/checker"
+  },
+  "bugs": "https://github.com/MORS-RP/mors/issues",
+  "engines": {
+    "node": ">=20.10"
+  },
+  "sideEffects": false,
+  "files": [
+    "src",
+    "schemas",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "mors-check": "./src/cli.js",
+    "mors-convert": "./src/convert-cli.js",
+    "mors-choices": "./src/choices-cli.js"
+  },
+  "scripts": {
+    "schemas": "node scripts/copy-schemas.mjs",
+    "pretest": "node scripts/copy-schemas.mjs",
+    "test": "node --test test/*.test.js",
+    "prepack": "node scripts/copy-schemas.mjs --license"
+  },
+  "dependencies": {
+    "ajv": "^8.17.1"
+  }
 }

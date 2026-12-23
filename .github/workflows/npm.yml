@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: Apache-2.0
+# Publishes @mors-rp/schemas (packages/schemas) and @mors-rp/tools (tools/checker) to npm, with provenance, when a tag
+# such as `npm-v0.1.0` is pushed. Both package.json versions must equal the tag's version. A version that is already
+# on npm is skipped, so the tag can be pushed again after a failed run.
+# Needs the secret NPM_TOKEN: an npm granular access token with read and write access to the @mors-rp packages.
+name: npm
+
+on:
+  push:
+    tags: ["npm-v*"]
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "jsonschema>=4.18" && python tools/validate.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      - name: Package versions match the tag
+        run: |
+          want="${GITHUB_REF_NAME#npm-v}"
+          for dir in packages/schemas tools/checker; do
+            have=$(node -p "require('./$dir/package.json').version")
+            [ "$have" = "$want" ] || { echo "$dir is $have, the tag says $want"; exit 1; }
+          done
+      - run: npm ci && npm test
+        working-directory: tools/checker
+      - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          for dir in packages/schemas tools/checker; do
+            name=$(node -p "require('./$dir/package.json').name")
+            version=$(node -p "require('./$dir/package.json').version")
+            if npm view "$name@$version" version >/dev/null 2>&1; then echo "$name@$version is already on npm"; continue; fi
+            (cd "$dir" && npm publish --provenance --access public)
+          done

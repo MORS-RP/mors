@@ -1,23 +1,30 @@
-# MORS checker
+# @mors-rp/tools
 
-Checks MORS lorebooks and presets, and files from other apps (SillyTavern World Info and chat completion presets,
-Character Card V2/V3 lorebooks, PNG cards), and explains every finding in plain language. The same code runs on the
-website's [checker page](https://mors-rp.org/check/) (in the browser; files are never uploaded) and in Node.
+Checks and converts [MORS](https://docs.mors-rp.org/guides/what-is-mors/) lorebooks and presets, and files from other
+apps (SillyTavern World Info and chat completion presets, Character Card V2/V3 lorebooks, PNG cards), and explains
+every finding in plain language. The same code runs on the website's
+[checker page](https://docs.mors-rp.org/check/) (in the browser; files are never uploaded) and in Node 20.10 or newer.
+Apache-2.0. The MORS modules are drafts, so findings and conversions follow the current revisions.
 
 ```sh
-cd tools/checker
-npm ci
-node src/cli.js path/to/book.json            # readable report; exit code 1 if a MORS file has errors
-node src/cli.js path/to/preset.json --json   # the full report as JSON
-npm test
+npx -y -p @mors-rp/tools mors-check book.json                 # readable report; exit code 1 if a MORS file has errors
+npx -y -p @mors-rp/tools mors-check preset.json --json        # the full report as JSON
+npx -y -p @mors-rp/tools mors-convert "My preset.json"        # SillyTavern -> MORS, MORS -> SillyTavern
+npx -y -p @mors-rp/tools mors-convert book.mors.json --to card-book   # MORS lorebook -> Character Card V3 lorebook
+npx -y -p @mors-rp/tools mors-choices preset.mors.json        # switches that look like one choice
 ```
 
 ```js
-import { checkText, checkBytes } from './src/index.js';
+// npm i @mors-rp/tools
+import { checkText, checkBytes, convertToMors, convertToSillyTavern, convertToCardBook } from '@mors-rp/tools';
 const report = checkText(json, { filename: 'book.json' });
 // report.verdict: 'pass' | 'fail' | 'foreign' (another app's file) | 'unknown'
 // report.items: [{ code, level, title, explain, fix, where, detail, pos?, spec?, check? }]
+const { text, notes } = convertToMors(stPresetJson, { filename: 'My preset.json' });
 ```
+
+In this repository (`tools/checker`): `npm ci`, then `npm test` (it copies the repository's `schemas/` into the
+package first; `npm run schemas` does only that), then `node src/cli.js FILE`.
 
 What it checks:
 

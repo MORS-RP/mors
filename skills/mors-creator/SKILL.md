@@ -29,16 +29,16 @@ intact, make it portable, and explain what changed in words they can follow.
 The MORS tools run with Node.js 20 or newer:
 
 ```sh
-npx -y -p @mors-rp/check mors-check FILE                     # check a file; readable report (add --json for data)
-npx -y -p @mors-rp/check mors-check FILE.mors.json --runs     # which blocks run by default, compared with the original
+npx -y -p @mors-rp/tools mors-check FILE                     # check a file; readable report (add --json for data)
+npx -y -p @mors-rp/tools mors-check FILE.mors.json --runs     # which blocks run by default, compared with the original
                                                               # prompt list, and what each answer of each choice changes
-npx -y -p @mors-rp/check mors-check FILE.mors.json --against ORIGINAL.json
+npx -y -p @mors-rp/tools mors-check FILE.mors.json --against ORIGINAL.json
                                                               # did any text, source, role or placement change?
-npx -y -p @mors-rp/check mors-convert FILE [--regex PACK.json] # SillyTavern preset / lorebook / card -> MORS;
+npx -y -p @mors-rp/tools mors-convert FILE [--regex PACK.json] # SillyTavern preset / lorebook / card -> MORS;
                                                               # a MORS lorebook or preset -> SillyTavern
                                                               # (presets: --questions, --select ID=VALUE)
-npx -y -p @mors-rp/check mors-choices FILE.mors.json          # switches that look like one choice (add --json)
-npx -y -p @mors-rp/check mors-choices FILE.mors.json --apply CHOICES.json -o OUT.json
+npx -y -p @mors-rp/tools mors-choices FILE.mors.json          # switches that look like one choice (add --json)
+npx -y -p @mors-rp/tools mors-choices FILE.mors.json --apply CHOICES.json -o OUT.json
 ```
 
 Every tool has `--help`. Without `-o`, `mors-convert` writes `NAME.mors.json` and `mors-choices --apply` writes
