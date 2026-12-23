@@ -28,10 +28,10 @@ Website: https://mors-rp.org
 ```
 spec/<module>/<version>/spec.md        the specifications
 schemas/<module>/<version>/schema.json JSON Schemas, published at https://mors-rp.org/schemas/...
-tests/                                 conformance fixtures (provisional)
+tests/                                 conformance fixtures and their formats (drafts)
 examples/                              original examples
 decisions/                             decision records
-tools/                                 tools (a non-normative sketch for now)
+tools/                                 tools (planned)
 ```
 
 ## Implementations

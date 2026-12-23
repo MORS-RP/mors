@@ -6,3 +6,4 @@
 - [0004](./0004-regex-transforms.md): Regex transforms as used today, with a portable profile
 - [0005](./0005-template-syntax-and-truthiness.md): `{{ }}` syntax, truthiness, read-only global state
 - [0006](./0006-licensing-and-governance.md): Licensing, contributions and governance
+- [0007](./0007-conformance-formats.md): Conformance fixture formats
