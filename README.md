@@ -64,7 +64,7 @@ packages/schemas/                      the npm package @mors-rp/schemas (draft)
 
 ## Implementations
 
-- [rp-core](https://github.com/LeviTheWeasel/rp-core) (TypeScript): reference implementation, in progress.
+- A reference implementation in TypeScript is in progress.
 - A Rust implementation is planned.
 
 Implementing MORS? Open an issue and we'll list it.
