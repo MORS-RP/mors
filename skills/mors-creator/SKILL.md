@@ -43,10 +43,10 @@ npx -y -p @mors-rp/check mors-choices FILE.mors.json --apply CHOICES.json -o OUT
 Every tool has `--help`. Without `-o`, `mors-convert` writes `NAME.mors.json` and `mors-choices --apply` writes
 `NAME.choices.mors.json` next to the input.
 
-If you can't run commands, ask the creator to open <https://mors-rp.org/check/>, drop the file there, download the
+If you can't run commands, ask the creator to open <https://docs.mors-rp.org/check/>, drop the file there, download the
 converted file and paste you the notes it shows. Then continue from step 4 by editing the JSON.
 
-The full standard is at <https://mors-rp.org/llms-full.txt>. The parts you will need most: Preset §4 (options),
+The full standard is at <https://docs.mors-rp.org/llms-full.txt>. The parts you will need most: Preset §4 (options),
 §4.4 (block switches), §7 (MORS Logic), Lore §3 (file shape) and §6.1 (keys).
 
 ## Steps

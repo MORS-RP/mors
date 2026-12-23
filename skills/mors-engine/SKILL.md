@@ -28,7 +28,7 @@ specifications, measure it with the conformance cases, and give them a gap repor
 - Their repository, checked out locally.
 - Which modules matter to them: **Lore** (lorebooks), **Preset** (prompt presets with options), **Trace** (why an
   entry did or did not reach the model).
-- The specifications: <https://mors-rp.org/llms-full.txt> (all of them in one file), or the repository
+- The specifications: <https://docs.mors-rp.org/llms-full.txt> (all of them in one file), or the repository
   <https://github.com/MORS-RP/mors> (`spec/`, `schemas/`, `tests/`).
 
 ## Steps

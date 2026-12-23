@@ -118,7 +118,7 @@ for (const module of readdirSync(join(repo, 'spec'))) {
 }
 // llms.txt (an index for AI agents) and llms-full.txt (the guides and the specifications in one file)
 {
-  const SITE = 'https://mors-rp.org';
+  const SITE = (process.env.SITE_URL || 'https://docs.mors-rp.org').replace(/\/$/, '');
   const specFiles = readdirSync(join(repo, 'spec')).flatMap((m) => readdirSync(join(repo, 'spec', m)).map((v) => ({ m, v })));
   const guideFiles = walk(join(repo, 'docs')).filter((f) => f.endsWith('.md')).map((f) => relative(repo, f).split('\\').join('/'));
   const ORDER = ['docs/guides/start-here.md', 'docs/guides/lorebooks.md', 'docs/guides/preset-options.md'];
@@ -196,5 +196,10 @@ const page = [
   ]),
 ].join('\n');
 write('reference/checker-findings.md', page);
+
+// robots.txt: a preview (MORS_PREVIEW=1) asks search engines to stay away
+writeFileSync(join(pub, 'robots.txt'), process.env.MORS_PREVIEW === '1'
+  ? 'User-agent: *\nDisallow: /\n'
+  : `User-agent: *\nAllow: /\n\nSitemap: ${(process.env.SITE_URL || 'https://docs.mors-rp.org').replace(/\/$/, '')}/sitemap-index.xml\n`);
 
 console.log(`synced ${guides} guide page(s), ${specs} specification(s) and ${findings.length} checker findings`);

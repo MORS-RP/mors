@@ -8,7 +8,7 @@ import starlight from '@astrojs/starlight';
 const ajv = fileURLToPath(new URL('./node_modules/ajv', import.meta.url));
 
 export default defineConfig({
-  site: 'https://mors-rp.org',
+  site: process.env.SITE_URL || 'https://docs.mors-rp.org',
   vite: {
     resolve: { alias: { ajv } },
     optimizeDeps: { include: ['ajv/dist/2020.js'] },
@@ -26,6 +26,8 @@ export default defineConfig({
         replacesTitle: true,
       },
       favicon: '/favicon.svg',
+      // A preview build (MORS_PREVIEW=1) is public but asks search engines not to index it.
+      head: process.env.MORS_PREVIEW === '1' ? [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex, nofollow' } }] : [],
       social: [{ icon: 'github', label: 'MORS on GitHub', href: 'https://github.com/MORS-RP/mors' }],
       expressiveCode: { defaultProps: { wrap: true } },
       customCss: [
