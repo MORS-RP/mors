@@ -5,6 +5,9 @@ Each module is versioned separately. Drafts change without notice until publishe
 ## Unreleased
 - Lore 0.1: section 7.1 maps Marinara Engine and Lumiverse.
 - All modules: versions are named by module and number ("Lore 0.1"), no more "v0"; schema descriptions point at the spec paths in this repository.
+- Tests: the native lore snapshots are named for the build they were taken from, `native:sillybunny@3021edcae`
+  (`tests/lore/native/sillybunny/`); snapshots of SillyTavern itself will get `native:sillytavern@<version>`.
+  Trace 0.2's policy example now reads `native:sillytavern@1.20.1`.
 - Checker: MORS presets export to SillyTavern chat completion presets with the reader's answers built in
   (`mors-convert --questions`, `--select`; "Use it in SillyTavern" on the check page). The export runs at state level
   S0 and names what it can't carry.

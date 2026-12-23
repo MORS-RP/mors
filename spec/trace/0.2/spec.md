@@ -73,7 +73,7 @@ the stage where its fate was decided.
 type Trace = {
   format: "mors.trace"; version: "0.2";
   producer: { name: string; version?: string;
-              policy: "portable" | `native:${string}`;   // e.g. "native:sillytavern@sillybunny-3021edcae"
+              policy: "portable" | `native:${string}`;   // e.g. "native:sillytavern@1.20.1"
               deviations?: string[];                     // stable ids of documented deviations from that engine
               capabilities?: string[] };                 // "reason.window", "via.regex", ...
   run: {
