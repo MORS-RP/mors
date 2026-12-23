@@ -1,9 +1,11 @@
 # MORS Trace 0.2 — draft
 
 Status: **draft**, 2026-12-22. Revision 2, 2026-12-23: adds the eligibility reason `invalid`, fixes the unit of timer
-counts, and says how the portable policy reports each step of MORS Lore (see the changelog). Part of **MORS —
-Measurable Open Roleplay Standard**; traces describe how MORS Lore books ([MORS Lore](../../lore/0.1/spec.md)) were
-evaluated. Schema:
+counts, and says how the portable policy reports each step of MORS Lore (see the changelog). Revision 3, 2026-12-23:
+answers the implementation's notes on revision 2; it says which values the `portable` policy must produce, when
+`cost` and `cost.left` are present, and how entries without an id and unbound books are accounted (see the
+changelog). Part of **MORS — Measurable Open Roleplay Standard**; traces describe how MORS Lore books
+([MORS Lore](../../lore/0.1/spec.md)) were evaluated. Schema:
 [`schemas/trace/0.2/schema.json`](../../../schemas/trace/0.2/schema.json) (`version: "0.2"`).
 Worked example: [`examples/trace/harbor-town.json`](../../../examples/trace/harbor-town.json) (validated).
 
@@ -48,16 +50,21 @@ eligibility ─▶ match ─▶ selection ─▶ admission ─▶ placement ─�
 - `routed`: the producer delivers the entry through another channel (for example a memory system) and takes it out
   of the lore run.
 - `dropped`: the entry was placed, but its text did not survive request assembly (for example a macro swallowed the
-  outlet). A remapped role is **not** a stop (`placement.status: "remapped"`).
+  outlet). Placed elsewhere than requested is **not** a stop (`placement.status: "remapped"`): a remapped role, or a
+  slot that fell back (MORS Lore §5.1, §4.2).
 - `unbound_slot` also covers the entries of the Author's Note slots while the host leaves its Author's Note out
-  (MORS Lore §5). They were never placed, so the reason is not `dropped`.
+  (MORS Lore §5). They were never placed, so the reason is not `dropped`. Their `placement` has `requested` at their
+  own slot and `status: "unbound"`.
 - A blank outlet name is a `placement` stop, `unbound_outlet`, with `requested.anchor: "other"`.
 
-**Policy-optional values.** A policy MAY never produce `window`, `generation_type`, `character_filter`, `greeting`,
-`manual_not_requested`, `unsupported_condition`, `routed`, `disallowed_role`, or the vias `regex`, `tag`,
-`semantic`, `manual`. The producer lists the ones it does produce in `producer.capabilities`
-(`reason.<name>`, `via.<name>`). A conformance suite only tests capabilities the producer claims. A producer under the
-`portable` policy that suppresses an entry (MORS Lore §4.2) reports it at eligibility with `unsupported_condition`.
+**Policy-optional values.** A policy MAY never produce `invalid`, `delay`, `window`, `generation_type`,
+`character_filter`, `greeting`, `manual_not_requested`, `unsupported_condition`, `routed`, `regex_error`,
+`budget_overflowed`, `disallowed_role`, or the vias `regex`, `tag`, `semantic`, `manual`. The producer lists the
+ones it does produce in `producer.capabilities` (`reason.<name>`, `via.<name>`). A conformance suite only tests
+capabilities the producer claims. Under the `portable` policy, `invalid`, `window`, `greeting`,
+`manual_not_requested` and `unsupported_condition` are not optional: every portable engine runs the steps that
+produce them (MORS Lore §4.1, §6.9), and a producer that suppresses an entry (MORS Lore §4.2) reports it at
+eligibility with `unsupported_condition`. The vias `regex`, `tag`, `semantic` and `manual` stay optional there.
 The `portable` policy never produces `delay`, `regex_error` or `budget_overflowed`: it reports both bounds of
 `window` with `window`, makes an entry with a broken pattern `invalid`, and skips an entry that does not fit and
 continues.
@@ -76,10 +83,10 @@ An entry that passed match carries `via`: `constant`, `key`, `secondary`, `regex
 
 **Timers.** The policy says which decisions start timers (sticky, cooldown). Under the `portable` policy, a
 generation's activation history is the set of entries it admitted: every entry that passed admission, including
-entries then stopped at placement; a budget stop starts no timer (MORS Lore §6.4). `native:sillytavern` policies
-also start timers for placement stops and not for budget stops. Timer counts are in the policy's unit:
-**generations** under the `portable` policy (MORS Lore §6.4), **chat messages** under policies whose engine counts
-messages, such as `native:sillytavern`.
+entries then stopped at placement; a budget stop starts no timer (MORS Lore §6.4). A native policy starts timers as
+its engine does: for `native:sillytavern` and the builds that MORS Lore Annex A covers, placement stops start timers
+too, and budget stops don't. Timer counts are in the policy's unit: **generations** under the `portable` policy
+(MORS Lore §6.4), **chat messages** under policies whose engine counts messages, such as `native:sillytavern`.
 
 Stages are a reporting model, not an algorithm. A policy MAY evaluate in another order. It MUST report each entry at
 the stage where its fate was decided.
@@ -168,7 +175,10 @@ type Diagnostic = { code: string; severity: "info"|"warning"|"error"; ref?: Ref;
   that did match.
 - **`passes`** counts the scan passes that ran (1 = direct scan only, a pass that woke nothing included). Every
   `pass` is below `passes`, except on `recursion_limit`, whose `pass` is the pass that would have run. On
-  `exclude_recursion`, `pass` is the first pass whose lore buffer held the key. On `no_key_match`, `pass` is 0.
+  `exclude_recursion`, `pass` is the first pass that ran whose lore buffer held the key. On `no_key_match`, `pass` is
+  0. For any other stop, `pass` is the pass in which the stop was decided: under the `portable` policy the pass in
+  which the entry became a candidate; under a policy that judges an entry again in later passes, the last pass that
+  judged it.
 - **`woken_by`** names the entries selected in an earlier pass whose text (recursion) or `emits` (tag) matched; they
   may still be cut at admission. This is the creator's first question about recursion. Producers SHOULD fill it.
 - **`roll`** is present only when a value was drawn: probability 0 and 1 draw nothing, and a `chance` stop MAY have
@@ -177,16 +187,20 @@ type Diagnostic = { code: string; severity: "info"|"warning"|"error"; ref?: Ref;
   follows from the entry's binding (a local group) or its book's namespace (a shared group). `winner` is the member
   that won that resolution; if several members were kept together (sticky), it is the first in the policy's order.
   It need not have been delivered.
-- **`cost`** SHOULD be present on every decision that reached admission. `left` appears only on admission stops: for
-  `budget_cut`, the room of the budget that cut the entry (its book's or the merged one) when it was tried, absent
-  when that budget has no limit in cost units; for `budget_overflowed`, the room when its turn came, counting
-  ignore-budget text accepted after the overflow. `left` can be negative: budget-exempt entries are charged without
-  a check.
+- **`cost`** is required on admission stops; on the other decisions that reached admission it MUST be present under
+  the `portable` policy and SHOULD be under other policies. `left` is present on every admission stop whose budget
+  has a limit in cost units, and only there: for `budget_cut`, the room of the budget that cut the entry (its book's
+  or the merged one) when it was tried, which is its limit minus the cost already charged to it, budget-exempt
+  entries included (absent when that budget has no limit in cost units); for `budget_overflowed`, the room when its
+  turn came, counting ignore-budget text accepted after the overflow. `left` can be negative: budget-exempt entries
+  are charged without a check.
 - **`budget.used`** is the total cost of the admitted entries, budget-exempt ones included, whether or not the run
-  has a merged budget (`limit: null` without one).
+  has a merged budget; `limit` is the merged budget's limit in cost units (a fraction of the context as computed),
+  `null` when the run has no merged budget or one that sets only an entry count.
 - **`timers`** count in the policy's unit (§1). `delay_left` belongs to native policies and counts messages.
-- **`regex_errors`** lists failing patterns as written, never compiler messages: on a `regex_error` stop, and on an
-  `invalid` stop when the entry failed the `regex_pattern` check (MORS Lore §3.1).
+- **`regex_errors`** is present only on a `regex_error` stop and on an `invalid` stop when the entry failed the
+  `regex_pattern` check (MORS Lore §3.1). It lists failing patterns as written (without flags), in the entry's
+  trigger order, each once, never compiler messages.
 - **Author's note anchors** carry `depth` and `role` (the note's place in the chat). They are part of `at`.
 - **`Delivery.units`** is the cost of the bucket's joined text, separators included, wrappers (format strings,
   example headers, the note's own text) excluded. There is no sum rule between `budget.used` and the deliveries.
@@ -204,7 +218,11 @@ Exceptions:
 
 - a book with `shadowed_by` is listed in `run.books` and has no decisions (diagnostic `accounting.book_shadowed`);
 - a book without `entries` (one that exists on some turns only, such as a notes book) is accounted per turn;
-- with `run.filter`, accounting covers only the listed refs; `run.books` and `deliveries` stay whole.
+- with `run.filter`, accounting covers only the listed refs; `run.books` and `deliveries` stay whole;
+- an entry that MORS Lore cannot name (no usable id, Lore §3.1) has no decision; its `lore.invalid` diagnostic
+  names it by `data.binding` and `data.index`;
+- a book that MORS Lore leaves unbound (Lore §3.1) is not read: it is not in `run.books`, and its findings go to
+  `run.diagnostics` with `data.binding`.
 
 A turn that cannot be built (it no longer fits the window, a continue whose own scan cannot be rebuilt) is listed with
 `status: "unavailable"`, empty `entries` and `deliveries`, and a diagnostic saying why (for example
@@ -229,7 +247,8 @@ emit `replay.policy_differs_from_source`: the trace then describes what the poli
 engine sent.
 
 **Load diagnostics.** Findings made while reading inputs go into `run.diagnostics`, not only to stderr. Suggested
-codes: `import.book_setting_ignored` (with `data.field`), `import.unknown_macro`, `import.field_kept`.
+codes: `import.book_setting_ignored` (with `data.field`), `import.unknown_macro`, `import.field_kept`. A finding
+about a whole book carries `data.binding` (a `ref` names an entry).
 
 **Privacy.** Entry text is omitted unless `includes_text`. Titles are included unless `includes_titles` is false; a
 report meant for players of a shared card SHOULD omit them (titles can be spoilers). A tool MUST NOT reveal the text of

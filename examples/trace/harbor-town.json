@@ -110,9 +110,6 @@
             "storm"
           ],
           "pass": 0,
-          "group": {
-            "name": "weather"
-          },
           "cost": {
             "units": 18
           },
@@ -210,6 +207,7 @@
           "via": "constant",
           "stopped_at": "admission",
           "reason": "budget_cut",
+          "matched_keys": [],
           "pass": 0,
           "cost": {
             "units": 210,
@@ -226,9 +224,11 @@
           "via": "constant",
           "stopped_at": "admission",
           "reason": "budget_overflowed",
+          "matched_keys": [],
           "pass": 0,
           "cost": {
-            "units": 20
+            "units": 20,
+            "left": 36
           },
           "policy_notes": [
             {

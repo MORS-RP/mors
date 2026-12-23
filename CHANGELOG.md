@@ -40,6 +40,10 @@ Each module is versioned separately. Drafts change without notice until publishe
   parent cycles and zero weights, which are checked only in books without a namespace and groups that pick by
   weight; members of a group that pick differently get `group_select`; a repeated regex flag is reported.
 - `tools/validate.py` also validates the lore fixture books and checks every case's book paths.
+- Checker, for the round-2 revisions: the multi-select lint points at the operator; profiles come only from parsed
+  MORS Logic and the members Preset §13 names (descriptions no longer count); a passing transform marked `native` gets
+  the info note; `lore.unbound_anchor` at `/blocks`; a history block that repeats an id counts as absent, and an
+  invalid placement switch counts only by its `default`; `group_select` once per differing member.
 - Checker: expressions are parsed, so a syntax error is `logic.parse` at the position Preset §14 gives (one error
   per expression, the earliest); a history block with a load error counts as absent for `block.depth_without_history`,
   which now names `/blocks/<i>/placement`; lorebooks get one `regex_pattern` per entry, and a group's `select` comes
@@ -53,6 +57,46 @@ Each module is versioned separately. Drafts change without notice until publishe
   over" note when converting, and a note on MORS blocks that still contain them (other apps send them as written).
 - Trace 0.2: the informative mapping from one implementation's internal types (old §7) is removed; Open questions is
   now §7. Docs name implementations neutrally.
+
+## Lore 0.1 (draft) — revision 3, 2026-12-23
+- Answers the first independent implementation's notes on revision 2. No expectation of a merged case changes.
+- Decided:
+  - `group_select` is reported once for each member whose `select` differs from the group's, with its ref;
+  - an entry that is both disabled and invalid is reported `invalid`;
+  - another recursion pass runs only if an entry that has not been a candidate can still be woken (enabled, valid,
+    not suppressed, with a route that works in a later pass, and allowed by its `max_recursion`);
+  - lints apply to invalid entries too;
+  - a `context_fraction` budget is the product rounded down as an IEEE-754 double.
+- Clarified, as the cases already read them: `fixed` costs list every entry of every bound book; the `slot` feature
+  of `lore.unsupported` names `at_depth` and `named` placements; static-check refs, reserved names, parents with
+  duplicated ids, `regex_errors` for faulty flags, entries of unbound books; an empty `at_depth` entry gives no
+  message; the fallback of an unplaced anchor applies only if the fallback is placed.
+
+## Trace 0.2 (draft) — revision 3, 2026-12-23
+- Required under `portable`: the reasons `invalid`, `window`, `greeting`, `manual_not_requested` and
+  `unsupported_condition`; the vias `regex`, `tag`, `semantic` and `manual` stay policy-optional.
+- Field rules for `pass`, `matched_keys`, `cost.left`, `budget.used` and `budget.limit`; the worked example follows them.
+
+## Preset 0.1 (draft) — revision 5, 2026-12-23
+- Answers the first independent implementation's notes on revision 4. No expectation of a merged case or Logic row
+  changes.
+- Decided:
+  - during assembly, `block.depth_without_history` is reported only when there is no valid history block and at least
+    one depth insertion (a block, the card's depth prompt or a lore `at_depth` entry) is placed;
+  - a transform whose `find` does nothing because all its tags give `""` stops like a false `when`: its `replace`
+    tags are not evaluated.
+- `lore.unbound_anchor` has normative `data.slot` and `data.fallback` (as Lore §6.8) and the path `/blocks` in its
+  load form; the info-level `transform.not_portable` points at the transform's `profile`.
+- §14 lists the load diagnostics explicitly, and the two codes that also have a run form.
+- Clarified: `block.override_ignored` for every history-source block; the §4.1 multi-select lint points at the
+  operator; the `matches()` product rule passes through groups and through `*`, `+` and `?`, with one error per
+  pattern; "does not parse" in §13 means a syntax error; a lore entry a prompt transform empties gives no message;
+  `merge` with `null` on both sides; the `state.replay` path.
+
+## Tests, 2026-12-23 (round 2)
+- `tests/FORMAT.md`: the expected item shapes (`blocks`, `captures`, `draws`, `writes`, `picks`, `removed`,
+  `snapshot`, `staged`, `state_after`, a continue's `commit`, `pos`); a schema violation is listed without `path` or
+  `pos`; the `state.replay` path example; the Lore rules for `costs` and `passes`.
 
 ## Lore 0.1 (draft) — revision 2, 2026-12-23
 - Answers the notes of the first independent implementation (96 points on the algorithm, plus Annex A and the case
