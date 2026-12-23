@@ -38,6 +38,19 @@ Two readings hold for the whole Logic table and are stated once, in its `descrip
 position of a load error (`logic.parse`) is the token the table puts it at, and the `check`, `reason` and `limit`
 members of a diagnostic's `data` use the table's own names, since the text names no such vocabulary.
 
-## Lore and trace
+## Lore
+
+- `lore/cases/*.case.json`: 37 portable activation cases covering the steps of Lore §6, whole-word matching across
+  scripts, bindings and namespaces, timers, retrieval evidence, unplaced slots (§5.1), the Keyword profile's
+  unsupported features (§4.2) and the static checks (§3.1).
+- `lore/books/`: the books they load.
+- `lore/roll-vectors.json`: addressed-roll rows for §6.7.
+- `lore/native/sillytavern/`: five informative native snapshots of one SillyTavern build (not conformance cases).
+
+First written by the rp-core implementation from the Lore 0.1 text, and released here under CC0. Expectations were
+derived by hand from the text, independently twice, and adjudicated; readings follow the Preset convention above.
+Details: [lore/README.md](lore/README.md).
+
+## Trace
 
 To be added.
