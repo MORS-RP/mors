@@ -36,7 +36,7 @@ function answerValues(labels) {
   const used = new Set();
   return words.map((ws, k) => {
     const kept = ws.filter((w) => !shared.includes(w));
-    return toId((kept.length ? kept : ws).join('_'), used, 'answer') || toId(labels[k], used, 'answer');
+    return toId((kept.length ? kept : ws).join('_'), used, 'v');
   });
 }
 
@@ -217,7 +217,7 @@ export function suggestChoices(doc) {
     const evidence = [...c.sources, ...shape.evidence];
     const conflict = shape.max === 1 && defaults.length > 1;
     if (conflict) evidence.push(`${defaults.length} of them are on by default, which doesn't fit "pick one": ask the author`);
-    const option = toId(trimDecoration(c.variable ? c.variable.split('.')[1] : c.label.replace(/\b(pick|choose|select)\s*(only\s*)?(\d+|one|up to \d+)\s*:?/gi, '').replace(/\([^)]*\)/g, '')), optionIds, 'choice');
+    const option = toId(trimDecoration(c.variable ? c.variable.split('.')[1] : c.label.replace(/\b(pick|choose|select)\s*(only\s*)?(\d+|one|up to \d+)\s*:?/gi, '').replace(/\(([^)]*)\)/g, (m, inner, off, all) => (trimDecoration(all.replace(m, '')) ? '' : inner))), optionIds, 'choice');
     out.push({
       option,
       label: cleanLabel(c.label),
@@ -241,7 +241,7 @@ function cleanLabel(label) {
 
 /** Remove emoji, arrows, box drawing and invisible joiners around a title (not brackets or other punctuation). */
 function trimDecoration(t) {
-  const deco = '[\\s\\p{Extended_Pictographic}\\p{So}\\p{Sk}\\uFE0F\\u200D:|•·\\-–—]';
+  const deco = '[\\s\\p{Extended_Pictographic}\\p{So}\\p{Sk}\\uFE0F\\u200D:|•·=_~*#\\-–—]';
   return t.replace(new RegExp(`^${deco}+|${deco}+$`, 'gu'), '').trim();
 }
 
@@ -306,7 +306,14 @@ export function applyChoices(input, specs) {
     doc.options.push(option);
     ids.add(spec.option);
     members.forEach((b, k) => replacements.set(b.id, max === 1 ? `opt.${spec.option} == '${values[k]}'` : `'${values[k]}' in opt.${spec.option}`));
-    if (spec.group) for (const b of members) b.group = spec.group;
+    if (spec.group) {
+      for (const b of members) b.group = spec.group;
+      doc.groups = arr(doc.groups);
+      if (!doc.groups.some((g) => g?.id === spec.group)) {
+        doc.groups.push({ id: spec.group, label: spec.groupLabel ?? spec.label ?? spec.group });
+        changes.push(`a new group "${spec.group}" holds the choice "${spec.label ?? spec.option}"`);
+      }
+    }
     pending.push(members);
     changes.push(`${members.length} switches became the choice "${option.label}" (${max === 1 ? 'pick one' : `pick up to ${max}`}${min === 0 ? ', or none' : ''}): ${option.choices.map((c) => c.label).join(', ')}`);
     // equivalence with the switches' defaults

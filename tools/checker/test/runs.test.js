@@ -58,3 +58,28 @@ test('a separate regex pack converts with the preset', () => {
   assert.ok(r.notes.some((n) => n.code === 'regex_added'));
   assert.equal(r.check.verdict, 'pass');
 });
+
+test('--against: a finished preset compared with its original', async () => {
+  const { compareWithOriginal } = await import('../src/against.js');
+  const original = readFileSync(`${here}st-preset-full.json`, 'utf8');
+  const converted = convertToMors(original, { filename: 'Harbour Inn.json' }).output;
+  const [c] = suggestChoices(converted);
+  const done = applyChoices(converted, [{ option: c.option, label: 'Style', blocks: c.blocks.map((b) => b.id), group: 'prose' }]).doc;
+  assert.ok(done.groups.some((g) => g.id === 'prose'));
+  const same = compareWithOriginal(done, original, { filename: 'Harbour Inn.json' });
+  assert.deepEqual([same.changed, same.removed, same.added, same.transforms, same.variables], [[], [], [], [], []]);
+  done.blocks.find((b) => b.id === 'mood').content += ' Extra.';
+  done.blocks = done.blocks.filter((b) => b.id !== 'odd_macros');
+  const diff = compareWithOriginal(done, original, { filename: 'Harbour Inn.json' });
+  assert.deepEqual(diff.changed, [{ block: 'mood', fields: ['content'] }]);
+  assert.deepEqual(diff.removed, ['odd_macros']);
+});
+
+test('headings that only hold a comment become groups with that comment', () => {
+  const preset = JSON.parse(readFileSync(`${here}st-preset-full.json`, 'utf8'));
+  preset.prompts.find((p) => p.identifier === 'hdr-style').content = '{{//Keep toggled off}}{{trim}}';
+  const r = convertToMors(preset, { filename: 'x.json' });
+  assert.deepEqual(r.output.groups[0], { id: 'style_pick_one', label: '── Style: pick one ──', description: 'Keep toggled off' });
+  const none = checkChoices(applyChoices(r.output, [{ option: 'style', blocks: ['brisk_prose', 'lush_prose'], min: 0 }]).doc).find((x) => x.value === '(none)');
+  assert.deepEqual(none.changed, ['brisk_prose: true -> false']);
+});

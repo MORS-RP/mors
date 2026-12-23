@@ -9,6 +9,13 @@ import { suggestChoices, applyChoices } from './choices.js';
 import { checkText } from './index.js';
 
 const args = process.argv.slice(2);
+if (args.includes('--help') || args.includes('-h')) {
+  console.log(`usage: mors-choices PRESET.mors.json [--json]
+       mors-choices PRESET.mors.json --apply CHOICES.json [-o OUT]   (OUT defaults to PRESET.choices.mors.json)
+CHOICES.json: a list in the --json shape. Read per choice: option, label, question, description, group (created if
+missing), min, max, default, blocks[{id, value, label, default}]. Other fields (confidence, evidence…) are ignored.`);
+  process.exit(0);
+}
 const flag = (name) => { const k = args.indexOf(name); return k >= 0 ? args.splice(k, 2)[1] : undefined; };
 const json = args.includes('--json') ? (args.splice(args.indexOf('--json'), 1), true) : false;
 const apply = flag('--apply');

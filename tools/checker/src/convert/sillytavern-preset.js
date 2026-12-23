@@ -137,6 +137,14 @@ export const PRESET_NOTES = {
     kind: 'info',
     text: 'Regex scripts from a separate file were converted together with the preset.',
   },
+  regex_converted: {
+    kind: 'info',
+    text: 'The preset\'s regex scripts became transforms. The checker below says which of them may be refused by stricter apps.',
+  },
+  depth_joined: {
+    kind: 'info',
+    text: 'SillyTavern joins prompts placed at the same depth with the same role (and order) into one message. In MORS each stays its own message; apps may join them when they send the prompt.',
+  },
   regex_slash: {
     kind: 'lost',
     text: 'These regex scripts only run on slash commands, which MORS does not have.',
@@ -368,10 +376,12 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
 
     const content = str(p.content);
     const isOverride = p.identifier === 'main' || p.identifier === 'jailbreak';
-    if (!content.trim() && !isOverride) {
-      // an empty prompt in the list works as a section header
+    // a prompt that sends nothing (empty, or only comments and {{trim}}) works as a section header
+    const comments = [...content.matchAll(/\{\{\s*\/\/([\s\S]*?)\}\}/g)].map((m) => m[1].trim()).filter(Boolean);
+    const sendsNothing = !content.replace(/\{\{\s*\/\/[\s\S]*?\}\}|\{\{\s*trim\s*\}\}/gi, '').trim();
+    if (sendsNothing && !isOverride) {
       const gid = toId(p.name || p.identifier, usedIds, 'group');
-      groups.push({ id: gid, label: title });
+      groups.push({ id: gid, label: title, ...(comments.length ? { description: comments.join('\n\n') } : {}) });
       currentGroup = gid;
       notes.add('headers', title);
       nativePrompts.push({ group: gid, identifier: p.identifier, name: p.name, enabled });
@@ -465,6 +475,15 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
     transforms.push(t);
     nativeRegex.push({ transform: id, id: s.id, placement: placements });
   }
+  if (transforms.length) notes.add('regex_converted', `${transforms.length} script${transforms.length === 1 ? '' : 's'}`);
+  const atDepth = new Map();
+  for (const b of blocks) {
+    if (b.placement?.position !== 'depth') continue;
+    const key = `${b.placement.depth}|${b.role ?? 'system'}|${b.placement.order ?? 100}`;
+    if (!atDepth.has(key)) atDepth.set(key, []);
+    atDepth.get(key).push(b.title ?? b.id);
+  }
+  for (const list of atDepth.values()) if (list.length > 1) list.forEach((t) => notes.add('depth_joined', t));
 
   // ---- sampling, native settings
   const sampling = {};

@@ -32,11 +32,16 @@ The MORS tools run with Node.js 20 or newer:
 npx -y -p @mors-rp/check mors-check FILE                     # check a file; readable report (add --json for data)
 npx -y -p @mors-rp/check mors-check FILE.mors.json --runs     # which blocks run by default, compared with the original
                                                               # prompt list, and what each answer of each choice changes
+npx -y -p @mors-rp/check mors-check FILE.mors.json --against ORIGINAL.json
+                                                              # did any text, source, role or placement change?
 npx -y -p @mors-rp/check mors-convert FILE [--regex PACK.json] # SillyTavern preset / lorebook / card -> MORS;
                                                               # a MORS lorebook -> SillyTavern
 npx -y -p @mors-rp/check mors-choices FILE.mors.json          # switches that look like one choice (add --json)
 npx -y -p @mors-rp/check mors-choices FILE.mors.json --apply CHOICES.json -o OUT.json
 ```
+
+Every tool has `--help`. Without `-o`, `mors-convert` writes `NAME.mors.json` and `mors-choices --apply` writes
+`NAME.choices.mors.json` next to the input.
 
 If you can't run commands, ask the creator to open <https://mors-rp.org/check/>, drop the file there, download the
 converted file and paste you the notes it shows. Then continue from step 4 by editing the JSON.
@@ -52,8 +57,9 @@ Ask which app the file comes from and whether they use it with any extensions. T
 presets carry a README or instructions block ("README (DO NOT ENABLE)", "How to use"). It often says outright which
 switches are alternatives, which are meant to be on, and what else the preset needs. Treat it as the author's voice.
 
-- For a **preset**, ask for what the file does not carry: a separate **regex pack** (exported from SillyTavern's
-  Regex extension; pass it with `--regex`), the extensions it relies on, the sampler settings they recommend
+- For a **preset**, ask for what the file does not carry. Regex scripts saved inside the preset are converted with
+  it (the notes say how many); a separate **regex pack** (exported from SillyTavern's Regex extension) is passed
+  with `--regex`. Also ask for the extensions it relies on, the sampler settings they recommend
   (temperature, top P, response length) and prompt post-processing or role handling. A README that mentions any of
   these is a strong hint.
 - For a **SillyTavern lorebook**, ask for their World Info settings, because the file does not store them: scan
@@ -89,19 +95,22 @@ Ask for a friendly label, and optionally a one-line question for readers ("Whose
 When the suggestion is marked `low` or says "ask the author" (for example, three answers are on by default under a
 "pick one" heading), first ask **which switches really belong to the choice** (a heading's section often runs past
 the choice it introduces), then which answer is the default. "Pick one" means exactly one answer (`min` 1) unless the
-original ships with none of them on; then offer "or none" (`min` 0).
+original ships with none of them on, or the author's notes say all of them may be off ("turn off all CoTs");
+then offer "or none" (`min` 0).
 
 Look for choices the tool missed: switches with parallel names ("Short / Medium / Long"), switches whose text opens
 with the same tag, a heading that comes before **or after** the switches it describes, and anything the README calls
 alternatives. Propose them the same way.
 
-**Headings.** The converter turns empty prompts that look like headings into groups; a group runs from the heading to
-the next heading. Check each group with the creator: a switch that doesn't belong under a heading should leave the
+**Headings.** The converter turns prompts that send nothing to the model (empty, or only comments such as
+`{{// Keep toggled off }}`) into groups, with the comment as the group's description; a group runs from the heading
+to the next heading. Check each group with the creator: a switch that doesn't belong under a heading should leave the
 group (remove its `group`), because readers see groups as sections of the form. This changes nothing in the prompt.
 
 Write the agreed list to `CHOICES.json`, in the shape of the `--json` output. Per choice you may edit: `option` (its
-id), `label`, `question`, `description`, `group`, `min`, `max`, and `blocks` (remove blocks that don't belong; per
-block, `value` and `label`). For the default, either mark answers with `"default": true` in `blocks` or set the
+id), `label`, `question`, `description`, `group` (an existing group, or a new one, which is created), `min`, `max`,
+and `blocks` (remove blocks that don't belong; per block, `value` and `label`). Other fields (`confidence`,
+`evidence`) are ignored. For the default, either mark answers with `"default": true` in `blocks` or set the
 choice's top-level `"default"`; if both are present they must agree, or the tool stops and says so. Then run
 `mors-choices FILE.mors.json --apply CHOICES.json -o OUT.json`. It removes the switches, adds the option, makes each block run
 when its answer is selected, rewrites places that read the old switches, and checks the result. With the default
@@ -132,12 +141,15 @@ Run `mors-check` again: no errors. Then run `mors-check FILE.mors.json --runs`. 
 
 - the blocks that run with the default answers, and whether that matches the prompts that were on in the original
   app ("Matches the original … prompt list");
-- for each answer of each choice, which blocks change: an answer should run its own block and stop the previous
-  default's, nothing else;
+- for each answer of each choice (and "(none)" where none is allowed), which blocks change: an answer should run
+  its own block and stop the previous default's, nothing else;
 - blocks that "depend on the chat" (conditions on chat state): explain those in the report.
 
-Use `--select option=value` and `--type swipe` (or `continue`, `impersonate`) to look at other cases. Also make sure
-nothing from step 2's "lost" list was made worse.
+Use `--select option=value` (`option=` for none) and `--type swipe` (or `continue`, `impersonate`) to look at other
+cases. Then run `mors-check FILE.mors.json --against ORIGINAL.json` (with the same `--regex` packs): it converts the
+original again and confirms that no text, source, role, placement or regex changed; only the blocks you removed on
+purpose (a README moved into the description) should be listed. Also make sure nothing from step 2's "lost" list was
+made worse.
 
 Say plainly what you could not verify (for example, behaviour that depends on a model or on another app's settings).
 

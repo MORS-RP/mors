@@ -94,11 +94,13 @@ export function checkChoices(doc) {
   const results = [];
   for (const o of arr(doc.options).filter((x) => isObj(x) && x.type === 'choice')) {
     const max = typeof o.max === 'number' ? o.max : 1;
-    for (const c of arr(o.choices)) {
-      const runs = blocksThatRun(doc, { selection: { [o.id]: max === 1 ? c.value : [c.value] } });
+    const min = typeof o.min === 'number' ? o.min : 1;
+    const answers = [...arr(o.choices), ...(min === 0 ? [{ value: null }] : [])];
+    for (const c of answers) {
+      const runs = blocksThatRun(doc, { selection: { [o.id]: c.value === null ? [] : max === 1 ? c.value : [c.value] } });
       const changed = [...runs].filter(([id, v]) => base.get(id) !== v).map(([id, v]) => `${id}: ${base.get(id)} -> ${v}`);
       const on = [...runs].filter(([, v]) => v === true).map(([id]) => id);
-      results.push({ option: o.id, value: c.value, changed, running: on });
+      results.push({ option: o.id, value: c.value ?? '(none)', changed, running: on });
     }
   }
   return results;

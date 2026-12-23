@@ -10,17 +10,40 @@ import { checkBytes } from './index.js';
 import { blocksThatRun, compareWithSource, checkChoices, GEN_TYPES } from './runs.js';
 
 const args = process.argv.slice(2);
+const USAGE = `usage: mors-check FILE... [--json]
+       mors-check PRESET --runs [--select option=value]... [--type normal|continue|regenerate|swipe|impersonate|quiet] [--group] [--json]
+       mors-check PRESET --against ORIGINAL.json   compare with the original SillyTavern preset, text by text
+  --select option=value   an answer (option=a,b for several; option= for none; a block switch: block_id=true|false)`;
+if (args.includes('--help') || args.includes('-h')) { console.log(USAGE); process.exit(0); }
 const take = (name) => { const k = args.indexOf(name); if (k < 0) return false; args.splice(k, 1); return true; };
 const values = (name) => { const out = []; let k; while ((k = args.indexOf(name)) >= 0) out.push(...args.splice(k, 2).slice(1)); return out; };
 const asJson = take('--json');
+const against = values('--against')[0];
+const regexPacks = values('--regex');
 const runs = take('--runs');
 const group = take('--group');
 const selects = values('--select');
 const type = values('--type')[0] ?? 'normal';
 const files = args;
-if (!files.length || (runs && files.length !== 1) || !GEN_TYPES.includes(type)) {
-  console.error('usage: mors-check FILE... [--json]\n       mors-check PRESET --runs [--select option=value]... [--type normal|continue|regenerate|swipe|impersonate|quiet] [--group] [--json]');
+if (!files.length || ((runs || against) && files.length !== 1) || !GEN_TYPES.includes(type)) {
+  console.error(USAGE);
   process.exit(2);
+}
+
+if (against) {
+  const { compareWithOriginal } = await import('./against.js');
+  const doc = JSON.parse(readFileSync(files[0], 'utf8'));
+  const r = compareWithOriginal(doc, readFileSync(against, 'utf8'), { filename: basename(against), regex: regexPacks.map((f) => readFileSync(f, 'utf8')) });
+  if (asJson) { console.log(JSON.stringify(r, null, 2)); process.exit(0); }
+  console.log(`Compared with a fresh conversion of ${basename(against)}:`);
+  console.log(`  ${r.unchanged} blocks unchanged (text, source, role, placement, generation types, overrides)`);
+  for (const c of r.changed) console.log(`  changed: ${c.block} (${c.fields.join(', ')})`);
+  if (r.removed.length) console.log(`  removed: ${r.removed.join(', ')}`);
+  if (r.added.length) console.log(`  added: ${r.added.join(', ')}`);
+  for (const t of r.transforms) console.log(`  transform ${t.transform}: ${t.change}`);
+  if (r.variables.length) console.log(`  variable defaults changed: ${r.variables.join(', ')}`);
+  if (!r.changed.length && !r.removed.length && !r.added.length && !r.transforms.length && !r.variables.length) console.log('  Nothing the model sees has changed.');
+  process.exit(0);
 }
 
 if (runs) {
@@ -31,7 +54,7 @@ if (runs) {
     const m = s.match(/^([a-z][a-z0-9_]*)=(.*)$/);
     if (!m) { console.error(`mors-check: --select takes option=value, not "${s}"`); process.exit(2); }
     const v = m[2];
-    selection[m[1]] = v === 'true' ? true : v === 'false' ? false : v.includes(',') ? v.split(',').filter(Boolean) : v;
+    selection[m[1]] = v === '' ? [] : v === 'true' ? true : v === 'false' ? false : v.includes(',') ? v.split(',').filter(Boolean) : v;
   }
   const result = blocksThatRun(doc, { selection, type, group });
   const source = Object.keys(selection).length || type !== 'normal' || group ? null : compareWithSource(doc);
