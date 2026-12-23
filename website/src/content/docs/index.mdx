@@ -1,0 +1,61 @@
+---
+title: Lorebooks and presets that work everywhere
+description: MORS is an open, testable standard for AI roleplay. Write a lorebook or a preset once; every app runs it the same way, and you can see why.
+template: splash
+hero:
+  tagline: MORS is an open, testable standard for AI roleplay. Write a lorebook or a preset once, and every app runs it the same way. When something doesn't fire, you can see why.
+  image:
+    file: ../../assets/mors-rp.svg
+    alt: Merge the walrus winks over a glass of mors.
+  actions:
+    - text: Start here
+      link: /guides/start-here/
+      icon: right-arrow
+    - text: Read the specifications
+      link: /spec/lore/0.1/
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components';
+
+## For creators
+
+<CardGrid>
+  <Card title="Your files travel" icon="rocket">
+    A lorebook or preset made in one app does the same thing in another. No more hand-made ports of the same preset.
+  </Card>
+  <Card title="Choices, not switches" icon="list-format">
+    Readers answer your questions in a form ("pick one", "up to three") instead of turning on exactly the right blocks.
+  </Card>
+  <Card title="Check before you share" icon="approve-check">
+    Drop a file in the checker and see, in plain words, what carries over to which app and what to fix. Coming soon.
+  </Card>
+  <Card title="Safe to open" icon="seti:lock">
+    MORS files contain no code. Opening a preset from a stranger can't run anything on your computer.
+  </Card>
+</CardGrid>
+
+## The standards
+
+<CardGrid>
+  <Card title="MORS Lore · draft" icon="open-book">
+    Lorebooks with a defined activation algorithm: a superset of Character Card V2 and V3 lorebooks, never a fork.
+    [Guide](/guides/lorebooks/) · [Specification](/spec/lore/0.1/)
+  </Card>
+  <Card title="MORS Preset · draft" icon="setting">
+    Prompt presets with declared options, a small safe template language, and chat state that survives swipes.
+    [Guide](/guides/preset-options/) · [Specification](/spec/preset/0.1/)
+  </Card>
+  <Card title="MORS Trace · draft" icon="magnifier">
+    For every lore entry on every turn: did it reach the model, and if not, where and why did it stop?
+    [Specification](/spec/trace/0.2/)
+  </Card>
+  <Card title="MORS Bench · planned" icon="star">
+    Same model, different harness, and the other way round: measure what usually gets blamed on the model.
+  </Card>
+</CardGrid>
+
+## For app developers
+
+Each specification defines formats **and** behaviour, with conformance tests that every implementation runs. Your
+app can import, export and evaluate MORS files, and say exactly which parts it supports.

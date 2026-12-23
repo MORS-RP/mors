@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: Apache-2.0
+import { defineConfig } from 'astro/config';
+import starlight from '@astrojs/starlight';
+
+export default defineConfig({
+  site: 'https://mors-rp.org',
+  integrations: [
+    starlight({
+      title: 'MORS',
+      description:
+        'Measurable Open Roleplay Standard: lorebooks and presets that work the same in every roleplay app.',
+      logo: {
+        light: './src/assets/mors-wordmark-light.svg',
+        dark: './src/assets/mors-wordmark-dark.svg',
+        alt: 'MORS',
+        replacesTitle: true,
+      },
+      favicon: '/favicon.svg',
+      social: [{ icon: 'github', label: 'MORS on GitHub', href: 'https://github.com/MORS-RP/mors' }],
+      expressiveCode: { defaultProps: { wrap: true } },
+      customCss: [
+        '@fontsource/nunito/400.css',
+        '@fontsource/nunito/700.css',
+        '@fontsource/baloo-2/800.css',
+        './src/styles/mors.css',
+      ],
+      sidebar: [
+        { label: 'Start here', items: [{ slug: 'guides/start-here' }] },
+        {
+          label: 'Guides for creators',
+          items: [{ slug: 'guides/lorebooks' }, { slug: 'guides/preset-options' }],
+        },
+        { label: 'Reference', items: [{ slug: 'reference/glossary' }] },
+        {
+          label: 'Specifications',
+          items: [
+            { label: 'Lore 0.1', slug: 'spec/lore/0.1' },
+            { label: 'Preset 0.1', slug: 'spec/preset/0.1' },
+            { label: 'Trace 0.2', slug: 'spec/trace/0.2' },
+          ],
+        },
+      ],
+    }),
+  ],
+});

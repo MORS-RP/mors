@@ -117,9 +117,11 @@ def check_fixtures():
 
 def check_links():
     for md in sorted(glob.glob(os.path.join(ROOT, "**", "*.md"), recursive=True)):
+        if f"{os.sep}node_modules{os.sep}" in md or f"{os.sep}website{os.sep}src{os.sep}content{os.sep}docs{os.sep}" in md:
+            continue
         text = open(md, encoding="utf-8").read()
         for link in re.findall(r"\]\(([^)\s]+)\)", text):
-            if link.startswith(("http://", "https://", "mailto:", "#")):
+            if link.startswith(("http://", "https://", "mailto:", "#", "/")):  # "/..." = a website route
                 continue
             target = link.split("#")[0]
             if target and not os.path.exists(os.path.normpath(os.path.join(os.path.dirname(md), target))):

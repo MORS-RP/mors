@@ -1,0 +1,76 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/* MORS brand on Starlight. Dark = "Nightly build" palette, light = "Approved" palette (brand guide). */
+
+:root {
+  --sl-font: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mors-heading-font: 'Baloo 2', 'Nunito', system-ui, sans-serif;
+
+  --sl-color-accent-low: #1e1470;
+  --sl-color-accent: #9da4fc;
+  --sl-color-accent-high: #e3e5ff;
+  --sl-color-white: #fffae4;
+  --sl-color-gray-1: #eeeaf8;
+  --sl-color-gray-2: #cfcbe8;
+  --sl-color-gray-3: #9a94c6;
+  --sl-color-gray-4: #5e5799;
+  --sl-color-gray-5: #2a1f72;
+  --sl-color-gray-6: #150a55;
+  --sl-color-black: #0b0240;
+  --sl-color-red: #fd3d58;
+  --sl-color-green: #8df9c9;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #d9dcfa;
+  --sl-color-accent: #0011aa;
+  --sl-color-accent-high: #01025b;
+  --sl-color-white: #01025b;
+  --sl-color-gray-1: #1a1d6b;
+  --sl-color-gray-2: #3f447a;
+  --sl-color-gray-3: #6a6f9e;
+  --sl-color-gray-4: #9ea2c9;
+  --sl-color-gray-5: #d9dcfa;
+  --sl-color-gray-6: #f3f4ff;
+  --sl-color-gray-7: #f8f9ff;
+  --sl-color-black: #ffffff;
+  --sl-color-red: #dc071c;
+  --sl-color-green: #06664a;
+}
+
+h1,
+h2,
+h3,
+.hero h1,
+.sl-markdown-content :is(h1, h2, h3) {
+  font-family: var(--mors-heading-font);
+  font-weight: 800;
+  letter-spacing: 0.005em;
+}
+
+.site-title img {
+  height: 1.6rem;
+  width: auto;
+}
+
+.hero img {
+  max-height: 18rem;
+}
+
+/* Notes are Merge's: his mini mark instead of the default icon, in the aside's own colour. */
+.starlight-aside--note .starlight-aside__title {
+  font-family: var(--mors-heading-font);
+  font-weight: 800;
+}
+.starlight-aside--note .starlight-aside__title svg {
+  display: none;
+}
+.starlight-aside--note .starlight-aside__title::before {
+  content: '';
+  display: inline-block;
+  width: 1.5em;
+  height: 1.5em;
+  margin-inline-end: 0.15em;
+  background-color: currentColor;
+  -webkit-mask: url('/merge-mark.svg') center / contain no-repeat;
+  mask: url('/merge-mark.svg') center / contain no-repeat;
+}
