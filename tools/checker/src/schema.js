@@ -165,7 +165,17 @@ function explain(doc, base, errors) {
   });
   errors.forEach((err, idx) => {
     if (skip.has(idx) || err.keyword === 'if') return;
+    // a key that fails propertyNames comes twice (the inner check with propertyName, then propertyNames): one finding
+    if (err.propertyName !== undefined && err.keyword !== 'propertyNames') return;
     const path = base + err.instancePath;
+    if (err.keyword === 'propertyNames') {
+      const key = err.params?.propertyName;
+      const ext = /(^|\/)extensions$/.test(err.instancePath);
+      findings.push({ path, detail: ext
+        ? `the key "${String(key).slice(0, 60)}" is not written as "<vendor>.<name>" in lowercase (for example "org.example.${String(key).toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'name'}")`
+        : `the key "${String(key).slice(0, 60)}" is not written in the expected form` });
+      return;
+    }
     findings.push({ path, detail: phrase(err, dataAt(doc, path)) });
   });
   return findings;

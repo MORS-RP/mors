@@ -74,6 +74,8 @@ Each module is versioned separately. Drafts change without notice until publishe
   that is not a value, at the paths Preset §14 gives; a variable `default` of the wrong type is a `logic.type`
   warning at `/variables/<i>/default`; duplicate ids, groups, variables and choice values carry the path of the later
   item.
+- Checker: a bad `extensions` key is one `schema` finding that names the key (was two, one printing
+  `[object Object]`).
 
 ## Lore 0.1 (draft) — revision 4, 2026-12-24
 - Answers the first independent implementation's notes on revision 3. No expectation of a merged case changes.

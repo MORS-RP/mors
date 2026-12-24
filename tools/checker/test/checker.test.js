@@ -324,3 +324,13 @@ test('duplicates carry the path of the later item (§14)', () => {
   assert.deepEqual(r.items.filter((i) => i.check === 'duplicate_choice').map((i) => i.path),
     [`/options/${choice}/choices/${preset.options[choice].choices.length - 1}/value`]);
 });
+
+test('a bad extensions key is one schema finding, with its name', () => {
+  const preset = JSON.parse(read(`${repo}examples/preset/lantern.json`));
+  preset.extensions = { Ropewalk: { knots: 3 } };
+  const r = checkText(JSON.stringify(preset));
+  const schema = r.items.filter((i) => i.code === 'schema');
+  assert.equal(schema.length, 1);
+  assert.match(schema[0].detail, /"Ropewalk"/);
+  assert.equal(schema[0].path, '/extensions');
+});
