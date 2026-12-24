@@ -5,7 +5,6 @@
   "producer": {
     "name": "example-runner",
     "version": "illustrative",
-    "policy": "portable",
     "implements": {
       "preset": {
         "profiles": [
@@ -37,7 +36,8 @@
     },
     "settings": {
       "state_level": "S2",
-      "allow_overrides": true
+      "allow_overrides": true,
+      "context_limit": null
     },
     "includes_text": true,
     "includes_titles": true,
@@ -52,7 +52,11 @@
       "persona": "sha256:c524a942021a42c88849d8de77e65ad5bfc4d78b788adb71f1a74344bfae4054",
       "chat": "sha256:af7ef577716d2eef99fc969e55c7c8b5ee95dd6f95c85bab44b49767f034e537",
       "lore": "sha256:0d28e2b7ec70f1ddb8f9cbc6688c23195c9977de6265f7460373808ea10ae5c3",
-      "global": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+      "global": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "author_note": "sha256:12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+      "memory": "sha256:12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+      "channels": "sha256:db77fe88f7a8317d3601f53c229094c0eb779a13894c76cd3154387ed8bcd132",
+      "group": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
     },
     "start_state": {
       "chat": {
@@ -76,6 +80,7 @@
       "generation": "normal",
       "seed": "42",
       "target": null,
+      "requested_target": null,
       "reply": {
         "message_id": "m4"
       },
@@ -1105,6 +1110,7 @@
         },
         "stored": "Mara leans closer. \"They say the harbourmaster sold the lighthouse oil.\"\n<sign>Fog. Stay in.</sign>\nShe wipes the counter...",
         "display": "Mara leans closer. \"They say the harbourmaster sold the lighthouse oil.\"\n<div class=\"sign\" title=\"Mood: uneasy\">Fog. Stay in.</div>\nShe wipes the counter...",
+        "reasoning": null,
         "reads": [
           {
             "transform": "sign_card",
@@ -1170,7 +1176,6 @@
       "source": "tests/preset/cases/lantern.case.json over examples/preset/lantern.json (MORS repository)",
       "built_by": "a script, from the case and the preset; positions as Preset §14 defines them",
       "placeholders": {
-        "/turns/0/reply/message_id": "the case names no id for the new reply; m4 is the next free id",
         "/turns/0/assembly/messages/3/origin/lore/0/binding": "the case's lore input names no binding, so the runner writes \"input\" (Trace 0.3 §2.9)",
         "/turns/0/assembly/messages/13/origin/lore/binding": "the case's lore input names no binding, so the runner writes \"input\" (Trace 0.3 §2.9)",
         "/turns/0/id": "a label chosen by the producer",

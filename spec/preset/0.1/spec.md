@@ -1,7 +1,7 @@
 # MORS Preset 0.1 — draft
 
-`format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision 7,
-2026-12-24: answers to the implementation's notes on revision 6 (see the changelog).
+`format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision 8,
+2026-12-24: the sentences that MORS Trace 0.3 needs (see the changelog).
 Companion documents: [MORS Lore 0.1](../../lore/0.1/spec.md), [MORS Trace 0.2](../../trace/0.2/spec.md).
 Schema: [`schemas/preset/0.1/schema.json`](../../../schemas/preset/0.1/schema.json).
 Example: [`examples/preset/lantern.json`](../../../examples/preset/lantern.json).
@@ -263,8 +263,10 @@ A block **runs** in a generation when all hold: its generation type is listed in
 toggle (if any) is on; its `when` (if any) is truthy. A block that does not run is not evaluated at all: its
 `#set` statements have no effect and its random draws are not consumed. The trace records why a block did not run
 (`generation_type`, `toggle_off`, `when_false`, or `invalid` for a block skipped as invalid, 7.8: a load error, a
-repeated id or a repeated source). When several apply, it records the first of `invalid`, `generation_type`, `toggle_off`, `when_false`: an invalid block
-never runs, whatever its conditions say, and its `when` is not decided.
+repeated id or a repeated source). When several apply, it records the first of `invalid`, `generation_type`,
+`toggle_off`, `when_false`, and the conditions after the first that applies are not decided: an invalid block never
+runs, whatever its conditions say, and a block that its generation type or its toggle stops does not evaluate its
+`when`, so it reads nothing and reports nothing.
 
 ### 5.2 Empty blocks
 
@@ -626,13 +628,13 @@ returns the first element whose cumulative weight exceeds `u * total`; `roll` co
 Seeds are carried as decimal strings (up to 2^64−1) or `0x` strings with up to 16 hex digits wherever JSON is used,
 because JSON numbers lose precision above 2^53.
 
-`pick(list, key)` reads the reserved chat entry for `key`. If it holds a value that is still an element of `list`,
-that value is returned without a draw; such a call stages nothing, and a trace lists it among its block's reads, not
-among the picks or the draws (MORS Trace 0.3 §2.5). Otherwise one draw chooses an element, which is staged as a chat write
-(§9.3) and therefore committed with the reply: the choice is stable for the rest of the chat, and a regeneration of
-the reply that first made it may choose again. Keys are strings; the reserved entries (the **pick map**) are not
-visible as `chat.*`. An engine without the State profile, or running at S0, stages nothing: `pick` draws on every
-call.
+`pick(list, key)` reads the reserved chat entry for `key`. If it holds a value that is still an element of `list` (the
+pick map with the picks staged earlier in this assembly, 9.3), that value is returned without a draw; such a call stages
+nothing, and a trace lists it among its block's reads, not among the picks or the draws (MORS Trace 0.3 §2.5). Otherwise
+one draw chooses an element, which is staged as a chat write (§9.3) and therefore committed with the reply: the choice
+is stable for the rest of the chat, and a regeneration of the reply that first made it may choose again. Keys are
+strings; the reserved entries (the **pick map**) are not visible as `chat.*`. An engine without the State profile, or
+running at S0, stages nothing: `pick` draws on every call.
 
 ### 7.8 Errors and limits
 
@@ -689,7 +691,7 @@ a call, a branch of `? :`, and the operand of a prefix `-` or `not`. Binary oper
 
 A block that exceeds a limit contributes no message (trace reason `limit`); its `turn` and `chat` writes and picks
 are undone; the draws and loop iterations it consumed stay consumed. A trace lists none of the undone writes and
-picks, and keeps the draws (MORS Trace 0.3 §2.5). A `when` that exceeds a limit is false. A
+picks, and keeps the reads and the draws (MORS Trace 0.3 §2.5). A `when` that exceeds a limit is false. A
 transform whose `find` or `replace` tags exceed a limit is skipped for that message. Each reports `logic.limit`.
 
 ## 8. Assembly (normative)
@@ -734,7 +736,8 @@ target's **baseline**: the state before it (9.6). For `continue`, the snapshot a
 template part and picks (9.5) and then the target's manual commits (9.7), and the canonical list ends with the
 target's partial text (its stored text, as the history would render it; that text is also what it costs) as an
 assistant message, after layout and budget (after a prefill, if a prefill block also runs on `continue`); the partial
-text is counted toward the budget and never removed (8.3).
+text is counted toward the budget and never removed (8.3). For prompt transforms the partial text has distance 0
+(10.1); the history messages keep the distances they have in the history.
 
 ### 8.3 Budget
 
@@ -896,8 +899,9 @@ made from `R`; a host that shows the prefill prepends it for display only.
 Positions and ranges are counted in UTF-16 code units of `R`, start inclusive, end exclusive.
 
 Captures run only on completed assistant replies, never on user messages, stopped or failed generations, history
-rendering, or display. A capture whose pattern never matches in a run is recorded in the trace as `no_match`, which
-is how authors find a rule the model stopped feeding.
+rendering, or display. A capture that ran and matched nothing is recorded in the trace with `ran: true` and
+`no_match: true`, which is how authors find a rule the model stopped feeding (a capture that did not run has
+`no_match: true` too, MORS Trace 0.3 §2.6).
 
 **Continue.** A `continue` keeps the target's template part and picks (8.2). Its own staged writes are appended to the
 template part, and picks it stages itself join the target's picks; captures re-run over the target's **raw** reply
@@ -971,12 +975,12 @@ is empty. A user who wants an edit to change state writes the tag into the text 
 example `[MOOD: cheerful]`) and reprocesses. Because state is defined by replaying commits (9.6), every later
 message sees the new value on the next generation.
 
-Hosts MAY let users change chat variables directly. Such a change is recorded as a **manual commit**
-(`{ops: Op[]}`, resolved, all or nothing, declared chat variables only) attached to the message (the active swipe)
-that was last when it was made, whatever its role; with an empty history, to the chat's start state. It replays after
-that message's own commit, if it has one, so switching swipes switches the manual changes with it. Both actions are
-recorded in the trace (`reprocess`, `manual`) with before and after values. S1 engines MAY offer either action without
-the replay guarantee.
+Hosts MAY let users change chat variables directly. Such a change is recorded as a **manual commit** (`{ops: Op[]}`,
+resolved, all or nothing, declared chat variables only) attached to the message (the active swipe) that was last when it
+was made, whatever its role; with an empty history, to the chat's start state. It replays after that message's own
+commit, if it has one, so switching swipes switches the manual changes with it. Both actions, and an edit (10.1), are
+recorded in the trace (`reprocess`, `manual`, `edit`) with before and after values. S1 engines MAY offer either action
+without the replay guarantee.
 
 ## 10. Transforms
 
@@ -1304,22 +1308,25 @@ reports both.
 
 The assembly stage of a trace records, per run: the effective option values; the seed and clock; the target; the
 snapshot it started from; every block **in document order** with whether it ran and why not (`generation_type`,
-`toggle_off`, `when_false`, `invalid`), its phase, placement and message indexes, and its result reason
-(`source_empty`, `empty`, `override_applied`, `override_blocked`, `limit`, `trimmed`); the origin of every message
-(block, history message, lore entry); every variable read (with the unit, `when` or `content`, and position) and
-write with values; every random draw (index, function, block, position, `u`, result); staged picks; staged writes; budget
-removals; and the prompt-effect transform records (history ids, and a lore entry by its ref, MORS Trace 0.3 §2.9).
+`toggle_off`, `when_false`, `invalid`), its phase, placement and message indexes, and its result reason (`source_empty`,
+`empty`, `override_applied`, `override_blocked`, `limit`, `trimmed`); the origin of every message (a block, with the
+lore entries it carries; an example message or separator; a history message; the card's depth prompt; an `at_depth` lore
+entry; a continue's partial text; MORS Trace 0.3 §2.5); every read, of any root, with its unit and position, and every
+write with values; every random draw (index, function, block, position, `u`, result); staged picks; staged writes;
+budget removals; and the prompt-effect transform records (history ids, and a lore entry by its ref, MORS Trace 0.3
+§2.9).
 
 The commit stage records, per reply: its status (or the discard reason), `R`, captures in document order with
 whether they ran, their matches and ranges in text order, the resolved operations and `no_match`; the merged
 stripped ranges; the commit (9.5); the state after; the stored and display text; and the transforms applied per
-effect. It also records the variable reads of capture `when` expressions and of transform `when` expressions and
-tags, with their positions, as the assembly stage records those of blocks (the reads of prompt transforms belong to
-the assembly stage). Reprocess and manual commits are recorded with before and after values (9.7), and an edit with
-the stored text before and after and the `stored` transforms that its `on_edit` re-ran (10.1).
+effect. It also records the reads of capture `when` expressions and of transform `when` expressions and tags, with
+their positions, as the assembly stage records those of blocks (the reads of prompt transforms belong to
+the assembly stage). Reprocess and manual commits are recorded with before and after values (9.7), an edit with the
+stored text before and after and the `stored` transforms with `on_edit` that it re-ran, and a user message as it was
+stored with the `stored` transforms that ran on it (10.1).
 
-Per-block token counts are optional and name their counter. A trace MAY summarise read or written values above a size
-it states (chat writes are kept whole: they are the commit's template operations). The shapes go into the trace
+Per-block token counts are optional and name their counter. A trace MAY summarise read, written or state values above a
+size it states (chat writes are kept whole: they are the commit's template operations). The shapes go into the trace
 schema in 0.3.
 
 ## 16. Converting existing presets (informative)

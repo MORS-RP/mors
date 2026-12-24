@@ -25,8 +25,10 @@ shared output of three things:
 3. **The harness benchmark.** Deliveries and message origins say which facts reached which place in the request,
    before any model runs.
 
-0.3 is a strict extension of 0.2. Every 0.2 member keeps its place and meaning, and a 0.2 document becomes a 0.3
-document by changing `version` (Annex B lists the changes).
+0.3 is a strict extension of 0.2 in its schema: every 0.2 member keeps its place, and a 0.2 document becomes a
+schema-valid 0.3 document by changing `version` (unless it writes a zero-padded seed or an empty `message_id`, which
+0.3 rejects). Two meanings widen to cover what 0.2 could not record
+(`fired_empty`, `includes_text`), and a few rules are new; Annex B lists them.
 
 Key words MUST, MUST NOT, SHOULD and MAY as in RFC 2119.
 
@@ -51,9 +53,11 @@ Actions that are not generations (reprocessing, manual commits, edits) are **eve
 MORS Agents (§1.6).
 
 **Whatever the engine cannot decide deterministically is an input.** The trace records it, and a replaying engine
-takes it from the trace. Inputs include the model's reply `R` and its status, the answers to agents' model calls,
-recorded timeouts and transport failures, the clock, and the user's actions (stop, swipe choice, reprocess, manual
-commits, edits). Given the same files, the same inputs and the same recorded replies, two conforming engines MUST
+takes it from the trace. A replaying engine applies the recorded timeouts: it skips a transform where the trace
+records a timeout skip, and fails the captures where it records a capture timeout. Inputs include the model's reply
+`R` and its status, the answers to agents' model calls, recorded timeouts and transport failures, the clock, and the
+user's actions (stop, swipe choice, hiding, reprocess, manual commits, edits). Given the same files, the same inputs
+and the same recorded replies, two conforming engines under the same lore policy and the same settings (§3.4) MUST
 produce the same decisions (§6). This is the replay rule of MORS Agents, applied to the whole turn.
 
 Everything in a trace except the model's outputs is the harness. Holding the model's outputs fixed compares
@@ -143,9 +147,8 @@ picks, the staged state, the budget removals and the prompt transforms (Preset �
 | did not run (`ran: false`) | `invalid`, `generation_type`, `toggle_off`, `when_false` (Preset §5.1, §7.8) |
 | ran (`ran: true`) | `null`, or one of `limit`, `trimmed`, `source_empty`, `empty`, `override_applied`, `override_blocked` (Preset §5.2, §5.3, §7.8, §8.3) |
 
-A block has one reason. When several apply, it records the first in the order of its row. The order of the second
-row is Preset §5.2. The order of the first row is a reporting rule of this spec: an invalid block is reported
-`invalid` whatever its `on`, toggle and `when` say, as MORS Lore §6.9 reports an invalid entry.
+A block has one reason. When several apply, it records the first in the order of its row: Preset §5.1 for the first
+row, Preset §5.2 for the second.
 
 ### 1.4 Commit
 
@@ -158,14 +161,18 @@ The commit stage follows Preset §9 and §10. Its `status` is one of:
 - `discarded`, with `reason`: `failed` (the generation failed), `stopped` (a stopped reply the host does not keep),
   `quiet` or `impersonate` (Preset §9.3). Nothing is committed and nothing is stored.
 
+When several reasons apply, `reason` is `quiet` or `impersonate` (the generation's type) rather than `failed` or
+`stopped`.
+
 `R` is recorded on every status: it is the model's output, an input of the trace (§1.1).
 
 ### 1.5 Events
 
 Actions that are not generations are events, in one list for the document (§2.7): `reprocess` and `manual`
-(Preset §9.7, with before and after values), `edit` (an edit that re-runs `stored` transforms with `on_edit`,
-Preset §10.1), `agent_run` (reserved, §2.11), and the optional `select_swipe`, `delete` and `fork`. A shared `seq`
-orders turns and events (§3.2).
+(Preset §9.7, with before and after values), `edit` (an edit of a stored message, with the `stored` transforms with
+`on_edit` that it re-ran, Preset §10.1), `send` (a user message as it was stored, with the `stored` transforms that
+ran on it), `agent_run` (reserved, §2.11), and the optional `select_swipe`, `hide`, `delete` and `fork`. A shared
+`seq` orders turns and events (§3.2).
 
 ### 1.6 Agents
 
@@ -188,11 +195,12 @@ type Trace = {
 
 type Producer = {
   name: string; version?: string;
-  policy: "portable" | `native:${string}`;   // the lore policy, e.g. "native:sillytavern@1.20.1"
+  policy?: "portable" | `native:${string}`;  // the lore policy, e.g. "native:sillytavern@1.20.1";
+                                             // REQUIRED when lore is claimed (2.1)
   deviations?: string[];                     // stable ids of documented deviations from that engine
   capabilities?: string[];                   // "reason.window", "via.regex", ...
   implements?: {                             // what the engine implements (2.1)
-    lore?: { profile: "keyword" | "extended" };
+    lore?: { profile: "core" | "keyword" | "extended" };
     preset?: { profiles: Array<"core" | "logic" | "state" | "transforms">;
                state?: "S0" | "S1" | "S2"; library_only?: boolean; transforms?: "portable" | "native" };
     agents?: object;                         // reserved (2.11)
@@ -200,23 +208,24 @@ type Producer = {
   records?: RecordKind[];                    // what this trace contains (2.1); absent: ["lore"]
 };
 type RecordKind = "lore" | "assembly" | "assembly.reads" | "assembly.transforms" | "assembly.units"
-                | "commit" | "commit.reads" | "commit.transforms" | "events"
-                | `agents${string}`;         // reserved (2.11)
+                | "commit" | "commit.reads" | "commit.transforms" | "events" | "prompt"
+                | "agents" | `agents.${string}`;   // reserved (2.11)
 
 type Run = {
   mode: "recorded" | "replayed" | "preview";
-  seed?: string;                       // u64 decimal; REQUIRED unless mode is "recorded"
+  seed?: string;                       // u64 decimal (3.3); REQUIRED unless mode is "recorded"
   source?: { engine: string; version?: string; format?: string };  // where the chat came from
   books: Book[];
   cost: { method: "tokenizer" | "chars" | "fixed"; tokenizer?: string; scale?: number };   // 3.8
-  settings?: object;                   // effective settings (3.4)
+  settings?: object;                   // effective settings, by name (3.4)
   includes_text?: boolean;             // default false; covers every text (3.7)
   includes_titles?: boolean;           // default true
+  includes_keys?: boolean;             // default true (3.7)
   filter?: { refs: Ref[] };            // lore accounting narrowed to these entries (3.5)
   diagnostics?: Diagnostic[];          // load and import findings
   preset?: { id: string; preset_version?: string; digest: string };   // the preset the assembly ran
   inputs?: { [name: string]: string }; // digests of the other input files (3.4)
-  start_state?: State;                 // the state before the first message (3.6)
+  start_state?: State;                 // the state before the first message (3.6); REQUIRED with assembly
   replayable?: boolean;                // default false (3.7)
   redaction?: { method: "length" | "hmac-sha256"; key_id?: string };  // 3.7
   narrator?: "marked" | "omitted";     // default "marked" (3.7)
@@ -225,7 +234,7 @@ type Run = {
   info?: object;
 };
 
-type Book = { binding: string; name: string; scope: "card"|"persona"|"chat"|"global"|"session"|"other";
+type Book = { binding: string; name: Text; scope: "card"|"persona"|"chat"|"global"|"session"|"other";
               revision?: string; digest?: string;        // "<algorithm>:<hex>" over the book's JCS form
               entries?: number;                          // absent: accounted per turn (3.5)
               settings?: object;                         // per-book effective settings
@@ -242,14 +251,17 @@ type Turn = {
   entries?: Decision[]; deliveries?: Delivery[];         // kind "lore"
   diagnostics?: Diagnostic[];
   id?: string; seq?: number;                             // 2.3, 3.2
-  target?: string | null;                                // the message replaced or extended
+  target?: string | null;                                // the message replaced or extended (2.3)
+  requested_target?: string | null;                      // the target the host named (2.3)
   reply?: { message_id: string; swipe?: number; number?: number } | null;   // what it produced
+  preset?: { id: string; preset_version?: string; digest: string };   // when it differs from run.preset (2.3)
   gen?: { group: boolean; speaker: Text };               // Preset §7.3
   clock?: { instant: string; zone: string } | null;      // Preset §7.3
   model?: { id: string | null; context: number | null; prefill: boolean;
             system_role: boolean; reasoning: boolean };  // Preset §7.3
   selections?: { [option: string]: unknown };            // stored option selections, raw; REQUIRED with assembly
   assembly?: Assembly;                                   // kind "assembly" (2.5)
+  prompt?: { messages: MessageRecord[]; diagnostics: Diagnostic[]; info?: object };   // kind "prompt" (2.5)
   commit?: CommitStage;                                  // kind "commit" (2.6)
   agents?: object;                                       // reserved (2.11)
   info?: object;
@@ -261,16 +273,17 @@ type Decision = {
   stopped_at?: Stage; reason?: Reason;    // required when stopped, forbidden otherwise
   via?: Via;                              // present iff the entry passed match
   woken_by?: Ref[];                       // via recursion or tag: the accepted entries whose text/emits woke it
-  matched_keys?: string[]; pass?: number; // present iff the entry reached match
+  matched_keys?: Text[]; pass?: number;   // present iff the entry reached match
   roll?: { value: number; needed: number };            // only when a value was drawn
-  group?: { name: string; winner?: Ref };
+  group?: { name: Text; winner?: Ref };
   cost?: { units: number; left?: number };
   timers?: { sticky_left?: number; cooldown_left?: number; delay_left?: number };   // in the policy's unit (1.2)
   placement?: { requested: Anchor; status: "bound"|"unbound"|"remapped"|"disallowed"|"dropped"|"empty";
                 delivery?: number; deliveries?: number[] };
-  regex_errors?: string[];                // failing patterns as written, never compiler messages
+  regex_errors?: Text[];                  // failing patterns as written, never compiler messages
   text?: string;                          // only with run.includes_text
   policy_notes?: { policy: string; rule: string; would: Result; detail?: string }[];
+  info?: object;
 };
 
 type Anchor = { anchor: "before_character"|"after_character"|"before_examples"|"after_examples"
@@ -280,7 +293,7 @@ type Anchor = { anchor: "before_character"|"after_character"|"before_examples"|"
                 depth?: number; role?: Role; outlet?: string; label?: string };
 
 type Delivery = { index: number; at: Anchor; in?: "message" | "prefill"; message?: number;
-                  entries: Ref[]; units: number };
+                  entries: Ref[]; units: number; info?: object };
 type Ref = { binding: string; entry: string };
 
 // ---- Assembly (Preset §15, first paragraph). Names and item shapes are those of mors.preset.case.
@@ -296,7 +309,7 @@ type Assembly = {
   staged: State;
   removed: Removal[];
   transforms?: TransformRecord[];        // kind "assembly.transforms"
-  unmatched?: Id[];                      // kind "assembly.transforms"
+  unmatched?: Unmatched[];               // kind "assembly.transforms"
   when_false?: WhenFalse[];              // kind "assembly.transforms"
   budget?: { limit: number | null; used: number; overflowed: boolean };   // kind "assembly.units"
   diagnostics: Diagnostic[];
@@ -325,23 +338,24 @@ type Origin =
   | { depth_prompt: true }                                // the card's depth prompt
   | { lore: Ref }                                         // an at_depth entry, its own message
   | { continue: string }                                  // a continue's partial text
+  | { native: string; lore?: Ref[] }                      // kind "prompt": the producer's own source label
   | { channel: string; [member: string]: unknown };       // reserved (2.11)
 
 type ReadRecord =                        // path: an access chain from any root of Preset §7.3 (2.5)
-  | { block: Id; unit: "when" | "content"; path: string; value: unknown; pos: Pos;
+  | { block: Id; unit: "when" | "content"; path: string; keys?: Text[]; value: unknown; pos: Pos;
       count?: number; visibility?: "narrator"; info?: object }
   | { block: Id; unit: "content"; pick: string; value: unknown; pos: Pos; count?: number; info?: object }  // held pick
-  | { capture: Id; unit: "when"; path: string; value: unknown; pos: Pos;
+  | { capture: Id; unit: "when"; path: string; keys?: Text[]; value: unknown; pos: Pos;
       count?: number; visibility?: "narrator"; info?: object }
   | { transform: Id; effect: "prompt" | "stored" | "display"; on: Target;
-      unit: "when" | "find" | "replace"; path: string; value: unknown; pos: Pos;
-      count?: number; visibility?: "narrator"; info?: object };
+      unit: "when" | "find" | "replace"; path: string; keys?: Text[]; value: unknown; pos: Pos;
+      count?: number; visibility?: "narrator"; info?: object };   // keys: with includes_text false (3.7)
 type WriteRecord = { block: Id; target: string; value: unknown; staged: boolean; pos: Pos;
                      visibility?: "narrator"; info?: object };
 type DrawRecord = { index: number; fn: "random" | "weighted" | "randint" | "roll" | "pick";
                     block: Id; u: number; result: unknown; pos: Pos; info?: object };
 type PickRecord = { block: Id; key: string; value: unknown; pos: Pos; info?: object };
-type Removal = { kind: "history"; id: string; units?: number; info?: object }
+type Removal = { kind: "history"; from: string; to: string; count: number; units?: number; info?: object }
              | { kind: "examples"; index: number; units?: number; info?: object };
 type TransformRecord = { transform: Id; effect: "prompt" | "stored" | "display";
                          input: "assistant" | "user" | "reasoning" | "lore"; on: Target;
@@ -352,6 +366,7 @@ type TransformRecord = { transform: Id; effect: "prompt" | "stored" | "display";
 type WhenFalse = { transform: Id; effect: "prompt" | "stored" | "display";
                    on: Target[];                                             // where its `when` was false
                    info?: object };
+type Unmatched = { transform: Id; effect: "prompt" | "stored" | "display" };   // ran, never matched (2.5)
 type Target = { message: string; swipe?: number } | { lore: Ref } | { reply: true };
 
 // ---- Commit (Preset §15, second paragraph)
@@ -364,8 +379,9 @@ type CommitStage = {
   commit: Commit | null;
   state_after: State;
   stored: Text | null; display: Text | null;
+  reasoning: { R: Text | null; stored: Text | null; display: Text | null } | null;   // the reply's reasoning part (2.6)
   reads?: ReadRecord[];                                       // kind "commit.reads"
-  transforms?: TransformRecord[]; unmatched?: Id[];           // kind "commit.transforms"
+  transforms?: TransformRecord[]; unmatched?: Unmatched[];    // kind "commit.transforms"
   when_false?: WhenFalse[];                                   // kind "commit.transforms"
   diagnostics: Diagnostic[];
   info?: object;
@@ -373,24 +389,29 @@ type CommitStage = {
 type CaptureRecord = { id: Id; ran: boolean; no_match: boolean; matches: Text[]; ranges: Range[]; ops: Op[];
                        info?: object };
 type Commit = { template: Op[]; picks: { [key: string]: unknown }; captures: Op[] | null;
-                capture_error?: { capture: Id; match?: number; op?: number; reason: string; message: Text } };
+                capture_error?: { capture: Id; match?: number; op?: number; reason: string; message: Text };
+                info?: object };
 type Op = { op: "set"|"push"|"remove"|"append"|"add"|"unset"|"pop"|"shift"|"merge"|"patch";
             var: string; value?: unknown; key?: string };     // resolved (Preset §9.5)
 type Range = [number, number];                                // [start, end), UTF-16 code units
 
 // ---- Events (2.7)
 type Event = { seq: number } & (
-  | { kind: "reprocess"; message_id: string; swipe?: number; captures: CaptureRecord[];
-      before: Commit; after: Commit; reads?: ReadRecord[]; diagnostics: Diagnostic[]; info?: object }
+  | { kind: "reprocess"; message_id: string; swipe?: number; text?: Text; captures: CaptureRecord[];
+      before: Commit | null; after: Commit | null; reads?: ReadRecord[]; diagnostics: Diagnostic[]; info?: object }
   | { kind: "manual"; message_id: string | null; swipe?: number; ops: Op[];
       before: { [var: string]: unknown }; after: { [var: string]: unknown };
       diagnostics: Diagnostic[]; info?: object }
   | { kind: "edit"; message_id: string; swipe?: number; before: Text; edited: Text; stored: Text;
-      reads?: ReadRecord[]; transforms?: TransformRecord[]; unmatched?: Id[]; when_false?: WhenFalse[];
+      reads?: ReadRecord[]; transforms?: TransformRecord[]; unmatched?: Unmatched[]; when_false?: WhenFalse[];
+      diagnostics: Diagnostic[]; info?: object }
+  | { kind: "send"; message_id: string; sent: Text; stored: Text;
+      reads?: ReadRecord[]; transforms?: TransformRecord[]; unmatched?: Unmatched[]; when_false?: WhenFalse[];
       diagnostics: Diagnostic[]; info?: object }
   | { kind: "agent_run"; run: object }                        // reserved (2.11)
-  | { kind: "select_swipe"; message_id: string; swipe: number }
-  | { kind: "delete" | "fork"; message_id: string } );
+  | { kind: "select_swipe"; message_id: string; swipe: number; info?: object }
+  | { kind: "hide"; message_id: string; swipe?: number; hidden: boolean; info?: object }
+  | { kind: "delete" | "fork"; message_id: string; info?: object } );
 
 // ---- Shared
 type State = { chat: { [name: string]: unknown }; picks: { [key: string]: unknown };
@@ -405,17 +426,19 @@ type Role = "system" | "user" | "assistant";
 
 ### 2.1 Producer and claims
 
-- **`policy`, `deviations`, `capabilities`** describe the lore part, as in 0.2 (§1.2).
-- **`implements`** says what the producer's engine implements: the MORS Lore profile (Lore §4.3); the MORS Preset
-  profiles, state level, "library only" and transforms profile (Preset §13, §9.6). `agents` is reserved (§2.11). A
-  claim tells a reader what a missing record means: an engine that implements State but writes no commit stage
-  chose not to record it.
+- **`policy`, `deviations`, `capabilities`** describe the lore part, as in 0.2 (§1.2). `policy` is REQUIRED when the
+  trace claims `lore` (also when `records` is absent) and MAY be absent otherwise.
+- **`implements`** says what the producer's engine implements: the MORS Lore profile of the producer's Evaluation claim
+  (Lore §4.1, §4.3), under `policy`; the MORS Preset profiles, state level, "library only" and transforms profile
+  (Preset §13, §9.6). `agents` is reserved (§2.11). A claim tells a reader what a missing record means: an engine that
+  implements State but writes no commit stage chose not to record it.
 - **`records`** lists the record kinds this trace contains. Absent, it is `["lore"]`: what every 0.2 trace contains.
   On every turn with `status: "ok"`, a claimed kind's members are present (§3.1). The parts (the lore members,
-  `assembly`, `commit`, the members of the kinds with a dot, `events`) belong to their kind alone. The turn inputs
-  (`seed`, `target`, `reply`, `gen`, `clock`, `model`, `selections`) are required by the kinds that name them and
-  allowed without them: `seed` is a 0.2 member that lore traces write too. A turn that records an `assembly` MUST
-  carry all six of its inputs, `selections` included (§2.3).
+  `assembly`, `prompt`, `commit`, the members of the kinds with a dot, `events`) belong to their kind alone. The turn
+  members `seed`, `target`, `reply`, `gen`, `clock`, `model` and `selections` are required by the kinds that name
+  them and allowed without them: `seed` is a 0.2 member that lore traces write too. `requested_target` is optional
+  (§2.3). A turn that records an `assembly` MUST carry the six members that the `assembly` row names, `selections`
+  included (§2.3).
 
 | Kind | Members present on every turn with `status: "ok"` |
 |---|---|
@@ -425,13 +448,15 @@ type Role = "system" | "user" | "assistant";
 | `assembly.transforms` | `assembly.transforms`, `assembly.unmatched`, `assembly.when_false` |
 | `assembly.units` | `assembly.budget`; `units` on every message, on every block that ran and on every removal |
 | `commit` | `reply`, and `commit` with every member except those of the two kinds below; not on `preview` turns |
-| `commit.reads` | `commit.reads`; `reads` on every `reprocess` and `edit` event |
-| `commit.transforms` | `commit.transforms`, `commit.unmatched`, `commit.when_false`; `transforms`, `unmatched` and `when_false` on every `edit` event |
+| `commit.reads` | `commit.reads`; `reads` on every `reprocess`, `edit` and `send` event |
+| `commit.transforms` | `commit.transforms`, `commit.unmatched`, `commit.when_false`; `transforms`, `unmatched` and `when_false` on every `edit` and `send` event |
 | `events` | the document's `events` |
+| `prompt` | `prompt`: the canonical message list of an engine that does not run a MORS preset (§2.5); not with `assembly` |
 | `agents`, `agents.<name>` | defined by MORS Agents (§2.11) |
 
-A kind with a dot needs the kind before the dot: `assembly.reads` needs `assembly`. `run.preset` is present when
-`assembly` is claimed.
+A kind with a dot needs the kind before the dot: `assembly.reads` needs `assembly`. A turn that records an assembly
+names its preset in `turn.preset` or `run.preset` (§2.3), and `run.start_state` is present when `assembly` is claimed
+(§3.6). `prompt` and `assembly` are never claimed together.
 
 ### 2.2 Run
 
@@ -439,32 +464,51 @@ The 0.2 members keep their meaning: `mode`, `seed`, `source`, `books`, `cost` (�
 `includes_text` (now covering every text, §3.7), `includes_titles`, `filter` and `diagnostics`. New members:
 
 - **`preset`**: the preset the assembly ran: its `id` and `preset_version` as the file gives them, and `digest`, as
-  `<algorithm>:<hex>` over the file's RFC 8785 form (like `Book.digest`).
-- **`inputs`**: digests of the other input files, by name, each as `<algorithm>:<hex>` over the input's RFC 8785
-  form: `card`, `persona`, `chat` (the chat path with its commits, as the host keeps it), `lore`, `global`.
-  Producers MAY add names. A reader that has the files checks them; the trace does not carry them (§3.4).
-- **`start_state`**, **`summarise_above`**: §3.6. **`replayable`**, **`redaction`**, **`narrator`**: §3.7.
+  `<algorithm>:<hex>` over the file's RFC 8785 form (like `Book.digest`). A turn that ran another preset says so in
+  `turn.preset` (§2.3).
+- **`inputs`**: digests of the other input files, by name, each as `<algorithm>:<hex>`: over the input's RFC 8785
+  form when it is JSON (for a card file, the card data it embeds), else over the file's bytes. The names are `card`,
+  `persona`, `chat` (the chat path with its commits, as the host keeps it), `lore`, `global`, and, when the host
+  passes them to the assembly, `author_note`, `memory`, `channels` and `group` (a value passed as `null` is digested
+  as `null`). In a conformance case, each is the digest of the case member (Annex A). A digest identifies a file for
+  a reader who has it; two hosts that keep one chat differently give different `chat` digests. Producers MAY add
+  names. A reader that has the files checks them; the trace does not carry them (§3.4).
+- **`start_state`**, **`summarise_above`**: §3.6. **`includes_keys`**, **`replayable`**, **`redaction`**,
+  **`narrator`**: §3.7.
 - **`agents`**: reserved (§2.11).
 
 ### 2.3 Turn
 
-The 0.2 members keep their meaning: `index` (the position on the active path of the message being generated),
-`message_id`, `chat_length`, `mode`, `status`, `generation`, `greeting_index`, `seed`, `recomputed`, `passes`,
-`cost_scale` and `message_count`. `budget`, `entries` and `deliveries` are the lore part (§2.4). New members:
+The 0.2 members keep their meaning: `index` (the position on the active path of the message being generated: the
+target's position when there is a target, else the position after the last message of the history, also for
+`impersonate` and `quiet`, whose output may never take it), `message_id`, `chat_length` (the number of messages in
+the history the generation reads, Preset §8.2), `mode`, `status`, `generation`, `greeting_index`, `seed`,
+`recomputed`, `passes`, `cost_scale` and `message_count`. `budget`, `entries` and `deliveries` are the lore part
+(§2.4). `message_count` is a 0.2 member that neither version defines: a producer MAY write the number of messages it
+sent after provider adaptation. It is informative (§6.1); with an assembly, the canonical list is `messages`. New
+members:
 
 - **`id`**: a label for the turn, unique in the document, chosen by the producer. It is not compared (§6.1).
 - **`seq`**: the recording order, shared with events (§3.2).
 - **`target`**: the id of the message this generation replaces or extends (Preset §8.2); `null` when it replaces or
-  extends none (`normal`, `impersonate`, `quiet`, and a regenerate with no assistant message to replace).
+  extends none: `normal`, `impersonate` and `quiet`, and a `regenerate`, `swipe` or `continue` with no assistant
+  message to replace or extend (Preset §8.2: it assembles like `normal`).
+- **`requested_target`**: the id of the message the host named as the target, `null` when it named none. `target` is
+  the engine's resolution of it (Preset §8.2). Absent: not recorded; a producer that knows the request SHOULD write
+  it.
 - **`reply`**: the message this generation produced: its `message_id`; `swipe`, the 0-based index of the swipe, for a
-  message with swipes; `number`, the reply number that MORS Agents counts. `null` when the generation produced no
-  message (`discarded`). For a continue, `message_id` is the target. When the 0.2 `message_id` is present too, it
-  equals `reply.message_id`.
+  message with swipes; `number` is reserved for MORS Agents (§2.11), which defines the count; until then a producer
+  writes none. `null` when the generation produced no message (`discarded`). For a continue with a target whose
+  commit stage is not `discarded`, `message_id` is the target; a continue without a target produces a new message, as
+  `normal` does. When the 0.2 `message_id` is present too, it equals `reply.message_id`.
 - **`seed`**: the generation seed (§3.3).
+- **`preset`**: the preset this turn's assembly ran, in the shape of `run.preset`, when it differs from `run.preset` (a
+  recorded session that changed presets). A turn's preset is `turn.preset`, else `run.preset`.
 - **`gen`**, **`clock`**, **`model`**: the `gen`, `time` and `model` roots as templates read them (Preset §7.3), with
-  defaults written. `gen.type` is `generation`. `clock` is the declared clock, `{instant, zone}` as in the conformance
-  cases (an RFC 3339 instant with an offset and an IANA zone), or `null` when there is none. `model.id` is an input
-  here: templates can read it.
+  defaults written. `gen.type` is `generation`; on a turn whose `generation` is `preview`, it is the type the preview
+  simulates (`normal` when the producer cannot say). `clock` is the declared clock, `{instant, zone}` as in the
+  conformance cases (an RFC 3339 instant with an offset and an IANA zone), or `null` when there is none. `model.id` is
+  an input here: templates can read it.
 - **`selections`**: the stored option selections the host passed, raw: an invalid selection is written as stored,
   and `{}` means the host passed none. The effective values are `assembly.options`. `selections` is REQUIRED on
   every turn that records an `assembly` (§2.1): it is an input (§6.1), and without it a comparison cannot tell
@@ -534,25 +578,33 @@ present on a turn with `status: "ok"` when `lore` is claimed (§2.1). The field 
   `cost` stay those of the lore run, and the entry still counts for `lore.unbound_anchor`. When `assembly.transforms`
   is recorded, the transform that emptied the entry has a record there with `on: {"lore": <ref>}` (§2.5). An entry
   that the lore engine drops is not transformed (Preset §6.3) and keeps its placement stop. Whitespace is text: an
-  entry left with only whitespace is delivered.
+  entry left with only whitespace is not `fired_empty`. It is delivered when the text of its slot reaches a message,
+  and stops at placement with `dropped` when that text is lost: a `lore` block whose source is only whitespace is
+  `source_empty` (Preset §6.1), and an append slot or an Author's Note part that is empty after trimming adds nothing
+  (Preset §6.3). An `at_depth` entry of whitespace is its own message and is delivered (Preset §6.2).
 - **Author's note anchors** in `at` carry `depth` and `role` (the note's place in the chat); in `requested` they
   carry neither.
-- **`Delivery.units`** is the cost of the bucket's joined text, separators included, wrappers (format strings,
-  example headers, the note's own text) excluded. There is no sum rule between `budget.used` and the deliveries.
+- **`Delivery.units`** is the cost of the bucket's joined text as the request carries it (after name substitution
+  and a preset's prompt transforms, Preset §6.3), separators included, wrappers (format strings, example headers, the
+  note's own text) excluded. There is no sum rule between `budget.used` and the deliveries.
 - **`Delivery.message`** indexes the producer's own message list before provider adaptation. It is informative and
   never compared; the comparable link between lore and the prompt is the message origin (§2.5). `in: "prefill"`
   marks text placed into the assistant prefill (then `message` is absent). Deliveries are ordered by `message`, then
   by where their text sits in it.
-- **One entry, several places.** If a bucket is placed more than once (an outlet referenced twice),
-  `placement.deliveries` lists all, and `placement.delivery` is the first.
-- **Text.** `Decision.text` keeps its 0.2 rule: it is present only with `run.includes_text`, and never redacted.
+- **One entry, several places.** Under the `portable` policy an `at_depth` delivery holds one entry, since each
+  `at_depth` entry is its own message (MORS Lore §5); a native policy groups them as its engine does. If a bucket is
+  placed more than once (an outlet referenced twice), `placement.deliveries` lists all, and `placement.delivery` is the
+  first.
+- **Text.** `Decision.text` keeps its 0.2 rule: it is present only with `run.includes_text`, and never redacted,
+  except that it is absent for narrator content under `narrator: "omitted"`.
 
 ### 2.5 Assembly
 
 The assembly's member names and item shapes are those of the `mors.preset.case` `expect` members
 ([`tests/FORMAT.md`](../../../tests/FORMAT.md)): a case's `expect.blocks` is `turn.assembly.blocks`, and so on
-(Annex A). This spec adds members only where Preset §15 asks for more: `pos`, `phase`, `placement`, the message
-indexes of blocks, and `origin`.
+(Annex A). This spec adds only what Preset §15 asks for beyond the case shapes: `pos`, `phase`, `placement`, the
+message indexes of blocks and `origin` on the case's own members, and the members that no case has: `reads`,
+`transforms`, `unmatched`, `when_false`, `budget` and `units`.
 
 - **`options`**: the effective value of every option, block toggles included (Preset §4.1, §4.3, §4.4).
 - **`snapshot`**: the state the assembly actually started from (Preset §8.1 step 2, §8.2; §3.6 here). For
@@ -568,18 +620,24 @@ indexes of blocks, and `origin`.
   - `messages`: the indexes of the messages it contributed, ascending; `[]` when it contributed none (`empty`,
     `source_empty`, `limit`, `trimmed`). The history block lists the chat messages it laid out, and the examples
     block its example messages and separators; depth insertions of other origins are listed by no block.
+  - `units` (kind `assembly.units`): the total of the units of the messages it contributed to the final list; `0`
+    when it contributed none.
 - **`messages`**: the canonical message list (Preset §8.1 steps 6–8): `index` (its 0-based position), `role`,
   `content` and `origin`. A trailing assistant message is the prefill (Preset §8.1); no flag marks it. `origin` is
   one of:
-  - `{block}`: a message of a sequence block, a depth block or a wrapper. `lore` lists the entries whose text it
-    carries, in text order, when the block's source carries lore: a `lore` source, an `author_note` source with slot
-    entries, or a `card.personality` or `card.scenario` source with append-slot entries (Preset §6.3). Entries that a
-    template reaches through the `card` root are not listed. A block that overrides with a card field (Preset §5.3)
-    keeps its own id as the origin.
-  - `{examples, dialogue, message}`: an example message: the examples block's id, the dialogue's 0-based index in
-    the card's examples, and the message's 0-based index in that dialogue. `{examples, dialogue, separator: true}`:
-    the separator that precedes the dialogue (Preset §6.2). A wrapper over examples, or an override on the examples
-    block, gives one message with origin `{block}`.
+  - `{block}`: a message of a sequence block, a depth block or a wrapper. `lore` lists the entries joined into the
+    block's source text, in text order. It does so when the source carries lore (a `lore` source, an `author_note`
+    source with slot entries, or a `card.personality` or `card.scenario` source with append-slot entries, Preset
+    §6.3) and the message is built from that source: the block has no `content`, or its `content` reads `source`.
+    Entries that fell back to another slot (Preset §6.3) are listed by the block that places that slot. A message
+    whose content is `""`, and one that an override replaced without `{{original}}` (Preset §5.3), list none. Entries
+    that a template reaches through the `card` root are not listed. A block that overrides with a card field (Preset
+    §5.3) keeps its own id as the origin.
+  - `{examples, dialogue, message}`: an example message: the examples block's id, the dialogue's 0-based index in the
+    card's examples as the examples source receives them (Preset §6.2; for a host that keeps them as one text, after
+    its split, Preset Annex B), and the message's 0-based index in that dialogue. `{examples, dialogue, separator:
+    true}`: the separator that precedes the dialogue (Preset §6.2). A wrapper over examples, or an override on the
+    examples block, gives one message with origin `{block}`.
   - `{history, swipe?}`: a chat message, by its id; `swipe` is the active swipe's index for a message with swipes.
     The origin names the message even when a prompt transform changed its text; the transform record says how.
   - `{depth_prompt: true}`: the card's depth prompt (Preset §6.2).
@@ -588,13 +646,17 @@ indexes of blocks, and `origin`.
   - `{channel, …}`: reserved for MORS Agents (§2.11).
 
   Origins are decisions and are compared: Preset 0.1 makes the layout normative.
-- **`reads`** (kind `assembly.reads`): every read of the assembly. A read is the evaluation of an access chain that
+- **`reads`** (kind `assembly.reads`): every read of the assembly, except the reads of prompt transforms on chat
+  messages that the budget removed (see "Transform records"). A read is the evaluation of an access chain that
   starts at a root of Preset §7.3, whichever root it is: `opt`, `turn`, `chat`, `global`, `char`, `user`, `card`,
   `persona`, `gen`, `model`, `history`, `time`, `group` or `source`. Preset §7.8 says which roots each expression may
   read.
   - `path` is the chain as evaluated: the root name, then member names after `.`, and computed members in brackets
-    with their evaluated key (`opt.muses[0]`, as the MORS Logic table writes it). A bare root is its name (`char`).
-    `value` is the value the whole chain gave. `pos` points at the first character of the root name.
+    with their evaluated key: a number as Preset §7.6 writes it (`opt.muses[0]`, as the MORS Logic table writes it),
+    a string as its JSON string (`chat.inventory["lamp"]`). A bare root is its name (`char`). `value` is the value the
+    whole chain gave. `pos` points at the first character of the root name. With `includes_text: false`, a computed
+    member whose key is a string is written `[?]` in `path`, and the read carries `keys`: those keys in path order,
+    each a text (§3.7). Numeric keys stay. Identical reads (below) have the same `keys` too.
   - Reads of the input roots (`char`, `user`, `card`, `persona`, `gen`, `model`, `history`, `time`, `group`,
     `source`) are recorded to explain the turn: a block whose `when` is `history.count < 3` has a read that says why
     it did not run. They are not inputs themselves: their values come from the turn's inputs (`gen`, `clock`,
@@ -611,20 +673,24 @@ indexes of blocks, and `origin`.
     read its right side.
   - A block's `when` is listed only for a block that is valid and whose generation type and toggle let it run
     (§1.3).
-  - Identical reads (same item, unit, target, path, value and `pos`) are listed once, at the first, with `count`: the
-    number of times. A loop that reads one position many times gives one record.
+  - Identical reads are listed once, at the first, with `count`, the number of times; `count` is absent when it would
+    be 1. Two reads are identical when they have the same block, capture or transform, `unit`, `effect` and `on` (for
+    a transform), `path` or `pick` key and `pos`, and the same value before summarising and redaction. A loop that
+    reads one position many times gives one record per distinct value.
   - A **pick that the pick map answers** (Preset §7.7: no draw) is a read of the block's `content` with `pick` (the
     key) instead of `path`, and `value` the held value. It is listed neither in `picks` nor in `draws`.
   - Order: first the `when` reads of blocks, in document order (Preset §8.1 step 4); then the `content` reads in
     evaluation order (step 5: the `early`, `normal` and `late` passes, document order within each, each template left
     to right); then the reads of prompt transforms, by target as in transform records (below), and for each target by
     transform in document order: its `when`, then its `find` tags, then its `replace` tags (Preset §10.2). The order is
-    a recording order: it does not claim when the engine evaluated each read, except within one unit.
+    a recording order: it does not claim when the engine evaluated each read, except within one unit, where reads are
+    listed in the order they complete. A read inside a computed key comes before the chain that uses it (`opt.i`
+    before `opt.muses[1]`).
 - **`writes`**: every `#set` that took effect, in evaluation order: `block`, `target` (as written, key segments
   included), `value`, `staged` (true for a `chat` write, Preset §9.3) and `pos` (the first character of the target).
   A write that a type problem skips (Preset §7.1) is not listed. The writes and picks of a block that exceeds a limit
-  are undone (Preset §7.8) and not listed; its reads and draws stay listed, as the MORS Logic table's
-  `limit.rollback` row shows.
+  are undone (Preset §7.8) and not listed; its reads and draws stay listed (the MORS Logic table's `limit.rollback`
+  row shows the kept draw).
 - **`draws`**: every random draw, in evaluation order: `index` (0, 1, 2…, Preset §7.7), `fn`, `block`, `u` (the full
   double), `result` (the function's result) and `pos` (the start of the call, where Preset §7.8 places a call's
   diagnostics). `roll` gives one record per die, whose `result` is that die. A `pick` that draws gives a record with
@@ -634,52 +700,71 @@ indexes of blocks, and `origin`.
 - **`staged`**: `{chat, picks}`: for each `chat` variable the assembly wrote, its value after its last write (for a
   write into a key path, the variable's whole value); and every staged pick. It is recorded also when Preset §9.3
   discards it.
-- **`removed`**: every budget removal, in removal order (Preset §8.3): `{"kind": "history", "id"}` for a history
-  message, by its id; `{"kind": "examples", "index"}` for an example dialogue, by its 0-based index in the card's
-  examples. These are the item shapes of `mors.preset.case`. `units` is the removed unit's cost (kind
-  `assembly.units`). A removed message is not in `messages`.
+- **`removed`**: the budget removals, in removal order (Preset §8.3). The history messages that the budget removes are
+  always the oldest ones the history block laid out, so they are one item, `{"kind": "history", "from", "to",
+  "count"}`: the ids of the first and the last removed message, and how many were removed. Each removed example
+  dialogue is one item, `{"kind": "examples", "index"}`, by its 0-based index in the card's examples, as for origins (a
+  preset has one examples block, Preset §5). These are the item shapes of `mors.preset.case`. `units` is the cost of
+  what the item removed (kind `assembly.units`). A removed message is not in `messages`.
 - **`transforms`**, **`unmatched`**, **`when_false`** (kind `assembly.transforms`): the records of prompt-effect
   transforms (below).
 - **`budget`** (kind `assembly.units`): the context budget of Preset §8.3: `limit`, the host's limit in cost units
-  (`null` when there is none); `used`, the cost of the final list; `overflowed`, true when the list was still too long
-  and `budget.overflow` was reported.
+  (`null` when there is none); it equals `run.settings.context_limit`; `used`, the cost of the final list; `overflowed`,
+  true when the list was still too long and `budget.overflow` was reported.
 - **`diagnostics`**: the assembly's run-time diagnostics (§2.8).
 
-**Transform records.** The assembly, the commit stage and `edit` events record transforms the same way:
+**Native prompts** (kind `prompt`). An engine that does not run a MORS preset records the list it built in
+`turn.prompt.messages`. It uses the origins `{history}`, `{lore}`, `{depth_prompt}` and `{continue}` where they apply,
+and `{native, lore?}` for any other source: `native` is the producer's own label for that source, and `lore` lists the
+entries the message carries, as for `{block}`. `lore_origin` applies. `native` is informative; the rest compares as
+`messages` does (§6.3).
 
-- A record is written for each transform, target and effect where the transform passed the filters of Preset §10.2
-  (input, effect, depth, `enabled`, `on_edit`), its `when` (if any) was truthy, and it then either **matched** or was
-  **skipped**. `result: "matched"` has `matches`, the number of matches it replaced (one without the `g` flag). A
-  record is written when the pattern matched, whether or not the replacement changed the text. `result: "skipped"`
-  has `reason`: `timeout` (Preset §10.4), `error` (`transform.error`, Preset §10.3) or `limit` (its tags exceeded a
-  limit, Preset §7.8). These three reasons are recorded per target.
+**Transform records.** The assembly, the commit stage, and `edit` and `send` events record transforms the same way:
+
+- A record is written for each transform, target and effect where the transform is valid and passed the filters of
+  Preset §10.2 (input, effect, depth, `enabled`, `on_edit`), its `when` (if any) was truthy, and it then either
+  **matched** or was **skipped**. `result: "matched"` has `matches`, the number of matches it replaced (one without
+  the `g` flag). A record is written when the pattern matched, whether or not the replacement changed the text.
+  `result: "skipped"` has `reason`: `timeout` (Preset §10.4), `error` (`transform.error`, Preset §10.3) or `limit`
+  (its tags exceeded a limit, Preset §7.8). These three reasons are recorded per target. A transform whose `find`
+  does nothing for a target (Preset §10.3) has no record there, like one whose pattern does not match. In the
+  assembly, the targets are the lore entries and the chat messages that are in `messages`: a chat message that the
+  budget removed (Preset §8.3 runs after the prompt transforms) gives no record, no read and no `when_false` target.
+  Run-time diagnostics raised on it stay listed (§2.8).
 - `on` names the target: `{message, swipe?}` a chat message; `{lore}` a lore entry (input `lore`); `{reply: true}` the
-  reply being committed. An `edit` event names the edited message. `input` is the transform input the target
+  reply being committed. An `edit` or `send` event names its message. `input` is the transform input the target
   matched.
-- Records are ordered by target, then by transform in document order. In the assembly, lore entries come first, in the
-  order of their slots (the `LoreAnchor` list, then the append slots, then `at_depth`) and within a slot as MORS Lore
-  §5 sorts them; then chat messages in path order. In the commit stage, the `stored` effect comes before `display`.
+- Records are ordered by target, then by transform in document order. In the assembly, lore entries come first, by
+  slot: the `LoreAnchor` list in its order, with the `named` outlets at its place, ordered by outlet name in code
+  points; then the append slots; then `at_depth`. An entry that fell back to another slot (Preset §6.3) is ordered
+  under that slot, after the slot's own entries. Within a slot, entries are in the lore engine's order (MORS Lore §5;
+  in a `mors.preset.case`, the order the case lists them). Then come chat messages in path order, and last, on a
+  continue, the target's partial text. That text is rendered as the history would render it (Preset §8.2), so prompt
+  transforms apply to it, and `on` names the target. In the commit stage and in events, the `stored` effect comes
+  before `display`, and on one target input `assistant` comes before `reasoning`.
 - **`when_false`** lists the transforms whose `when` was false, grouped: one item per transform and effect in the
   stage, `{transform, effect, on}`, where `on` lists every target on which that `when` was false, each once, in the
   order the stage processed them, which is the target order of the records above (a recording order, like that of
   the reads). The `when` is still evaluated for each target (Preset §10.2), and its reads stay per target; only the
   recording is grouped. `input` is not recorded: the `when` is evaluated once per target and effect, whatever input
-  the target matched. A stage runs one effect in the assembly (`prompt`) and in an `edit` event (`stored`), so there
-  it holds at most one item per transform. The commit stage runs two, and a transform with both effects can have a
+  the target matched. A stage runs one effect in the assembly (`prompt`) and in an `edit` or `send` event (`stored`), so
+  there it holds at most one item per transform. The commit stage runs two, and a transform with both effects can have a
   `stored` item and a `display` item. Items are in document order of their transforms; in the commit stage, the
   `stored` items come before the `display` items. A target on which a transform's `when` was false has no record for
   that transform and effect.
-- `unmatched` lists, in document order, every transform that passed the filters for at least one target of the stage
-  and has neither a record nor a `when_false` item in the stage. It is the authors' analogue of a capture's
-  `no_match`. A transform that did nothing is listed there once, not once per target.
+- `unmatched` lists, in document order, `{transform, effect}` for every transform and effect of the stage whose `when`
+  was truthy (or absent) for at least one target (in the assembly, a target that is in `messages`) and which has no
+  record for that effect in the stage: the rule ran and never matched. It is the authors' analogue of a capture's
+  `no_match`. Such a transform is listed once per effect, not once per target; if its `when` was false on other
+  targets, it also has its `when_false` item.
 
 ### 2.6 Commit
 
 The commit stage's member names and item shapes are those of the `mors.preset.case` `expect` members (Annex A).
 
 - **`status`** and **`reason`**: §1.4. `reason` is present iff `status` is `discarded`.
-- **`R`**: the text the model returned, without the prefill (Preset §9.4); `null` when nothing came back (a failed
-  generation).
+- **`R`**: the text the model returned, without the prefill (Preset §9.4); for a failed or stopped generation, the
+  text received before it ended; `null` when no text came back.
 - **`captures`**: when `status` is `committed`, one record per capture of the preset, in document order, invalid ones
   included; otherwise `[]`. Each is `{id, ran, no_match, matches, ranges, ops}`:
   - `ran`: the capture is valid and its `when` was truthy;
@@ -687,16 +772,34 @@ The commit stage's member names and item shapes are those of the `mors.preset.ca
     continue, of the target's raw reply followed by the raw continuation, Preset §9.4);
   - `no_match`: true when it has no match, whether it ran or not;
   - `ops`: the resolved operations of its matches, in order (Preset §9.5); `[]` when it has no match (it did not
-    run, or matched nothing) or when step 3 of Preset §9.4 failed, because no operation was applied. A capture whose matching failed lists no matches.
-- **`stripped`**: the ranges removed at Preset §9.4 step 4, merged and ascending: the union of the ranges of the
-  captures with `strip: true`. `[]` when step 3 failed or nothing was stripped.
-- **`commit`**: the commit (Preset §9.5) as it is attached to the reply; for a continue, the commit the target holds
-  afterwards; `null` when nothing is committed.
+    run, or matched nothing) or when step 3 of Preset §9.4 failed, because no operation was applied. A capture whose
+    matching failed (over its time budget, or it could not run; Preset §9.4 step 3) lists no matches. Every other
+    capture lists the matches it found, with `ops: []`, since no operation was applied. A capture that did not run
+    was skipped as invalid (its load diagnostic is in `run.diagnostics`), or its `when` was false (its `when` reads,
+    kind `commit.reads`, show why).
+
+  At S0 (Preset §9.6) captures still match and strip: a capture that ran lists its `matches` and `ranges`, and its
+  `ops` is `[]`. The commit is `{"template": [], "picks": {}, "captures": []}` (`captures` is `null` when step 3
+  failed), and `state_after` is the state before the generation. A `pick` at S0 draws on every call: its draw is in
+  `draws`, and `picks` is `[]` (§2.5).
+- **`stripped`**: the ranges removed at Preset §9.4 step 4, merged and ascending (touching ranges are joined, empty
+  ranges are left out): the union of the ranges of the captures with `strip: true`. `[]` when step 3 failed or
+  nothing was stripped.
+- **`commit`**: the commit (Preset §9.5) as it is attached to the reply; for a committed continue, the commit the
+  target holds afterwards; `null` when nothing is committed (a discarded or kept stopped continue leaves the target's
+  commit as it was).
 - **`state_after`**: the state of the path after this generation (Preset §9.6): its history's state with the new
-  commit applied. When nothing is committed, it is the state the path holds without this generation.
+  commit applied. When nothing is committed, it is the state of the path as the host holds it after the generation.
+  If the target stays on the path (a discarded swipe or continue, or a regenerate whose host keeps the old message),
+  that is the state through the target, its commit and manual commits included (Preset §9.6); otherwise it is the
+  state that the history defines (§3.6).
 - **`stored`**, **`display`**: the stored message and its display text (Preset §9.3, §9.4, §10.1); `null` when
-  nothing is stored. For a committed continue, the target's whole stored text after it; for a kept stopped continue,
-  the continuation as stored (Preset §9.3).
+  nothing is stored. For a committed continue, the target's whole stored text after it and its display text; for a
+  kept stopped continue, `stored` is the continuation as stored (Preset §9.3) and `display` is the display text of
+  the whole message once the host has appended it.
+- **`reasoning`**: the reasoning part of the reply (Preset §10.1), or `null` when the model returned none. `R` is the
+  reasoning text as returned, an input like `R`; `stored` and `display` are the texts that the `stored` and `display`
+  transforms with input `reasoning` made of it, `null` when nothing is stored.
 - **`reads`** (kind `commit.reads`): the reads of capture `when` expressions, in document order, then those of `stored`
   transforms, then those of `display` transforms (each transform's `when`, `find` tags, `replace` tags). A capture's
   `when` reads the baseline plus staged writes (Preset §9.4); a transform reads the state that includes the new
@@ -705,27 +808,40 @@ The commit stage's member names and item shapes are those of the `mors.preset.ca
   `display` transforms, with `on: {"reply": true}` (§2.5).
 - **`diagnostics`**: the commit stage's run-time diagnostics (§2.8).
 
-**Continue.** A continue is its own turn (§3.2): `generation: "continue"`, `target` and `reply.message_id` name the
-extended message, the assembly's list ends with the `{continue}` origin, and the commit stage describes the commit
-the target holds afterwards (Preset §9.4 Continue).
+**Continue.** A continue is its own turn (§3.2), with `generation: "continue"`. With a target, the assembly's list
+ends with the `{continue}` origin, `target` names the extended message, `reply.message_id` names it too unless the
+commit stage is `discarded` (§2.3), and the commit stage describes the commit the target holds afterwards (Preset §9.4
+Continue). Without a target, the turn assembles and commits as a `normal` one (Preset §8.2).
 
 ### 2.7 Events
 
 Every event has `seq` (§3.2) and `kind`. Events are listed in `seq` order.
 
 - **`reprocess`** (Preset §9.7): `message_id` (and `swipe`) of the reprocessed message; `captures`, as in the commit
-  stage, over the message's current stored text; `before` and `after`, the message's commit before and after (equal
-  when the reprocess failed and the old commit stayed); `reads` (kind `commit.reads`); `diagnostics`.
+  stage, over the message's current stored text; `text`, the stored text the captures ran over (optional; an input,
+  from the chat); `before` and `after`, the message's commit before and after the reprocess. `before` is `null` when
+  the message had none (a kept stopped reply, an imported message), and `after` is then the commit the reprocess made,
+  with an empty template part and picks. The two are equal when the reprocess failed and the old commit stayed.
+  `reads` (kind `commit.reads`); `diagnostics`.
 - **`manual`** (Preset §9.7): `message_id` (and `swipe`) of the message the manual commit is attached to, `null` for
-  the chat's start state; `ops`, resolved; `before` and `after`, for each variable the operations write, its value
-  just before and just after the manual commit at its place in the path; `diagnostics`.
+  the chat's start state; `ops`, resolved; `before` and `after`, keyed by variable name as in `State.chat` (`mood`,
+  not `chat.mood`): for each variable the operations write, its whole value just before and just after the manual
+  commit at its place in the path. A manual commit that is refused (an operation fails; it is all or nothing, Preset
+  §9.7) is recorded too, with `after` equal to `before` and its diagnostic. `diagnostics`.
 - **`edit`** (Preset §9.7, §10.1): `message_id` (and `swipe`); `before`, the stored text before the edit; `edited`, the
   text the user wrote; `stored`, the text after the `stored` transforms with `on_edit`; `reads`, `transforms`,
   `unmatched` and `when_false` (kinds `commit.reads`, `commit.transforms`); `diagnostics`. The commit does not change
-  (Preset §9.7).
+  (Preset §9.7). Every edit of a stored message is an event, also one that re-runs no transform: then `stored` equals
+  `edited` and the transform lists are empty.
+- **`send`** (Preset §10.1): a user message when the host stored it: `message_id`; `sent`, the text the user sent;
+  `stored`, the text after the `stored` transforms; `reads`, `transforms`, `unmatched` and `when_false` (kinds
+  `commit.reads`, `commit.transforms`); `diagnostics`. A message for which no `stored` transform with input `user`
+  passed the filters needs no event.
 - **`agent_run`**: reserved for MORS Agents (§2.11): a manual-phase run or an explicit re-run.
 - **`select_swipe`**, **`delete`**, **`fork`**: the user chose a swipe, deleted a message, or forked the chat after a
   message. A session recording (§3.2) SHOULD record them; a path trace needs none.
+- **`hide`**: the user hid a message from the prompt, or showed it again (`hidden`). Like `select_swipe`, a session
+  recording SHOULD record it.
 
 ### 2.8 Diagnostics
 
@@ -733,10 +849,25 @@ A diagnostic is 0.2's item plus four members: `id`, `path` and `pos` as Preset �
 of the agent it is about (MORS Agents). `severity` is the trace's name for the level; the conformance formats call
 it `level` (a documented alias, Annex A).
 
-- **Where they live.** `run.diagnostics`: findings made while reading inputs, reported once (Preset §14, MORS Lore
-  §6.8). `turn.diagnostics`: the lore run's findings and findings about the turn as a whole (0.2). Each stage and
-  each event: the run-time findings of that stage or action. A finding is listed once, in the stage that raised it.
-- **`message`** is prose for people, informative. It never quotes text when `run.includes_text` is false.
+- **Where they live.** `run.diagnostics`: findings made while reading inputs, and findings about the run as a whole,
+  reported once (Preset §14, MORS Lore §6.8). `turn.diagnostics`: the lore run's findings and findings about the
+  turn as a whole (0.2). Each stage and each event: the run-time findings of that stage or action. A finding is listed
+  once, in the stage that raised it. Codes whose place is not obvious:
+  - `run.diagnostics`: `replay.simulated_seed`, `replay.policy_differs_from_source`, `accounting.book_shadowed` and
+    the `import.*` codes;
+  - `turn.diagnostics`: `trace.inputs_changed`, `turn.context_exceeded` and `replay.continue_skipped`;
+  - `assembly.diagnostics`: `assembly.prefill_unsupported`;
+  - `state.replay`: in the stage whose state it derives. The snapshot's skips go in `assembly.diagnostics`, the skips
+    of the state after the commit in `commit.diagnostics`; Preset §9.6 lets one manual commit be reported in both;
+  - `lore.unbound_anchor`, which MORS Lore and Preset §6.3 both report for the same slot or outlet: once, in
+    `assembly.diagnostics` when the turn records an assembly, else in `turn.diagnostics`.
+
+  The normative `data` of this spec's codes: `trace.inputs_changed`: `cause`; `accounting.book_shadowed` and
+  `import.*`: `binding`; `import.book_setting_ignored`: also `field`; `trace.invalid`: `check`. The other codes of
+  this spec have none.
+- **`message`** is prose for people, informative. With `includes_text: false` it is absent, or built only from the
+  code, ids, positions, numbers and normative `data`: it never quotes a text, a value or a book string. Informative
+  `data` members follow §3.7: one that holds a text is a redaction object or is left out.
 - **`data`**: the members that the module defining the code makes normative (Preset §14, MORS Lore §6.8, this spec)
   are compared; the others are informative.
 - **Codes of this spec** that producers emit: `trace.inputs_changed` (§3.3), `accounting.book_shadowed` (§3.5),
@@ -749,31 +880,37 @@ it `level` (a documented alias, Annex A).
 - **Lore entries** are named by `Ref` objects everywhere in a trace. The conformance formats' string
   `"binding/entry"` and the ref strings that agents see map to a `Ref` when recorded. A `mors.preset.case` lore entry
   MAY carry `binding` (`tests/FORMAT.md`); a runner that traces a case whose entry has none writes the binding
-  `"input"`.
+  `"input"`. A case's lore input is not a book: it is not listed in `run.books`, and the refs that name it are not
+  resolved (§7 `ref_unresolved` applies to traces that claim `lore`). A binding never contains `/`.
 - **Names over positions.** Chat messages are named by id (and swipe); blocks, captures, transforms and options by
   their preset id; agents by key. Lore deliveries are named by their index within the turn (0.2). Every chat message
   a trace names has an id. A producer whose host keeps none gives each message one, unique in the chat and unchanged
   while the message exists (a creation counter will do). A position on the path is not an id: deleting a message
-  moves every later position.
+  moves every later position. A host that gives every swipe its own id names a swipe by that id and writes no
+  `swipe`: the `target` of a swipe is the id of the alternative it replaces, and `reply.message_id` is the new swipe's
+  id. A case runner names the generated message by the case's `reply.id`, else `"reply"` (`tests/FORMAT.md`).
 - **`Pos`** is Preset §14's position: 1-based `line` and `col` in UTF-16 code units, and the 0-based UTF-16 `offset`;
   lines end at LF, CRLF or CR. It is a position in the string that holds the unit: the block's `when` or `content`,
   the capture's `when`, the transform's `when`, `find` or `replace`. A read points at the first character of the root
-  name (`chat` of `chat.visits`); a write at the first character of its target; a draw and a pick at the start of the
-  call (`random(`, `pick(`).
+  name (`chat` of `chat.visits`); a write at the first character of its target; a draw, a pick and a held-pick read at
+  the start of the call (`random(`, `pick(`).
 - **Ranges** are `[start, end)` in UTF-16 code units of the text the captures ran over (Preset §9.4).
 
 ### 2.10 Informative values
 
-`info` on a record holds values that describe the run and do not decide it: timings, provider token counts, the
+`info` on a record (every type of §2 that a trace lists, apart from values: `Op`, `Pos`, `Range`, `Ref`, `Target`,
+`Anchor`, `State`, `Text`) holds values that describe the run and do not decide it: timings, provider token counts, the
 model that answered, fuel, retries, batching, and limit usage. They are never compared (§6). Its members are free;
 producers SHOULD use these names where they apply: `duration_ms`, `tokens` (`{in, out}`), `model`, `retries`,
 `draws_used`, `loops_used` (Preset §7.8). Apart from `info`, only the members that §6.1 lists are informative.
 
 ### 2.11 Reserved for MORS Agents
 
-These members are reserved. The schema accepts any value there, and MORS Agents defines their shape:
+These members are reserved. The schema checks only their JSON type (an object, a list of objects, or a string for
+`Diagnostic.agent`), and MORS Agents defines their shape:
 
 - `producer.implements.agents`: its claims (profiles, state level);
+- `reply.number`: the reply number;
 - `run.agents`: the enabled agents, in binding order;
 - `turn.agents`: the agent runs of the turn (`before` and `after` runs, the runs the generation waited for), and the
   records of agent channels that the turn's assembly delivered;
@@ -790,11 +927,11 @@ An agent's record of what it saw maps lore refs to `Ref` objects (§2.9) and kee
 
 ### 3.1 Presence
 
-**An absent member means "not recorded". An empty list means "recorded, and none happened".** `null`, where a
-member allows it, is a recorded value. On a turn with `status: "ok"`, a producer MUST write every member of every kind
-it claims (§2.1), and MUST NOT write a part of a kind it does not claim (turn inputs aside, §2.1). Members with a
-default (`status`, `includes_text`, `includes_titles`, `replayable`, `narrator`) are settings, not records: absent
-means the default. A 0.2 trace claims `lore` by default, so every 0.2 document follows this rule as it is.
+**An absent member means "not recorded". An empty list means "recorded, and none happened".** `null`, where a member
+allows it, is a recorded value. On a turn with `status: "ok"`, a producer MUST write every member of every kind it
+claims (§2.1), and MUST NOT write a part of a kind it does not claim (turn inputs aside, §2.1). Members with a default
+(`status`, `includes_text`, `includes_titles`, `includes_keys`, `replayable`, `narrator`) are settings, not records:
+absent means the default. A 0.2 trace claims `lore` by default, so every 0.2 document follows this rule as it is.
 
 ### 3.2 Turns, generations and order
 
@@ -809,8 +946,13 @@ means the default. A 0.2 trace claims `lore` by default, so every 0.2 document f
   document. It is not wall time: an agent run that finishes late still attaches to its message, and results apply in
   binding order, not in completion order. A document with events MUST give every turn and every event a `seq`.
 - **Paths and sessions.** A replay (`run.mode: "replayed"`) holds only the generations on the replayed path, in path
-  order. A recording (`recorded`) MAY hold every generation of a session, discarded swipes included; `seq` then
-  gives their order.
+  order, apart from a final preview turn (§3.3). A recording (`recorded`) MAY hold every generation of a session,
+  discarded swipes included; its turns are listed in `seq` order. A replay holds no `impersonate` or `quiet` turns:
+  the reply of either is discarded (§1.4), so neither produced a message of the path.
+- **A refused preset.** When the preset is refused (not JSON, or it fails the schema; Preset §7.8), nothing runs.
+  The trace claims neither `assembly` nor `commit` (nor their kinds with a dot); its load diagnostics are in
+  `run.diagnostics`; `run.preset` is absent; and `run.inputs.preset` holds the file's digest (over its bytes when it
+  is not JSON).
 - **Unavailable turns.** A turn that cannot be built (it no longer fits the window, a continue whose own scan cannot
   be rebuilt) is listed with `status: "unavailable"`, no `assembly` or `commit`, empty `entries` and `deliveries`
   when lore is recorded, and a diagnostic saying why (for example `turn.context_exceeded`, `replay.continue_skipped`).
@@ -818,14 +960,19 @@ means the default. A 0.2 trace claims `lore` by default, so every 0.2 document f
 
 ### 3.3 Seeds and modes
 
-**Seeds.** `turn.seed` is the generation's 64-bit seed. MORS Lore's rolls (Lore §6.7) and the preset's draws (Preset
-§7.7) both use it. It is REQUIRED on a turn with an assembly. Each agent run has its own seed (MORS Agents); seeds
+**Seeds.** `turn.seed` is the generation's 64-bit seed, written in decimal without leading zeros (at most
+`18446744073709551615`); a seed given in `0x` form (Preset §7.7, MORS Lore §6.7) is converted. A MORS preset's draws
+(Preset §7.7) and, under the `portable` policy, MORS Lore's rolls (Lore §6.7) both use it; a native policy uses it as
+its engine does. It is REQUIRED on a turn with an assembly. Each agent run has its own seed (MORS Agents); seeds
 derived from it are not recorded. `run.seed` keeps its 0.2 role: seeds for simulated turns derive from it.
 
 **Turn modes.** A turn's mode is `turn.mode`, else `run.mode`. It says where the turn comes from:
 
 - `recorded`: a turn that really happened. Recomputed decisions (`recomputed: true`) use **today's** book, preset,
-  window and model caps with the **recorded** seed and timer history. If the recomputed delivered set differs from the
+  window and model caps with the **recorded** seed and timer history. With an assembly, a recomputed turn also keeps
+  the recorded clock, selections and target. It starts from the state that the recorded commits of its history define
+  (§3.6): earlier replies' captures are not run again with today's preset. A recorded commit that no longer applies is
+  skipped (`state.replay`), and `data.cause` names `state`. If the recomputed delivered set differs from the
   stored one, emit `trace.inputs_changed` with `data.cause` (`preset`, `book:<binding>`, `window`, `history`,
   `model`). `run.seed` MAY be absent.
 - `replayed`: simulated turn by turn over a chat with no stored traces. Timers come from simulated earlier turns.
@@ -844,16 +991,24 @@ second axis, not a refinement of the turn mode:
 
 ### 3.4 Replays state their inputs
 
-`run.settings` MUST hold the context window and the lore budget, and SHOULD hold the time zone used for date macros,
-how speakers are named in the scan buffer, and whether the chat's author's note and chat-bound books were read.
-Per-book values go into `run.books[].settings`. A trace with an assembly also holds there the engine settings the
-assembly used: `state_level`, `allow_overrides`, `transform_timeout_ms` and `context_limit` (the host's context limit
-in cost units, §3.8).
+`run.settings` holds, by name, the settings the run used. With `lore`, a replay MUST hold the context window as
+`window` and the lore budget as `budget`, and SHOULD hold the time zone used for date macros, how speakers are named in
+the scan buffer, and whether the chat's author's note and chat-bound books were read. With `assembly`, a trace MUST
+hold the engine settings the assembly used: `state_level` (`"S0"`, `"S1"` or `"S2"`), `allow_overrides` (`true`
+unless the host turned card overrides off, Preset §5.3) and `context_limit` (the host's context limit in cost units,
+§3.8; `null` when there is none, Preset §8.3). It MAY hold `transform_timeout_ms`. Per-book values go into
+`run.books[].settings`.
 
-The other inputs of a turn are on the turn (§2.3): seed, target, `gen`, clock, model capabilities and stored option
-selections; and in the commit stage: `R` and the reply status. A trace does not carry its input files. It
-fingerprints them: `run.books[].digest`, `run.preset.digest` and `run.inputs`. A bug report is a trace plus the files
-the user is willing to share; Annex A describes the tool that turns the pair into a regression case.
+Four numbers name a size and are not interchangeable: `turn.model.context`, the model's context as templates read it
+(Preset §7.3); the context window in `run.settings`, of which a lore budget given as a fraction is a fraction (MORS
+Lore §6 step 8); `run.settings.context_limit`, the host's limit for the canonical list in cost units (Preset §8.3);
+and `assembly.budget.limit`, that limit as the assembly applied it.
+
+The other inputs of a turn are on the turn (§2.3): seed, the requested target, `gen`, clock, model capabilities and
+stored option selections; and in the commit stage: `R`, the reasoning text and the reply status. A trace does not carry
+its input files. It fingerprints them: `run.books[].digest`, `run.preset.digest` and `run.inputs`. A bug report is a
+trace plus the files the user is willing to share; Annex A describes the tool that turns the pair into a regression
+case.
 
 ### 3.5 Accounting, source and load diagnostics
 
@@ -889,22 +1044,31 @@ whole book carries `data.binding` (a `ref` names an entry).
   commits and reprocesses (events).
 - **`state_after`**: the result, after the commit.
 
-**`run.start_state`** is the state before the first message of the chat: the declared defaults and an empty pick
-map, then the chat's start-state manual commits (Preset §9.6, §9.7).
+**`run.start_state`** is the state before the first message of the chat as it stands when the recording begins: the
+declared defaults and an empty pick map, then the start-state manual commits made so far (Preset §9.6, §9.7). A
+start-state manual commit made later is a `manual` event with `message_id: null`; it applies after
+`run.start_state`, for the turns that follow it. It is REQUIRED when `assembly` is claimed.
 
-**History-correct state.** Under an S2 claim (`implements.preset.state`, library only or not), every turn's
-`snapshot` MUST equal the state that Preset §9.6 defines for its history: `run.start_state`, then for each message
-of the path its commit and then its manual commits. A checker takes these commits from the trace when it records the
-whole path (each earlier reply's commit stage and the `manual` events), else from the chat that `run.inputs.chat`
-fingerprints. In particular, when a turn follows the reply of an earlier turn of the same path, its `snapshot` equals
-that turn's `state_after` with the manual commits recorded for that reply in between. A difference is drift
-(`trace.invalid`, check `state_drift`, §7). An S1 engine may drift (Preset §9.6: writes from discarded replies may
-remain); the trace makes the drift visible.
+**History-correct state.** The state level of a run is `run.settings.state_level`, else the engine's claim
+(`implements.preset.state`, library only or not). At S2, every turn's `snapshot` MUST equal the state that Preset
+§9.6 defines for its history: `run.start_state`, then for each message of the path its commit and then its manual
+commits. For a continue with a target, it is the state Preset §8.2 defines: that state for the path before the target,
+then the target's template part and picks, then the target's manual commits (Preset §9.4 leaves out the target's
+capture part). A checker takes these commits from the trace when it records the whole path, else from the chat that
+`run.inputs.chat` fingerprints. From the trace, a message's commit is the last one recorded for it before the turn,
+in `seq` order: its reply's commit stage, replaced by a later continue of it or by a `reprocess` event; its manual
+commits are the `manual` events attached to it. In particular, when a turn follows the reply of the previous turn of
+the same path, and no continue or reprocess of that reply came between, its `snapshot` equals that turn's
+`state_after` with the manual commits recorded for that reply in between. A difference is drift (`trace.invalid`,
+check `state_drift`, §7): an error at S2, and `info` below it, where Preset §9.6 lets writes from discarded replies
+remain; the trace makes the drift visible.
 
 **Large values.** A trace MAY summarise a value whose RFC 8785 form is longer than `run.summarise_above` UTF-8 bytes
-(Preset §15). A summarised value is replaced by a redaction object (§3.7). Summarising applies to the values of reads,
-to `turn` writes and to the variable values of states. `chat` writes and the operations of commits, captures and
-manual commits are kept whole: they are what a state replay needs. Without `summarise_above`, nothing is summarised.
+(Preset §15). A summarised value is one redaction object (§3.7) over its RFC 8785 form, whatever its type: a
+summarised list does not keep the places of its items. Summarising applies to the values of reads, to `turn` writes
+and to the variable values of states. `chat` writes and the operations of commits, captures and manual commits are
+kept whole: they are what a state replay needs. A check or a comparison that meets a summarised value it cannot
+compute reports it as skipped (§6.3, §7). Without `summarise_above`, nothing is summarised.
 
 ### 3.7 Privacy
 
@@ -912,11 +1076,11 @@ A full trace holds the story: chat text inside the prompt, card, persona and lor
 text, state values, agent requests and answers. It is private by default.
 
 **Text.** `includes_text` (default false) covers **every** text in a 0.3 trace. A 0.2 trace holds only lore text, so
-its meaning there is unchanged. These are texts: message contents, `R`, `stored`, `display`, capture matches, the
-`gen.speaker` name, `capture_error.message`, the texts of events, and every string inside a recorded value (option
-values and selections, read values of every root, write values, draw results, pick values, state values, operation
-values). With
-`includes_text: false`, each of them is replaced by a **redaction object**:
+its meaning there is unchanged. These are texts: message contents, `R`, `stored`, `display`, the texts of
+`reasoning`, capture matches, the `gen.speaker` name, `capture_error.message`, the texts of events, computed string
+keys in read paths (§2.5), the strings of non-normative diagnostic `data`, and every string inside a recorded value
+(option values and selections, read values of every root, write values, draw results, pick values, state values,
+operation values). With `includes_text: false`, each of them is replaced by a **redaction object**:
 
 ```json
 { "$redacted": { "length": 51,
@@ -928,44 +1092,81 @@ values). With
 
 - Inside a value, numbers, booleans and `null` stay, and a list keeps the places of its items (each item is redacted
   as a value). A map inside a value is redacted whole, as the text of its RFC 8785 form.
-- Ids stay: preset ids, variable names, pick keys, option ids, history ids, refs, and the values of choice options
-  (the author's ids). `Decision.text` keeps its 0.2 rule (§2.4).
+- Ids stay: preset ids, variable names, pick keys, option ids, history ids, refs and operation keys (`Op.key`).
+  Choice values stay where a member holds one: in `options` and `selections` when the value is one of the option's
+  declared values, and in a read whose path starts at `opt.<a choice option>`; a stored selection that is not a
+  declared value is a text, and so is a choice value elsewhere (copied into a variable). (Which options are choices
+  is in the preset, so the `redaction` check needs it for this.) `Decision.text` keeps its 0.2 rule (§2.4).
+- A read of `gen.type`, `gen.group`, `model.*` or `time.*` repeats a turn input that stays plain (`generation`,
+  `gen.group`, `model`, `clock`) and stays plain too: digesting it would publish the digest of a known value. A read
+  of `gen.speaker` is a text, like `gen.speaker`.
+- These maps are the trace's structure, keyed by ids: `options`, `selections`, a state's `chat` and `picks`,
+  `Commit.picks`, and the `before` and `after` of a `manual` event. Their keys stay, and each of their values is a
+  value. A recorded value that is a map with the single member `$redacted` is always written as a redaction object of
+  its RFC 8785 form, so that a reader never mistakes it for one.
+- Strings in a trace are valid Unicode, as RFC 8785 requires: a producer replaces each lone surrogate with U+FFFD,
+  and does so before it computes a redaction object's `length` and `digest`. Texts are taken as written, never
+  normalised.
 - `length` is the text's length in UTF-16 code units.
 - `digest` is present when `run.redaction.method` is `hmac-sha256`: HMAC-SHA256 of the text's UTF-8 bytes under a key
-  that the user keeps, in lower-case hex. The key never appears in a trace. A plain hash of a short value ("yes", a
-  name) can be guessed by trying values; a keyed digest cannot be guessed without the key. `run.redaction.key_id` is
-  the first 16 hex digits of HMAC-SHA256 of the ASCII string `mors.trace.key_id` under the key: two traces with the
-  same `key_id` used the same key, and their digests compare (§6.3). With `method: "length"` there are no digests.
+  that the user keeps, in lower-case hex. The key is a byte string; the published test key is the ASCII bytes of
+  `mors-trace-0.3-test-key-not-secret`. `digest` is `hmac-sha256:` followed by the 64 lower-case hex digits of the
+  HMAC. The key never appears in a trace. A plain hash of a short value ("yes", a name) can be guessed by trying
+  values; a keyed digest cannot be guessed without the key. `run.redaction.key_id` is the first 16 hex digits of
+  HMAC-SHA256 of the ASCII string `mors.trace.key_id` under the key: two traces with the same `key_id` used the same
+  key, and their digests compare (§6.3). A key is at least 32 random bytes. A producer SHOULD use a fresh key for each
+  report, unless the user wants its digests to compare with another report's: equal texts give equal digests under
+  one key, and `key_id` names the key, so reports under one key can be linked. The published test key is for
+  examples and tests only: a producer MUST NOT use it on a real chat, a validator SHOULD warn when `key_id` is
+  `1a7d6d4517c9b9fa`, and a tool warns before it shares such a trace. With `method: "length"` there are no digests.
+  Without `run.redaction`, the method is `length`.
 
 **Titles.** Entry titles are included unless `includes_titles` is false. A report meant for players of a shared card
 SHOULD omit them: titles can be spoilers.
 
-**Narrator content.** Every record that carries narrator content has `visibility: "narrator"`: a message whose text
-is narrator content, reads and writes of narrator fields, and the agent records that MORS Agents marks. With
+**Book strings.** With `run.includes_keys: false`, matched keys (`matched_keys`), failing patterns (`regex_errors`),
+group names (`group.name`) and book names (`Book.name`) are redaction objects, as texts are. A report meant for others
+SHOULD set it: a matched key shows what the chat said. Outlet names and labels are the author's ids and stay.
+
+**Narrator content** is content that MORS Agents marks as hidden from the player (§2.11), such as a narrator agent's
+private notes and the state fields it keeps; Preset's narrator messages (Preset §6.2) are ordinary chat messages, not
+narrator content. Every record that carries narrator content has `visibility: "narrator"`: a message whose text is
+narrator content, reads and writes of narrator fields, and the agent records that MORS Agents marks. With
 `run.narrator: "marked"` (the default), narrator content is kept and marked, and tools hide it until the user reveals
-it. With `"omitted"`, its texts are redaction objects whatever `includes_text` says, and its structure stays, so a
-viewer can say "a hidden step ran" without the spoiler.
+it. With `"omitted"`, its texts are redaction objects whatever `includes_text` says, wherever the value appears,
+including the members that carry no `visibility` (`snapshot`, `staged`, `state_after`, `run.start_state`, commit and
+manual operations, capture matches and events), and its structure stays, so a viewer can say "a hidden step ran"
+without the spoiler.
 
 **Replayable traces.** `run.replayable: true` promises that every model output (`R`, agents' requests and answers,
 recorded timeouts and failures) is present in full, whatever `includes_text` and `narrator` say. A replayable trace
 holds the whole story and the model's replies, so it is **private by definition**. A tool MUST warn the user before
 a replayable trace, or any trace with `includes_text: true`, is shared, uploaded or attached to a report.
 
-**What a bug report can carry.** `includes_text: false`, `includes_titles: false`, `narrator: "omitted"`,
-`replayable: false`, with HMAC digests or lengths. What remains is ids, reasons, indexes, ranges, positions, counts,
-numbers, booleans, codes and digests. That answers the common reports: "the mood didn't update" shows capture `mood`
-with `no_match: true`; "the coins broke" shows `capture.error` with `reason: "not_numeric"` and the operation's
-index. What still leaks:
+**What a bug report can carry.** `includes_text: false`, `includes_titles: false`, `includes_keys: false`, `narrator:
+"omitted"`, `replayable: false`, with HMAC digests or lengths, and `summarise_above` (256 is enough for the common
+reports), so that state that accumulates over a long chat stays one redaction object per variable. What remains is ids,
+reasons, indexes, ranges, positions, counts, numbers, booleans, codes and digests. That answers the common reports: "the
+mood didn't update" shows capture `mood` with `no_match: true`; "the coins broke" shows `capture.error` with `reason:
+"not_numeric"` and the operation's index. What still leaks:
 
 - the ids that authors choose (blocks, options, variables, entries, captures, choice values) can themselves be
   spoilers, as titles are;
-- numbers and booleans in state stay, and lengths hint at content;
+- numbers and booleans in state stay; lengths hint at content, and capture ranges show where tags sat in `R`;
+- history ids that a host derives from timestamps or file names;
 - a pick key that a template built from chat text stays, because keys are ids;
-- the digests in `run.preset`, `run.books` and `run.inputs` identify the files, so that someone who has a file can
-  check it.
+- outlet names and labels, and bindings that a producer derives from book names;
+- `turn.clock` and the time zone in `run.settings` say when, and in which zone, the chat was played; `time.*` reads
+  repeat them;
+- the digests in `run.preset`, `run.books` and `run.inputs` are plain, so that someone who has a file can check it;
+  the digest of a short or common input (an empty global store, a persona that is only a name) can be guessed by
+  trying values. A report tool MAY leave out the `run.inputs` members of inputs the user does not share.
 
 Report tools SHOULD say so before a report is sent. A tool MUST NOT reveal the text of a book the viewer may not
 read.
+
+With `includes_text: false`, a producer MUST NOT write texts or values in `info`, `extensions` or
+`policy_notes.detail`.
 
 ### 3.8 Units and the cost method
 
@@ -1016,7 +1217,8 @@ entries, not only ids. A grid with one column per turn wraps into noise.
 
 **Privacy in viewers.** A viewer shows a redaction object as "hidden (n characters)", hides narrator content until the
 user reveals it, and runs locally: a trace is not uploaded to view it. A diff view finds the first divergence of two
-traces in canonical order, and stops at "inputs differ" when they do (§6.2). The checker site is expected to offer a
+traces, taking the run first, then turns and events in `seq` order (by position when there is no `seq`), and within
+each in canonical order (§4), and stops at "inputs differ" when they do (§6.2). The checker site is expected to offer a
 reference viewer with these properties.
 
 **Creator wording.** Suggested sentences (translatable; `«…»` are the data):
@@ -1055,7 +1257,8 @@ reference viewer with these properties.
 | block `override_applied` / `override_blocked` | replaced by the card's own «post-history instructions» / the card has its own text, but overrides are off |
 | block `limit` | stopped: hit the «draws» limit |
 | block `trimmed` | removed to fit the context (with the removed messages) |
-| capture `no_match` | the model didn't write «[MOOD: …]» this time |
+| capture `no_match` with `ran: true` | the model didn't write «[MOOD: …]» this time |
+| capture with `ran: false` | didn't run: its condition was false («…»), or it has a mistake |
 | `capture.error` | «[COINS: lots]» isn't a number, so nothing from this reply was applied and the tags stay visible: fix the text and reprocess |
 | transform skipped, `timeout` | «Signboard card» took too long and was skipped on this message |
 | transform `when_false` | «Signboard card» did not run on 3 messages: its condition was false («opt.signboard») |
@@ -1069,62 +1272,83 @@ This section is the one place for comparison rules. The conformance formats cite
 
 ### 6.1 Four classes
 
-Every member of a trace is in one of four classes:
+Every member of a trace is in one of four classes; a few also steer the comparison (below).
 
 | Class | Members | Compared |
 |---|---|---|
-| **Inputs** | `run`: `preset`, `books`, `inputs`, `start_state`, `settings`, `seed`, `filter`, `cost`. Turn: `index`, `chat_length`, `generation`, `greeting_index`, `message_count`, `message_id`, `seed`, `target`, `reply`, `gen`, `clock`, `model`, `selections`. Commit stage: `status`, `reason`, `R`. Events: `kind`, `message_id`, `swipe`, and what the user supplied (the `ops` of a manual commit, the `edited` text of an edit). Agents' recorded answers and timeouts (MORS Agents) | must be equal; otherwise the comparison reports **inputs differ** (§6.2), not "the engines disagree" |
-| **Decisions** | Assembly: `options`, `snapshot`, `blocks`, `messages`, `reads` (of every root, input roots included, §2.5), `writes`, `draws`, `picks`, `staged`, `removed`, `transforms`, `unmatched`, `when_false`, `diagnostics`. Commit stage: `captures`, `stripped`, `commit`, `state_after`, `stored`, `display`, `reads`, `transforms`, `unmatched`, `when_false`, `diagnostics`. Events: their results (`captures`, `before`, `after`, `stored`, the transform records, `unmatched`, `when_false`, `reads`, `diagnostics`). Turn: `status`, `diagnostics`. `run.diagnostics`. The lore part, by §6.4. Agent results (MORS Agents) | yes |
+| **Inputs** | `run`: `preset`, `books`, `inputs`, `start_state`, the `run.settings` members that §3.4 names, except `transform_timeout_ms`, `seed`, `filter`, `cost` (where the counter rule below makes it one). Turn: `index`, `chat_length`, `generation`, `greeting_index`, `message_id`, `seed`, `requested_target`, `reply`, `preset`, `gen`, `clock`, `model`, `selections`. Commit stage: `status`, `reason`, `R`, `reasoning.R`. Events: `kind`, `message_id`, `swipe`, and what the user supplied (the `ops` of a manual commit; the `before` and `edited` texts of an edit; the `sent` text of a send; a reprocess's `text`; `hidden`). Recorded timeouts: each transform record with `reason: "timeout"` (by transform, effect and target) and each `capture_error` with `reason: "timeout"`; agents' recorded answers and timeouts (MORS Agents) | must be equal; otherwise the comparison reports **inputs differ** (§6.2), not "the engines disagree" |
+| **Decisions** | Assembly: `options`, `snapshot`, `blocks`, `messages`, `reads` (of every root, input roots included, §2.5), `writes`, `draws`, `picks`, `staged`, `removed`, `transforms`, `unmatched`, `when_false`, `diagnostics`. Prompt: `prompt.messages` (without `native`), `prompt.diagnostics`. Commit stage: `captures`, `stripped`, `commit`, `state_after`, `stored`, `display`, `reasoning.stored`, `reasoning.display`, `reads`, `transforms`, `unmatched`, `when_false`, `diagnostics`. Events: their results (`captures`, the `before` and `after` of a reprocess and of a manual commit, `stored`, the transform records, `unmatched`, `when_false`, `reads`, `diagnostics`). Turn: `target`, `status`, `diagnostics`. `run.diagnostics`. (In every place, diagnostics of the codes this spec defines, §2.8, are informative.) The lore part, as §6.4 compares it. Agent results (MORS Agents) | yes |
 | **Measured** | `units` (on messages, blocks, removals and deliveries), `assembly.budget`, the lore part's `budget` and `cost` | only when both traces use the same `run.cost` and the same `cost_scale` |
-| **Informative** | every `info` member; `$schema`, `producer`, `extensions`; `run.mode`, `run.source`, `turn.mode`, `turn.recomputed`; `turn.id`, `seq`; the privacy settings (`includes_text`, `includes_titles`, `narrator`, `replayable`, `redaction`, `summarise_above`); `Decision.title`, `Decision.text`, `policy_notes`; `Delivery.message`; `Diagnostic.message`, `capture_error.message`, and the `data` members that no module makes normative | never |
+| **Informative** | every `info` member; `$schema`, `producer`, `extensions`; `run.mode`, `run.source`, `turn.mode`, `turn.recomputed`; `turn.id`, `seq`; `turn.message_count`; the other `run.settings` members, `transform_timeout_ms` among them (a timeout that happened is an input where it happened, §6.1); the privacy settings (`includes_text`, `includes_titles`, `includes_keys`, `narrator`, `replayable`, `redaction`, `summarise_above`); `Decision.title`, `Decision.text`, `policy_notes`; the lore part's other members (`passes`, `woken_by`, `matched_keys`, `roll`, `group`, `timers`, `placement`, `regex_errors`, the delivery records); `Delivery.message`; `origin.native`; `Diagnostic.message`, `capture_error.message`, and the `data` members that no module makes normative; the diagnostics of the codes this spec defines (§2.8) | never |
+
+**Steering members.** `producer.records`, `producer.policy`, `producer.implements`, `turn.cost_scale` and `run.cost`
+(outside the counter rule) are not compared; they decide what is: the kinds (§6.2), the lore rule (§6.4) and the
+measured values. `run.agents` and the other reserved members are classed by MORS Agents (§2.11).
 
 Informative values outside `info` exist only for 0.2 compatibility, for identity and ordering, and for settings.
 Every new informative value goes under `info` (§2.10).
 
 **The counter.** `run.cost` is an input wherever it changed a decision: on a turn where either trace removed messages
-(`removed` not empty), has a `trimmed` block, or has a lore `budget_cut` or `budget_overflowed` stop. Elsewhere two
-traces with different counters are compared as usual, without their measured values.
+(`removed` not empty), has a `trimmed` block, reports `budget.overflow`, or has a lore `budget_cut` or
+`budget_overflowed` stop. Elsewhere two traces with different counters are compared as usual, without their measured
+values.
 
 ### 6.2 Procedure
 
 1. **Coverage.** Only the record kinds that both producers claim are compared: the intersection of their `records`.
-   The report says which kinds were compared and which only one trace has.
+   The report says which kinds were compared and which only one trace has. Events are compared only when both traces
+   claim `events`. A member that one trace records and the other does not (§3.1) is not compared; the report lists it
+   with the coverage.
 2. **Alignment.** Turns align by their position in `turns`, events by their position in `events`. Traces with
-   different numbers of turns or events differ in their inputs.
+   different numbers of turns, or of events when both claim `events`, differ in their inputs.
 3. **Inputs first.** If an input of an aligned turn differs, the report says **inputs differ** for that turn and
    names the members. It does not report the turn's decisions as a disagreement between engines; it MAY list them,
-   marked as following from different inputs. This is 0.2's `trace.inputs_changed`, applied to comparison.
+   marked as following from different inputs. This is 0.2's `trace.inputs_changed`, applied to comparison. If a run
+   input differs, every turn is reported so. An input that is not comparable (§6.3) is reported **not comparable**,
+   with the reason; the turn's decisions are then treated as under a differing input. A turn that is `unavailable` in
+   one trace and not in the other is reported as coverage, not as a disagreement.
 4. **Decisions.** Drop every `info` member and the other informative members (§6.1). Compare the rest in canonical
-   form (§4), list by list as §6.3 says. A report gives the first divergence in document order first.
+   form (§4), list by list as §6.3 says. A report gives the first divergence first, taking the run first, then turns
+   and events in `seq` order (by position when there is no `seq`), and within each in canonical order (§4).
 5. **Measured values** are compared under §6.1's condition.
 
 ### 6.3 Lists and values
 
-- **`blocks`**: by `id`.
+- **`blocks`**: item by item, in order (`block_order` fixes it); two blocks that share an id are told apart by their
+  place.
 - **`messages`**: the whole list, item by item: `role`, `content`, `origin`, `visibility`.
 - **`reads`**, **`writes`**, **`draws`**, **`picks`**, **`removed`**, **`captures`**, transform records: item by item,
   in order; the lists must have the same length.
 - **`unmatched`**: as lists. **`when_false`**: item by item, in order, each item's `on` as a list.
-- **`options`**, **`snapshot`**, **`staged`**, **`state_after`**: as wholes. **`commit`**: as a whole, without
-  `capture_error.message`.
+- **`options`**, **`snapshot`**, **`staged`**, **`state_after`**: as wholes, leaf by leaf: a whole is equal when every
+  leaf is equal, differs when a leaf differs, and is otherwise not comparable, with the leaves that are not comparable
+  named. **`commit`**: as a whole, without `capture_error.message`.
 - **Diagnostics**: per place (`run`, each turn, each stage, each event), as a multiset. Each item compares `code`,
   `severity`, `ref`, `id`, `path`, `pos`, `agent` and the normative `data` members (§2.8).
 - **Values** compare by JSON equality (`1` equals `1.0`). A preset draw's `u` compares exactly; the lore part's
   `roll.value` as 0.2 says (truncated to 10 decimals).
 - **Redaction objects.** Two redaction objects are equal when both carry digests, both traces have the same
   `run.redaction.key_id`, and the digests are equal. They differ when their lengths differ. Otherwise they are **not
-  comparable**: the report says so and never counts them as equal. A redaction object and a text are not comparable,
-  unless the comparator holds the key and computes the digest.
+  comparable**: the report says so and never counts them as equal. A redaction object and a text differ when the
+  text's length (for a summarised value, the length of its RFC 8785 form) is not `length`; otherwise they are not
+  comparable, unless the comparator holds the key and computes the digest.
 
 ### 6.4 The lore part
 
-The lore part keeps the 0.2 rule, because 0.3 does not change its meaning. Two traces under the same policy **agree**
+The lore part keeps the 0.2 rule. Its meaning is unchanged for everything 0.2 could record; `fired_empty` also covers
+an entry that a preset's prompt transforms empty (§2.4), which 0.2 could not record. Two traces under the same policy
+**agree**
 on lore when, for every turn and every `ref`, `result`, `stopped_at`, `reason`, `via` and `pass` are equal, and, for
 every anchor `at` (anchor, depth, role, outlet, label), the delivered refs are the same and in the same order.
 Delivery records, `message`, `in` and how buckets are split into messages are **layout**, not lore decisions, and are
 not compared; the layout of the prompt is compared through the assembly's message origins. `units`, `cost` and
 `budget` are compared only with the same cost method, tokenizer and scale. Traces under different policies are
 compared only to produce a difference report.
+
+Two traces that claim only `lore` compare, as inputs, `run.books` (by binding, digest and `settings`), the
+`run.settings` members that §3.4 names for `lore`, `run.filter`, and the turns' `index`, `chat_length`, `generation`,
+`greeting_index` and `seed`; their diagnostics compare as §6.1 says (MORS Lore's codes are decisions, this spec's are
+informative).
 
 ### 6.5 Test cases
 
@@ -1139,35 +1363,39 @@ apply (Annex A).
 A validator reports each finding as `trace.invalid`, with the rule it breaks named in `data.check`, as MORS Lore
 reports `lore.invalid` and MORS Preset `preset.invalid`. It checks the schema first: a document that fails the schema
 gets `trace.invalid` with check `schema` and is not checked further. Then it checks the rules below. Check names are
-stable. Every finding is an error, except `state_drift` under a claim below S2, which is `info`. Rules marked "with
-the preset" need the preset file (its digest matches `run.preset.digest`); a validator without it skips them and says
-so. `trace.inputs_changed` is not a validation finding: it stays the producer diagnostic of §3.3, as in 0.2.
+stable. Every finding is an error, except `state_drift` below S2 (§3.6), which is `info`. Rules marked "with the
+preset" need the preset file (its digest matches `run.preset.digest`), and rules marked "with the input files" also
+need the files that `run.inputs` fingerprints; a validator without them skips them and says so. A check that needs a
+value it cannot compute (a redacted or summarised value whose digest it cannot form) is skipped for that item, and the
+validator says so; a skipped check neither passes nor fails. `trace.inputs_changed` is not a validation finding: it
+stays the producer diagnostic of §3.3, as in 0.2.
 
 | Check | Rule |
 |---|---|
 | `schema` | The document fails the schema. |
-| `records` | On a turn with `status: "ok"`, a member of a claimed kind is absent, or a part of a kind that is not claimed is present (§2.1, §3.1); a turn that records an `assembly` lacks `selections` or another of its inputs (§2.1, §2.3); a kind with a dot is claimed without its parent; `assembly` is claimed and `run.preset` is absent. |
-| `seq` | Two turns or events share a `seq`, or a document with events has a turn or event without one; `events` is not in `seq` order. |
-| `ref_unresolved` | A ref names a binding that is not in `run.books`; or, on a turn that records lore, an entry with no decision on that turn (in `deliveries`, `woken_by`, `group.winner`, origins and transform targets). |
+| `records` | On a turn with `status: "ok"`, a member of a claimed kind is absent, or a part of a kind that is not claimed is present (§2.1, §3.1); a turn that records an `assembly` lacks `selections` or another of its inputs (§2.1, §2.3); a kind with a dot is claimed without its parent; a turn that records an assembly has neither `turn.preset` nor `run.preset`; `assembly` is claimed and `run.start_state` is absent (§3.6); `assembly` is claimed and `run.settings` lacks `state_level`, `allow_overrides` or `context_limit` (§3.4); a turn whose mode is `preview` has a `commit` stage; `prompt` and `assembly` are both claimed. |
+| `seq` | Two turns or events share a `seq`, or a document with events has a turn or event without one; `turns` or `events` is not in `seq` order. |
+| `turn_inputs` | `turn.seed` or `run.seed` is not a decimal without leading zeros of at most 2^64 − 1 (§3.3); `target` is not `null` on a turn whose generation §2.3 gives no target; `message_id` and `reply.message_id` are both present and differ (§2.3). |
+| `ref_unresolved` | On a trace that claims `lore`: a ref names a binding that is not in `run.books`; or, on a turn that records lore, an entry with no decision on that turn (in `deliveries`, `woken_by`, `group.winner`, origins and transform targets), unless `run.filter` leaves it out (§3.5). |
 | `accounting` | Lore accounting fails (§3.5): an entry has no decision or several, or decisions are out of order. |
 | `delivery_mismatch` | A `placement.delivery` or `placement.deliveries` indexes no delivery of the same turn; a delivered entry is in no delivery; a delivery lists an entry whose decision does not point back to it. |
 | `block_order` | With the preset: `blocks` does not list every block exactly once, in document order. |
 | `message_index` | The `index` of each message is not its position in `messages`. |
-| `origin_mismatch` | A message is not listed in exactly one block's `messages` (none for the origins `depth_prompt`, `lore`, `continue` and `channel`); a `{block}` origin names another block than the one that lists it; a `{history}` message is listed by a block that is not the history block; an `{examples}` origin names another block than the one that lists it; a block's `messages` is not ascending. |
-| `lore_origin` | On a turn that records lore: an entry delivered into a message is not named by the origin of that message, or an origin names an entry that is not delivered there. |
+| `origin_mismatch` | In an assembly: a message is not listed in exactly one block's `messages` (none for the origins `depth_prompt`, `lore`, `continue` and `channel`); a `{block}` origin names another block than the one that lists it; a `{history}` message is listed by a block that is not the history block; an `{examples}` origin names another block than the one that lists it; a block's `messages` is not ascending. |
+| `lore_origin` | On a turn that records lore and an assembly or a prompt: an origin names an entry whose decision on that turn is not `delivered`; or a `delivered` entry is named by no origin, unless its text reaches the prompt only through a template's `card` root (§2.5). |
 | `read_root` | A read's `path` does not start at a root of Preset §7.3, or starts at one that its expression may not read (Preset §7.8): `turn` or `source` in a block `when`; a root other than `opt` and `chat` in a capture or transform `when`; a root other than `opt`, `chat`, `global`, `char` and `user` in transform tags; with the preset, `source` outside the `content` of a wrapper. |
 | `draw_index` | `draws[].index` is not 0, 1, 2… in list order. |
-| `pick_mismatch` | At S1 or S2, a draw with `fn: "pick"` has no `picks` record with the same block, `pos` and value, or a `picks` record has no such draw; a block with reason `limit` is exempt (its picks are undone). |
-| `staged_mismatch` | `staged.chat` is not the fold of the staged writes in order (§2.5), or `staged.picks` is not the staged picks. |
-| `commit_mismatch` | On a committed turn: `commit.template` is not the staged `chat` writes as `set` operations in evaluation order; `commit.picks` is not `staged.picks` (for a continue: the target's picks joined by the new ones); `commit.captures`, when not `null`, is not the captures' `ops` in document order. |
-| `capture_mismatch` | `no_match` is not "`matches` is empty"; `matches` and `ranges` differ in length; a range lies outside `R` or is not in text order; with the preset, the captures are not every capture once, in document order. |
+| `pick_mismatch` | At S1 or S2, a draw with `fn: "pick"` has no `picks` record whose block, `pos` and value equal the draw's block, `pos` and `result`, or a `picks` record has no such draw; a block with reason `limit` is exempt (its picks are undone). |
+| `staged_mismatch` | `staged.chat` is not the fold of the staged writes, in order, over `snapshot.chat`, restricted to the variables written (§2.5); or `staged.picks` is not the staged picks. |
+| `commit_mismatch` | On a committed turn: `commit.template` is not the staged `chat` writes as `set` operations in evaluation order (for a continue with a target: the target's template part followed by them, so the list ends with them, Preset §9.4); `commit.picks` is not `staged.picks` (for a continue with a target: the target's picks joined by the new ones); `commit.captures`, when not `null`, is not the captures' `ops` in document order. |
+| `capture_mismatch` | `no_match` is not "`matches` is empty"; `matches` and `ranges` differ in length; the ranges are not in text order; on a turn that is not a continue with a target, a range lies outside `R` (a continue's captures run over the target's raw reply followed by `R`, and a `reprocess` event's over the message's stored text; neither text is in the trace); with the preset, the captures are not every capture once, in document order. |
 | `stripped_mismatch` | With the preset: `stripped` is not the merged union of the ranges of the captures with `strip: true` while `commit.captures` is not `null`, or is not `[]` while it is. |
 | `commit_status` | A `quiet` or `impersonate` turn whose commit stage is not `discarded` with that reason; on a turn with a commit stage, `reply` is `null` while the stage is not `discarded`, or not `null` while it is. |
-| `transform_mismatch` | A transform in `unmatched` has a record or a `when_false` item in the same stage; two `when_false` items of a stage share a transform and effect (in the assembly and in an `edit` event, which run one effect, two items share a transform); a `when_false` item has an effect the stage does not run (`prompt` in the assembly, `stored` or `display` in the commit stage, `stored` in an `edit` event); an item lists a target twice, or a target on which the same transform and effect has a record; with the preset, `unmatched` or `when_false` is not in document order, or transform records are not in the order of §2.5; the targets of a `when_false` item are not in the target order of §2.5. |
-| `removal_mismatch` | A removed chat message is the origin of a message. |
-| `continue_mismatch` | On a continue turn: `reply.message_id` is not `target`, or the message list does not end with the `{continue}` origin, apart from a prefill before it. |
-| `state_drift` | Under an S2 claim, a turn's `snapshot` differs from the state its history defines (§3.6). |
-| `redaction` | With `includes_text: false`, a text is plain; with `narrator: "omitted"`, narrator text is plain; a digest is present while `run.redaction.method` is not `hmac-sha256`; a redaction object appears where neither `includes_text`, `narrator` nor `summarise_above` allows one. |
+| `transform_mismatch` | An `unmatched` item has a record with the same transform and effect in the stage; two `when_false` items of a stage share a transform and effect (in the assembly and in an `edit` or `send` event, which run one effect, two items share a transform); a `when_false` item has an effect the stage does not run (`prompt` in the assembly, `stored` or `display` in the commit stage, `stored` in an `edit` or `send` event); an item lists a target twice, or a target on which the same transform and effect has a record; with the preset, `unmatched` or `when_false` is not in document order; with the preset and the input files (the lore entries and the chat), transform records are not in the order of §2.5; the targets of a `when_false` item are not in the target order of §2.5. |
+| `removal_mismatch` | A message's `{history}` origin, or an assembly transform record, read or `when_false` target, names the `from` or `to` of a history removal; an assembly transform record, read or `when_false` target names a chat message that is the `{history}` or `{continue}` origin of no message (§2.5); the assembly has two history removal items; a removed example dialogue is the dialogue of an `{examples}` origin. |
+| `continue_mismatch` | On a continue turn with a target: the message list does not end with the `{continue}` origin, apart from a prefill before it; or the commit stage is not `discarded` and `reply.message_id` is not `target`. On a continue turn without a target: a message has the `{continue}` origin. |
+| `state_drift` | A turn's `snapshot` differs from the state its history defines (§3.6). |
+| `redaction` | With `includes_text: false`, a text is plain (with the preset, for choice values, §3.7), other than a model output of a trace with `replayable: true` (§3.7); with `narrator: "omitted"`, narrator text is plain, with the same exception; with `includes_keys: false`, a book string is plain; a digest is present while `run.redaction.method` is not `hmac-sha256`; a redaction object appears where neither `includes_text`, `includes_keys`, `narrator` nor `summarise_above` allows one, other than a recorded `$redacted` map (§3.7). |
 | `replayable` | With `replayable: true`, a model output is absent or redacted. |
 
 ## 8. Open questions
@@ -1181,13 +1409,14 @@ so. `trace.inputs_changed` is not a validation finding: it stays the producer di
 - **Lore timers after acceptance**: timers started by an accepted reply are still per-turn lore decisions; the commit
   stage could record them.
 - **Per-character visibility** (who may know a fact) as a stage before match.
-- **A shared text pool.** A long chat repeats its history in every turn's prompt. A content-addressed pool of texts
-  would shrink full traces, but it complicates the schema and the canonical form. Writing a turn's `snapshot` by
-  reference, when it equals the previous turn's `state_after` with the manual commits in between (§3.6), would shrink
-  them too. Deferred to 0.4, unless the first
-  independent implementation finds full traces of long chats too large to compare.
-- **Native producers' assembly.** An engine that does not run MORS presets could record messages and origins of its
-  own kinds. Whether 0.3 needs a kind for that (messages without blocks) is open.
+- **A shared text pool.** A long chat repeats its history in every turn's prompt, and with `includes_text` the lore
+  part repeats its entries' text in every turn. The first independent implementation measured full traces of
+  277–500 turns at 50–215 MB, most of it the chat's own text repeated. The rules of §2.5 (one history removal
+  item, transform records only on the messages that stay) bound a turn's size by the window, and summarising
+  (§3.6) bounds accumulating state in shareable traces. A content-addressed pool of texts, writing a `{history}`
+  message's content by reference to the chat, or writing a turn's `snapshot` by reference to the previous turn's
+  `state_after` with the manual commits in between (§3.6), would shrink full traces further, but each complicates
+  the schema, the canonical form or the drift check. Deferred to 0.4, together with a JSON Lines transport.
 - **Character spans** (which characters of message 3 came from which lore entry): an optional `parts` member later.
 - **A JSON Lines transport** for long recordings, as an informative note.
 - **Lore comparison.** The lore part keeps 0.2's selective rule (§6.4). A later version may compare it structurally,
@@ -1200,22 +1429,29 @@ below points from case members to trace members; it is not a translation.
 
 | Case member | Trace member |
 |---|---|
-| Preset `options`, `snapshot`, `blocks`, `messages`, `draws`, `writes`, `picks`, `staged`, `removed` | `turn.assembly.<same name>` (`messages` compares `role` and `content`) |
+| Preset `options`, `snapshot`, `blocks`, `messages`, `draws`, `writes`, `picks`, `staged`, `removed` | `turn.assembly.<same name>` (a case lists `role` and `content`; `origin` under `expect.turn`) |
 | Preset `captures`, `commit`, `state_after`, `stored`, `display` | `turn.commit.<same name>` |
 | Preset `expect.commit: null` | `turn.commit.commit: null` |
-| Preset and Lore `diagnostics` | the union of `run.diagnostics`, `turn.diagnostics` and each stage's `diagnostics`, as a multiset |
+| Preset `turn` | the turn itself, on the members it lists |
+| Preset and Lore `diagnostics` | the union of `run.diagnostics`, `turn.diagnostics` and each stage's `diagnostics`, as a multiset (for a refused preset, `run.diagnostics` alone, §3.2) |
 | Lore `decisions` | `turn.entries`, by entry |
 | Lore `by_slot`, `texts` | derived from `turn.deliveries` (the slot key from `at`) |
 | Lore `passes`, `budget_used` | `turn.passes`, `turn.budget.used` |
 | Lore `rolls` | none: addresses are not traced; the case runner compares them |
 | A planned `mors.agent.case` `expect` | `turn.agents` or `events[].run` (MORS Agents) |
 
-The case inputs map to trace inputs: `seed` → `turn.seed`; `clock` → `turn.clock`; `model` → `turn.model`;
-`gen.type` → `turn.generation`; `gen.group`, `gen.speaker` → `turn.gen`; `gen.target` → `turn.target`; `options` →
-`turn.selections`; `state` → `run.start_state`; `engine` → `run.settings` and `producer.implements`; `budget` →
-`run.cost` and `run.settings.context_limit`; `reply.text` → `turn.commit.R` (with the prefill removed when
-`includes_prefill` is true); `reply.status` → `turn.commit.status`; `preset` → `run.preset`; `card`, `persona`,
-`lore`, `history` and `global` → the digests in `run.inputs`.
+The case inputs map to trace inputs: `seed` → `turn.seed` and `run.seed`; `clock` → `turn.clock`; `model` →
+`turn.model`; `gen.type` → `turn.generation`; `gen.group`, `gen.speaker` → `turn.gen`; `gen.target` →
+`turn.requested_target` (the resolved target is `turn.target`); `options` → `turn.selections`; `state` →
+`run.start_state`; `engine` → `run.settings` and `producer.implements`; `budget` → `run.cost` and
+`run.settings.context_limit` (without `budget`: `codepoints/4` and `null`, `tests/FORMAT.md`); `reply.text` →
+`turn.commit.R` (with the prefill removed when `includes_prefill` is true); `reply.status` → `turn.commit.status`
+(`completed` gives `committed` and `stopped` gives `kept_stopped`, except on an `impersonate` or `quiet` turn, which
+is `discarded` with that reason; no case gives a failed generation or a stopped reply that the host does not keep);
+`reply.reasoning` → `turn.commit.reasoning.R`; `reply.id` → `turn.reply.message_id` (`"reply"` when absent);
+`preset` → `run.preset`; `card`, `persona`, `lore`, `global`, `author_note`, `memory`, `channels` and `group` → the
+digests in `run.inputs` under the same names; `history` → `run.inputs.chat`. A case runner writes
+`run.mode: "replayed"`.
 
 **Documented aliases.** Cases keep their names; traces use one name:
 
@@ -1237,14 +1473,28 @@ tool next to the reference viewer (§5).
 
 ## Annex B. Changes from 0.2 (informative)
 
-- `version` is `"0.3"`. A 0.2 document becomes a 0.3 document by changing it.
-- New turn parts: `assembly` and `commit` (Preset §15), and the reserved `agents`. New document member `events`.
-- New turn members: `id`, `seq`, `target`, `reply`, `gen`, `clock`, `model`, `selections`, `info`.
-- New run members: `preset`, `inputs`, `start_state`, `replayable`, `redaction`, `narrator`, `summarise_above`, and the
-  reserved `agents`. New producer members: `implements`, `records`.
+- `version` is `"0.3"`. A 0.2 document becomes a schema-valid 0.3 document by changing it.
+- New turn parts: `assembly` and `commit` (Preset §15), `prompt` (the message list of an engine that does not run a
+  MORS preset, §2.5), and the reserved `agents`. New document member `events`.
+- New turn members: `id`, `seq`, `target`, `requested_target`, `reply`, `preset`, `gen`, `clock`, `model`,
+  `selections`, `info`.
+- New run members: `preset`, `inputs`, `start_state`, `includes_keys`, `replayable`, `redaction`, `narrator`,
+  `summarise_above`, `info`, and the reserved `agents`. New producer members: `implements`, `records`; `policy` is
+  required only when the trace claims `lore` (§2.1), and `implements.lore.profile` gains `core`.
 - `entries`, `deliveries` and `budget` are required by the `lore` kind instead of by the schema (§2.1, §3.1).
-- `Diagnostic` gains `id`, `path`, `pos` and `agent`.
-- `includes_text` covers every text; redaction objects replace texts (§3.7).
+- `Diagnostic` gains `id`, `path`, `pos` and `agent`; `Decision` and `Delivery` gain `info` (§2.10).
+- `includes_text` covers every text; redaction objects replace texts (§3.7). With `includes_keys: false` (the default
+  is `true`, which is what 0.2 does), book strings are redaction objects too, so `matched_keys`, `regex_errors`,
+  `group.name` and `Book.name` accept them.
 - `fired_empty` also covers an entry that a prompt transform empties (§2.4).
-- Continue is its own turn (§3.2). Comparison (§6) and validation (§7) are new sections; the lore comparison is
-  unchanged.
+- Seeds are decimal without leading zeros (§3.3), and `message_id` is not empty: the schema now rejects a 0.2 document
+  that writes a zero-padded seed or an empty `message_id`.
+- Continue is its own turn (§3.2). Comparison (§6) and validation (§7) are new sections. The lore part compares as in
+  0.2 (§6.4); diagnostics of MORS Lore and MORS Preset codes and turn `status` are compared too, and `ref_unresolved`
+  also checks refs in origins and transform targets.
+- Rules new in 0.3 that a 0.2 document may not follow; no check finds them (§7):
+  - a continue is its own turn (§3.2): 0.2 left continues open, so a 0.2 document may have folded one into its
+    reply's turn; a producer that lists the continue as an `unavailable` turn with `replay.continue_skipped` follows
+    the rule;
+  - a diagnostic `message` quotes no text when `includes_text` is false (§2.8);
+  - a replay holds only the generations of the replayed path (§3.2).

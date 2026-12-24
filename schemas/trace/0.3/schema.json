@@ -51,8 +51,7 @@
     "Producer": {
       "type": "object",
       "required": [
-        "name",
-        "policy"
+        "name"
       ],
       "additionalProperties": false,
       "properties": {
@@ -66,7 +65,7 @@
         "policy": {
           "type": "string",
           "pattern": "^(portable|native:[a-z0-9_-]+(@[^\\s]+)?)$",
-          "description": "The lore execution policy that produced every lore decision in this trace (spec §1.2)."
+          "description": "The lore execution policy that produced every lore decision in this trace (spec §1.2). REQUIRED when the trace claims lore, also when records is absent; MAY be absent otherwise (spec §2.1)."
         },
         "deviations": {
           "type": "array",
@@ -96,7 +95,32 @@
           },
           "description": "The record kinds this trace contains (spec §2.1). Absent: [\"lore\"], as every 0.2 trace. On a turn with status ok, a member that belongs to a listed kind is present; an absent member means not recorded, [] means recorded and none happened."
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "records"
+            ],
+            "properties": {
+              "records": {
+                "not": {
+                  "contains": {
+                    "const": "lore"
+                  }
+                }
+              }
+            }
+          },
+          "then": {},
+          "else": {
+            "required": [
+              "policy"
+            ]
+          },
+          "description": "policy is required when lore is claimed, explicitly or by an absent records (spec §2.1)."
+        }
+      ]
     },
     "Implements": {
       "type": "object",
@@ -112,11 +136,13 @@
           "properties": {
             "profile": {
               "enum": [
+                "core",
                 "keyword",
                 "extended"
               ]
             }
-          }
+          },
+          "description": "The MORS Lore profile of the producer's Evaluation claim, under producer.policy (Lore §4.1, §4.3; spec §2.1)."
         },
         "preset": {
           "type": "object",
@@ -176,7 +202,8 @@
             "commit",
             "commit.reads",
             "commit.transforms",
-            "events"
+            "events",
+            "prompt"
           ]
         },
         {
@@ -205,8 +232,8 @@
         },
         "seed": {
           "type": "string",
-          "pattern": "^[0-9]+$",
-          "description": "Unsigned 64-bit run seed as a decimal string."
+          "pattern": "^(0|[1-9][0-9]{0,19})$",
+          "description": "Unsigned 64-bit run seed in decimal without leading zeros, at most 18446744073709551615 (spec §3.3)."
         },
         "books": {
           "type": "array",
@@ -252,7 +279,34 @@
         },
         "settings": {
           "type": "object",
-          "description": "Effective run settings as the producer resolved them (spec §3.4): lore scan, budget and recursion settings; the assembly's state_level, allow_overrides, transform_timeout_ms and context_limit."
+          "description": "The settings the run used, by name (spec §3.4). With lore, a replay holds window and budget; with assembly, state_level, allow_overrides and context_limit (null: no limit) are required (spec §7 records), and transform_timeout_ms is optional and informative. Other members are free.",
+          "properties": {
+            "state_level": {
+              "enum": [
+                "S0",
+                "S1",
+                "S2"
+              ],
+              "description": "The state level the run used (spec §3.4, §3.6)."
+            },
+            "allow_overrides": {
+              "type": "boolean",
+              "description": "true unless the host turned card overrides off (Preset §5.3)."
+            },
+            "context_limit": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "The host's context limit in cost units (spec §3.8); null when there is none (Preset §8.3)."
+            },
+            "transform_timeout_ms": {
+              "type": "number",
+              "minimum": 0,
+              "description": "The time budget of Preset §10.4. Informative (spec §6.1)."
+            }
+          }
         },
         "includes_text": {
           "type": "boolean",
@@ -281,6 +335,11 @@
         "includes_titles": {
           "type": "boolean",
           "default": true
+        },
+        "includes_keys": {
+          "type": "boolean",
+          "default": true,
+          "description": "false: matched keys, failing patterns, group names and book names are redaction objects (spec §3.7). Default true, as in 0.2."
         },
         "filter": {
           "type": "object",
@@ -312,7 +371,7 @@
             "digest"
           ],
           "additionalProperties": false,
-          "description": "The preset the assembly ran (spec §2.2).",
+          "description": "The preset the assembly ran (spec §2.2); a turn that ran another one has turn.preset (spec §2.3).",
           "properties": {
             "id": {
               "type": "string",
@@ -337,11 +396,11 @@
             "type": "string",
             "pattern": "^[a-z0-9-]+:[0-9a-f]+$"
           },
-          "description": "Digests of inputs that are not in the trace (spec §2.2, §3.4): card, persona, chat, lore, global, or other names."
+          "description": "Digests of inputs that are not in the trace (spec §2.2, §3.4): card, persona, chat, lore, global, and, when the host passes them, author_note, memory, channels and group; or other names. Over the RFC 8785 form of a JSON input, else over the file's bytes."
         },
         "start_state": {
           "$ref": "#/$defs/State",
-          "description": "The state before the first message of the chat (spec §3.6)."
+          "description": "The state before the first message of the chat, as it stands when the recording begins (spec §3.6). REQUIRED when assembly is claimed."
         },
         "replayable": {
           "type": "boolean",
@@ -354,7 +413,7 @@
             "method"
           ],
           "additionalProperties": false,
-          "description": "What stands in for text (spec §3.7).",
+          "description": "What stands in for text (spec §3.7). Absent: the method is length.",
           "properties": {
             "method": {
               "enum": [
@@ -428,7 +487,8 @@
           "description": "Unique per run; stable across turns and replays."
         },
         "name": {
-          "type": "string"
+          "$ref": "#/$defs/Text",
+          "description": "The book's name; a redaction object with includes_keys false (spec §3.7)."
         },
         "scope": {
           "enum": [
@@ -492,15 +552,17 @@
         "index": {
           "type": "integer",
           "minimum": 0,
-          "description": "Position on the active path of the message being generated."
+          "description": "Position on the active path of the message being generated: the target's position, else the position after the last message of the history (spec §2.3)."
         },
         "message_id": {
           "type": "string",
-          "description": "The message this generation produced (0.2). When reply is present too, the two agree (spec §2.3)."
+          "description": "The message this generation produced (0.2). When reply is present too, the two agree (spec §2.3).",
+          "minLength": 1
         },
         "chat_length": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "description": "The number of messages in the history the generation reads (spec §2.3)."
         },
         "generation": {
           "enum": [
@@ -520,8 +582,8 @@
         },
         "seed": {
           "type": "string",
-          "pattern": "^[0-9]+$",
-          "description": "The generation's 64-bit seed: lore rolls and preset draws (spec §3.3). Required on a turn with an assembly."
+          "pattern": "^(0|[1-9][0-9]{0,19})$",
+          "description": "The generation's 64-bit seed in decimal without leading zeros (spec §3.3): lore rolls under the portable policy and preset draws. Required on a turn with an assembly."
         },
         "recomputed": {
           "type": "boolean",
@@ -596,7 +658,8 @@
         },
         "message_count": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "description": "The number of messages the producer sent after provider adaptation. Informative; neither version defines it (spec §2.3)."
         },
         "id": {
           "type": "string",
@@ -613,7 +676,15 @@
             "string",
             "null"
           ],
-          "description": "The id of the message this generation replaces or extends; null for none (spec §2.3, Preset §8.2)."
+          "description": "The id of the message this generation replaces or extends, as the engine resolved it; null for none (spec §2.3, Preset §8.2). A decision (spec §6.1)."
+        },
+        "requested_target": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "description": "The id of the message the host named as the target; null when it named none. target is the engine's resolution of it (spec §2.3)."
         },
         "reply": {
           "oneOf": [
@@ -635,7 +706,7 @@
                 "number": {
                   "type": "integer",
                   "minimum": 1,
-                  "description": "The reply number (MORS Agents)."
+                  "description": "Reserved for MORS Agents, which defines the count (spec §2.3, §2.11)."
                 }
               }
             },
@@ -643,7 +714,30 @@
               "type": "null"
             }
           ],
-          "description": "The message and swipe this generation produced; null when it produced none (spec §2.3)."
+          "description": "The message and swipe this generation produced; null when it produced none (spec §2.3). For a case, the case's reply.id, else \"reply\" (spec §2.9)."
+        },
+        "preset": {
+          "type": "object",
+          "required": [
+            "id",
+            "digest"
+          ],
+          "additionalProperties": false,
+          "description": "The preset this turn's assembly ran, when it differs from run.preset (spec §2.3).",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "preset_version": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+:[0-9a-f]+$",
+              "description": "<algorithm>:<hex> over the preset's RFC 8785 form."
+            }
+          }
         },
         "gen": {
           "type": "object",
@@ -733,6 +827,9 @@
         "assembly": {
           "$ref": "#/$defs/Assembly"
         },
+        "prompt": {
+          "$ref": "#/$defs/Prompt"
+        },
         "commit": {
           "$ref": "#/$defs/CommitStage"
         },
@@ -814,6 +911,15 @@
             ]
           },
           "description": "A turn that records a commit stage carries reply (spec §2.1)."
+        },
+        {
+          "not": {
+            "required": [
+              "assembly",
+              "prompt"
+            ]
+          },
+          "description": "A turn records an assembly or a native prompt, not both (spec §2.1)."
         }
       ]
     },
@@ -891,8 +997,9 @@
         "matched_keys": {
           "type": "array",
           "items": {
-            "type": "string"
-          }
+            "$ref": "#/$defs/Text"
+          },
+          "description": "Matched primary keys as written (spec §2.4); redaction objects with includes_keys false (spec §3.7)."
         },
         "pass": {
           "type": "integer",
@@ -927,7 +1034,8 @@
           "additionalProperties": false,
           "properties": {
             "name": {
-              "type": "string"
+              "$ref": "#/$defs/Text",
+              "description": "After NFC (spec §2.4); a redaction object with includes_keys false (spec §3.7)."
             },
             "winner": {
               "$ref": "#/$defs/Ref"
@@ -1010,9 +1118,9 @@
         "regex_errors": {
           "type": "array",
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/Text"
           },
-          "description": "Failing patterns as written (without flags), in the entry's trigger order, each once, never compiler messages. A key written as /pattern/flags (a native policy's form) is listed as the text between its delimiters as written, before any unescaping. Present only on regex_error, and on invalid for a failed regex_pattern check."
+          "description": "Failing patterns as written (without flags), in the entry's trigger order, each once, never compiler messages. A key written as /pattern/flags (a native policy's form) is listed as the text between its delimiters as written, before any unescaping. Present only on regex_error, and on invalid for a failed regex_pattern check. Redaction objects with includes_keys false (spec §3.7)."
         },
         "text": {
           "type": "string",
@@ -1055,6 +1163,9 @@
           "items": {
             "$ref": "#/$defs/Ref"
           }
+        },
+        "info": {
+          "$ref": "#/$defs/Info"
         }
       },
       "allOf": [
@@ -1422,7 +1533,7 @@
         "units": {
           "type": "number",
           "minimum": 0,
-          "description": "Cost of the bucket's joined text, separators included, wrappers excluded."
+          "description": "Cost of the bucket's joined text as the request carries it (after name substitution and prompt transforms), separators included, wrappers excluded (spec §2.4)."
         },
         "in": {
           "enum": [
@@ -1430,6 +1541,9 @@
             "prefill"
           ],
           "default": "message"
+        },
+        "info": {
+          "$ref": "#/$defs/Info"
         }
       }
     },
@@ -1457,7 +1571,7 @@
         },
         "message": {
           "type": "string",
-          "description": "Prose for people. Informative; never quotes text when run.includes_text is false (spec §3.7)."
+          "description": "Prose for people. Informative; with includes_text false it is absent or built only from the code, ids, positions, numbers and normative data (spec §2.8)."
         },
         "data": {
           "type": "object"
@@ -1522,7 +1636,7 @@
         "$redacted"
       ],
       "additionalProperties": false,
-      "description": "What stands in for a text or a value (spec §3.7).",
+      "description": "What stands in for a text or a value (spec §3.7); a summarised value is one redaction object over its RFC 8785 form (spec §3.6).",
       "properties": {
         "$redacted": {
           "type": "object",
@@ -1538,8 +1652,8 @@
             },
             "digest": {
               "type": "string",
-              "pattern": "^[a-z0-9-]+:[0-9a-f]+$",
-              "description": "hmac-sha256:<hex> under the user's key, when run.redaction.method is hmac-sha256."
+              "pattern": "^hmac-sha256:[0-9a-f]{64}$",
+              "description": "hmac-sha256: and the 64 lower-case hex digits of HMAC-SHA256 under the user's key, when run.redaction.method is hmac-sha256 (spec §3.7)."
             }
           }
         }
@@ -1688,7 +1802,7 @@
           "items": {
             "$ref": "#/$defs/ReadRecord"
           },
-          "description": "Record kind assembly.reads (spec §2.5)."
+          "description": "Record kind assembly.reads (spec §2.5): every read, except those of prompt transforms on chat messages the budget removed."
         },
         "writes": {
           "type": "array",
@@ -1718,22 +1832,22 @@
           "items": {
             "$ref": "#/$defs/Removal"
           },
-          "description": "Budget removals in removal order (Preset §8.3; spec §2.5)."
+          "description": "Budget removals in removal order (Preset §8.3; spec §2.5): one item for the history messages removed, one per removed example dialogue."
         },
         "transforms": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/TransformRecord"
           },
-          "description": "Prompt-effect transform records; record kind assembly.transforms (spec §2.5)."
+          "description": "Prompt-effect transform records on the targets in messages; record kind assembly.transforms (spec §2.5)."
         },
         "unmatched": {
           "type": "array",
           "uniqueItems": true,
           "items": {
-            "$ref": "#/$defs/Id"
+            "$ref": "#/$defs/Unmatched"
           },
-          "description": "Transforms that passed the filters for at least one target of this stage and have neither a record nor a when_false item in it, in document order (spec §2.5)."
+          "description": "Record kind assembly.transforms: the transforms that ran on at least one target in messages and never matched, in document order (spec §2.5)."
         },
         "when_false": {
           "type": "array",
@@ -1750,7 +1864,7 @@
             "overflowed"
           ],
           "additionalProperties": false,
-          "description": "The context budget (Preset §8.3), in run.cost units; record kind assembly.units (spec §2.5).",
+          "description": "The context budget (Preset §8.3), in run.cost units; record kind assembly.units (spec §2.5). limit equals run.settings.context_limit.",
           "properties": {
             "limit": {
               "type": [
@@ -1774,6 +1888,32 @@
             "$ref": "#/$defs/Diagnostic"
           },
           "description": "Run-time findings of the assembly (spec §2.8)."
+        },
+        "info": {
+          "$ref": "#/$defs/Info"
+        }
+      }
+    },
+    "Prompt": {
+      "type": "object",
+      "required": [
+        "messages",
+        "diagnostics"
+      ],
+      "additionalProperties": false,
+      "description": "Record kind prompt: the canonical message list of an engine that does not run a MORS preset (spec §2.5). Its origins are history, lore, depth_prompt, continue and native.",
+      "properties": {
+        "messages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MessageRecord"
+          }
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          }
         },
         "info": {
           "$ref": "#/$defs/Info"
@@ -1833,7 +1973,7 @@
         "units": {
           "type": "number",
           "minimum": 0,
-          "description": "Record kind assembly.units: the total of its messages' units."
+          "description": "Record kind assembly.units: the total of the units of the messages it contributed to the final list; 0 when none (spec §2.5)."
         },
         "info": {
           "$ref": "#/$defs/Info"
@@ -2101,6 +2241,28 @@
         {
           "type": "object",
           "required": [
+            "native"
+          ],
+          "additionalProperties": false,
+          "description": "Kind prompt: a source with the producer's own label (spec §2.5). The label is informative.",
+          "properties": {
+            "native": {
+              "type": "string",
+              "minLength": 1
+            },
+            "lore": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/Ref"
+              },
+              "description": "The lore entries whose text this message carries, in text order."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
             "channel"
           ],
           "properties": {
@@ -2140,6 +2302,14 @@
               "pattern": "^(opt|turn|chat|global|char|user|card|persona|gen|model|history|time|group|source)([.\\[].*)?$",
               "description": "The access chain as evaluated, from any root of Preset §7.3; a bare root is its name (spec §2.5)."
             },
+            "keys": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/Text"
+              },
+              "description": "With includes_text false: the string keys written [?] in path, in path order (spec §2.5, §3.7)."
+            },
             "value": {
               "description": "The value read; strings may be redaction objects."
             },
@@ -2149,7 +2319,7 @@
             "count": {
               "type": "integer",
               "minimum": 2,
-              "description": "Identical reads merged into the first."
+              "description": "Identical reads merged into the first; absent for a single read (spec §2.5)."
             },
             "visibility": {
               "const": "narrator",
@@ -2179,8 +2349,17 @@
                 "pick"
               ],
               "not": {
-                "required": [
-                  "path"
+                "anyOf": [
+                  {
+                    "required": [
+                      "path"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "keys"
+                    ]
+                  }
                 ]
               },
               "properties": {
@@ -2235,6 +2414,14 @@
               "pattern": "^(opt|chat)([.\\[].*)?$",
               "description": "The access chain as evaluated; a capture when reads opt and chat (Preset §7.8; spec §2.5)."
             },
+            "keys": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/Text"
+              },
+              "description": "With includes_text false: the string keys written [?] in path, in path order (spec §2.5, §3.7)."
+            },
             "value": {
               "description": "The value read; strings may be redaction objects."
             },
@@ -2244,7 +2431,7 @@
             "count": {
               "type": "integer",
               "minimum": 2,
-              "description": "Identical reads merged into the first."
+              "description": "Identical reads merged into the first; absent for a single read (spec §2.5)."
             },
             "visibility": {
               "const": "narrator",
@@ -2293,6 +2480,14 @@
               "pattern": "^(opt|chat|global|char|user)([.\\[].*)?$",
               "description": "The access chain as evaluated; transform tags read opt, chat, global, char and user, a transform when only opt and chat (Preset §7.8; spec §2.5)."
             },
+            "keys": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/Text"
+              },
+              "description": "With includes_text false: the string keys written [?] in path, in path order (spec §2.5, §3.7)."
+            },
             "value": {
               "description": "The value read; strings may be redaction objects."
             },
@@ -2302,7 +2497,7 @@
             "count": {
               "type": "integer",
               "minimum": 2,
-              "description": "Identical reads merged into the first."
+              "description": "Identical reads merged into the first; absent for a single read (spec §2.5)."
             },
             "visibility": {
               "const": "narrator",
@@ -2469,17 +2664,30 @@
           "type": "object",
           "required": [
             "kind",
-            "id"
+            "from",
+            "to",
+            "count"
           ],
           "additionalProperties": false,
+          "description": "The history messages the budget removed, always the oldest, as one item (Preset §8.3; spec §2.5).",
           "properties": {
             "kind": {
               "const": "history"
             },
-            "id": {
+            "from": {
               "type": "string",
               "minLength": 1,
-              "description": "The history message's id."
+              "description": "The id of the first removed history message."
+            },
+            "to": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The id of the last removed history message."
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "How many history messages were removed."
             },
             "units": {
               "type": "number",
@@ -2504,7 +2712,7 @@
             "index": {
               "type": "integer",
               "minimum": 0,
-              "description": "The dialogue's 0-based index in the card's examples."
+              "description": "The dialogue's 0-based index in the card's examples, as for origins (spec §2.5)."
             },
             "units": {
               "type": "number",
@@ -2516,7 +2724,7 @@
           }
         }
       ],
-      "description": "A budget removal (Preset §8.3; spec §2.5). units: record kind assembly.units."
+      "description": "A budget removal (Preset §8.3; spec §2.5). units: record kind assembly.units, the cost of what the item removed."
     },
     "TransformRecord": {
       "type": "object",
@@ -2634,6 +2842,27 @@
         }
       }
     },
+    "Unmatched": {
+      "type": "object",
+      "required": [
+        "transform",
+        "effect"
+      ],
+      "additionalProperties": false,
+      "description": "A transform and effect of a stage that ran on at least one target and has no record for that effect: it never matched (spec §2.5).",
+      "properties": {
+        "transform": {
+          "$ref": "#/$defs/Id"
+        },
+        "effect": {
+          "enum": [
+            "prompt",
+            "stored",
+            "display"
+          ]
+        }
+      }
+    },
     "CommitStage": {
       "type": "object",
       "additionalProperties": false,
@@ -2646,6 +2875,7 @@
         "state_after",
         "stored",
         "display",
+        "reasoning",
         "diagnostics"
       ],
       "description": "The commit stage (Preset §15 second paragraph; spec §2.6). Member names and item shapes are those of the mors.preset.case expect members.",
@@ -2675,21 +2905,21 @@
               "type": "null"
             }
           ],
-          "description": "The text the model returned, without the prefill (Preset §9.4); null when none came back."
+          "description": "The text the model returned, without the prefill (Preset §9.4); for a failed or stopped generation, the text received before it ended; null when none came back (spec §2.6)."
         },
         "captures": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/CaptureRecord"
           },
-          "description": "One record per capture in document order, invalid ones included; [] when captures did not run."
+          "description": "One record per capture in document order, invalid ones included; [] when status is not committed (spec §2.6)."
         },
         "stripped": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/Range"
           },
-          "description": "The merged strip ranges (Preset §9.4 step 4)."
+          "description": "The merged strip ranges (Preset §9.4 step 4): touching ranges joined, empty ranges left out (spec §2.6)."
         },
         "commit": {
           "oneOf": [
@@ -2700,7 +2930,7 @@
               "type": "null"
             }
           ],
-          "description": "The commit (Preset §9.5); for a continue, the commit the target holds afterwards; null when none."
+          "description": "The commit (Preset §9.5); for a committed continue, the commit the target holds afterwards; null when nothing is committed (spec §2.6)."
         },
         "state_after": {
           "$ref": "#/$defs/State"
@@ -2725,6 +2955,55 @@
             }
           ]
         },
+        "reasoning": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "R",
+                "stored",
+                "display"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "R": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/Text"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "stored": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/Text"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "display": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/Text"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The reasoning part of the reply (Preset §10.1), or null when the model returned none: R as returned (an input), stored and display as the transforms with input reasoning made it (spec §2.6)."
+        },
         "reads": {
           "type": "array",
           "items": {
@@ -2743,9 +3022,9 @@
           "type": "array",
           "uniqueItems": true,
           "items": {
-            "$ref": "#/$defs/Id"
+            "$ref": "#/$defs/Unmatched"
           },
-          "description": "Record kind commit.transforms. Transforms that passed the filters for at least one target of this stage and have neither a record nor a when_false item in it, in document order (spec §2.5)."
+          "description": "Record kind commit.transforms: the transforms and effects that ran on the reply and never matched, in document order (spec §2.5)."
         },
         "when_false": {
           "type": "array",
@@ -2901,7 +3180,7 @@
           "items": {
             "$ref": "#/$defs/Op"
           },
-          "description": "The resolved operations of its matches, in text order (Preset §9.5); [] when Preset §9.4 step 3 failed, because no operation was applied (spec §2.6)."
+          "description": "The resolved operations of its matches, in text order (Preset §9.5); [] when it has no match, at S0, or when Preset §9.4 step 3 failed, because no operation was applied (spec §2.6)."
         },
         "info": {
           "$ref": "#/$defs/Info"
@@ -2979,6 +3258,9 @@
               "description": "Prose. Informative."
             }
           }
+        },
+        "info": {
+          "$ref": "#/$defs/Info"
         }
       },
       "if": {
@@ -3110,6 +3392,10 @@
               "type": "integer",
               "minimum": 0
             },
+            "text": {
+              "$ref": "#/$defs/Text",
+              "description": "The stored text the captures ran over; an input, from the chat (spec §2.7)."
+            },
             "captures": {
               "type": "array",
               "items": {
@@ -3117,10 +3403,26 @@
               }
             },
             "before": {
-              "$ref": "#/$defs/Commit"
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/Commit"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The message's commit before; null when it had none (spec §2.7)."
             },
             "after": {
-              "$ref": "#/$defs/Commit"
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/Commit"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The message's commit after (spec §2.7)."
             },
             "reads": {
               "type": "array",
@@ -3179,10 +3481,12 @@
               "minItems": 1
             },
             "before": {
-              "type": "object"
+              "type": "object",
+              "description": "Keyed by variable name as in State.chat: each written variable's whole value before (spec §2.7)."
             },
             "after": {
-              "type": "object"
+              "type": "object",
+              "description": "Keyed by variable name as in State.chat: each written variable's whole value after; equal to before when the commit was refused (spec §2.7)."
             },
             "diagnostics": {
               "type": "array",
@@ -3207,7 +3511,7 @@
             "diagnostics"
           ],
           "additionalProperties": false,
-          "description": "An edit, with the stored transforms it re-ran (Preset §10.1 on_edit; spec §2.7).",
+          "description": "An edit of a stored message, with the stored transforms with on_edit that it re-ran (Preset §10.1; spec §2.7). Every edit is an event.",
           "properties": {
             "seq": {
               "type": "integer",
@@ -3250,9 +3554,79 @@
               "type": "array",
               "uniqueItems": true,
               "items": {
-                "$ref": "#/$defs/Id"
+                "$ref": "#/$defs/Unmatched"
               },
-              "description": "Transforms that passed the filters for at least one target of this stage and have neither a record nor a when_false item in it, in document order (spec §2.5)."
+              "description": "Record kind commit.transforms: the stored transforms that ran on the message and never matched, in document order (spec §2.5)."
+            },
+            "when_false": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WhenFalse"
+              },
+              "description": "Record kind commit.transforms: the stored transforms whose when was false, one item per transform, in document order (spec §2.5)."
+            },
+            "diagnostics": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Diagnostic"
+              }
+            },
+            "info": {
+              "$ref": "#/$defs/Info"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "seq",
+            "kind",
+            "message_id",
+            "sent",
+            "stored",
+            "diagnostics"
+          ],
+          "additionalProperties": false,
+          "description": "A user message as the host stored it, with the stored transforms that ran on it (Preset §10.1; spec §2.7).",
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "kind": {
+              "const": "send"
+            },
+            "message_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A message id."
+            },
+            "sent": {
+              "$ref": "#/$defs/Text",
+              "description": "The text the user sent."
+            },
+            "stored": {
+              "$ref": "#/$defs/Text"
+            },
+            "reads": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ReadRecord"
+              }
+            },
+            "transforms": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/TransformRecord"
+              }
+            },
+            "unmatched": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/Unmatched"
+              },
+              "description": "Record kind commit.transforms: the stored transforms that ran on the message and never matched, in document order (spec §2.5)."
             },
             "when_false": {
               "type": "array",
@@ -3321,6 +3695,44 @@
             "swipe": {
               "type": "integer",
               "minimum": 0
+            },
+            "info": {
+              "$ref": "#/$defs/Info"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "seq",
+            "kind",
+            "message_id",
+            "hidden"
+          ],
+          "additionalProperties": false,
+          "description": "The user hid a message from the prompt, or showed it again (spec §2.7).",
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "kind": {
+              "const": "hide"
+            },
+            "message_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A message id."
+            },
+            "swipe": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "hidden": {
+              "type": "boolean"
+            },
+            "info": {
+              "$ref": "#/$defs/Info"
             }
           }
         },
@@ -3345,6 +3757,9 @@
               "type": "string",
               "minLength": 1,
               "description": "A message id."
+            },
+            "info": {
+              "$ref": "#/$defs/Info"
             }
           }
         },
@@ -3369,6 +3784,9 @@
               "type": "string",
               "minLength": 1,
               "description": "A message id."
+            },
+            "info": {
+              "$ref": "#/$defs/Info"
             }
           }
         }
