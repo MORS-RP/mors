@@ -70,12 +70,18 @@ A local model on one machine with a fixed seed often does repeat itself exactly.
 keeps the model's reply itself as an input, so a replay never has to ask the model again, and the half of the turn
 that the app controls is reproducible every time.
 
+## Try it yourself
+
+The [MORS Playground](https://huggingface.co/spaces/lazyweasel/mors-playground) is a small MORS engine with a chat and a trace panel. Replay a recorded chat, or talk
+to the barkeep of the Lantern yourself on a free open model, and open the trace of any turn: the prompt with the
+origin of every message, what didn't reach it and why, what the reply changed. *Regenerate with the same seed*
+shows the point above in practice: on the same Space, the same seed brings back the same reply, word for word.
+
 ## Where traces stand
 
-- [Trace 0.2](/spec/trace/0.2/) covers lore: for every entry on every turn, whether it reached the model and, if not,
-  at which step it stopped and why. It is a draft specification.
-- Trace 0.3 extends the record to the whole turn: preset blocks, transforms, chat state and agents. It is a draft
-  under discussion: <https://github.com/MORS-RP/mors/pull/10>.
+- [Trace 0.3](/spec/trace/0.3/) records the whole turn: lore, preset blocks, transforms and chat state (agents are
+  reserved for their own module). It is a draft specification, and it supersedes [Trace 0.2](/spec/trace/0.2/),
+  which covered lore only.
 - A viewer in the [checker](/check/), where you load a chat and see why an entry did or didn't fire, is planned.
 
 :::note[Merge says]

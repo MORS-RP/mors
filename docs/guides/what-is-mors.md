@@ -36,7 +36,7 @@ still change, and feedback now shapes it.
 |---|---|---|
 | [Lore](/spec/lore/0.1/) | lorebooks (world info): entries, keys, when an entry fires, where its text goes, budgets | 0.1, draft |
 | [Preset](/spec/preset/0.1/) | turning a card, lore and chat into the messages sent to the model: options, blocks, logic, chat state, regex rules | 0.1, draft (revision 3) |
-| [Trace](/spec/trace/0.2/) | a record of what each lore entry did on a turn and why | 0.2, draft |
+| [Trace](/spec/trace/0.3/) | a record of one turn: which lore reached the model, how the prompt was built, what the reply changed, and why | 0.3, draft |
 
 ### Lore
 
@@ -70,8 +70,9 @@ Apps claim parts of it in the same way: Core, Logic, State (at a level S1 or S2)
 ### Trace
 
 A trace is a record of one turn: for every lore entry, whether it reached the model and, if not, at which step it
-stopped and why ("its key didn't match", "the budget was full", "it lost its group"). Two apps that produce traces
-for the same input can be compared line by line. This is also how MORS checks itself. A trace can be rebuilt later
+stopped and why ("its key didn't match", "the budget was full", "it lost its group"); where each message of the
+prompt came from and why a preset block did or didn't run; and what the reply changed in the chat state. Two apps
+that produce traces for the same input can be compared line by line. This is also how MORS checks itself. A trace can be rebuilt later
 from a saved chat: see [Why did that happen?](/guides/traces/).
 
 ## What is planned
@@ -91,6 +92,8 @@ These are directions, not dates. Each will start as a draft that anyone can comm
 
 You don't have to write MORS by hand, and nothing has to change in your app first.
 
+- **The [MORS Playground](https://huggingface.co/spaces/lazyweasel/mors-playground)**: chat with a character in a small MORS engine and see the trace of every turn
+  next to it. It runs a free open model on Hugging Face, and its engine passes every MORS conformance test.
 - **The [checker](/check/)** reads MORS files, SillyTavern lorebooks and chat completion presets, and character cards
   (JSON or PNG). It explains in plain words what to fix and which apps can read every part of a file. Your file
   stays in your browser.

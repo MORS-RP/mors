@@ -1,7 +1,7 @@
 # MORS Trace 0.3 — draft
 
-Status: **draft for discussion**, 2026-12-24. When adopted, it supersedes [MORS Trace 0.2](../0.2/spec.md)
-revision 5; until then Trace 0.2 stays current.
+Status: **draft**, 2026-12-24. It supersedes [MORS Trace 0.2](../0.2/spec.md) revision 5; a 0.2 document reads as a
+0.3 document once its `version` changes, with the exceptions Annex B lists.
 Part of **MORS — Measurable Open Roleplay Standard**. A trace describes how one generation was built: which lore
 reached the model ([MORS Lore](../../lore/0.1/spec.md)), how the preset assembled the prompt and how the engine
 committed the reply ([MORS Preset](../../preset/0.1/spec.md)), and what agents did (MORS Agents, reserved here).

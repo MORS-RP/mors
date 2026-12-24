@@ -3,6 +3,8 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- Guides: the [MORS Playground](https://huggingface.co/spaces/lazyweasel/mors-playground) (a small MORS engine with a trace panel, on Hugging Face) is linked from
+  "What is MORS" and "Why did that happen?".
 - FORMAT: a `null` in an expected item means "absent" only for a field that is never `null`; where the specification
   defines `null` as the field's value (`lore.unbound_anchor`'s `data.fallback`, an operation's `value`, a block's
   `reason`), it is that value. Seven merged cases are read this way; their bytes do not change.
@@ -105,7 +107,7 @@ Each module is versioned separately. Drafts change without notice until publishe
   on a timeout.
 - The header names the MORS Trace 0.3 draft among the companion documents.
 
-## Trace 0.3 (draft for discussion), 2026-12-24
+## Trace 0.3 (draft), 2026-12-24
 - First draft. A strict extension of Trace 0.2 in its schema: a 0.2 trace is a schema-valid 0.3 trace once `version`
   changes (`tools/validate.py` checks the 0.2 examples that way), unless it writes a zero-padded seed, an empty
   `message_id`, or a named `run.settings` member with another type. The lore part keeps its comparison rule (§6.4);
