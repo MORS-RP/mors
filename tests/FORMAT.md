@@ -104,7 +104,8 @@ One JSON file holds every input of one generation and, optionally, what the run 
 - Lists of records (`draws`, `writes`, `picks`, `removed`, `captures`) compare item by item, on the fields each
   expected item lists, and must have the same length. `blocks` compares the listed blocks by id. These are the list
   rules of MORS Trace 0.3 §6.3, where each member is the same-named member of a trace turn's `assembly` or `commit`
-  (Trace 0.3 Annex A).
+  (Trace 0.3 Annex A). Members an expected item does not list are not compared, so an engine's extra members never
+  fail a case.
 - **Expected items.** `blocks`: `{id, ran, reason}`, where `reason` is the block's trace reason (Preset §5.1, §5.2,
   §8.3) or `null`. `captures`: `{id, ran, no_match, matches, ranges, ops}`: the matched texts, their `[start, end)`
   ranges in UTF-16 code units of `R`, and the resolved operations (Preset §9.5). `draws`: `{index, fn, block, u,

@@ -1,7 +1,7 @@
 # MORS Trace 0.3 — draft
 
 Status: **draft for discussion**, 2026-12-24. When adopted, it supersedes [MORS Trace 0.2](../0.2/spec.md)
-revision 4; until then Trace 0.2 stays current.
+revision 5; until then Trace 0.2 stays current.
 Part of **MORS — Measurable Open Roleplay Standard**. A trace describes how one generation was built: which lore
 reached the model ([MORS Lore](../../lore/0.1/spec.md)), how the preset assembled the prompt and how the engine
 committed the reply ([MORS Preset](../../preset/0.1/spec.md)), and what agents did (MORS Agents, reserved here).
@@ -329,20 +329,20 @@ type Origin =
 
 type ReadRecord =                        // path: an access chain from any root of Preset §7.3 (2.5)
   | { block: Id; unit: "when" | "content"; path: string; value: unknown; pos: Pos;
-      count?: number; visibility?: "narrator" }
-  | { block: Id; unit: "content"; pick: string; value: unknown; pos: Pos; count?: number }   // a held pick
+      count?: number; visibility?: "narrator"; info?: object }
+  | { block: Id; unit: "content"; pick: string; value: unknown; pos: Pos; count?: number; info?: object }  // held pick
   | { capture: Id; unit: "when"; path: string; value: unknown; pos: Pos;
-      count?: number; visibility?: "narrator" }
+      count?: number; visibility?: "narrator"; info?: object }
   | { transform: Id; effect: "prompt" | "stored" | "display"; on: Target;
       unit: "when" | "find" | "replace"; path: string; value: unknown; pos: Pos;
-      count?: number; visibility?: "narrator" };
+      count?: number; visibility?: "narrator"; info?: object };
 type WriteRecord = { block: Id; target: string; value: unknown; staged: boolean; pos: Pos;
-                     visibility?: "narrator" };
+                     visibility?: "narrator"; info?: object };
 type DrawRecord = { index: number; fn: "random" | "weighted" | "randint" | "roll" | "pick";
-                    block: Id; u: number; result: unknown; pos: Pos };
-type PickRecord = { block: Id; key: string; value: unknown; pos: Pos };
-type Removal = { kind: "history"; id: string; units?: number }
-             | { kind: "examples"; index: number; units?: number };
+                    block: Id; u: number; result: unknown; pos: Pos; info?: object };
+type PickRecord = { block: Id; key: string; value: unknown; pos: Pos; info?: object };
+type Removal = { kind: "history"; id: string; units?: number; info?: object }
+             | { kind: "examples"; index: number; units?: number; info?: object };
 type TransformRecord = { transform: Id; effect: "prompt" | "stored" | "display";
                          input: "assistant" | "user" | "reasoning" | "lore"; on: Target;
                          result: "matched" | "skipped";
@@ -370,7 +370,8 @@ type CommitStage = {
   diagnostics: Diagnostic[];
   info?: object;
 };
-type CaptureRecord = { id: Id; ran: boolean; no_match: boolean; matches: Text[]; ranges: Range[]; ops: Op[] };
+type CaptureRecord = { id: Id; ran: boolean; no_match: boolean; matches: Text[]; ranges: Range[]; ops: Op[];
+                       info?: object };
 type Commit = { template: Op[]; picks: { [key: string]: unknown }; captures: Op[] | null;
                 capture_error?: { capture: Id; match?: number; op?: number; reason: string; message: Text } };
 type Op = { op: "set"|"push"|"remove"|"append"|"add"|"unset"|"pop"|"shift"|"merge"|"patch";
@@ -478,12 +479,15 @@ The 0.2 members keep their meaning: `index` (the position on the active path of 
 present on a turn with `status: "ok"` when `lore` is claimed (§2.1). The field rules:
 
 - **`via`, `pass`, `matched_keys`.** `via` is absent on eligibility and match stops, present otherwise. `pass` and
-  `matched_keys` are present iff the entry reached match. Passes are numbered from 0, the direct scan, as MORS Lore
-  §6 numbers them. `matched_keys` lists the `text` of each matched primary key as written, in book order
+  `matched_keys` are present iff the entry reached the match stage: on match stops, on stops at a later stage, and on
+  `delivered` and `fired_empty` entries. An eligibility stop carries neither, even one that MORS Lore decides after
+  matching (`window`, `greeting`, `cooldown`; Lore §6 step 4). Passes are numbered from 0, the direct scan, as MORS
+  Lore §6 numbers them. `matched_keys` lists the `text` of each matched primary key as written, in book order
   (trigger, then key), each once; a matched regex trigger adds its pattern. Secondary keys are not listed, and tag,
   `always`, sticky, evidence and requested candidates list none. Keys are those matched in the pass that `pass`
-  names; on `exclude_recursion` and `recursion_limit` they are the keys found in that pass's lore buffer (on
-  `recursion_limit` that pass may not have run), and on `no_key_match` there are none.
+  names; on `exclude_recursion` and `recursion_limit` they are the keys that match in that pass's lore buffer as
+  MORS Lore §6 step 7 defines it (a match across the join counts; on `recursion_limit` that pass may not have run),
+  and on `no_key_match` there are none.
 - **`passes`** counts the scan passes that ran (1 = direct scan only, a pass that woke nothing included). Every
   `pass` is below `passes`, except on `recursion_limit`, whose `pass` is the pass that would have run. On
   `exclude_recursion`, `pass` is the first pass that ran whose lore buffer held the key. On `no_key_match`, `pass` is
@@ -495,10 +499,11 @@ present on a turn with `status: "ok"` when `lore` is claimed (§2.1). The field 
 - **`roll`** is present only when a value was drawn: probability 0 and 1 draw nothing, and a `chance` stop MAY have
   no `roll`. `value` is truncated toward zero to 10 decimals; the pass rule is decided on the unrounded value. The
   truncation stays for compatibility with 0.2; a preset draw's `u` is the full double (§2.5).
-- **`group`** names the group whose resolution removed the entry. `name` is the group's name as written; its scope
-  follows from the entry's binding (a local group) or its book's namespace (a shared group). `winner` is the member
-  that won that resolution; if several members were kept together (sticky), it is the first in the policy's order.
-  It need not have been delivered.
+- **`group`** names the group whose resolution removed the entry, so only a `group_lost` stop has it; an entry is
+  removed once, so there is one such group, and a winner has none. `name` is the group's name after NFC (MORS Lore
+  §6.6); its scope follows from the entry's binding (a local group) or its book's namespace (a shared group).
+  `winner` is the member that won that resolution; if several members were kept together (sticky), it is the first
+  in the policy's order. It need not have been delivered.
 - **`cost`** is required on admission stops; on the other decisions that reached admission it MUST be present under
   the `portable` policy and SHOULD be under other policies. `left` is present on every admission stop whose budget
   has a limit in cost units, and only there: for `budget_cut`, the room of the budget that cut the entry (its book's
@@ -552,7 +557,8 @@ indexes of blocks, and `origin`.
 - **`options`**: the effective value of every option, block toggles included (Preset §4.1, §4.3, §4.4).
 - **`snapshot`**: the state the assembly actually started from (Preset §8.1 step 2, §8.2; §3.6 here). For
   `regenerate`, `swipe` and `continue` it is the target's baseline as Preset §8.2 defines it.
-- **`blocks`**: every block of the preset once, in document order, invalid ones and extra history blocks included.
+- **`blocks`**: every block of the preset once, in document order, invalid ones included (a block that repeats an
+  earlier block's source too, Preset §5).
   `reason` is always present, `null` when the block has none (§1.3). A block that did not run has no `phase`,
   `placement`, `messages` or `units`. A block that ran has:
   - `phase`: its `evaluate` value (default `normal`);
@@ -680,8 +686,8 @@ The commit stage's member names and item shapes are those of the `mors.preset.ca
   - `matches`: the matched texts in text order; `ranges`: their `[start, end)` in UTF-16 code units of `R` (for a
     continue, of the target's raw reply followed by the raw continuation, Preset §9.4);
   - `no_match`: true when it has no match, whether it ran or not;
-  - `ops`: the resolved operations of its matches, in order (Preset §9.5); `[]` when step 3 of Preset §9.4 failed,
-    because no operation was applied. A capture whose matching failed lists no matches.
+  - `ops`: the resolved operations of its matches, in order (Preset §9.5); `[]` when it has no match (it did not
+    run, or matched nothing) or when step 3 of Preset §9.4 failed, because no operation was applied. A capture whose matching failed lists no matches.
 - **`stripped`**: the ranges removed at Preset §9.4 step 4, merged and ascending: the union of the ranges of the
   captures with `strip: true`. `[]` when step 3 failed or nothing was stripped.
 - **`commit`**: the commit (Preset §9.5) as it is attached to the reply; for a continue, the commit the target holds
@@ -745,7 +751,10 @@ it `level` (a documented alias, Annex A).
   MAY carry `binding` (`tests/FORMAT.md`); a runner that traces a case whose entry has none writes the binding
   `"input"`.
 - **Names over positions.** Chat messages are named by id (and swipe); blocks, captures, transforms and options by
-  their preset id; agents by key. Lore deliveries are named by their index within the turn (0.2).
+  their preset id; agents by key. Lore deliveries are named by their index within the turn (0.2). Every chat message
+  a trace names has an id. A producer whose host keeps none gives each message one, unique in the chat and unchanged
+  while the message exists (a creation counter will do). A position on the path is not an id: deleting a message
+  moves every later position.
 - **`Pos`** is Preset §14's position: 1-based `line` and `col` in UTF-16 code units, and the 0-based UTF-16 `offset`;
   lines end at LF, CRLF or CR. It is a position in the string that holds the unit: the block's `when` or `content`,
   the capture's `when`, the transform's `when`, `find` or `replace`. A read points at the first character of the root
@@ -1173,7 +1182,9 @@ so. `trace.inputs_changed` is not a validation finding: it stays the producer di
   stage could record them.
 - **Per-character visibility** (who may know a fact) as a stage before match.
 - **A shared text pool.** A long chat repeats its history in every turn's prompt. A content-addressed pool of texts
-  would shrink full traces, but it complicates the schema and the canonical form. Deferred to 0.4, unless the first
+  would shrink full traces, but it complicates the schema and the canonical form. Writing a turn's `snapshot` by
+  reference, when it equals the previous turn's `state_after` with the manual commits in between (§3.6), would shrink
+  them too. Deferred to 0.4, unless the first
   independent implementation finds full traces of long chats too large to compare.
 - **Native producers' assembly.** An engine that does not run MORS presets could record messages and origins of its
   own kinds. Whether 0.3 needs a kind for that (messages without blocks) is open.

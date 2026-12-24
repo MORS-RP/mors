@@ -2158,6 +2158,9 @@
             "pick": {
               "type": "string",
               "description": "A pick the pick map answered: its key (Preset §7.7)."
+            },
+            "info": {
+              "$ref": "#/$defs/Info"
             }
           },
           "oneOf": [
@@ -2246,6 +2249,9 @@
             "visibility": {
               "const": "narrator",
               "description": "Narrator content (spec §3.7): tools hide it until the user reveals it; with run.narrator 'omitted' its text is redacted."
+            },
+            "info": {
+              "$ref": "#/$defs/Info"
             }
           }
         },
@@ -2301,6 +2307,9 @@
             "visibility": {
               "const": "narrator",
               "description": "Narrator content (spec §3.7): tools hide it until the user reveals it; with run.narrator 'omitted' its text is redacted."
+            },
+            "info": {
+              "$ref": "#/$defs/Info"
             }
           },
           "allOf": [
@@ -2357,6 +2366,9 @@
         "visibility": {
           "const": "narrator",
           "description": "Narrator content (spec §3.7): tools hide it until the user reveals it; with run.narrator 'omitted' its text is redacted."
+        },
+        "info": {
+          "$ref": "#/$defs/Info"
         }
       },
       "if": {
@@ -2419,6 +2431,9 @@
         "result": {},
         "pos": {
           "$ref": "#/$defs/Pos"
+        },
+        "info": {
+          "$ref": "#/$defs/Info"
         }
       }
     },
@@ -2442,6 +2457,9 @@
         "value": {},
         "pos": {
           "$ref": "#/$defs/Pos"
+        },
+        "info": {
+          "$ref": "#/$defs/Info"
         }
       }
     },
@@ -2466,6 +2484,9 @@
             "units": {
               "type": "number",
               "minimum": 0
+            },
+            "info": {
+              "$ref": "#/$defs/Info"
             }
           }
         },
@@ -2488,6 +2509,9 @@
             "units": {
               "type": "number",
               "minimum": 0
+            },
+            "info": {
+              "$ref": "#/$defs/Info"
             }
           }
         }
@@ -2878,6 +2902,9 @@
             "$ref": "#/$defs/Op"
           },
           "description": "The resolved operations of its matches, in text order (Preset §9.5); [] when Preset §9.4 step 3 failed, because no operation was applied (spec §2.6)."
+        },
+        "info": {
+          "$ref": "#/$defs/Info"
         }
       }
     },

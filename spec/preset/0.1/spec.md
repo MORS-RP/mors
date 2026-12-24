@@ -262,8 +262,8 @@ block's is invalid and skipped (7.8), whether or not either of them runs: `prese
 A block **runs** in a generation when all hold: its generation type is listed in `on` (or `on` is absent); its
 toggle (if any) is on; its `when` (if any) is truthy. A block that does not run is not evaluated at all: its
 `#set` statements have no effect and its random draws are not consumed. The trace records why a block did not run
-(`generation_type`, `toggle_off`, `when_false`, or `invalid` for a block skipped because of a load error, 7.8). When
-several apply, it records the first of `invalid`, `generation_type`, `toggle_off`, `when_false`: an invalid block
+(`generation_type`, `toggle_off`, `when_false`, or `invalid` for a block skipped as invalid, 7.8: a load error, a
+repeated id or a repeated source). When several apply, it records the first of `invalid`, `generation_type`, `toggle_off`, `when_false`: an invalid block
 never runs, whatever its conditions say, and its `when` is not decided.
 
 ### 5.2 Empty blocks

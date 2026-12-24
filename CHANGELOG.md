@@ -194,6 +194,11 @@ Each module is versioned separately. Drafts change without notice until publishe
   a key the user keeps; narrator content is marked or omitted; a replayable trace is private.
 - Worked examples: `examples/trace/lantern-turn.json` (the `lantern` Preset case as a full turn) and
   `lantern-turn.redacted.json` (the same turn as a shareable report, digests under a published test key).
+- Answers to the first independent implementation's round-4 notes on FORMAT members: every chat message a
+  trace names has an id, which a host without ids must give (a position is not an id); `info` on removals, captures,
+  draws, writes, picks and reads, so an engine's extra members have a place; `ops: []` on a capture with no match;
+  snapshots by reference noted under the text-pool open question. A repeated source (Preset rev 7) is listed in
+  `blocks` like any invalid block. The lore part mirrors Trace 0.2 revision 5.
 - Preset 0.1 and Lore 0.1 gain the sentences this needs: a pick answered from the pick map stages nothing; the order
   of the reasons of a block that did not run (`invalid` first); undone writes are not listed; capture and transform
   reads, and edits, are recorded; an entry a prompt transform empties is `fired_empty`. FORMAT: an optional
