@@ -134,6 +134,9 @@
     },
     "extensions": {
       "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9_-]+\\.[a-z0-9_.-]+$"
+      },
       "description": "Anything else, keyed \"<vendor>.<name>\"; engines MUST preserve unknown extensions on re-export (spec section 12)."
     }
   },
