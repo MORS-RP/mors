@@ -147,7 +147,7 @@ means").
 
 ## Lore
 
-- `lore/cases/*.case.json`: 70 portable activation cases covering the steps of Lore §6, whole-word matching across
+- `lore/cases/*.case.json`: 81 portable activation cases covering the steps of Lore §6, whole-word matching across
   scripts, bindings and namespaces, timers, retrieval evidence, unplaced slots (§5.1), the Keyword profile's
   unsupported features (§4.2) and the static checks and lints (§3.1, §6.8).
 - `lore/books/`: the books they load.
@@ -185,8 +185,28 @@ no reading:
 
 Revision 5 of both (2026-12-24) changes no expectation: `lore-group-weight-02` now lists its zero-total group
 address with `u` null, and `lore-filter-order-02` lists `pass` and `matched_keys` as `null` on an eligibility stop.
+Lore revision 6 changes no expectation either. Eleven cases were added for revisions 5 and 6, made the same way (an
+implementation run on them afterwards changed no expectation):
 
-Three cases (`lore-static-no-id-01`, `-02` and `lore-static-reserved-01`) carry their books inline. Details:
+- books that fail only outside their entries: a reserved name in a book's `extensions` beside an entry that would
+  fail `window_range`, one `reserved_name` and no entry finding (`lore-static-reserved-02`), and a top-level
+  `api_key` beside `book`, `schema` and `reserved_name` (`lore-static-reserved-03`);
+- regex flags outside `imsu`: `schema` only, no `regex_pattern`, `empty_match` or `regex_errors`
+  (`lore-static-regex-03`); a group `weight` that is not a number, which counts as 100 for `zero_weights`
+  (`lore-static-zero-weights-03`);
+- groups: one group name written two ways, one draw at the address after NFC and `group.name` after NFC
+  (`lore-group-weight-03`); `group` as `null` on delivered winners and a match stop (`lore-group-weight-04`); ids
+  whose UTF-16 and code-point orders differ, in a group's `select` and draw (`lore-group-select-06`) and within one
+  slot (`lore-slot-order-01`);
+- eligibility stops of entries whose key matched, with `pass` and `matched_keys` listed as `null`: `cooldown`
+  (`lore-filter-order-03`) and `greeting` (`lore-filter-order-04`), one design split in two so that an engine
+  without greetings can run the first;
+- a regex trigger that matches only across the `"\n"` between the scan buffer and the lore buffer, on an entry lore
+  cannot trigger (`exclude_recursion`) (`lore-recursion-exclude-03`). It is the one portable Lore case that carries a
+  reading: the pass it reports (`reading` on its decision; see [lore/README.md](lore/README.md)).
+
+Seven cases (`lore-static-no-id-01`, `-02`, `lore-static-reserved-01` to `-03`, `lore-static-regex-03` and
+`lore-static-zero-weights-03`) carry their books inline. Details:
 [lore/README.md](lore/README.md).
 
 ## Trace
