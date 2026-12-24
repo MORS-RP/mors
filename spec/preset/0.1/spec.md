@@ -770,8 +770,8 @@ is evaluated again. Lore budgets are the lore engine's (MORS Lore).
 If the list still exceeds the limit when no unit is left to remove, the engine emits the trimmed list and reports
 `budget.overflow`; the host decides what to send. A block that lost all its messages gets the trace reason `trimmed`
 (5.2 gives the order of reasons): the history block too, when it laid out chat messages and the budget removed all of
-them. A history block with no chat messages to lay out has no reason. The trace lists every removal, in removal
-order.
+them. A history block with no chat messages to lay out has no reason. The trace lists the removals in removal order: the
+removed history messages, always the oldest, as one range, and each removed example dialogue.
 
 ## 9. State
 

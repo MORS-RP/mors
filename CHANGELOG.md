@@ -87,6 +87,10 @@ Each module is versioned separately. Drafts change without notice until publishe
     schema refuses gets `reserved_name` and no other static check; the later declaration of a variable is not linted
     further; `path` on `logic.parse`, `unknown_group`, `regex_pattern`, `capture_not_portable`,
     `transform.not_portable`, `capture_var`, `history_blocks` and `preset.profiles`, as Preset §14 gives them.
+- FORMAT: the history messages a budget removes, always the oldest, are one `removed` item `{kind: "history", from, to,
+  count}` instead of one item each, so a trace of a long chat stops growing with every turn (decided with the Trace
+  0.3 review). Preset §8.3 says the same. The seven budget cases that remove history list it that way; their outcomes
+  are the same.
 
 ## Lore 0.1 (draft) — revision 5, 2026-12-24
 - Answers the first independent implementation's notes on revision 4. No expectation of a merged case changes.

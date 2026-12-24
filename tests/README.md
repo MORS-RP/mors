@@ -67,7 +67,7 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
   - added for the spec revision 6 text (2026-12-24):
     - the first cases with a preset `budget` (§8.3; the case's `budget` gives `limit_tokens` and
       `tokenizer: "codepoints/4"`): history trimmed down to `keep_min_messages`, `removed` listing
-      `{kind: "history", id}` in removal order (`hawser-budget-history-01`); depth insertions that survive the
+      the history removed as one range `{kind: "history", from, to, count}` (`hawser-budget-history-01`); depth insertions that survive the
       trimming and are placed against the history that is left (`hawser-budget-relayout-01`; laying the list out
       again from scratch and deleting from the first layout give the same list there); example dialogues removed whole, last first,
       `{kind: "examples", index}` (`hawser-budget-examples-01`), until the examples block loses all its messages and
@@ -108,10 +108,11 @@ then compared with that implementation and with an earlier sketch), and released
 
 ### Status
 
-The fixtures follow the spec revision 7 text of 2026-12-24 (Preset spec sha256 `357b17aa…`, Preset schema
+The fixtures follow the spec revision 7 text of 2026-12-24 (Preset spec sha256 `46bc5ce4…`, Preset schema
 `9ea1709c…`, with the strict root; with Lore spec `3c23bfec…` and schema `e269468a…`, Trace spec `47ca46d5…` and
-schema `f81debe6…`, and FORMAT.md `1e2cf5f3…`). Revision 7 changes no expectation: `hawser-budget-overflow-01` now
-lists the trimmed `messages` and `hawser-capture-idle-01` lists `ops: []` on the captures that did not run. The rows and cases added for revisions 3, 4 and 5 were derived by hand from
+schema `f81debe6…`, and FORMAT.md `afaebe78…`). Revision 7 changes no expectation: `hawser-budget-overflow-01` now
+lists the trimmed `messages` and `hawser-capture-idle-01` lists `ops: []` on the captures that did not run. The seven
+budget cases that remove history now list it as one `removed` range (FORMAT); their outcomes are the same. The rows and cases added for revisions 3, 4 and 5 were derived by hand from
 the text of their revision, independently twice, and the two derivations were adjudicated against the text before
 they were compared with any implementation; readings that revision 4 now settles were removed from the older
 fixtures (among them the `reason` `not_bool` of a failed `as: "bool"`, now listed, and the `path` members §14 now

@@ -106,9 +106,10 @@ One JSON file holds every input of one generation and, optionally, what the run 
   §8.3) or `null`. `captures`: `{id, ran, no_match, matches, ranges, ops}`: the matched texts, their `[start, end)`
   ranges in UTF-16 code units of `R`, and the resolved operations (Preset §9.5). `draws`: `{index, fn, block, u,
   result}`. `writes`: `{block, target, value, staged}` (`staged` is true for a `chat` write, Preset §9.3). `picks`:
-  `{block, key, value}`. `removed`: one item per budget removal (Preset §8.3), in removal order: `{kind: "history", id}`
-  for a history message (its `id` in the case), `{kind: "examples", index}` for an example dialogue (its 0-based index
-  in `card.examples`). `snapshot`, `staged` and `state_after`: `{chat, picks}`, the chat variables and the pick map.
+  `{block, key, value}`. `removed`: the budget removals (Preset §8.3), in removal order: one item
+  `{kind: "history", from, to, count}` for the history messages removed, which are always the oldest (their first and
+  last `id` in the case, and how many), and one item `{kind: "examples", index}` per example dialogue (its 0-based
+  index in `card.examples`). `snapshot`, `staged` and `state_after`: `{chat, picks}`, the chat variables and the pick map.
   `snapshot` is the snapshot the assembly starts from. `staged` holds, for each `chat` variable the assembly wrote, its
   value after its last write (the whole variable, for a write into a key path), and every pick it staged, not the rest
   of the working state (also when Preset §9.3 discards them). `state_after` is the state after the commit. For a
