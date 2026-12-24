@@ -43,6 +43,9 @@ Each module is versioned separately. Drafts change without notice until publishe
 - All schemas accept `$schema` (the URL of the schema, for editors; engines ignore it). The Preset schema no longer
   accepts unknown top-level members: an app's data goes in `native` or `extensions`, which is now declared, so a
   misspelt member is a schema violation (as in Lore). Every example, fixture and converted public preset still passes.
+- Checker, lorebook edge cases (Lore §3.1, §3.2): a reserved name is reported once per entry and once for the rest of
+  the book; a book that fails the schema outside `entries` is not checked entry by entry; entries the schema refuses
+  never give a group its `select`; findings on an entry without a usable id carry its `index`.
 - Checker: the `empty_match` lint for a lorebook regex trigger that matches the empty string; Lore schema findings
   are `lore.invalid` with `check` `schema`, and an entry's finding carries its `index`.
 - `mors-check --format github|sarif|json`: workflow annotations on the lines of the files, SARIF 2.1.0 (checked against

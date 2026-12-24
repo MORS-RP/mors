@@ -18,7 +18,11 @@ export function loreRegexProblems(pattern, flags = '') {
     ...countProblems(pattern)];
 }
 
-export function loreFindings(doc) {
+/**
+ * @param {object} doc a MORS lorebook
+ * @param {{schemaInvalid?: Set<number>}} [opts] entries the schema already found invalid (by index)
+ */
+export function loreFindings(doc, { schemaInvalid = new Set() } = {}) {
   const out = [];
   const add = (code, where, detail, extra = {}) => out.push({ code, where, detail, ...extra });
   const entries = objs(doc.entries);
@@ -97,11 +101,35 @@ export function loreFindings(doc) {
       if (macro) add('macro_in_content', `${at} › content`, `${macro.text} will reach the model as written`, { pos: position(e.content, macro.at) });
     }
   }
+  // reserved connection names (§3.2): one finding per entry, and one for the rest of the book
+  const reservedSeen = new Set();
+  walk(doc, (parts, key, value) => {
+    if (typeof key === 'string' && CONNECTION_NAMES.has(key)) {
+      const inEntry = parts[0] === 'entries' && typeof parts[1] === 'number' && isObj(doc.entries[parts[1]]);
+      const owner = inEntry ? `entry:${parts[1]}` : 'book';
+      if (!reservedSeen.has(owner)) {
+        reservedSeen.add(owner);
+        const where = inEntry ? [entryLabel(doc.entries[parts[1]], parts[1]), ...parts.slice(2)].join(' › ') : parts.join(' › ');
+        add('connection_field', where, `the field "${key}" is reserved for connection settings`, { ...inv('reserved_name'), path: pointer(parts) });
+      }
+    }
+    if (typeof value === 'string' && !parts.some((p) => p === 'extensions' || p === 'pattern')) {
+      const i = foreignTemplateAt(value);
+      if (i >= 0) {
+        const [first, idx] = parts;
+        const where = first === 'entries' && typeof idx === 'number' && isObj(doc.entries[idx])
+          ? [entryLabel(doc.entries[idx], idx), ...parts.slice(2)].join(' › ') : parts.join(' › ');
+        add('foreign_template', where, 'contains <% … %>', { spec: 'foreign_template', pos: position(value, i), path: pointer(parts) });
+      }
+    }
+  });
+
   // a group uses the select of its first member in id order (§6 step 6); members that disagree get a lint. Only a
   // group the book holds whole (no namespace) that picks by weight can be checked for zero weights (§3.1)
   const ownGroups = typeof doc.book?.namespace !== 'string';
   // the select of the first VALID member in id order, candidate or not (§6 step 6)
   const invalidAt = new Set(out.filter((f) => f.spec === 'lore.invalid').map((f) => f.where.split(' › ')[0]));
+  for (const i of schemaInvalid) if (isObj(doc.entries?.[i])) invalidAt.add(entryLabel(doc.entries[i], i));
   for (const [name, members] of groups) {
     const sorted = [...members].sort((x, y) => (String(x.e.id) < String(y.e.id) ? -1 : String(x.e.id) > String(y.e.id) ? 1 : 0));
     const firstValid = sorted.find((m) => !invalidAt.has(entryLabel(m.e, m.index))) ?? sorted[0];
@@ -125,19 +153,12 @@ export function loreFindings(doc) {
   if (usesNamed) add('named_outlet', 'entries', 'some entries go to named outlets');
 
   // foreign templates and connection data
-  walk(doc, (parts, key, value) => {
-    if (typeof key === 'string' && CONNECTION_NAMES.has(key)) {
-      add('connection_field', parts.join(' › '), `the field "${key}" is reserved for connection settings`, { ...inv('reserved_name'), path: pointer(parts) });
-    }
-    if (typeof value === 'string' && !parts.some((p) => p === 'extensions' || p === 'pattern')) {
-      const i = foreignTemplateAt(value);
-      if (i >= 0) {
-        const [first, idx] = parts;
-        const where = first === 'entries' && typeof idx === 'number' && isObj(doc.entries[idx])
-          ? [entryLabel(doc.entries[idx], idx), ...parts.slice(2)].join(' › ') : parts.join(' › ');
-        add('foreign_template', where, 'contains <% … %>', { spec: 'foreign_template', pos: position(value, i), path: pointer(parts) });
-      }
-    }
-  });
+  // an entry without a usable id has no ref: its findings carry its index (§3.1)
+  const noId = new Map();
+  objs(doc.entries).forEach(({ item, index }) => { if (typeof item.id !== 'string' || item.id === '') noId.set(entryLabel(item, index), index); });
+  for (const f of out) {
+    const label = f.where.split(' › ')[0];
+    if (noId.has(label)) f.data = { ...(f.data ?? {}), index: noId.get(label) };
+  }
   return out;
 }

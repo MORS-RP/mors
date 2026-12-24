@@ -253,3 +253,16 @@ test('expressions that do not parse, and a history block with an error counts as
   assert.ok(depth.includes(`/blocks/${preset.blocks.length - 2}/placement`));
   assert.deepEqual(r.items.filter((i) => i.code === 'depth_without_history').map((i) => i.path), depth);
 });
+
+test('lorebook edge cases: reserved names once per entry, an invalid book is not checked entry by entry', () => {
+  const book = { format: 'mors.lore', version: '0.1', book: { name: 'b' }, entries: [
+    { id: 'a', content: 'x', extensions: { 'x-app': { api_key: '1', proxy: '2' } } },
+    { id: 'b', content: 'y', activation: { mode: 'triggered', triggers: [{ type: 'regex', pattern: 'a*' }] } }] };
+  const r = checkText(JSON.stringify(book));
+  assert.equal(r.items.filter((i) => i.check === 'reserved_name').length, 1);
+  assert.ok(r.items.some((i) => i.code === 'empty_match' && i.spec === 'lore.lint'));
+  const broken = { ...book, book: { name: 'b', namespace: 7 } };
+  const r2 = checkText(JSON.stringify(broken));
+  assert.ok(r2.items.some((i) => i.code === 'schema'));
+  assert.ok(!r2.items.some((i) => i.check === 'reserved_name' || i.code === 'empty_match'));
+});

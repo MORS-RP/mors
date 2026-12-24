@@ -97,8 +97,10 @@ export function checkText(text, { filename } = {}) {
         state: doc.requires?.state ?? (needs.has('state') ? 'S1' : 'S0'),
       };
     } else if (d.kind === 'lore') {
-      const lore = loreFindings(doc);
-      items.push(...lore);
+      // a book that fails the schema outside `entries` is invalid as a whole: its entries are not checked (Lore §3.1)
+      const bookInvalid = items.some((f) => typeof f.path === 'string' && !/^\/entries\/\d+/.test(f.path));
+      const schemaInvalid = new Set(items.map((f) => /^\/entries\/(\d+)/.exec(f.path ?? '')?.[1]).filter(Boolean).map(Number));
+      if (!bookInvalid) items.push(...loreFindings(doc, { schemaInvalid }));
       const features = loreFeatures(doc);
       report.summary = {
         stats: [count(doc.entries, 'entry', 'entries')].filter(Boolean),
