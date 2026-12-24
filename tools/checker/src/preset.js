@@ -56,10 +56,10 @@ export function presetFindings(doc) {
     if (groupIds.has(item.id)) add('duplicate_id', `group "${item.id}"`, 'two groups share this id', { spec: 'preset.invalid', check: 'duplicate_group', path: `/groups/${index}/id` });
     groupIds.add(item.id);
   }
-  const checkGroup = (g, where) => {
-    if (g !== undefined && !groupIds.has(g)) add('unknown_group', where, `no group "${g}" is declared`, { spec: 'preset.invalid', check: 'unknown_group' });
+  const checkGroup = (g, where, path) => {
+    if (g !== undefined && !groupIds.has(g)) add('unknown_group', where, `no group "${g}" is declared`, { spec: 'preset.invalid', check: 'unknown_group', path });
   };
-  for (const { item } of groups) checkGroup(item.parent, `group "${item.id}" › parent`);
+  for (const { item, index } of groups) checkGroup(item.parent, `group "${item.id}" › parent`, `/groups/${index}/parent`);
   const parentOf = new Map(groups.map(({ item }) => [item.id, item.parent]));
   const inCycle = new Set();
   for (const start of parentOf.keys()) {
@@ -79,7 +79,11 @@ export function presetFindings(doc) {
   const chatVars = new Set();
   for (const { item, index } of variables) {
     const key = `${item.scope}.${item.name}`;
-    if (varKeys.has(key)) add('duplicate_id', `variable "${item.name}"`, `declared twice with scope "${item.scope}"`, { spec: 'preset.invalid', check: 'duplicate_variable', path: `/variables/${index}/name` });
+    if (varKeys.has(key)) {
+      // the first declaration counts (§9.2); the later one is not linted further
+      add('duplicate_id', `variable "${item.name}"`, `declared twice with scope "${item.scope}"`, { spec: 'preset.invalid', check: 'duplicate_variable', path: `/variables/${index}/name` });
+      continue;
+    }
     varKeys.add(key);
     if (item.scope === 'chat') chatVars.add(item.name);
     // §9.2: a default must match the declared type (null always does); a mismatch warns at load
@@ -97,7 +101,7 @@ export function presetFindings(doc) {
   const optionDeps = new Map();
   for (const { item: o, index: oi } of options) {
     const at = `option "${o.id}"`;
-    checkGroup(o.group, `${at} › group`);
+    checkGroup(o.group, `${at} › group`, `/options/${oi}/group`);
     if (o.type === 'choice' && Array.isArray(o.choices)) {
       const values = new Set();
       for (const [ci, c] of o.choices.entries()) {
@@ -139,7 +143,7 @@ export function presetFindings(doc) {
       add('option_default', `${at} › default`, `the default is longer than "max_length" (${o.max_length})`, { spec: 'preset.invalid', check: 'option_default' });
     }
     if (typeof o.when === 'string') {
-      out.push(...checkLogic(o.when, { kind: 'option-when', where: `${at} › when`, ctx: ctxBase }).map(spec('logic.parse')));
+      out.push(...checkLogic(o.when, { kind: 'option-when', where: `${at} › when`, ctx: ctxBase }).map(spec('logic.parse')).map(pathAt(`/options/${oi}/when`)));
       optionDeps.set(o.id, [...o.when.matchAll(/\bopt\.([a-z][a-z0-9_]*)/g)].map((m) => m[1]));
     }
   }
@@ -160,23 +164,33 @@ export function presetFindings(doc) {
 
   // --- blocks (§5, §6)
   const historyBlocks = blocks.filter(({ item }) => item.source?.from === 'history');
-  historyBlocks.slice(1).forEach(({ item }) => add('history_blocks', `block "${item.id}"`, `"${historyBlocks[0].item.id}" already places the chat history`, { spec: 'preset.invalid', check: 'history_blocks' }));
+  historyBlocks.slice(1).forEach(({ item, index }) => add('history_blocks', `block "${item.id}"`, `"${historyBlocks[0].item.id}" already places the chat history`, { spec: 'preset.invalid', check: 'history_blocks', path: `/blocks/${index}/source` }));
+  // each source is placed by at most one block: a later block with the same source is invalid and skipped (§5); the
+  // history source keeps its own check, history_blocks
+  const sourceKey = (src) => (src.from === 'lore' ? `lore\u0000${src.anchor}\u0000${src.outlet ?? ''}` : src.from === 'channel' ? `channel\u0000${src.name}` : String(src.from));
+  const sourceOwner = new Map();
+  for (const { item, index } of blocks) {
+    if (!isObj(item.source) || typeof item.source.from !== 'string' || item.source.from === 'history') continue;
+    const k = sourceKey(item.source);
+    if (sourceOwner.has(k)) add('duplicate_source', `block "${item.id}" › source`, `"${sourceOwner.get(k)}" already places this source`, { spec: 'preset.invalid', check: 'duplicate_source', path: `/blocks/${index}/source` });
+    else sourceOwner.set(k, item.id);
+  }
   const anchors = new Set();
   const depthBlocks = [];
   for (const { item: b, index: bi } of blocks) {
     const at = `block "${b.id}"`;
-    checkGroup(b.group, `${at} › group`);
+    checkGroup(b.group, `${at} › group`, `/blocks/${bi}/group`);
     if (b.source?.from === 'history' && b.override !== undefined) {
       add('override_ignored', `${at} › override`, 'the chat history block ignores "override"', { spec: 'block.override_ignored', path: `/blocks/${bi}/override` });
     }
     if (b.source?.from === 'lore' && typeof b.source.anchor === 'string') anchors.add(b.source.anchor);
     const isWrapper = isObj(b.source) && b.source.from !== 'history';
     if (typeof b.content === 'string') {
-      out.push(...checkLogic(b.content, { kind: 'template', where: `${at} › content`, ctx: { ...ctxBase, isWrapper } }).map(spec('logic.parse')));
+      out.push(...checkLogic(b.content, { kind: 'template', where: `${at} › content`, ctx: { ...ctxBase, isWrapper } }).map(spec('logic.parse')).map(pathAt(`/blocks/${bi}/content`)));
       const slots = placeholdersIn(b.content);
       if (slots.length) add('placeholder_text', `${at} › content`, `${slots.slice(0, 6).join(', ')}${slots.length > 6 ? ', …' : ''}`);
     }
-    if (typeof b.when === 'string') out.push(...checkLogic(b.when, { kind: 'when', where: `${at} › when`, ctx: ctxBase }).map(spec('logic.parse')));
+    if (typeof b.when === 'string') out.push(...checkLogic(b.when, { kind: 'when', where: `${at} › when`, ctx: ctxBase }).map(spec('logic.parse')).map(pathAt(`/blocks/${bi}/when`)));
     const p = b.placement;
     let usesDepth = false;
     if (isObj(p) && 'by' in p) {
@@ -213,25 +227,25 @@ export function presetFindings(doc) {
   }
 
   // --- captures (§9.4)
-  for (const { item: c } of captures) {
+  for (const { item: c, index: ci } of captures) {
     const at = `capture "${c.id}"`;
     if (typeof c.pattern === 'string') {
-      if (c.pattern.includes('{{')) add('regex_pattern', `${at} › pattern`, 'capture patterns can\'t contain {{ }} tags', { spec: 'preset.invalid', check: 'regex_pattern' });
+      if (c.pattern.includes('{{')) add('regex_pattern', `${at} › pattern`, 'capture patterns can\'t contain {{ }} tags', { spec: 'preset.invalid', check: 'regex_pattern', path: `/captures/${ci}/pattern` });
       else {
         let err = null;
         try { new RegExp(c.pattern, (c.flags ?? '').includes('u') ? c.flags : (c.flags ?? '') + 'u'); } catch (e) { err = String(e.message || e); }
-        if (err) add('regex_pattern', `${at} › pattern`, err, { spec: 'preset.invalid', check: 'regex_pattern' });
+        if (err) add('regex_pattern', `${at} › pattern`, err, { spec: 'preset.invalid', check: 'regex_pattern', path: `/captures/${ci}/pattern` });
         else {
           const problems = portableProblems(c.pattern);
           if (!(c.flags ?? '').includes('u') && /\\[pP]\{|\\u\{/.test(c.pattern)) problems.push('it uses \\p or \\u{…}, which mean something else without the u flag');
-          for (const problem of problems) add('not_portable', `${at} › pattern`, `${problem}; captures must be portable`, { level: 'error', spec: 'preset.invalid', check: 'capture_not_portable' });
+          for (const problem of problems) add('not_portable', `${at} › pattern`, `${problem}; captures must be portable`, { level: 'error', spec: 'preset.invalid', check: 'capture_not_portable', path: `/captures/${ci}/pattern` });
         }
       }
     }
-    if (typeof c.when === 'string') out.push(...checkLogic(c.when, { kind: 'capture-when', where: `${at} › when`, ctx: ctxBase }).map(spec('logic.parse')));
+    if (typeof c.when === 'string') out.push(...checkLogic(c.when, { kind: 'capture-when', where: `${at} › when`, ctx: ctxBase }).map(spec('logic.parse')).map(pathAt(`/captures/${ci}/when`)));
     objs(c.ops).forEach(({ item: op, index }) => {
       const m = typeof op.var === 'string' && op.var.match(/^chat\.([a-z][a-z0-9_]*)/);
-      if (m && !chatVars.has(m[1])) add('capture_var', `${at} › operation ${index + 1}`, `chat.${m[1]} is not declared in "variables"`, { spec: 'preset.invalid', check: 'capture_var' });
+      if (m && !chatVars.has(m[1])) add('capture_var', `${at} › operation ${index + 1}`, `chat.${m[1]} is not declared in "variables"`, { spec: 'preset.invalid', check: 'capture_var', path: `/captures/${ci}/ops/${index}/var` });
     });
   }
 
@@ -239,17 +253,17 @@ export function presetFindings(doc) {
   let nonPortable = 0;
   for (const { item: t, index: tidx } of transforms) {
     const at = `transform "${t.id}"`;
-    checkGroup(t.group, `${at} › group`);
+    checkGroup(t.group, `${at} › group`, `/transforms/${tidx}/group`);
     if (typeof t.find === 'string') {
       // tags only where an atom may stand (§10.3); a transform with a misplaced or malformed tag is skipped, so it is
       // not checked for compiling or portability either
       const misplaced = misplacedTags(t.find).map((k) => ({ code: 'logic.parse', check: 'misplaced_tag', where: `${at} › find`,
         detail: 'a tag stands inside a character class, a group name, an escape or quantifier braces', pos: position(t.find, k) }));
       const tagErrors = checkLogic(t.find, { kind: 'transform-template', where: `${at} › find`, ctx: { ...ctxBase, isReplace: false } });
-      out.push(...misplaced.map(spec('logic.parse')), ...tagErrors.map(spec('logic.parse')));
+      out.push(...[...misplaced, ...tagErrors].map(spec('logic.parse')).map(pathAt(`/transforms/${tidx}/find`)));
       if (misplaced.length || tagErrors.some((x) => ['control_in_transform', 'empty_tag', 'unterminated_tag'].includes(x.check))) {
-        if (typeof t.replace === 'string') out.push(...checkLogic(t.replace, { kind: 'transform-template', where: `${at} › replace`, ctx: { ...ctxBase, isReplace: true } }).map(spec('logic.parse')));
-        if (typeof t.when === 'string') out.push(...checkLogic(t.when, { kind: 'capture-when', where: `${at} › when`, ctx: ctxBase }).map(spec('logic.parse')));
+        if (typeof t.replace === 'string') out.push(...checkLogic(t.replace, { kind: 'transform-template', where: `${at} › replace`, ctx: { ...ctxBase, isReplace: true } }).map(spec('logic.parse')).map(pathAt(`/transforms/${tidx}/replace`)));
+        if (typeof t.when === 'string') out.push(...checkLogic(t.when, { kind: 'capture-when', where: `${at} › when`, ctx: ctxBase }).map(spec('logic.parse')).map(pathAt(`/transforms/${tidx}/when`)));
         continue;
       }
       const r = compileTransform(t.find, t.flags);
@@ -259,20 +273,20 @@ export function presetFindings(doc) {
       const problems = r.legacy ? ['it only works without the u flag (old syntax)'] : portableProblems(t.find);
       // \p, \P and \u{…} mean something else without the u flag (§10.4)
       if (!r.legacy && !(t.flags ?? 'g').includes('u') && /\\[pP]\{|\\u\{/.test(t.find)) problems.push('it uses \\p or \\u{…}, which mean something else without the u flag');
-      if (r.error) add('regex_pattern', `${at} › find`, r.error, { spec: 'preset.invalid', check: 'regex_pattern' });
+      if (r.error) add('regex_pattern', `${at} › find`, r.error, { spec: 'preset.invalid', check: 'regex_pattern', path: `/transforms/${tidx}/find` });
       else {
         if (problems.length && valid) nonPortable++;
-        for (const problem of problems) add('not_portable', `${at} › find`, problem, { spec: 'transform.not_portable' });
+        for (const problem of problems) add('not_portable', `${at} › find`, problem, { spec: 'transform.not_portable', path: `/transforms/${tidx}/find` });
         if (!problems.length && t.profile === 'native') {
           add('native_but_portable', `${at} › profile`, 'declared native, but the pattern passes the portable checks', { spec: 'transform.not_portable', level: 'note', path: `/transforms/${tidx}/profile` });
         }
       }
     }
-    if (typeof t.replace === 'string') out.push(...checkLogic(t.replace, { kind: 'transform-template', where: `${at} › replace`, ctx: { ...ctxBase, isReplace: true } }).map(spec('logic.parse')));
-    if (typeof t.when === 'string') out.push(...checkLogic(t.when, { kind: 'capture-when', where: `${at} › when`, ctx: ctxBase }).map(spec('logic.parse')));
+    if (typeof t.replace === 'string') out.push(...checkLogic(t.replace, { kind: 'transform-template', where: `${at} › replace`, ctx: { ...ctxBase, isReplace: true } }).map(spec('logic.parse')).map(pathAt(`/transforms/${tidx}/replace`)));
+    if (typeof t.when === 'string') out.push(...checkLogic(t.when, { kind: 'capture-when', where: `${at} › when`, ctx: ctxBase }).map(spec('logic.parse')).map(pathAt(`/transforms/${tidx}/when`)));
   }
   if (nonPortable && doc.requires?.transforms === 'portable') {
-    add('not_portable', 'requires › transforms', 'the preset says its transforms are portable, but some are not', { spec: 'transform.not_portable' });
+    add('not_portable', 'requires › transforms', 'the preset says its transforms are portable, but some are not', { spec: 'transform.not_portable', path: '/requires/transforms' });
   }
 
   // --- foreign templates (§11) and connection data (§12), anywhere in the file
@@ -291,6 +305,9 @@ export function presetFindings(doc) {
 
   return out;
 }
+
+// §14: a finding in an expression or template points at the string that holds it
+const pathAt = (path) => (f) => ({ ...f, path: f.path ?? path });
 
 function spec(code) {
   return (f) => ({ ...f, spec: f.code === 'unknown_option' ? undefined : f.code === 'logic.type' ? 'logic.type' : code });

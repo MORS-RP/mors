@@ -4,7 +4,7 @@
 import { detect, labelFor, cardFromPng, MORS_FORMATS } from './detect.js';
 import { schemaFindings } from './schema.js';
 import { presetFindings, presetProfiles } from './preset.js';
-import { loreFindings } from './lore.js';
+import { loreFindings, loreReservedFindings } from './lore.js';
 import { foreignBookFindings, stPresetFindings } from './foreign.js';
 import { ENGINES, ENGINE_NOTE, LORE_FEATURES, loreFeatures, loreProfile, engineSummary } from './engines.js';
 import { MESSAGES, messageFor } from './messages.js';
@@ -75,21 +75,25 @@ export function checkText(text, { filename } = {}) {
       if (d.kind === 'preset') return { ...f, spec: 'preset.invalid', check: 'schema' };
       if (d.kind === 'lore') {
         const m = /^\/entries\/(\d+)(\/|$)/.exec(f.path ?? '');
-        return { ...f, spec: 'lore.invalid', check: 'schema', ...(m ? { data: { index: Number(m[1]) } } : {}) };
+        const e = m ? doc.entries?.[Number(m[1])] : null;
+        const idless = m && !(typeof e?.id === 'string' && e.id !== '');
+        return { ...f, spec: 'lore.invalid', check: 'schema', ...(idless ? { data: { index: Number(m[1]) } } : {}) };
       }
       return f;
     });
     if (d.kind === 'preset') {
-      items.push(...presetFindings(doc));
+      // a file the schema refuses gets its reserved names and no other static check (§12, as Lore §3.2)
+      const refused = items.length > 0;
+      items.push(...presetFindings(doc).filter((f) => !refused || f.check === 'reserved_name'));
       const used = presetProfiles(doc);
       const needs = new Set(used);
       if (needs.has('state')) needs.add('logic');
       // a declared list is compared as written: State brings Logic, so a list with state but not logic misses it;
       // an empty list misses Core (§13)
       const listed = arr(doc.requires?.profiles);
-      if (Array.isArray(doc.requires?.profiles)) {
+      if (!refused && Array.isArray(doc.requires?.profiles)) {
         const missing = ['core', 'logic', 'state', 'transforms'].filter((p) => needs.has(p) && !listed.includes(p));
-        if (missing.length) items.push({ code: 'requires_profiles', spec: 'preset.profiles', where: 'requires › profiles', detail: `also uses: ${missing.map((p) => PROFILE_LABEL[p]).join(', ')}` });
+        if (missing.length) items.push({ code: 'requires_profiles', spec: 'preset.profiles', where: 'requires › profiles', path: '/requires/profiles', detail: `also uses: ${missing.map((p) => PROFILE_LABEL[p]).join(', ')}` });
       }
       report.summary = {
         stats: [count(doc.options, 'option'), count(doc.blocks, 'block'), count(doc.captures, 'capture'), count(doc.transforms, 'transform')].filter(Boolean),
@@ -97,10 +101,14 @@ export function checkText(text, { filename } = {}) {
         state: doc.requires?.state ?? (needs.has('state') ? 'S1' : 'S0'),
       };
     } else if (d.kind === 'lore') {
-      // a book that fails the schema outside `entries` is invalid as a whole: its entries are not checked (Lore §3.1)
-      const bookInvalid = items.some((f) => typeof f.path === 'string' && !/^\/entries\/\d+/.test(f.path));
+      // reserved names are checked on any book, the schema's verdict aside ("fails both checks", Lore §3.2). A book
+      // that fails the schema outside `entries`, or holds a reserved name outside its entries, is invalid as a whole:
+      // its entries are not checked (Lore §3.1, §3.2)
+      const reserved = loreReservedFindings(doc);
+      const bookInvalid = reserved.bookInvalid || items.some((f) => typeof f.path === 'string' && !/^\/entries\/\d+/.test(f.path));
       const schemaInvalid = new Set(items.map((f) => /^\/entries\/(\d+)/.exec(f.path ?? '')?.[1]).filter(Boolean).map(Number));
-      if (!bookInvalid) items.push(...loreFindings(doc, { schemaInvalid }));
+      items.push(...reserved.items);
+      if (!bookInvalid) items.push(...loreFindings(doc, { schemaInvalid, reservedInvalid: reserved.entryInvalid }));
       const features = loreFeatures(doc);
       report.summary = {
         stats: [count(doc.entries, 'entry', 'entries')].filter(Boolean),
