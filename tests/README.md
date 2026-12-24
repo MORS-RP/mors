@@ -106,7 +106,7 @@ means").
 
 ## Lore
 
-- `lore/cases/*.case.json`: 54 portable activation cases covering the steps of Lore §6, whole-word matching across
+- `lore/cases/*.case.json`: 70 portable activation cases covering the steps of Lore §6, whole-word matching across
   scripts, bindings and namespaces, timers, retrieval evidence, unplaced slots (§5.1), the Keyword profile's
   unsupported features (§4.2) and the static checks and lints (§3.1, §6.8).
 - `lore/books/`: the books they load.
@@ -121,8 +121,29 @@ readings name; no case is held any more. Revision 3 of both (2026-12-23) changes
 step 7 pass rule and the other points the remaining readings named, so those readings are gone and no portable
 Lore case carries one (the native snapshots keep theirs). Eleven cases were added for revision 3, made the same way.
 Revision 4 of both (2026-12-24) changes no expectation either; six cases now list members it defines (`placement`,
-`by_slot`, the lore-buffer `matched_keys`).
-One case (`lore-static-no-id-01`) carries its book inline. Details: [lore/README.md](lore/README.md).
+`by_slot`, the lore-buffer `matched_keys`). Sixteen cases were added for revision 4, made the same way and carrying
+no reading:
+
+- step-4 filters that apply only to candidates: an entry that fails `window` and whose keys do not match, and one
+  that fails `secondary` and `window` (`lore-filter-order-02`);
+- regex triggers anchored with `^` / `$` on the scan buffer (`lore-scan-02`) and spanning the join of two chat
+  messages, oldest first, texts not trimmed (`lore-scan-03`);
+- group `select` (§6 step 6): a group with no member valid apart from `zero_weights`, and an entry in two groups
+  whose `select` differs from both (`lore-group-select-03`); an entry invalid only through `zero_weights` of one
+  group and first in another (`lore-group-select-04`); group names equal after NFC and two members with one title
+  (`lore-group-select-05`);
+- `zero_weights` counting every member, valid or not (§3.1) (`lore-static-zero-weights-02`), and a weighted choice
+  whose survivors weigh 0 (§6.7) (`lore-group-weight-02`);
+- lints on inline entries without a usable id, with `index` (`lore-static-no-id-02`); `regex_pattern` and
+  `empty_match` on one entry (`lore-static-empty-match-02`); reserved member names inside `book.state` and
+  `activation.when` (§3.2) (`lore-static-reserved-01`);
+- the Keyword profile (§4.2): a regex trigger that matches `""` (`lore-unsupported-03`), entries that are disabled
+  or invalid while using what it lacks (`lore-unsupported-04`), two fallen-back slots, one of them an append slot
+  (`lore-unsupported-05`), and the Author's Note left out (`lore-note-off-01`);
+- an unplaced slot and an unplaced outlet that hold only entries with empty content (§5.1) (`lore-outlet-03`).
+
+Three cases (`lore-static-no-id-01`, `-02` and `lore-static-reserved-01`) carry their books inline. Details:
+[lore/README.md](lore/README.md).
 
 ## Trace
 
