@@ -108,9 +108,10 @@ then compared with that implementation and with an earlier sketch), and released
 
 ### Status
 
-The fixtures follow the spec revision 7 text of 2026-12-24 (Preset spec sha256 `46bc5ce4…`, Preset schema
-`9ea1709c…`, with the strict root; with Lore spec `3c23bfec…` and schema `e269468a…`, Trace spec `47ca46d5…` and
-schema `f81debe6…`, and FORMAT.md `17c6c7d4…`). Revision 7 changes no expectation: `hawser-budget-overflow-01` now
+The fixtures follow the spec revision 8 text of 2026-12-24 (Preset spec sha256 `41defc00…`, Preset schema
+`9ea1709c…`, with the strict root; with Lore spec `2a2dcbae…` (revision 6) and schema `e269468a…`, Trace 0.2 spec
+`4c20f81f…` and schema `f81debe6…`, and FORMAT.md `ec28e3d3…`). Preset revision 8 and Lore revision 6 add the
+sentences Trace 0.3 needs and change no expectation. Revision 7 changes no expectation: `hawser-budget-overflow-01` now
 lists the trimmed `messages` and `hawser-capture-idle-01` lists `ops: []` on the captures that did not run. The seven
 budget cases that remove history now list it as one `removed` range (FORMAT); their outcomes are the same. The rows and cases added for revisions 3, 4 and 5 were derived by hand from
 the text of their revision, independently twice, and the two derivations were adjudicated against the text before
@@ -190,4 +191,6 @@ Three cases (`lore-static-no-id-01`, `-02` and `lore-static-reserved-01`) carry 
 
 ## Trace
 
-To be added.
+Trace conformance cases are to be added. Until then, the Trace 0.3 worked examples in `examples/trace/` are
+validated by `tools/validate.py`, and every Preset case's `expect` is, member for member, a part of a Trace 0.3 turn
+(MORS Trace 0.3, Annex A).

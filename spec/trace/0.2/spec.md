@@ -1,6 +1,7 @@
 # MORS Trace 0.2 — draft
 
-Status: **draft**, 2026-12-22. Revision 2, 2026-12-23: adds the eligibility reason `invalid`, fixes the unit of timer
+Status: **draft**, 2026-12-22, superseded by [MORS Trace 0.3](../0.3/spec.md), which keeps this lore part and adds the
+rest of the turn. Revision 2, 2026-12-23: adds the eligibility reason `invalid`, fixes the unit of timer
 counts, and says how the portable policy reports each step of MORS Lore (see the changelog). Revision 3, 2026-12-23:
 answers the implementation's notes on revision 2; it says which values the `portable` policy must produce, when
 `cost` and `cost.left` are present, and how entries without an id and unbound books are accounted (see the

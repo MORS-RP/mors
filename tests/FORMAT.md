@@ -77,7 +77,10 @@ One JSON file holds every input of one generation and, optionally, what the run 
 - **Lore** comes as entry lists per slot, already activated (activation is MORS Lore's job), joined by `joiner`:
   `anchors` is keyed by Lore slot name (any slot except `at_depth` and `named`, so including `personality_append`,
   `scenario_append`, `author_note_top` and `author_note_bottom`), `named` by outlet, and `at_depth` lists depth
-  entries. The engine applies Preset §6.3 to them.
+  entries. The engine applies Preset §6.3 to them. An entry MAY carry `binding`, the id of the book it came from;
+  traces name an entry by `{binding, entry}` (MORS Trace 0.3 §2.9), and a runner uses `"input"` when it is absent.
+  Each entry has an `id`, unique among the case's entries of one binding (among all of them, when no entry carries
+  `binding`).
 - **`author_note`**: the note's text, or `null` when the host leaves it out. Absent: `null`. A note in the prompt
   with empty text (`""`) still carries its slot entries (Preset §6.3). (Unlike `mors.lore.case`, where `author_note`
   is a boolean and absent means in the prompt. Each format follows its own convention for an absent member: here an
@@ -91,17 +94,29 @@ One JSON file holds every input of one generation and, optionally, what the run 
 - **`card.examples`** is a list of dialogues, each a list of `{role, content}` messages (Preset §6.2), never one text;
   `removed` and trace origins index it.
 - **Card override fields** use their usual card names (`system_prompt`, `post_history_instructions`).
+- **`engine`**: `state_level` (REQUIRED: the level to run at) and `allow_overrides` (default `true`), which a trace
+  writes in `run.settings`; `transform_timeout_ms`, the time budget of Preset §10.4, which no case relies on (a trace
+  writes it as informative, if at all).
 - **Reply**: `status` is `completed` (the default) or `stopped` (§9.3: a stopped reply the host keeps).
   `includes_prefill: true` means the reply text starts with the assembled prefill, which the runner removes before
-  captures (§9.4 `R`).
+  captures (§9.4 `R`). `id`, optional, names the message the generation produces; a runner that traces the case
+  writes it as `reply.message_id`, or `"reply"` when it is absent (for a continue with a target, the target's id,
+  MORS Trace 0.3 §2.3; such a case gives no other `reply.id`).
 
 ### What "passes" means
 
 - `expect` lists what a conforming engine must produce; a runner compares **only the listed fields**. A case
   without `expect` is not a test (a runner reports it as skipped and must not count it as passed).
 - `messages` compares the whole list (role and content).
-- Lists of records (`draws`, `writes`, `picks`, `removed`, `captures`) compare item by item, on the fields each
-  expected item lists, and must have the same length. `blocks` compares the listed blocks by id.
+- Lists of records (`draws`, `writes`, `picks`, `removed`, `captures`) compare item by item, on the fields each expected
+  item lists, and must have the same length. `blocks` compares the listed blocks by id; blocks that share an id (an
+  invalid repeat) match in document order. These are the list rules of MORS Trace 0.3 §6.3, where each member is the
+  same-named member of a trace turn's `assembly` or `commit` (Trace 0.3 Annex A). Members an expected item does not list
+  are not compared, so an engine's extra members never fail a case.
+- `turn` (optional): a part of a MORS Trace 0.3 turn, for the members that the flat `expect` has no name for
+  (`assembly.reads`, the transform lists of either stage, `origin` on messages, `units`). It compares by Trace 0.3 §6.5,
+  on the members and fields it lists. A member listed both flat and under `turn` is a case error. A runner that cannot
+  compare `turn` reports a case that lists it as skipped, and must not count it as passed.
 - **Expected items.** `blocks`: `{id, ran, reason}`, where `reason` is the block's trace reason (Preset §5.1, §5.2,
   §8.3) or `null`. `captures`: `{id, ran, no_match, matches, ranges, ops}`: the matched texts, their `[start, end)`
   ranges in UTF-16 code units of `R`, and the resolved operations (Preset §9.5). `draws`: `{index, fn, block, u,
@@ -135,11 +150,11 @@ One JSON file holds every input of one generation and, optionally, what the run 
 - A case whose preset is refused (not JSON, or fails the schema; Preset §7.8) lists only `diagnostics`: its `schema`
   items and any `reserved_name` items (Preset §12). Nothing runs, and an engine that produces any other result fails
   the case.
-- A field given as `null` inside an expected item means the engine must not produce it, unless the specification
-  defines `null` as a value of that field: then `null` is that value and compares by JSON equality
-  (`lore.unbound_anchor`'s `data.fallback`, Preset §14; an operation's `value`; a block's `reason`). `expect.commit: null`
-  means no commit (a stopped, failed, `quiet` or `impersonate` generation). For a stopped reply, `stored` and
-  `display` are compared, and there are no `captures`.
+- A field given as `null` inside an expected item means the engine must not produce it, unless the specification defines
+  `null` as a value of that field (MORS Trace 0.3 §6.5): then `null` is that value and compares by JSON equality
+  (`lore.unbound_anchor`'s `data.fallback`, Preset §14; an operation's `value`; a block's `reason`).
+  `expect.commit: null` means no commit (a stopped, failed, `quiet` or `impersonate` generation). For a stopped reply,
+  `stored` and `display` are compared, and there are no `captures`.
 - Prose fields (`message`) are compared only when listed.
 - `reading` on any expected item and the top-level `readings` map (keys are JSON pointers from the case root,
   such as `/expect/blocks/1`) are annotations and are never compared. A `readings` key may also point at a member

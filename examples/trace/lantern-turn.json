@@ -1,0 +1,1186 @@
+{
+  "$schema": "https://mors-rp.org/schemas/trace/0.3/schema.json",
+  "format": "mors.trace",
+  "version": "0.3",
+  "producer": {
+    "name": "example-runner",
+    "version": "illustrative",
+    "implements": {
+      "preset": {
+        "profiles": [
+          "core",
+          "logic",
+          "state",
+          "transforms"
+        ],
+        "state": "S2",
+        "transforms": "portable"
+      }
+    },
+    "records": [
+      "assembly",
+      "assembly.reads",
+      "assembly.transforms",
+      "commit",
+      "commit.reads",
+      "commit.transforms"
+    ]
+  },
+  "run": {
+    "mode": "replayed",
+    "seed": "42",
+    "books": [],
+    "cost": {
+      "method": "tokenizer",
+      "tokenizer": "codepoints/4"
+    },
+    "settings": {
+      "state_level": "S2",
+      "allow_overrides": true,
+      "context_limit": null
+    },
+    "includes_text": true,
+    "includes_titles": true,
+    "diagnostics": [],
+    "preset": {
+      "id": "org.mors-rp.examples.lantern",
+      "preset_version": "0.1.0",
+      "digest": "sha256:7996378b10d1a18004fa757871178fd7e5c1e2fc18424e0ba0c9be4d4f5835ee"
+    },
+    "inputs": {
+      "card": "sha256:5f83e5b04d770479d2837dca7ae52936261931c5595dbc04cfb4fcd78448e61d",
+      "persona": "sha256:c524a942021a42c88849d8de77e65ad5bfc4d78b788adb71f1a74344bfae4054",
+      "chat": "sha256:af7ef577716d2eef99fc969e55c7c8b5ee95dd6f95c85bab44b49767f034e537",
+      "lore": "sha256:0d28e2b7ec70f1ddb8f9cbc6688c23195c9977de6265f7460373808ea10ae5c3",
+      "global": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+      "author_note": "sha256:12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+      "memory": "sha256:12ae32cb1ec02d01eda3581b127c1fee3b0dc53572ed6baf239721a03d82e126",
+      "channels": "sha256:db77fe88f7a8317d3601f53c229094c0eb779a13894c76cd3154387ed8bcd132",
+      "group": "sha256:74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
+    },
+    "start_state": {
+      "chat": {
+        "mood": "busy",
+        "rumours": [
+          "the harbourmaster owes money"
+        ],
+        "visits": 2
+      },
+      "picks": {}
+    },
+    "replayable": true,
+    "narrator": "marked"
+  },
+  "turns": [
+    {
+      "id": "g1",
+      "seq": 1,
+      "index": 4,
+      "chat_length": 4,
+      "generation": "normal",
+      "seed": "42",
+      "target": null,
+      "requested_target": null,
+      "reply": {
+        "message_id": "m4"
+      },
+      "gen": {
+        "group": false,
+        "speaker": "Mara"
+      },
+      "clock": {
+        "instant": "2026-12-22T19:30:00Z",
+        "zone": "Asia/Nicosia"
+      },
+      "model": {
+        "id": "example-model",
+        "context": 32000,
+        "prefill": true,
+        "system_role": true,
+        "reasoning": false
+      },
+      "selections": {
+        "muses": [
+          "cartographer",
+          "cook"
+        ],
+        "plan_place": "last_user",
+        "planning": true,
+        "language": " "
+      },
+      "assembly": {
+        "options": {
+          "pov": "third_past",
+          "muses": [
+            "cartographer",
+            "cook"
+          ],
+          "mood_tracker": true,
+          "signboard": true,
+          "language": " ",
+          "length": 250,
+          "plan_place": "last_user",
+          "planning": true,
+          "raw_example": false
+        },
+        "snapshot": {
+          "chat": {
+            "mood": "busy",
+            "rumours": [
+              "the harbourmaster owes money"
+            ],
+            "visits": 2
+          },
+          "picks": {}
+        },
+        "blocks": [
+          {
+            "id": "setup",
+            "ran": true,
+            "reason": "empty",
+            "phase": "early",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": []
+          },
+          {
+            "id": "main",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              0
+            ]
+          },
+          {
+            "id": "pov_second",
+            "ran": false,
+            "reason": "when_false"
+          },
+          {
+            "id": "pov_third",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              1
+            ]
+          },
+          {
+            "id": "muse_notes",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              2
+            ]
+          },
+          {
+            "id": "lore_before",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              3
+            ]
+          },
+          {
+            "id": "char_description",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              4
+            ]
+          },
+          {
+            "id": "char_personality",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              5
+            ]
+          },
+          {
+            "id": "lore_after",
+            "ran": true,
+            "reason": "source_empty",
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": []
+          },
+          {
+            "id": "persona",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              6
+            ]
+          },
+          {
+            "id": "scenario",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              7
+            ]
+          },
+          {
+            "id": "examples",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              8,
+              9,
+              10
+            ]
+          },
+          {
+            "id": "summary",
+            "ran": true,
+            "reason": "source_empty",
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": []
+          },
+          {
+            "id": "chat_start",
+            "ran": false,
+            "reason": "when_false"
+          },
+          {
+            "id": "history",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              11,
+              12,
+              14,
+              15
+            ]
+          },
+          {
+            "id": "mood_state",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "depth",
+              "depth": 0,
+              "order": 10
+            },
+            "messages": [
+              16
+            ]
+          },
+          {
+            "id": "signboard_rule",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "depth",
+              "depth": 0,
+              "order": 20
+            },
+            "messages": [
+              17
+            ]
+          },
+          {
+            "id": "planning",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "depth",
+              "depth": 0,
+              "order": 90
+            },
+            "messages": [
+              18
+            ]
+          },
+          {
+            "id": "greeting_rule",
+            "ran": true,
+            "reason": null,
+            "phase": "late",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              19
+            ]
+          },
+          {
+            "id": "style_end",
+            "ran": true,
+            "reason": "override_applied",
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              20
+            ]
+          },
+          {
+            "id": "continue_nudge",
+            "ran": false,
+            "reason": "generation_type"
+          },
+          {
+            "id": "impersonate",
+            "ran": false,
+            "reason": "generation_type"
+          },
+          {
+            "id": "prefill",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              21
+            ]
+          },
+          {
+            "id": "raw_example",
+            "ran": false,
+            "reason": "toggle_off"
+          }
+        ],
+        "messages": [
+          {
+            "index": 0,
+            "role": "system",
+            "content": "You narrate a story set in the Lantern, a tavern at the edge of a harbour town. You write Mara, every other person, and the world. Ilya belongs to the user: never decide their words or choices.\nThe narration listens to The Cartographer and The Cook.",
+            "origin": {
+              "block": "main"
+            }
+          },
+          {
+            "index": 1,
+            "role": "system",
+            "content": "Narrate in third person, past tense, one point of view per scene.",
+            "origin": {
+              "block": "pov_third"
+            }
+          },
+          {
+            "index": 2,
+            "role": "system",
+            "content": "<muses>\nThe Cartographer cares where things are, how far, and how long the walk takes.\nThe Cook notices smells, hunger, and who eats first.\n</muses>",
+            "origin": {
+              "block": "muse_notes"
+            }
+          },
+          {
+            "index": 3,
+            "role": "system",
+            "content": "The harbour town is called Sallow Point. Ilya has been here twice before.",
+            "origin": {
+              "block": "lore_before",
+              "lore": [
+                {
+                  "binding": "input",
+                  "entry": "sallow_point"
+                }
+              ]
+            }
+          },
+          {
+            "index": 4,
+            "role": "system",
+            "content": "<character name=\"Mara\">\nMara runs the Lantern. She remembers every face and forgets every name on purpose.\n</character>",
+            "origin": {
+              "block": "char_description"
+            }
+          },
+          {
+            "index": 5,
+            "role": "system",
+            "content": "Mara's personality: Dry, patient, generous with soup and stingy with words.",
+            "origin": {
+              "block": "char_personality"
+            }
+          },
+          {
+            "index": 6,
+            "role": "system",
+            "content": "About Ilya: A courier who never stays anywhere long.",
+            "origin": {
+              "block": "persona"
+            }
+          },
+          {
+            "index": 7,
+            "role": "system",
+            "content": "<scenario>\nA wet evening. Ilya comes in from the rain.\n</scenario>",
+            "origin": {
+              "block": "scenario"
+            }
+          },
+          {
+            "index": 8,
+            "role": "system",
+            "content": "[Example of the style]",
+            "origin": {
+              "examples": "examples",
+              "dialogue": 0,
+              "separator": true
+            }
+          },
+          {
+            "index": 9,
+            "role": "user",
+            "content": "Ilya: Is the stew any good?",
+            "origin": {
+              "examples": "examples",
+              "dialogue": 0,
+              "message": 0
+            }
+          },
+          {
+            "index": 10,
+            "role": "assistant",
+            "content": "Mara: Better than the weather.",
+            "origin": {
+              "examples": "examples",
+              "dialogue": 0,
+              "message": 1
+            }
+          },
+          {
+            "index": 11,
+            "role": "assistant",
+            "content": "The door of the Lantern bangs open. Mara looks up from the bar.",
+            "origin": {
+              "history": "m0"
+            }
+          },
+          {
+            "index": 12,
+            "role": "user",
+            "content": "I shake off the rain and ask for a bowl.",
+            "origin": {
+              "history": "m1"
+            }
+          },
+          {
+            "index": 13,
+            "role": "system",
+            "content": "This week the ships are late because of fog.",
+            "origin": {
+              "lore": {
+                "binding": "input",
+                "entry": "fog"
+              }
+            }
+          },
+          {
+            "index": 14,
+            "role": "assistant",
+            "content": "Mara ladles stew without a word.\n<sign>No credit after dark</sign>",
+            "origin": {
+              "history": "m2"
+            }
+          },
+          {
+            "index": 15,
+            "role": "user",
+            "content": "Any news from the docks?",
+            "origin": {
+              "history": "m3"
+            }
+          },
+          {
+            "index": 16,
+            "role": "system",
+            "content": "The tavern's mood is busy. Rumours going round: the harbourmaster owes money.\nEnd every reply with [MOOD: one word]. If someone lets slip a rumour, add [RUMOUR: the rumour].",
+            "origin": {
+              "block": "mood_state"
+            }
+          },
+          {
+            "index": 17,
+            "role": "system",
+            "content": "When the barkeep chalks something new on the board, write it as <sign>text</sign> on its own line.",
+            "origin": {
+              "block": "signboard_rule"
+            }
+          },
+          {
+            "index": 18,
+            "role": "user",
+            "content": "Before writing, decide in one sentence what changes in this scene, then write the scene.",
+            "origin": {
+              "block": "planning"
+            }
+          },
+          {
+            "index": 19,
+            "role": "system",
+            "content": "The barkeep calls Ilya \"friend\".",
+            "origin": {
+              "block": "greeting_rule"
+            }
+          },
+          {
+            "index": 20,
+            "role": "system",
+            "content": "Write about 250 words. Keep Mara's lines short.",
+            "origin": {
+              "block": "style_end"
+            }
+          },
+          {
+            "index": 21,
+            "role": "assistant",
+            "content": "Somewhere near the hearth,",
+            "origin": {
+              "block": "prefill"
+            }
+          }
+        ],
+        "reads": [
+          {
+            "block": "pov_second",
+            "unit": "when",
+            "path": "opt.pov",
+            "value": "third_past",
+            "pos": {
+              "line": 1,
+              "col": 1,
+              "offset": 0
+            }
+          },
+          {
+            "block": "pov_third",
+            "unit": "when",
+            "path": "opt.pov",
+            "value": "third_past",
+            "pos": {
+              "line": 1,
+              "col": 1,
+              "offset": 0
+            }
+          },
+          {
+            "block": "muse_notes",
+            "unit": "when",
+            "path": "opt.muses",
+            "value": [
+              "cartographer",
+              "cook"
+            ],
+            "pos": {
+              "line": 1,
+              "col": 5,
+              "offset": 4
+            }
+          },
+          {
+            "block": "chat_start",
+            "unit": "when",
+            "path": "history.count",
+            "value": 4,
+            "pos": {
+              "line": 1,
+              "col": 1,
+              "offset": 0
+            }
+          },
+          {
+            "block": "mood_state",
+            "unit": "when",
+            "path": "opt.mood_tracker",
+            "value": true,
+            "pos": {
+              "line": 1,
+              "col": 1,
+              "offset": 0
+            }
+          },
+          {
+            "block": "signboard_rule",
+            "unit": "when",
+            "path": "opt.signboard",
+            "value": true,
+            "pos": {
+              "line": 1,
+              "col": 1,
+              "offset": 0
+            }
+          },
+          {
+            "block": "prefill",
+            "unit": "when",
+            "path": "model.prefill",
+            "value": true,
+            "pos": {
+              "line": 1,
+              "col": 1,
+              "offset": 0
+            }
+          },
+          {
+            "block": "prefill",
+            "unit": "when",
+            "path": "opt.pov",
+            "value": "third_past",
+            "pos": {
+              "line": 1,
+              "col": 19,
+              "offset": 18
+            }
+          },
+          {
+            "block": "setup",
+            "unit": "content",
+            "path": "opt.muses",
+            "value": [
+              "cartographer",
+              "cook"
+            ],
+            "pos": {
+              "line": 1,
+              "col": 37,
+              "offset": 36
+            }
+          },
+          {
+            "block": "setup",
+            "unit": "content",
+            "path": "gen.type",
+            "value": "normal",
+            "pos": {
+              "line": 2,
+              "col": 7,
+              "offset": 131
+            }
+          },
+          {
+            "block": "setup",
+            "unit": "content",
+            "path": "chat.visits",
+            "value": 2,
+            "pos": {
+              "line": 3,
+              "col": 22,
+              "offset": 226
+            }
+          },
+          {
+            "block": "main",
+            "unit": "content",
+            "path": "char",
+            "value": "Mara",
+            "pos": {
+              "line": 1,
+              "col": 94,
+              "offset": 93
+            }
+          },
+          {
+            "block": "main",
+            "unit": "content",
+            "path": "user",
+            "value": "Ilya",
+            "pos": {
+              "line": 1,
+              "col": 141,
+              "offset": 140
+            }
+          },
+          {
+            "block": "main",
+            "unit": "content",
+            "path": "turn.muse_line",
+            "value": "The Cartographer and The Cook",
+            "pos": {
+              "line": 2,
+              "col": 7,
+              "offset": 212
+            }
+          },
+          {
+            "block": "main",
+            "unit": "content",
+            "path": "turn.muse_line",
+            "value": "The Cartographer and The Cook",
+            "pos": {
+              "line": 3,
+              "col": 29,
+              "offset": 257
+            }
+          },
+          {
+            "block": "char_description",
+            "unit": "content",
+            "path": "char",
+            "value": "Mara",
+            "pos": {
+              "line": 1,
+              "col": 21,
+              "offset": 20
+            }
+          },
+          {
+            "block": "char_description",
+            "unit": "content",
+            "path": "source",
+            "value": "Mara runs the Lantern. She remembers every face and forgets every name on purpose.",
+            "pos": {
+              "line": 2,
+              "col": 4,
+              "offset": 33
+            }
+          },
+          {
+            "block": "char_personality",
+            "unit": "content",
+            "path": "char",
+            "value": "Mara",
+            "pos": {
+              "line": 1,
+              "col": 4,
+              "offset": 3
+            }
+          },
+          {
+            "block": "char_personality",
+            "unit": "content",
+            "path": "source",
+            "value": "Dry, patient, generous with soup and stingy with words.",
+            "pos": {
+              "line": 1,
+              "col": 30,
+              "offset": 29
+            }
+          },
+          {
+            "block": "persona",
+            "unit": "content",
+            "path": "user",
+            "value": "Ilya",
+            "pos": {
+              "line": 1,
+              "col": 10,
+              "offset": 9
+            }
+          },
+          {
+            "block": "persona",
+            "unit": "content",
+            "path": "source",
+            "value": "A courier who never stays anywhere long.",
+            "pos": {
+              "line": 1,
+              "col": 22,
+              "offset": 21
+            }
+          },
+          {
+            "block": "scenario",
+            "unit": "content",
+            "path": "source",
+            "value": "A wet evening. Ilya comes in from the rain.",
+            "pos": {
+              "line": 2,
+              "col": 4,
+              "offset": 14
+            }
+          },
+          {
+            "block": "mood_state",
+            "unit": "content",
+            "path": "chat.mood",
+            "value": "busy",
+            "pos": {
+              "line": 1,
+              "col": 25,
+              "offset": 24
+            }
+          },
+          {
+            "block": "mood_state",
+            "unit": "content",
+            "path": "chat.rumours",
+            "value": [
+              "the harbourmaster owes money"
+            ],
+            "pos": {
+              "line": 1,
+              "col": 48,
+              "offset": 47
+            }
+          },
+          {
+            "block": "mood_state",
+            "unit": "content",
+            "path": "chat.rumours",
+            "value": [
+              "the harbourmaster owes money"
+            ],
+            "pos": {
+              "line": 1,
+              "col": 103,
+              "offset": 102
+            }
+          },
+          {
+            "block": "style_end",
+            "unit": "content",
+            "path": "opt.length",
+            "value": 250,
+            "pos": {
+              "line": 1,
+              "col": 16,
+              "offset": 15
+            }
+          },
+          {
+            "block": "style_end",
+            "unit": "content",
+            "path": "opt.language",
+            "value": " ",
+            "pos": {
+              "line": 1,
+              "col": 47,
+              "offset": 46
+            }
+          },
+          {
+            "block": "greeting_rule",
+            "unit": "content",
+            "path": "user",
+            "value": "Ilya",
+            "pos": {
+              "line": 1,
+              "col": 22,
+              "offset": 21
+            }
+          },
+          {
+            "block": "greeting_rule",
+            "unit": "content",
+            "path": "chat.visits",
+            "value": 3,
+            "pos": {
+              "line": 1,
+              "col": 125,
+              "offset": 124
+            }
+          }
+        ],
+        "writes": [
+          {
+            "block": "setup",
+            "target": "turn.muse_line",
+            "value": "The Cartographer and The Cook",
+            "staged": false,
+            "pos": {
+              "line": 1,
+              "col": 8,
+              "offset": 7
+            }
+          },
+          {
+            "block": "setup",
+            "target": "chat.visits",
+            "value": 3,
+            "staged": true,
+            "pos": {
+              "line": 3,
+              "col": 8,
+              "offset": 212
+            }
+          }
+        ],
+        "draws": [
+          {
+            "index": 0,
+            "fn": "random",
+            "block": "prefill",
+            "u": 0.7415648787718233,
+            "result": "Somewhere near the hearth,",
+            "pos": {
+              "line": 1,
+              "col": 4,
+              "offset": 3
+            }
+          },
+          {
+            "index": 1,
+            "fn": "pick",
+            "block": "greeting_rule",
+            "u": 0.1599103928769201,
+            "result": "friend",
+            "pos": {
+              "line": 1,
+              "col": 34,
+              "offset": 33
+            }
+          }
+        ],
+        "picks": [
+          {
+            "block": "greeting_rule",
+            "key": "barkeep_name_for_user",
+            "value": "friend",
+            "pos": {
+              "line": 1,
+              "col": 34,
+              "offset": 33
+            }
+          }
+        ],
+        "staged": {
+          "chat": {
+            "visits": 3
+          },
+          "picks": {
+            "barkeep_name_for_user": "friend"
+          }
+        },
+        "removed": [],
+        "transforms": [
+          {
+            "transform": "sign_prompt_trim",
+            "effect": "prompt",
+            "input": "assistant",
+            "on": {
+              "message": "m0"
+            },
+            "result": "matched",
+            "matches": 1
+          }
+        ],
+        "unmatched": [],
+        "when_false": [],
+        "diagnostics": []
+      },
+      "commit": {
+        "status": "committed",
+        "R": "Mara leans closer. \"They say the harbourmaster sold the lighthouse oil.\" [RUMOUR: the harbourmaster sold the lighthouse oil]\n<sign>Fog. Stay in.</sign>\nShe wipes the counter.......\n[MOOD: uneasy]",
+        "captures": [
+          {
+            "id": "mood",
+            "ran": true,
+            "no_match": false,
+            "matches": [
+              "[MOOD: uneasy]"
+            ],
+            "ranges": [
+              [
+                181,
+                195
+              ]
+            ],
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.mood",
+                "value": "uneasy"
+              }
+            ]
+          },
+          {
+            "id": "rumour",
+            "ran": true,
+            "no_match": false,
+            "matches": [
+              "[RUMOUR: the harbourmaster sold the lighthouse oil]"
+            ],
+            "ranges": [
+              [
+                73,
+                124
+              ]
+            ],
+            "ops": [
+              {
+                "op": "remove",
+                "var": "chat.rumours",
+                "value": "the harbourmaster sold the lighthouse oil"
+              },
+              {
+                "op": "push",
+                "var": "chat.rumours",
+                "value": "the harbourmaster sold the lighthouse oil"
+              }
+            ]
+          }
+        ],
+        "stripped": [
+          [
+            73,
+            124
+          ],
+          [
+            181,
+            195
+          ]
+        ],
+        "commit": {
+          "template": [
+            {
+              "op": "set",
+              "var": "chat.visits",
+              "value": 3
+            }
+          ],
+          "picks": {
+            "barkeep_name_for_user": "friend"
+          },
+          "captures": [
+            {
+              "op": "set",
+              "var": "chat.mood",
+              "value": "uneasy"
+            },
+            {
+              "op": "remove",
+              "var": "chat.rumours",
+              "value": "the harbourmaster sold the lighthouse oil"
+            },
+            {
+              "op": "push",
+              "var": "chat.rumours",
+              "value": "the harbourmaster sold the lighthouse oil"
+            }
+          ]
+        },
+        "state_after": {
+          "chat": {
+            "mood": "uneasy",
+            "rumours": [
+              "the harbourmaster owes money",
+              "the harbourmaster sold the lighthouse oil"
+            ],
+            "visits": 3
+          },
+          "picks": {
+            "barkeep_name_for_user": "friend"
+          }
+        },
+        "stored": "Mara leans closer. \"They say the harbourmaster sold the lighthouse oil.\"\n<sign>Fog. Stay in.</sign>\nShe wipes the counter...",
+        "display": "Mara leans closer. \"They say the harbourmaster sold the lighthouse oil.\"\n<div class=\"sign\" title=\"Mood: uneasy\">Fog. Stay in.</div>\nShe wipes the counter...",
+        "reasoning": null,
+        "reads": [
+          {
+            "transform": "sign_card",
+            "effect": "display",
+            "on": {
+              "reply": true
+            },
+            "unit": "when",
+            "path": "opt.signboard",
+            "value": true,
+            "pos": {
+              "line": 1,
+              "col": 1,
+              "offset": 0
+            }
+          },
+          {
+            "transform": "sign_card",
+            "effect": "display",
+            "on": {
+              "reply": true
+            },
+            "unit": "replace",
+            "path": "chat.mood",
+            "value": "uneasy",
+            "pos": {
+              "line": 1,
+              "col": 35,
+              "offset": 34
+            }
+          }
+        ],
+        "transforms": [
+          {
+            "transform": "ellipsis",
+            "effect": "stored",
+            "input": "assistant",
+            "on": {
+              "reply": true
+            },
+            "result": "matched",
+            "matches": 1
+          },
+          {
+            "transform": "sign_card",
+            "effect": "display",
+            "input": "assistant",
+            "on": {
+              "reply": true
+            },
+            "result": "matched",
+            "matches": 1
+          }
+        ],
+        "unmatched": [],
+        "when_false": [],
+        "diagnostics": []
+      }
+    }
+  ],
+  "extensions": {
+    "org_mors-rp.example_notes": {
+      "source": "tests/preset/cases/lantern.case.json over examples/preset/lantern.json (MORS repository)",
+      "built_by": "a script, from the case and the preset; positions as Preset §14 defines them",
+      "placeholders": {
+        "/turns/0/assembly/messages/3/origin/lore/0/binding": "the case's lore input names no binding, so the runner writes \"input\" (Trace 0.3 §2.9)",
+        "/turns/0/assembly/messages/13/origin/lore/binding": "the case's lore input names no binding, so the runner writes \"input\" (Trace 0.3 §2.9)",
+        "/turns/0/id": "a label chosen by the producer",
+        "/producer/name": "illustrative"
+      }
+    }
+  }
+}
