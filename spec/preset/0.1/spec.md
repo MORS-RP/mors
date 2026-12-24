@@ -2,7 +2,8 @@
 
 `format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision 8,
 2026-12-24: the sentences that MORS Trace 0.3 needs (see the changelog).
-Companion documents: [MORS Lore 0.1](../../lore/0.1/spec.md), [MORS Trace 0.2](../../trace/0.2/spec.md).
+Companion documents: [MORS Lore 0.1](../../lore/0.1/spec.md), [MORS Trace 0.2](../../trace/0.2/spec.md), and the
+[MORS Trace 0.3](../../trace/0.3/spec.md) draft (§15).
 Schema: [`schemas/preset/0.1/schema.json`](../../../schemas/preset/0.1/schema.json).
 Example: [`examples/preset/lantern.json`](../../../examples/preset/lantern.json).
 Decision records: [`decisions/`](../../../decisions/).
@@ -1404,3 +1405,6 @@ Hosts that keep a card's examples as one text commonly split it like this:
 - **Q9. Extra diagnostics in conformance.** Should a runner allow extra `info` diagnostics that a case doesn't list?
 - **Q10. Reasoning in history.** 0.1 never lays reasoning out as history (6.2); some models benefit from recent
   reasoning. A later version may add an opt-in.
+- **Q11. Prefill on a continue.** When a prefill block also runs on `continue`, the list ends with the prefill and then
+  the partial text (8.2): two assistant messages. Which of them is "the prefill" that `R` leaves out (9.4) and that a
+  case's `includes_prefill` means?

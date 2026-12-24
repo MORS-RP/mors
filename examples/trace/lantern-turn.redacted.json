@@ -84,7 +84,8 @@
     "redaction": {
       "method": "hmac-sha256",
       "key_id": "1a7d6d4517c9b9fa"
-    }
+    },
+    "summarise_above": 256
   },
   "turns": [
     {
@@ -1521,7 +1522,7 @@
         "/turns/0/id": "a label chosen by the producer",
         "/producer/name": "illustrative"
       },
-      "redaction": "Digests are HMAC-SHA256 under the published TEST key \"mors-trace-0.3-test-key-not-secret\" (ASCII), so that anyone can check them. A real key is the user's secret and never appears in a trace."
+      "redaction": "Digests are HMAC-SHA256 under the published test key of MORS Trace 0.3 §3.7, so that anyone can check them. A real key is the user's secret and never appears in a trace."
     }
   }
 }

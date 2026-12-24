@@ -100,14 +100,17 @@ Each module is versioned separately. Drafts change without notice until publishe
 ## Lore 0.1 (draft) — revision 6, 2026-12-24
 - §6.9: a placed entry whose text a preset's name substitution and prompt transforms make empty is `fired_empty`
   (Preset §6.3, MORS Trace 0.3 §2.4). No conformance format observes this yet. Merged with MORS Trace 0.3 (PR #10).
+- §6.2, §6.8: `lore.regex_timeout` names the timed-out trigger in `data.trigger` (its 0-based index in the entry) and
+  carries the entry's `ref`, so that a trace can record the timeout as an input (MORS Trace 0.3 §6.1). No case relies
+  on a timeout.
+- The header names the MORS Trace 0.3 draft among the companion documents.
 
 ## Trace 0.3 (draft for discussion), 2026-12-24
-- Trace 0.2 example: `run.settings` gains `window` (8192), which Trace 0.2 §3 already requires of a replay and the
-  example left out.
 - First draft. A strict extension of Trace 0.2 in its schema: a 0.2 trace is a schema-valid 0.3 trace once `version`
-  changes (`tools/validate.py` checks the 0.2 examples that way), unless it writes a zero-padded seed or an empty
-  `message_id`. The lore part keeps its comparison; `fired_empty` also covers an entry that a preset's prompt
-  transforms empty, which 0.2 could not record.
+  changes (`tools/validate.py` checks the 0.2 examples that way), unless it writes a zero-padded seed, an empty
+  `message_id`, or a named `run.settings` member with another type. The lore part keeps its comparison rule (§6.4);
+  its diagnostics of MORS Lore codes are now compared, and this spec's own codes are informative; `fired_empty` also
+  covers an entry that a preset's prompt transforms empty, which a 0.2 trace could only report as `dropped`.
 - New turn parts: `assembly` (Preset §15: options, the snapshot used, every block with its reason, phase, placement
   and messages, every prompt message with its origin, reads of every root with positions, writes, draws, staged picks,
   staged state, budget removals, prompt transforms), `commit` (status or discard reason, `R`, the reasoning part,
@@ -140,13 +143,15 @@ Each module is versioned separately. Drafts change without notice until publishe
     sets and no longer needs `Delivery.message`. New check `turn_inputs`; `seq` also checks the order of turns.
   - Size: the history messages a budget removes are one `removed` item `{kind: "history", from, to, count}`, as in
     FORMAT; transform records, their reads and `when_false` targets are written only for the messages that stay in the
-    prompt; a bug report summarises large state values (`summarise_above`). A turn's size is then bounded by the
-    window. A text pool, snapshots by reference and a JSON Lines transport are deferred to 0.4.
+    prompt; a bug report summarises large state values (`summarise_above`). With a context limit, a turn's size then
+    stops growing once the chat outgrows the limit, as long as growing state is kept in variables and summarised. A
+    text pool, snapshots by reference and a JSON Lines transport are deferred to 0.4.
   - Inputs: recorded timeouts are inputs; `run.settings` is read by name (with an assembly, `state_level`,
     `allow_overrides` and `context_limit`, `null` without a limit; `transform_timeout_ms` is informative);
     `message_count` is informative; `target` is a decision, and the host's request is the new input
     `requested_target`; `author_note`, `memory`, `channels` and `group` are fingerprinted in `run.inputs`; a case
-    runner names the new reply by the case's `reply.id`, else `"reply"`. Comparison gains steering members, a "not
+    runner names the new reply by the case's `reply.id`, else `"reply"` (on a continue with a target, the target's
+    id). Comparison gains steering members, a "not
     comparable" outcome, coverage for members only one trace records, and a leaf-by-leaf rule for states.
   - Commit and events: an explicit mapping from the reply status to the commit status; `commit.reasoning` for the
     reply's reasoning part; the S0 commit; the other captures' matches after a failed match; `state_after` of a
@@ -164,14 +169,36 @@ Each module is versioned separately. Drafts change without notice until publishe
     narrator content defined; diagnostics quote no text; more items under "What still leaks".
   - A new record kind `prompt` for engines that do not run MORS presets: only the messages and their origins, so the
     question "did fact X reach the model" works for them too.
-  - Smaller: `policy` is required only with `lore`; `turn.preset` for a session that changed presets; a refused
-    preset; seeds in decimal without leading zeros; `info` on decisions, deliveries, commits and every event; the
-    place of each of this spec's diagnostics; entries of only whitespace; which entries a `{block}` origin lists;
-    block `units`; `run.start_state` is required with an assembly; a check that meets a value it cannot compute
-    reports it as skipped.
+  - Smaller: `policy` is required only with `lore`; `turn.preset` for a session that changed presets; a refused preset;
+    seeds in decimal without leading zeros; `info` on decisions, deliveries, commits and every event but the reserved
+    `agent_run`; the place of each of this spec's diagnostics; entries of only whitespace; which entries a `{block}`
+    origin lists; block `units`; `run.start_state` is required with an assembly; a check that meets a value it cannot
+    compute reports it as skipped.
   - The Lantern examples follow: `context_limit: null`, four more input digests, `requested_target: null`,
     `reasoning: null` and no `policy`; the redacted one sets `includes_keys: false` and writes the `gen.type` read
     plain (67 redaction objects).
+- Re-checked by the first independent implementation: the Lantern turn agreed in every input and decision, and the 89
+  Preset cases gave no §7 finding and convert from trace to case and back. This revision:
+  - a `null` in a case's expected item is a value where the member may be `null` (§6.5, as FORMAT now says); Annex A
+    maps a continue's target and leaves this spec's own codes out of a case's diagnostics;
+  - with `summarise_above`, a producer MUST summarise every value of the listed kinds above it, measured on the full
+    value, and no other; a summarised string is its own text's redaction object, so two producers give one shareable
+    trace (§3.6);
+  - comparison: the same `requested_target` with different `target`s is a disagreement on `target`, not "inputs
+    differ" (§6.2); an event's differing input spreads to the later turns of its path; codes that no MORS module
+    defines, `Book.name` and turn `status` are not compared; book settings compare by MORS Lore's `ScanSettings` names;
+  - records: a timeout skip is recorded on a removed message too, and `lore.regex_timeout` is an input; `commit` needs
+    `assembly`; a session that switches between a MORS preset and an engine's own preset is two documents, split at
+    the switch (§2.1); a turn with an assembly never writes `generation: "preview"`; a lore replay names `window`,
+    `budget` and the other lore settings; a replay may end with a quiet or impersonate turn, as a case does;
+  - checks for what was unchecked: `prompt` origins, a record's effect and input, captures that did not run or did not
+    match, inverted ranges, `key_id` with HMAC digests, `keys` per `[?]`, the requested target; the test key is the
+    `test_key` warning; the schema compiles under ajv's `strict: true` with `strictRequired: false`;
+  - privacy: ids stay plain in informative `data`, a bare `gen` read is redacted whole, more items under "What still
+    leaks"; size (§8): the bound holds with a context limit below the chat's length, growing state in variables and
+    `summarise_above`; new open questions: a host-independent chat digest, per-turn settings, native prompts;
+  - the redacted Lantern example sets `summarise_above: 256`, which summarises no value, and names the test key by
+    reference.
 - Preset 0.1 revision 8 and Lore 0.1 revision 6 carry the sentences this needs; the FORMAT changes are under Tests.
 
 ## Preset 0.1 (draft) — revision 8, 2026-12-24
@@ -187,14 +214,27 @@ Each module is versioned separately. Drafts change without notice until publishe
 - §9.7 and §15: every read of any root, with its unit and position; the full list of origins; staged picks; capture
   and transform reads; edits and user messages' stored transforms; a lore entry named by its ref (was `lore:<id>`), as
   MORS Trace 0.3 §2.5–§2.7 records them; state values may be summarised too.
+- §8.3: the trace lists the removed history messages as one range (made with the FORMAT change of 2026-12-24, listed
+  here so that a revision names it).
+- The header names the MORS Trace 0.3 draft among the companion documents; open question Q11, a prefill on a
+  continue.
 
 ## Tests, 2026-12-24 (Trace 0.3)
 - `tests/FORMAT.md`, Preset case: a lore entry MAY carry `binding`, and each entry has an `id`, unique per binding
   (the 44 entries of the 14 cases with lore already have one); `engine` names what a trace writes in `run.settings`,
   and `transform_timeout_ms` is a hint no case relies on; `reply.id`, optional, names the generated message (a runner
-  writes `"reply"` without it); an optional `expect.turn` for the trace members the flat `expect` has no name for; the
-  list rules are those of MORS Trace 0.3 §6.3.
+  writes `"reply"` without it, or the target's id on a continue with a target); an optional `expect.turn` for the
+  trace members the flat `expect` has no name for; the list rules are those of MORS Trace 0.3 §6.3.
 - `lantern` gives its reply the id `m4`, an input. No expectation changes.
+- After the re-check of the Trace 0.3 draft: the `null` rule cites MORS Trace 0.3 §6.5; `engine.state_level` is
+  REQUIRED (all 89 Preset cases give it); a continue case with a target gives no other `reply.id`; blocks that share
+  an id match in document order; a runner that cannot compare `expect.turn` reports the case as skipped. No case file
+  changes.
+
+## Trace 0.2 (draft) — example, 2026-12-24
+- `examples/trace/harbor-town.json`: `run.settings` gains `window` (8192), which Trace 0.2 §3 already requires of a
+  replay and the example left out. An example fix, not a revision of the 0.2 text; made in the Trace 0.3 pull request
+  (PR #10).
 
 ## Lore 0.1 (draft) — revision 5, 2026-12-24
 - Answers the first independent implementation's notes on revision 4. No expectation of a merged case changes.

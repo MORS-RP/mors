@@ -105,6 +105,7 @@
             "properties": {
               "records": {
                 "not": {
+                  "type": "array",
                   "contains": {
                     "const": "lore"
                   }
@@ -279,7 +280,7 @@
         },
         "settings": {
           "type": "object",
-          "description": "The settings the run used, by name (spec §3.4). With lore, a replay holds window and budget; with assembly, state_level, allow_overrides and context_limit (null: no limit) are required (spec §7 records), and transform_timeout_ms is optional and informative. Other members are free.",
+          "description": "The settings the run used, by name (spec §3.4). With lore, a replay holds window and budget (MORS Lore's budget shape; a number is tokens) and SHOULD hold time_zone, include_names, author_note and chat_books; with assembly, state_level, allow_overrides and context_limit (null: no limit) are required (spec §7 records), and transform_timeout_ms is optional and informative. Other members are free.",
           "properties": {
             "state_level": {
               "enum": [
@@ -424,14 +425,26 @@
             "key_id": {
               "type": "string",
               "pattern": "^[0-9a-f]{16}$",
-              "description": "The first 16 hex digits of HMAC-SHA256 of the ASCII string mors.trace.key_id under the key. Equal key_id: digests compare."
+              "description": "The first 16 hex digits of HMAC-SHA256 of the ASCII string mors.trace.key_id under the key. Equal key_id: digests compare. REQUIRED with hmac-sha256 (spec §3.7)."
             }
+          },
+          "if": {
+            "properties": {
+              "method": {
+                "const": "hmac-sha256"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "key_id"
+            ]
           }
         },
         "summarise_above": {
           "type": "integer",
           "minimum": 0,
-          "description": "Values whose RFC 8785 form is longer than this many UTF-8 bytes may be summarised (spec §3.6)."
+          "description": "With it, every value of the kinds spec §3.6 lists whose RFC 8785 form, taken from the full value, is longer than this many UTF-8 bytes is summarised, and no other value (spec §3.6)."
         },
         "narrator": {
           "enum": [
@@ -676,6 +689,7 @@
             "string",
             "null"
           ],
+          "minLength": 1,
           "description": "The id of the message this generation replaces or extends, as the engine resolved it; null for none (spec §2.3, Preset §8.2). A decision (spec §6.1)."
         },
         "requested_target": {
@@ -701,7 +715,8 @@
                 },
                 "swipe": {
                   "type": "integer",
-                  "minimum": 0
+                  "minimum": 0,
+                  "description": "The swipe's 0-based index, written when the message has more than one swipe after the generation; none with per-swipe ids (spec §2.3, §2.9)."
                 },
                 "number": {
                   "type": "integer",
@@ -856,9 +871,11 @@
           "then": {
             "properties": {
               "entries": {
+                "type": "array",
                 "maxItems": 0
               },
               "deliveries": {
+                "type": "array",
                 "maxItems": 0
               }
             },
@@ -870,6 +887,11 @@
                 {
                   "required": [
                     "assembly"
+                  ]
+                },
+                {
+                  "required": [
+                    "prompt"
                   ]
                 },
                 {
@@ -1391,6 +1413,7 @@
             ],
             "properties": {
               "placement": {
+                "type": "object",
                 "required": [
                   "delivery"
                 ]
@@ -1636,7 +1659,7 @@
         "$redacted"
       ],
       "additionalProperties": false,
-      "description": "What stands in for a text or a value (spec §3.7); a summarised value is one redaction object over its RFC 8785 form (spec §3.6).",
+      "description": "What stands in for a text or a value (spec §3.7); a summarised string is its own redaction object as a text, and a summarised value of another type is one redaction object over its RFC 8785 form (spec §3.6).",
       "properties": {
         "$redacted": {
           "type": "object",
@@ -1723,7 +1746,7 @@
             "message": {
               "type": "string",
               "minLength": 1,
-              "description": "A history message id."
+              "description": "A chat message id."
             },
             "swipe": {
               "type": "integer",
@@ -1793,9 +1816,26 @@
         "messages": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/MessageRecord"
+            "allOf": [
+              {
+                "$ref": "#/$defs/MessageRecord"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "origin": {
+                    "type": "object",
+                    "not": {
+                      "required": [
+                        "native"
+                      ]
+                    }
+                  }
+                }
+              }
+            ]
           },
-          "description": "The canonical message list, with origins (spec §2.5)."
+          "description": "The canonical message list, with origins; no native origin (spec §2.5)."
         },
         "reads": {
           "type": "array",
@@ -1847,7 +1887,7 @@
           "items": {
             "$ref": "#/$defs/Unmatched"
           },
-          "description": "Record kind assembly.transforms: the transforms that ran on at least one target in messages and never matched, in document order (spec §2.5)."
+          "description": "Record kind assembly.transforms: the transforms that ran on at least one target and matched no recorded target, in document order (spec §2.5)."
         },
         "when_false": {
           "type": "array",
@@ -1906,8 +1946,21 @@
         "messages": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/MessageRecord"
-          }
+            "allOf": [
+              {
+                "$ref": "#/$defs/MessageRecord"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "origin": {
+                    "$ref": "#/$defs/PromptOrigin"
+                  }
+                }
+              }
+            ]
+          },
+          "description": "The message list before provider adaptation, with origins (spec §2.5)."
         },
         "diagnostics": {
           "type": "array",
@@ -2195,7 +2248,8 @@
             },
             "swipe": {
               "type": "integer",
-              "minimum": 0
+              "minimum": 0,
+              "description": "The active swipe's index, written when the message has more than one swipe (spec §2.5)."
             }
           }
         },
@@ -2247,8 +2301,16 @@
           "description": "Kind prompt: a source with the producer's own label (spec §2.5). The label is informative.",
           "properties": {
             "native": {
-              "type": "string",
-              "minLength": 1
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "$ref": "#/$defs/Redacted"
+                }
+              ],
+              "description": "The producer's own label: an id when the producer fixes it, else a text (spec §2.5, §3.7)."
             },
             "lore": {
               "type": "array",
@@ -2275,6 +2337,36 @@
         }
       ],
       "description": "Where a message came from (spec §2.5)."
+    },
+    "PromptOrigin": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/Origin"
+        },
+        {
+          "type": "object",
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "block"
+                ]
+              },
+              {
+                "required": [
+                  "examples"
+                ]
+              },
+              {
+                "required": [
+                  "channel"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "description": "The origins of a native prompt's messages: history, depth_prompt, lore, continue and native, not block, examples or channel (spec §2.5, §7 origin_mismatch)."
     },
     "ReadRecord": {
       "oneOf": [
@@ -2384,6 +2476,7 @@
               "then": {
                 "properties": {
                   "path": {
+                    "type": "string",
                     "pattern": "^(opt|chat|global|char|user|card|persona|gen|model|history|time|group)([.\\[].*)?$"
                   }
                 }
@@ -2522,6 +2615,7 @@
               "then": {
                 "properties": {
                   "path": {
+                    "type": "string",
                     "pattern": "^(opt|chat)([.\\[].*)?$"
                   }
                 }
@@ -2569,6 +2663,7 @@
       "if": {
         "properties": {
           "target": {
+            "type": "string",
             "pattern": "^chat\\."
           }
         }
@@ -2849,7 +2944,7 @@
         "effect"
       ],
       "additionalProperties": false,
-      "description": "A transform and effect of a stage that ran on at least one target and has no record for that effect: it never matched (spec §2.5).",
+      "description": "A transform and effect of a stage that passed the filters on at least one target, whose when was truthy there, and that has no record for that effect: it matched no recorded target (spec §2.5).",
       "properties": {
         "transform": {
           "$ref": "#/$defs/Id"
@@ -2860,6 +2955,9 @@
             "stored",
             "display"
           ]
+        },
+        "info": {
+          "$ref": "#/$defs/Info"
         }
       }
     },
@@ -2967,14 +3065,7 @@
               "additionalProperties": false,
               "properties": {
                 "R": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/$defs/Text"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "$ref": "#/$defs/Text"
                 },
                 "stored": {
                   "oneOf": [
@@ -3002,7 +3093,7 @@
               "type": "null"
             }
           ],
-          "description": "The reasoning part of the reply (Preset §10.1), or null when the model returned none: R as returned (an input), stored and display as the transforms with input reasoning made it (spec §2.6)."
+          "description": "The reasoning part of the reply (Preset §10.1), or null when the model returned none: R as returned (an input, never null), stored and display as the transforms with input reasoning made it (spec §2.6)."
         },
         "reads": {
           "type": "array",
@@ -3024,7 +3115,7 @@
           "items": {
             "$ref": "#/$defs/Unmatched"
           },
-          "description": "Record kind commit.transforms: the transforms and effects that ran on the reply and never matched, in document order (spec §2.5)."
+          "description": "Record kind commit.transforms: the transforms and effects that ran on the reply and never matched, the stored items first, then the display items, each in document order (spec §2.5)."
         },
         "when_false": {
           "type": "array",
@@ -3086,9 +3177,11 @@
           "then": {
             "properties": {
               "captures": {
+                "type": "array",
                 "maxItems": 0
               },
               "stripped": {
+                "type": "array",
                 "maxItems": 0
               },
               "commit": {
@@ -3122,9 +3215,11 @@
             ],
             "properties": {
               "captures": {
+                "type": "array",
                 "maxItems": 0
               },
               "stripped": {
+                "type": "array",
                 "maxItems": 0
               },
               "commit": {
@@ -3467,6 +3562,7 @@
                 "string",
                 "null"
               ],
+              "minLength": 1,
               "description": "null: the chat's start state."
             },
             "swipe": {

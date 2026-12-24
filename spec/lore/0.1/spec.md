@@ -6,10 +6,11 @@ Status: **draft for discussion**, revision 6 of 2026-12-24. First draft 2026-12-
 in two independent reviews, an engine comparison and the decisions recorded in the changelog; revision 2 answers the
 notes of the first independent implementation; revision 3 (2026-12-23) answers the implementation's notes on
 revision 2; revision 4 (2026-12-24) answers its notes on revision 3; revision 5 (2026-12-24) answers its notes on
-revision 4; revision 6 of 2026-12-24 adds the sentence that MORS Trace 0.3 needs (see the changelog).
+revision 4; revision 6 of 2026-12-24 adds the sentences that MORS Trace 0.3 needs (see the changelog).
 Machine-readable schema: [`schemas/lore/0.1/schema.json`](../../../schemas/lore/0.1/schema.json).
 Companion documents: [MORS Preset 0.1](../../preset/0.1/spec.md) (places the slots, defines name substitution),
-[MORS Trace 0.2](../../trace/0.2/spec.md) (records every decision this algorithm makes).
+[MORS Trace 0.2](../../trace/0.2/spec.md) (records every decision this algorithm makes), and the
+[MORS Trace 0.3](../../trace/0.3/spec.md) draft (6.9).
 
 Key words MUST, MUST NOT, SHOULD and MAY are used as in RFC 2119.
 
@@ -454,7 +455,8 @@ the schema or another check, and an entry gets one `empty_match` however many of
 
 Allowed patterns can be matched in linear time by an automaton-based matcher. An engine that uses a backtracking
 matcher MUST run each regex trigger under a time budget (as Preset §10.4); a trigger that runs over it doesn't
-match and is reported with `lore.regex_timeout` (warning). Conformance cases never rely on a timeout.
+match and is reported with `lore.regex_timeout` (warning) on the entry, naming the trigger. Conformance cases never
+rely on a timeout.
 
 ### 6.3 Retrieval evidence
 
@@ -531,7 +533,7 @@ shifts another's.
 | `lore.lint` | warning | a finding that leaves the entry valid (3.1, 6.2, step 6) | `check`: `unknown_parent`, `parent_cycle`, `group_select`, `empty_match`; `index` for an entry without a usable id (3.1) |
 | `lore.unsupported` | warning | 4.2 | `feature`: `secondary`, `window`, `greetings`, `probability`, `group`, `timing`, `regex`, `tag`, `slot` |
 | `lore.unbound_anchor` | warning | 5.1; also an unsupported slot (4.2) | `slot` (a slot name, or `named:<outlet>`), `fallback` (the slot used, or `null` when dropped) |
-| `lore.regex_timeout` | warning | 6.2 | — |
+| `lore.regex_timeout` | warning | 6.2 | `trigger` (the 0-based index of the trigger in the entry), with the entry's `ref` |
 | `import.connection_dropped` | info | 3.2 | — |
 
 `lore.invalid` is reported once per invalid entry and check, with the entry's ref; a finding about the whole book
@@ -769,7 +771,8 @@ outside `imsu` fail the schema only, with no `regex_pattern` and no `empty_match
 the survivors' total weight is 0 (6.7); a `weight` that is not a number counts as the default 100 for `zero_weights`
 (3.1); an admitted entry with empty content whose slot or outlet is dropped stops at placement (5, 6.9). Revision 6
 decided: a placed entry whose text is `""` after a preset's name substitution and prompt transforms is `fired_empty`
-(6.9; MORS Trace 0.3 §2.4).
+(6.9; MORS Trace 0.3 §2.4); `lore.regex_timeout` names the timed-out trigger in `data.trigger`, with the entry's `ref`
+(6.2, 6.8), so that a trace can record it as an input (MORS Trace 0.3 §6.1).
 
 - **Q11** Should `max_entries` count `budget_exempt` entries? (0.1: no.)
 - **Q12** Native annexes for engines other than SillyTavern: who writes and maintains them?
