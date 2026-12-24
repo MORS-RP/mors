@@ -88,6 +88,12 @@ export const MESSAGES = {
     explain: 'The default names an answer that does not exist, has too many or too few answers, or is out of range.',
     fix: 'Pick a default that matches the option.',
   },
+  'duplicate_source': {
+    level: 'error',
+    title: 'Two blocks place the same source',
+    explain: 'Each source (a card field, the persona, the examples, the chat history, one lore slot, one channel) is placed by one block. Apps skip the later block, so its text never reaches the model.',
+    fix: 'Keep one block for this source. To move it, use a placement switch or change its position.',
+  },
   'placement_switch': {
     level: 'error',
     title: 'A block is moved by an option that cannot move it',

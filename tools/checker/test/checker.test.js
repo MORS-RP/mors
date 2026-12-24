@@ -264,7 +264,9 @@ test('lorebook edge cases: reserved names once per entry, an invalid book is not
   const broken = { ...book, book: { name: 'b', namespace: 7 } };
   const r2 = checkText(JSON.stringify(broken));
   assert.ok(r2.items.some((i) => i.code === 'schema'));
-  assert.ok(!r2.items.some((i) => i.check === 'reserved_name' || i.code === 'empty_match'));
+  // a refused book still gets its reserved names ("fails both checks", Lore §3.2), and no other static check
+  assert.equal(r2.items.filter((i) => i.check === 'reserved_name').length, 1);
+  assert.ok(!r2.items.some((i) => i.code === 'empty_match'));
 });
 
 test('round 3: one group select per entry, groups with no valid member, empty_match per trigger', () => {
@@ -298,11 +300,12 @@ test('round 3: placement_switch paths, and a variable default of the wrong type'
   const preset = JSON.parse(read(`${repo}examples/preset/lantern.json`));
   const plan = preset.blocks.findIndex((b) => b.placement && 'by' in b.placement);
   const cases = Object.keys(preset.blocks[plan].placement.cases);
-  preset.blocks[plan].placement.cases = { ...preset.blocks[plan].placement.cases, nowhere: { position: 'sequence' }, 'a/b': { position: 'sequence' } };
+  preset.blocks[plan].placement.cases = { ...preset.blocks[plan].placement.cases, nowhere: { position: 'sequence' }, elsewhere: { position: 'sequence' } };
   preset.variables.push({ name: 'gold', scope: 'chat', type: 'number', default: 'lots' }, { name: 'seen', scope: 'chat', type: 'list', default: null });
   const r = checkText(JSON.stringify(preset));
   assert.deepEqual(r.items.filter((i) => i.code === 'placement_switch').map((i) => i.path),
-    [`/blocks/${plan}/placement/cases/nowhere`, `/blocks/${plan}/placement/cases/a~1b`]);
+    [`/blocks/${plan}/placement/cases/nowhere`, `/blocks/${plan}/placement/cases/elsewhere`]);
+  assert.ok(!r.items.some((i) => i.code === 'schema'));
   const dt = r.items.filter((i) => i.code === 'default_type');
   assert.deepEqual(dt.map((i) => [i.spec, i.level, i.path]), [['logic.type', 'warning', `/variables/${preset.variables.length - 2}/default`]]);
   assert.ok(cases.length > 0);
@@ -333,4 +336,58 @@ test('a bad extensions key is one schema finding, with its name', () => {
   assert.equal(schema.length, 1);
   assert.match(schema[0].detail, /"Ropewalk"/);
   assert.equal(schema[0].path, '/extensions');
+});
+
+test('round 4, lorebooks: entries keyed by position, NFC groups, exempt places, flags, a book-level reserved name', () => {
+  const book = { format: 'mors.lore', version: '0.1', book: { name: 'b', state: { gate: { password: 'x' } } }, entries: [
+    { id: 'a-sign', content: 'a', activation: { mode: 'always', group: { names: ['café'], select: 'order' } } },
+    { id: 'b-sign', content: 'b', activation: { mode: 'always', group: { names: ['café'], select: 'weight' } } },
+    // two entries with the same title: their findings must not merge
+    { id: 'c-look', title: 'Lookout', content: 'c', activation: { mode: 'triggered', triggers: [{ type: 'keyword', keys: ['x'] }],
+      window: { min_messages: 6, max_messages: 1 }, group: { names: ['watch'], select: 'order' } } },
+    { id: 'd-look', title: 'Lookout', content: 'd', activation: { mode: 'always', group: { names: ['watch'], select: 'weight' } } },
+    { id: 'e-guard', content: 'e', activation: { mode: 'always', group: { names: ['watch'], select: 'score' } } },
+    { id: 'f-when', content: 'f', activation: { mode: 'always', when: { proxy: 'cliff boy' } } },
+    { id: 'g-flags', content: 'g', activation: { mode: 'triggered', triggers: [{ type: 'regex', pattern: 'a*', flags: 'g' }] } }] };
+  const r = checkText(JSON.stringify(book));
+  const at = (code) => r.items.filter((i) => i.check === code || i.code === code).map((i) => i.path ?? i.where);
+  // NFC: one group "café"; b-sign differs from a-sign's order
+  const gs = r.items.filter((i) => i.check === 'group_select').map((i) => i.where.split(' › ')[0]);
+  assert.equal(gs.length, 3, JSON.stringify(gs)); // b-sign, c-look (invalid, still linted) and e-guard
+  // book.state and activation.when are exempt
+  assert.deepEqual(at('reserved_name'), []);
+  // flags outside imsu: schema only, no empty_match, no regex_pattern
+  assert.ok(r.items.some((i) => i.code === 'schema' && /flags/.test(i.path ?? '')));
+  assert.deepEqual(at('empty_match'), []);
+  assert.deepEqual(at('regex_pattern'), []);
+  // the group watch picks by d-look's weight (c-look is invalid)
+  assert.ok(r.items.some((i) => i.check === 'group_select' && /"watch" picks by "weight"/.test(i.detail)));
+  // a reserved name outside the entries makes the whole book invalid: entries are not checked
+  const bad = { ...book, book: { name: 'b' }, base_url: 'x' };
+  const r2 = checkText(JSON.stringify(bad));
+  assert.ok(r2.items.some((i) => i.check === 'reserved_name' && i.path === '/base_url'));
+  assert.ok(r2.items.some((i) => i.code === 'schema'));
+  assert.ok(!r2.items.some((i) => i.check === 'group_select' || i.check === 'window_range'));
+});
+
+test('round 4, presets: one block per source, paths, a refused file, a duplicate variable', () => {
+  const preset = JSON.parse(read(`${repo}examples/preset/lantern.json`));
+  const desc = preset.blocks.findIndex((b) => b.source?.from === 'card.description');
+  preset.blocks.push({ id: 'desc_again', source: { from: 'card.description' } });
+  const lore = preset.blocks.find((b) => b.source?.from === 'lore');
+  preset.blocks.push({ id: 'lore_again', source: { ...lore.source } });
+  preset.blocks.push({ id: 'broken', content: '{{ opt..x }}' });
+  preset.variables.push({ ...preset.variables[0], default: 'not the type' });
+  const r = checkText(JSON.stringify(preset));
+  const n = preset.blocks.length;
+  assert.ok(desc >= 0);
+  assert.deepEqual(r.items.filter((i) => i.check === 'duplicate_source').map((i) => i.path), [`/blocks/${n - 3}/source`, `/blocks/${n - 2}/source`]);
+  assert.ok(r.items.some((i) => i.code === 'logic.parse' && i.path === `/blocks/${n - 1}/content`));
+  // the later declaration of a variable is a duplicate and is not linted further
+  assert.ok(r.items.some((i) => i.check === 'duplicate_variable'));
+  assert.ok(!r.items.some((i) => i.code === 'default_type' && i.path === `/variables/${preset.variables.length - 1}/default`));
+  // a refused file: schema and reserved_name, nothing else
+  const refused = { ...preset, extra_member: true, native: { 'x.app': { api_key: 'k' } } };
+  const r2 = checkText(JSON.stringify(refused));
+  assert.deepEqual([...new Set(r2.items.filter((i) => i.level === 'error').map((i) => i.check ?? i.code))].sort(), ['reserved_name', 'schema']);
 });

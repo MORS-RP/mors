@@ -22,9 +22,14 @@ problems = []
 
 
 def author_data(pointer, key):
-    """Preset §12: keys a creator chooses are not checked (placement-switch cases, inside a variable's default)."""
+    """Keys a creator chooses are not checked: Preset §12 (placement-switch cases, inside a variable's default) and
+    Lore §3.2 (inside `book.state` and an entry's `activation.when`)."""
     parts = pointer.split("/")[1:]
     if len(parts) >= 2 and parts[-2] == "cases" and "placement" in parts:
+        return True
+    if len(parts) > 2 and parts[0] == "book" and parts[1] == "state":
+        return True
+    if len(parts) > 4 and parts[0] == "entries" and parts[2] == "activation" and parts[3] == "when":
         return True
     return len(parts) >= 3 and parts[0] == "variables" and parts[2] == "default" and len(parts) > 3
 

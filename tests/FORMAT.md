@@ -83,7 +83,14 @@ One JSON file holds every input of one generation and, optionally, what the run 
   with empty text (`""`) still carries its slot entries (Preset §6.3). (Unlike `mors.lore.case`, where `author_note`
   is a boolean and absent means in the prompt. Each format follows its own convention for an absent member: here an
   absent text means no note.)
-- **Budget**: the host's limit and a fixed counter, so results don't depend on a provider's tokenizer.
+- **Budget**: `limit_tokens`, the host's limit for the whole list (Preset §8.3), and `tokenizer`, a fixed counter, so
+  results don't depend on a provider's tokenizer. Cases use `codepoints/4`, which is also the counter when `tokenizer`
+  is absent: a message costs ⌈n ÷ 4⌉, where n is the number of Unicode code points of its content as written (not
+  normalised), and the list costs the sum of its messages. The preset's `reply_tokens` and `context_tokens`, and the
+  case's `model.context`, are not applied. Without `budget`, or with `limit_tokens: null`, there is no limit: nothing
+  is removed, and `removed` is `[]`.
+- **`card.examples`** is a list of dialogues, each a list of `{role, content}` messages (Preset §6.2), never one text;
+  `removed` and trace origins index it.
 - **Card override fields** use their usual card names (`system_prompt`, `post_history_instructions`).
 - **Reply**: `status` is `completed` (the default) or `stopped` (§9.3: a stopped reply the host keeps).
   `includes_prefill: true` means the reply text starts with the assembled prefill, which the runner removes before
@@ -104,16 +111,18 @@ One JSON file holds every input of one generation and, optionally, what the run 
   result}`. `writes`: `{block, target, value, staged}` (`staged` is true for a `chat` write, Preset §9.3). `picks`:
   `{block, key, value}`. `removed`: one item per budget removal (Preset §8.3), in removal order: `{kind: "history", id}`
   for a history message (its `id` in the case), `{kind: "examples", index}` for an example dialogue (its 0-based index
-  in `card.examples`). `snapshot`, `staged` and `state_after`: `{chat, picks}`, the chat variables and the pick map: the
-  snapshot the assembly starts from, the writes and picks it staged (also when Preset §9.3 discards them), and the state
-  after the commit. For a continue, `commit` is the commit the target holds afterwards (Preset §9.4 Continue).
+  in `card.examples`). `snapshot`, `staged` and `state_after`: `{chat, picks}`, the chat variables and the pick map.
+  `snapshot` is the snapshot the assembly starts from. `staged` holds, for each `chat` variable the assembly wrote, its
+  value after its last write (the whole variable, for a write into a key path), and every pick it staged, not the rest
+  of the working state (also when Preset §9.3 discards them). `state_after` is the state after the commit. For a
+  continue, `commit` is the commit the target holds afterwards (Preset §9.4 Continue).
   `options`: the effective value of every option (Preset §4.1, §4.3), block toggles (Preset §4.4) included, compared by
   JSON equality. `pos`: `{line, col, offset}` as Preset §14 defines them; each of its three members compares only when
   the expected item lists it (the fixtures list `line` and `col`). `snapshot`, `staged` and `state_after` compare as
   wholes, by JSON equality.
 - `captures` has one record per capture of the preset, in document order, invalid ones included. A capture that did
-  not run (its `when` false, or skipped as invalid) has `ran: false`; one with no match, whether it ran or not, has
-  `no_match: true`.
+  not run (its `when` false, or skipped as invalid) has `ran: false` and empty `matches`, `ranges` and `ops`.
+  `no_match` is `true` exactly when the capture has no match, whether it ran or not, and `false` otherwise.
 - `commit` compares by JSON equality, except `capture_error`, which compares on the members the expected item lists.
 - `diagnostics` compares as a multiset of the listed fields; no extra diagnostic is allowed. Each item compares
   `code`, `level`, `id`, `path`, `pos` and the normative `data` members of Preset §14, each only when the expected
@@ -125,8 +134,9 @@ One JSON file holds every input of one generation and, optionally, what the run 
 - A case lists one `preset.invalid` item with `data.check` `schema` per schema violation, without `path` or `pos`;
   further `schema` diagnostics of a refused preset are not extra (how many diagnostics one violation gives is up to
   the validator, Preset §14).
-- A case whose preset is refused (not JSON, or fails the schema; Preset §7.8) lists only `diagnostics`: nothing runs,
-  and an engine that produces any other result fails the case.
+- A case whose preset is refused (not JSON, or fails the schema; Preset §7.8) lists only `diagnostics`: its `schema`
+  items and any `reserved_name` items (Preset §12). Nothing runs, and an engine that produces any other result fails
+  the case.
 - A field given as `null` inside an expected item means the engine must not produce it; `expect.commit: null`
   means no commit (a stopped, failed, `quiet` or `impersonate` generation). For a stopped reply, `stored` and
   `display` are compared, and there are no `captures`.
@@ -284,7 +294,8 @@ explicit `manual` requests, the generation type and its target; they come with t
   snapshot shows.
 - **`rolls`**: addressed rolls of Lore §6.7, each `{address, u}`. `address` lists the address parts, the pass in
   decimal. `u` is the roll truncated toward zero to 10 decimals. Compared by address; `"u": null` means no roll was
-  drawn at that address. Rolls the run drew at addresses the case does not list are not compared.
+  drawn at that address, whether or not any evaluation reached it (a group with no `select`, or with no candidates).
+  Rolls the run drew at addresses the case does not list are not compared.
 - **Truncated values**: `u` in `rolls` and `value` in a decision's `roll` compare after the produced value is
   truncated toward zero to 10 decimals; the two are equal when they differ by less than 5 × 10⁻¹¹.
 - **`passes`**: the number of scan passes that ran, as MORS Trace 0.2 `passes`. A case lists it only where the count

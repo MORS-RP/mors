@@ -76,6 +76,104 @@ Each module is versioned separately. Drafts change without notice until publishe
   item.
 - Checker: a bad `extensions` key is one `schema` finding that names the key (was two, one printing
   `[object Object]`).
+- Checker, for the round-4 revisions:
+  - lorebooks: findings are keyed by an entry's position, so entries with equal titles no longer share findings (a
+    group's `select`, lints, `zero_weights`); each entry finding carries the entry's `id`. Group names compare after
+    NFC; ids sort by code point; reserved names inside `book.state` and `activation.when` are exempt (also in
+    `tools/validate.py`). A reserved name outside the entries makes the whole book invalid and its entries are not
+    checked. A book the schema refuses still gets `reserved_name`. Flags outside `imsu` are a schema finding only.
+    `index` appears only on findings about an entry without a usable id;
+  - presets: each source is placed by one block (`duplicate_source`, at the later block's `source`); a preset the
+    schema refuses gets `reserved_name` and no other static check; the later declaration of a variable is not linted
+    further; `path` on `logic.parse`, `unknown_group`, `regex_pattern`, `capture_not_portable`,
+    `transform.not_portable`, `capture_var`, `history_blocks` and `preset.profiles`, as Preset §14 gives them.
+
+## Lore 0.1 (draft) — revision 5, 2026-12-24
+- Answers the first independent implementation's notes on revision 4. No expectation of a merged case changes.
+- Decided: a group's name and namespace are written after NFC in a roll address, and Trace `group.name` is the name
+  after NFC, so members that spell the name differently form one group with one address and one reported name.
+- An admitted entry with empty content is `fired_empty` only when it is placed; when its slot or outlet is dropped,
+  or the Author's Note is left out, it stops at placement like any other entry.
+- Regex flags that are not a string or hold a letter outside `imsu` fail only the schema: no `regex_pattern`, no
+  `empty_match`. A repeated letter is still `regex_pattern`.
+- `zero_weights`: a member whose `weight` is not a number counts as the default 100; a group with no `select` is not
+  checked.
+- No value is drawn when a weighted choice's survivors weigh 0 in total; the first survivor in (binding rank, id)
+  order wins.
+- A book that holds a reserved name outside its entries is invalid as a whole and not bound (check `reserved_name`),
+  like a book that fails the schema there.
+- `activation.when` is not a condition in 0.1: an engine preserves it and evaluates the entry as if it were absent.
+- Clarified: every order by `id`, binding id or name in §6 compares code points; a group winner is taken out of the
+  groups not yet resolved; `recursion_limit` names its pass whether or not that pass runs; a key or pattern matches
+  "in the lore buffer" when it matches only with the lore buffer appended, a match across the joining `"\n"`
+  included.
+- Annex A: SillyTavern's choice in a group whose weights total 0 (from its source; not yet pinned).
+
+## Trace 0.2 (draft) — revision 5, 2026-12-24
+- `pass` and `matched_keys` are present iff the entry reached the match stage. An eligibility stop carries neither,
+  even one that MORS Lore decides after matching (`window`, `greeting`, `cooldown`).
+- `group` is present only on a `group_lost` stop; a winner has none. `group.name` is the group's name after NFC
+  (MORS Lore §6.6).
+- On `exclude_recursion` and `recursion_limit`, `matched_keys` lists the keys that match in the lore buffer as MORS
+  Lore §6 step 7 defines it; a match across the join counts.
+- The worked example already follows these rules.
+
+## Preset 0.1 (draft) — revision 7, 2026-12-24
+- Answers the first independent implementation's notes on revision 6. No expectation of a merged case or Logic row
+  changes.
+- Each source is placed by at most one block (§5). A block's source is its `source.from`, with `anchor` and `outlet`
+  for `lore` and `name` for `channel`. A later block with the same source as an earlier one is `preset.invalid` and
+  skipped, as an extra history block already was: check `history_blocks` for the history source, and the new check
+  `duplicate_source` for any other, both at `/blocks/<i>/source`. Of 74 repository presets and 14 converted community
+  presets, only `gate-invalid-03` has one (its intentional extra history block).
+- §8.3 (the budget) rewritten:
+  - the engine removes one unit at a time and stops as soon as the list fits; a list exactly at the limit fits;
+  - `trim_order` is taken kind by kind, each exhausted before the next; a kind it doesn't list is never removed, and
+    `[]` removes nothing;
+  - the list's size is the sum of its messages' counts; roles and framing count nothing;
+  - the engine applies only the host's limit, and without one removes nothing; `context_tokens` and `reply_tokens`
+    are hints for the host;
+  - history messages are the chat messages the history block lays out (a greeting and system messages count); depth
+    insertions are not history messages;
+  - an example-dialogue unit is one dialogue of the preset's single examples block, with its separator, wherever the
+    block is placed;
+  - wrappers, an overridden examples block, a `keep_empty` empty message and every other block's messages stay; a
+    unit that costs nothing is still removed and listed;
+  - after each removal the list is laid out again from step 6, and nothing is evaluated again;
+  - when nothing is left to remove, the engine emits the trimmed list and reports `budget.overflow`; when the history
+    block is `trimmed` and when it has no reason.
+- A continue's partial text costs what §8.2 already emits, the stored text as the history would render it, and is
+  never removed (§8.2).
+- Of two declarations of one variable in one scope, the first counts: the later is `duplicate_variable` and is
+  skipped. A `default` of the wrong type is still the starting value (§9.2).
+- A file that fails the schema is still checked for reserved names, and for nothing else (§12, as Lore §3.2).
+- Depth insertions at the top of a shortened history: those whose depth equals the count stand there too, all
+  deepest first (§5.4). "Later" across the four id arrays is the order options, blocks, captures, transforms (§3).
+- §14: a variable-declaration problem carries the variable's `name`. New paths: `capture_var` at
+  `/captures/<i>/ops/<j>/var` (one per operation), the capture key-path lint at the same member,
+  `option.invalid_selection` at `/options/<i>`. The run forms of `block.depth_without_history` and
+  `lore.unbound_anchor`, and `budget.overflow`, have no id and no path.
+- Clarified: a transform that its `find` already skipped (a limit, or a pattern that doesn't compile) evaluates no
+  `replace` tags (§10.2); a template's write to an undeclared variable is `logic.parse`, a capture's is `capture_var`
+  (§7.8).
+
+## Tests, 2026-12-24 (round 4)
+- `tests/FORMAT.md`, Preset case:
+  - `budget`: `codepoints/4` costs each message ⌈code points ÷ 4⌉ and the list the sum; the preset's hints and
+    `model.context` are not applied; no `budget`, or `limit_tokens: null`, removes nothing (`removed: []`);
+  - `card.examples` is always a list of dialogues;
+  - a refused preset lists its `schema` items and any `reserved_name` items;
+  - a capture that did not run has empty `matches`, `ranges` and `ops`; `no_match` is true exactly when there is no
+    match;
+  - `staged` holds the variables the assembly wrote (whole) and the picks it staged.
+- `hawser-budget-overflow-01` lists `messages`, the trimmed list; `hawser-capture-idle-01` lists `ops: []` for its two
+  captures that did not run.
+- `tests/FORMAT.md`, Lore cases: `"u": null` in `rolls` holds whether or not any evaluation reached the address (a
+  group with no `select`, or with no candidates).
+- `lore-group-weight-02` lists its zero-total group address with `u` null; `lore-filter-order-02` lists `pass` and
+  `matched_keys` as `null` on an eligibility stop of an entry whose key matched; `lore-outlet-03` and
+  `lore-static-zero-weights-02` quote the revision 5 sentences that decide them. No expectation changes.
+- `hawser-budget-relayout-01` quotes the revision 7 sentence of §8.3.
 
 ## Trace 0.3 (draft for discussion), 2026-12-24
 - First draft. A strict extension of Trace 0.2: a 0.2 trace is a valid 0.3 trace once `version` changes
