@@ -66,6 +66,12 @@ export function loreFindings(doc) {
     // one finding per entry and check (§3.1), naming the first failing trigger
     const bad = objs(a.triggers).map(({ item: t, index: ti }) => ({ ti, problems: t.type === 'regex' && typeof t.pattern === 'string' ? loreRegexProblems(t.pattern, t.flags) : [] }))
       .filter((x) => x.problems.length);
+    // §6.2: an allowed pattern that matches the empty string fires on any text (a lint; the entry stays valid)
+    if (!bad.length && objs(a.triggers).some(({ item: t }) => t.type === 'regex' && typeof t.pattern === 'string' && (() => {
+      try { return new RegExp(t.pattern, (t.flags ?? '').includes('u') ? t.flags : `${t.flags ?? ''}u`).test(''); } catch { return false; }
+    })())) {
+      add('empty_match', at, 'a regex trigger matches the empty string, so it fires on any text', lint('empty_match'));
+    }
     if (bad.length) {
       add('regex_pattern', `${at} › trigger ${bad[0].ti + 1}`, bad[0].problems[0] + (bad.length > 1 ? ` (and ${bad.length - 1} more trigger${bad.length > 2 ? 's' : ''})` : ''), inv('regex_pattern'));
     }

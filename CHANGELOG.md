@@ -43,6 +43,8 @@ Each module is versioned separately. Drafts change without notice until publishe
 - All schemas accept `$schema` (the URL of the schema, for editors; engines ignore it). The Preset schema no longer
   accepts unknown top-level members: an app's data goes in `native` or `extensions`, which is now declared, so a
   misspelt member is a schema violation (as in Lore). Every example, fixture and converted public preset still passes.
+- Checker: the `empty_match` lint for a lorebook regex trigger that matches the empty string; Lore schema findings
+  are `lore.invalid` with `check` `schema`, and an entry's finding carries its `index`.
 - `mors-check --format github|sarif|json`: workflow annotations on the lines of the files, SARIF 2.1.0 (checked against
   the OASIS schema), or the report as JSON. A GitHub Action, `actions/check`, runs it on a repository's files.
 - Checker, for the round-2 revisions: the multi-select lint points at the operator; profiles come only from parsed

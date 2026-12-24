@@ -196,6 +196,12 @@ export const MESSAGES = {
     explain: 'Following "parent" leads back to the same entry. Apps ignore these parents; the entries still work.',
     fix: 'Make parents form a tree.',
   },
+  'empty_match': {
+    level: 'warning',
+    title: 'A pattern that matches nothing at all',
+    explain: 'This regex trigger matches the empty string, so it fires on any text, which is rarely what the author meant (a `*` where a `+` was meant, for example).',
+    fix: 'Make the pattern require at least one character.',
+  },
   'group_select': {
     level: 'warning',
     title: 'A group\'s members pick in different ways',

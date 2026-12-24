@@ -70,7 +70,15 @@ export function checkText(text, { filename } = {}) {
     if (doc.version !== expected) {
       return finish({ ...report, verdict: 'fail' }, [{ code: 'format.version', where: 'version', detail: `the file says ${JSON.stringify(doc.version)}; this checker knows ${expected}` }]);
     }
-    const items = schemaFindings(doc).map((f) => (d.kind === 'preset' ? { ...f, spec: 'preset.invalid', check: 'schema' } : f));
+    // schema items carry the module's code; a lore entry without a usable id is named by its index (Lore §3.1)
+    const items = schemaFindings(doc).map((f) => {
+      if (d.kind === 'preset') return { ...f, spec: 'preset.invalid', check: 'schema' };
+      if (d.kind === 'lore') {
+        const m = /^\/entries\/(\d+)(\/|$)/.exec(f.path ?? '');
+        return { ...f, spec: 'lore.invalid', check: 'schema', ...(m ? { data: { index: Number(m[1]) } } : {}) };
+      }
+      return f;
+    });
     if (d.kind === 'preset') {
       items.push(...presetFindings(doc));
       const used = presetProfiles(doc);
