@@ -67,6 +67,84 @@ Each module is versioned separately. Drafts change without notice until publishe
   over" note when converting, and a note on MORS blocks that still contain them (other apps send them as written).
 - Trace 0.2: the informative mapping from one implementation's internal types (old §7) is removed; Open questions is
   now §7. Docs name implementations neutrally.
+- Checker, for the round-3 revisions: `group_select` once per entry, however many of its groups it differs from; a
+  group with no member valid apart from `zero_weights` gives no `group_select` and no `zero_weights`, and an entry in
+  two zero-weight groups gets one `zero_weights`; `empty_match` is tested on every trigger whose own pattern and flags
+  are allowed, whatever the entry's other triggers fail; `placement_switch` once for the `by` and once per case key
+  that is not a value, at the paths Preset §14 gives; a variable `default` of the wrong type is a `logic.type`
+  warning at `/variables/<i>/default`; duplicate ids, groups, variables and choice values carry the path of the later
+  item.
+
+## Lore 0.1 (draft) — revision 4, 2026-12-24
+- Answers the first independent implementation's notes on revision 3. No expectation of a merged case changes.
+- Decided:
+  - `zero_weights` counts every member of the group, valid or not;
+  - while the host leaves its Author's Note out, the Author's Note slots' entries are dropped in every profile, with
+    no fallback and no diagnostic;
+  - `lore.unsupported` is reported only for an entry the engine suppresses (decision `unsupported_condition`), not
+    for an invalid or disabled one; when several step 3 rows apply, the first in the table wins (invalid, disabled,
+    suppressed, not requested);
+  - a lore case's `by_slot` lists only delivered entries, so a `fired_empty` entry is under no slot key
+    (`tests/FORMAT.md`).
+- Groups: a group's members are the entries of its scope that list its name, valid or not; the group has one
+  `select`, that of its first member valid apart from `zero_weights`, at load and at run time alike; a group without
+  such a member has no `select` and gives no `group_select`; `group_select` is reported once per entry, however many
+  of its groups it differs from.
+- Lints on an entry without a usable id carry the binding and `data.index`, as its `lore.invalid` does.
+- `empty_match`: the trigger's pattern and flags must follow §6.2, and only `""` is tried, with `u`; the check reads
+  only `pattern` and `flags`; one finding per entry. Static checks and lints don't depend on the profile, so a Keyword
+  engine reports `regex_pattern` and `empty_match` too.
+- Clarified: the §4.2 slot fallback goes to a placed slot only and reports no `lore.unsupported`; append slots that
+  fall back come after the `LoreAnchor` slots; an entry with empty content counts for `lore.unbound_anchor`; another
+  pass runs whether or not the lore buffer changed; `matched_keys` count in the pass that `pass` names.
+
+## Trace 0.2 (draft) — revision 4, 2026-12-24
+- Every `placement.status` is defined: `bound`, `remapped`, `unbound`, `disallowed`, `dropped`, and `empty` for a
+  `fired_empty` entry wherever it was placed (an empty entry that fell back included; §1 says so too). `requested`
+  writes its defaults: `at_depth` with `depth` and `role`, `named` with `outlet`; an Author's Note anchor carries
+  neither `depth` nor `role` there.
+- `matched_keys` lists the keys matched in the pass that `pass` names; on `exclude_recursion` and `recursion_limit`,
+  the keys in that pass's lore buffer; none on `no_key_match`.
+- `cost.left` on `budget_overflowed` is the room of the budget that overflowed. `regex_errors` lists a native
+  `/pattern/flags` key by the text between its delimiters.
+- The diagnostics of an entry without a usable id (`lore.invalid`, and any `lore.lint`) name it by `data.binding`
+  and `data.index`.
+- The worked example claims `reason.budget_overflowed` in `producer.capabilities`.
+
+## Preset 0.1 (draft) — revision 6, 2026-12-24
+- Answers the first independent implementation's notes on revision 5. No expectation of a merged case or Logic row
+  changes.
+- Decided:
+  - a card depth prompt whose text is `""` after name substitution gives no message, as a lore `at_depth` entry does;
+    whitespace is text;
+  - whether an assembly places a depth insertion (the run form of `block.depth_without_history`) is judged on the
+    layout, before the budget: a block, depth prompt or entry that gives no message places nothing, and budget
+    removals don't change the report;
+  - the `extensions` keys keep the schema pattern `<vendor>.<name>` (`^[a-z0-9_-]+\.[a-z0-9_.-]+$`), restored after
+    the strict root had dropped it.
+- A placement switch's `cases` keys MUST be values of its `by` option: `placement_switch` is reported once for the
+  `by` and once for each key that is not a value (keys are checked only when `by` is a single choice), at
+  `/blocks/<i>/placement/by` and `/blocks/<i>/placement/cases/<value>`.
+- §14 paths: a problem in an expression or template points at the string that holds it, at load and at run; a
+  `default` of the wrong type at `/variables/<i>/default`; a capture write of the wrong type at
+  `/captures/<i>/ops/<j>`; the `find`/`pattern` path of `transform.not_portable` is for the warning and error levels.
+- Clarified: a block and its toggle option count as one id (§4.4); "has entries" for `lore.unbound_anchor` counts
+  admitted entries, an empty one or one a prompt transform empties included, in the same words as Lore §5.1; a
+  transform whose `find` can match evaluates its `replace` tags whether or not it then matches (§10.2).
+
+## Tests, 2026-12-24 (round 3)
+- `tests/FORMAT.md`, Preset cases: `expect.options` (every option, block toggles included); `pos` members compare
+  only when listed, and `snapshot`, `staged` and `state_after` compare whole; Logic positions are `pos` objects;
+  `removed` items are `{kind: "history", id}` or `{kind: "examples", index}`, in removal order.
+- `tests/FORMAT.md`, Lore cases: `index` on `lore.lint` items too (a book-level item has none); under a profile
+  without the Author's Note slots, their entries are listed under the slot they fell into; `by_slot` lists only
+  delivered entries; an `at_depth` `texts` string skips entries with empty content, with no joiner; native snapshots
+  list no `requires`.
+- `pilings-switch-default-01` and `gate-invalid-03` list `path: "/blocks/<i>/placement/by"` on `placement_switch`.
+- `lore-outlet-02`, `lore-empty-depth-01` and `lore-unsupported-02` list `placement` (and `lore-empty-depth-01`
+  lists `by_slot`); `lore-recursion-exclude-01`, `lore-recursion-0-01` and `lore-recursion-2-01` list `matched_keys`
+  from the lore buffer; `lore-group-select-01`, `-02` and a roll-vector note use the new `select` wording. No
+  expectation changes.
 
 ## Lore 0.1 (draft) — revision 3, 2026-12-23
 - Answers the first independent implementation's notes on revision 2. No expectation of a merged case changes.
@@ -77,15 +155,15 @@ Each module is versioned separately. Drafts change without notice until publishe
     not suppressed, with a route that works in a later pass, and allowed by its `max_recursion`);
   - lints apply to invalid entries too;
   - a `context_fraction` budget is the product rounded down as an IEEE-754 double.
-- Clarified, as the cases already read them: `fixed` costs list every entry of every bound book; the `slot` feature
-  of `lore.unsupported` names `at_depth` and `named` placements; static-check refs, reserved names, parents with
-  duplicated ids, `regex_errors` for faulty flags, entries of unbound books; an empty `at_depth` entry gives no
-  message; the fallback of an unplaced anchor applies only if the fallback is placed.
+- Clarified, as the cases already read them: `fixed` costs list every entry of every bound book; static-check
+  refs, reserved names, `regex_errors` for faulty flags, entries of unbound books; an empty `at_depth` entry gives
+  no message; the fallback of an unplaced anchor applies only if the fallback is placed.
 
 ## Trace 0.2 (draft) — revision 3, 2026-12-23
 - Required under `portable`: the reasons `invalid`, `window`, `greeting`, `manual_not_requested` and
   `unsupported_condition`; the vias `regex`, `tag`, `semantic` and `manual` stay policy-optional.
-- Field rules for `pass`, `matched_keys`, `cost.left`, `budget.used` and `budget.limit`; the worked example follows them.
+- Field rules for `pass`, `cost.left`, `budget.used` and `budget.limit`; the worked example follows them (and
+  lists `matched_keys: []` where §2 already asked for it).
 
 ## Preset 0.1 (draft) — revision 5, 2026-12-23
 - Answers the first independent implementation's notes on revision 4. No expectation of a merged case or Logic row
