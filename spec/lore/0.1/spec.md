@@ -565,7 +565,8 @@ candidate; an eligible entry that never became one is reported at match. For an 
 `regex_errors` lists the pattern of each failing trigger as written (without its flags), in trigger order, each
 pattern once; a trigger fails when its pattern breaks the rules of 6.2 or its flags repeat a letter. The portable
 policy reports both bounds of `window` with `window`; `delay` is for native policies. An admitted entry with empty
-content has the result `fired_empty` (5).
+content has the result `fired_empty` (5), and so has one whose text a preset's prompt transforms make empty (Preset
+§6.3, MORS Trace 0.3 §2.4).
 
 - `pass`: on `recursion_limit`, the pass that would have run; on `exclude_recursion`, the first pass that ran whose
   lore buffer held the key; on `no_key_match`, 0.

@@ -1,0 +1,1526 @@
+{
+  "$schema": "https://mors-rp.org/schemas/trace/0.3/schema.json",
+  "format": "mors.trace",
+  "version": "0.3",
+  "producer": {
+    "name": "example-runner",
+    "version": "illustrative",
+    "policy": "portable",
+    "implements": {
+      "preset": {
+        "profiles": [
+          "core",
+          "logic",
+          "state",
+          "transforms"
+        ],
+        "state": "S2",
+        "transforms": "portable"
+      }
+    },
+    "records": [
+      "assembly",
+      "assembly.reads",
+      "assembly.transforms",
+      "commit",
+      "commit.reads",
+      "commit.transforms"
+    ]
+  },
+  "run": {
+    "mode": "replayed",
+    "seed": "42",
+    "books": [],
+    "cost": {
+      "method": "tokenizer",
+      "tokenizer": "codepoints/4"
+    },
+    "settings": {
+      "state_level": "S2",
+      "allow_overrides": true
+    },
+    "includes_text": false,
+    "includes_titles": false,
+    "diagnostics": [],
+    "preset": {
+      "id": "org.mors-rp.examples.lantern",
+      "preset_version": "0.1.0",
+      "digest": "sha256:7996378b10d1a18004fa757871178fd7e5c1e2fc18424e0ba0c9be4d4f5835ee"
+    },
+    "inputs": {
+      "card": "sha256:5f83e5b04d770479d2837dca7ae52936261931c5595dbc04cfb4fcd78448e61d",
+      "persona": "sha256:c524a942021a42c88849d8de77e65ad5bfc4d78b788adb71f1a74344bfae4054",
+      "chat": "sha256:af7ef577716d2eef99fc969e55c7c8b5ee95dd6f95c85bab44b49767f034e537",
+      "lore": "sha256:0d28e2b7ec70f1ddb8f9cbc6688c23195c9977de6265f7460373808ea10ae5c3",
+      "global": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    "start_state": {
+      "chat": {
+        "mood": {
+          "$redacted": {
+            "length": 4,
+            "digest": "hmac-sha256:b454e2e320832c1786b649d2a87a4e67611ed5bf19967258b27b8fb072accb83"
+          }
+        },
+        "rumours": [
+          {
+            "$redacted": {
+              "length": 28,
+              "digest": "hmac-sha256:5d9a1f7236a78f8d9b386d366a80a9fa6e5ed4d70de93ea00a1742060d223cc8"
+            }
+          }
+        ],
+        "visits": 2
+      },
+      "picks": {}
+    },
+    "replayable": false,
+    "narrator": "omitted",
+    "redaction": {
+      "method": "hmac-sha256",
+      "key_id": "1a7d6d4517c9b9fa"
+    }
+  },
+  "turns": [
+    {
+      "id": "g1",
+      "seq": 1,
+      "index": 4,
+      "chat_length": 4,
+      "generation": "normal",
+      "seed": "42",
+      "target": null,
+      "reply": {
+        "message_id": "m4"
+      },
+      "gen": {
+        "group": false,
+        "speaker": {
+          "$redacted": {
+            "length": 4,
+            "digest": "hmac-sha256:6e9e64299642ba9de90bcced2630acbe503fbdf97e05d51a381c701fd1be02c0"
+          }
+        }
+      },
+      "clock": {
+        "instant": "2026-12-22T19:30:00Z",
+        "zone": "Asia/Nicosia"
+      },
+      "model": {
+        "id": "example-model",
+        "context": 32000,
+        "prefill": true,
+        "system_role": true,
+        "reasoning": false
+      },
+      "selections": {
+        "muses": [
+          "cartographer",
+          "cook"
+        ],
+        "plan_place": "last_user",
+        "planning": true,
+        "language": {
+          "$redacted": {
+            "length": 1,
+            "digest": "hmac-sha256:02761aff6d69e5bac23cacf7607b2ac677615dd853de4fc688aeffc828336f95"
+          }
+        }
+      },
+      "assembly": {
+        "options": {
+          "pov": "third_past",
+          "muses": [
+            "cartographer",
+            "cook"
+          ],
+          "mood_tracker": true,
+          "signboard": true,
+          "language": {
+            "$redacted": {
+              "length": 1,
+              "digest": "hmac-sha256:02761aff6d69e5bac23cacf7607b2ac677615dd853de4fc688aeffc828336f95"
+            }
+          },
+          "length": 250,
+          "plan_place": "last_user",
+          "planning": true,
+          "raw_example": false
+        },
+        "snapshot": {
+          "chat": {
+            "mood": {
+              "$redacted": {
+                "length": 4,
+                "digest": "hmac-sha256:b454e2e320832c1786b649d2a87a4e67611ed5bf19967258b27b8fb072accb83"
+              }
+            },
+            "rumours": [
+              {
+                "$redacted": {
+                  "length": 28,
+                  "digest": "hmac-sha256:5d9a1f7236a78f8d9b386d366a80a9fa6e5ed4d70de93ea00a1742060d223cc8"
+                }
+              }
+            ],
+            "visits": 2
+          },
+          "picks": {}
+        },
+        "blocks": [
+          {
+            "id": "setup",
+            "ran": true,
+            "reason": "empty",
+            "phase": "early",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": []
+          },
+          {
+            "id": "main",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              0
+            ]
+          },
+          {
+            "id": "pov_second",
+            "ran": false,
+            "reason": "when_false"
+          },
+          {
+            "id": "pov_third",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              1
+            ]
+          },
+          {
+            "id": "muse_notes",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              2
+            ]
+          },
+          {
+            "id": "lore_before",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              3
+            ]
+          },
+          {
+            "id": "char_description",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              4
+            ]
+          },
+          {
+            "id": "char_personality",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              5
+            ]
+          },
+          {
+            "id": "lore_after",
+            "ran": true,
+            "reason": "source_empty",
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": []
+          },
+          {
+            "id": "persona",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              6
+            ]
+          },
+          {
+            "id": "scenario",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              7
+            ]
+          },
+          {
+            "id": "examples",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              8,
+              9,
+              10
+            ]
+          },
+          {
+            "id": "summary",
+            "ran": true,
+            "reason": "source_empty",
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": []
+          },
+          {
+            "id": "chat_start",
+            "ran": false,
+            "reason": "when_false"
+          },
+          {
+            "id": "history",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              11,
+              12,
+              14,
+              15
+            ]
+          },
+          {
+            "id": "mood_state",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "depth",
+              "depth": 0,
+              "order": 10
+            },
+            "messages": [
+              16
+            ]
+          },
+          {
+            "id": "signboard_rule",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "depth",
+              "depth": 0,
+              "order": 20
+            },
+            "messages": [
+              17
+            ]
+          },
+          {
+            "id": "planning",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "depth",
+              "depth": 0,
+              "order": 90
+            },
+            "messages": [
+              18
+            ]
+          },
+          {
+            "id": "greeting_rule",
+            "ran": true,
+            "reason": null,
+            "phase": "late",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              19
+            ]
+          },
+          {
+            "id": "style_end",
+            "ran": true,
+            "reason": "override_applied",
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              20
+            ]
+          },
+          {
+            "id": "continue_nudge",
+            "ran": false,
+            "reason": "generation_type"
+          },
+          {
+            "id": "impersonate",
+            "ran": false,
+            "reason": "generation_type"
+          },
+          {
+            "id": "prefill",
+            "ran": true,
+            "reason": null,
+            "phase": "normal",
+            "placement": {
+              "position": "sequence"
+            },
+            "messages": [
+              21
+            ]
+          },
+          {
+            "id": "raw_example",
+            "ran": false,
+            "reason": "toggle_off"
+          }
+        ],
+        "messages": [
+          {
+            "index": 0,
+            "role": "system",
+            "content": {
+              "$redacted": {
+                "length": 249,
+                "digest": "hmac-sha256:82525e882be670e912574813364dddc367e02199396f13fad54187077773a8c7"
+              }
+            },
+            "origin": {
+              "block": "main"
+            }
+          },
+          {
+            "index": 1,
+            "role": "system",
+            "content": {
+              "$redacted": {
+                "length": 65,
+                "digest": "hmac-sha256:6ece31d5347fd18d3c278873d45476b28b772f49eaf6867c4105379e45a6ba52"
+              }
+            },
+            "origin": {
+              "block": "pov_third"
+            }
+          },
+          {
+            "index": 2,
+            "role": "system",
+            "content": {
+              "$redacted": {
+                "length": 148,
+                "digest": "hmac-sha256:adbfbc876f20e5747807293e296d5d5ae889309a43b23ce9448edd437d9f7965"
+              }
+            },
+            "origin": {
+              "block": "muse_notes"
+            }
+          },
+          {
+            "index": 3,
+            "role": "system",
+            "content": {
+              "$redacted": {
+                "length": 73,
+                "digest": "hmac-sha256:0603e2717127f50377cb22add76c2cae577011ecdcb293ce1f50e46dd450c774"
+              }
+            },
+            "origin": {
+              "block": "lore_before",
+              "lore": [
+                {
+                  "binding": "input",
+                  "entry": "sallow_point"
+                }
+              ]
+            }
+          },
+          {
+            "index": 4,
+            "role": "system",
+            "content": {
+              "$redacted": {
+                "length": 119,
+                "digest": "hmac-sha256:debd3d44fe9f55b3c87234a1f7bc5e58241bf4eba280813fa1cb9af6e2cf1aba"
+              }
+            },
+            "origin": {
+              "block": "char_description"
+            }
+          },
+          {
+            "index": 5,
+            "role": "system",
+            "content": {
+              "$redacted": {
+                "length": 75,
+                "digest": "hmac-sha256:468f2d51b33a1af772b2e1ade6c92c6a1d019642abce5baa85cda8a410f15578"
+              }
+            },
+            "origin": {
+              "block": "char_personality"
+            }
+          },
+          {
+            "index": 6,
+            "role": "system",
+            "content": {
+              "$redacted": {
+                "length": 52,
+                "digest": "hmac-sha256:90f52f27806ef69b52600232d7281c3e827cf3689e487d13e3dac507d7bb561b"
+              }
+            },
+            "origin": {
+              "block": "persona"
+            }
+          },
+          {
+            "index": 7,
+            "role": "system",
+            "content": {
+              "$redacted": {
+                "length": 66,
+                "digest": "hmac-sha256:00a099e30e19af94c5a3172f041aaf40aad413b7998cc8efa9006a3e6c52a335"
+              }
+            },
+            "origin": {
+              "block": "scenario"
+            }
+          },
+          {
+            "index": 8,
+            "role": "system",
+            "content": {
+              "$redacted": {
+                "length": 22,
+                "digest": "hmac-sha256:967b866d4441ebfb54177d0c533827b1bfc2cfc302f16db9bae6aebc90e2550e"
+              }
+            },
+            "origin": {
+              "examples": "examples",
+              "dialogue": 0,
+              "separator": true
+            }
+          },
+          {
+            "index": 9,
+            "role": "user",
+            "content": {
+              "$redacted": {
+                "length": 27,
+                "digest": "hmac-sha256:b690cf76288583d7c425eaa7f826bbe18eccdaa897329170ef3c61628a7e4dca"
+              }
+            },
+            "origin": {
+              "examples": "examples",
+              "dialogue": 0,
+              "message": 0
+            }
+          },
+          {
+            "index": 10,
+            "role": "assistant",
+            "content": {
+              "$redacted": {
+                "length": 30,
+                "digest": "hmac-sha256:1cb782446586f5562d44e1210f96bc122f8d36b1bcd8a90f66d080124bec99ab"
+              }
+            },
+            "origin": {
+              "examples": "examples",
+              "dialogue": 0,
+              "message": 1
+            }
+          },
+          {
+            "index": 11,
+            "role": "assistant",
+            "content": {
+              "$redacted": {
+                "length": 63,
+                "digest": "hmac-sha256:c7e0b93cc9038c2857ee167a2e1277194389d09fbc347971ec315fe0d55c6407"
+              }
+            },
+            "origin": {
+              "history": "m0"
+            }
+          },
+          {
+            "index": 12,
+            "role": "user",
+            "content": {
+              "$redacted": {
+                "length": 40,
+                "digest": "hmac-sha256:c7f995421d2b2e0a2e2e30232a633e334a4b2ddc19b74330698d16cbdb6cf04a"
+              }
+            },
+            "origin": {
+              "history": "m1"
+            }
+          },
+          {
+            "index": 13,
+            "role": "system",
+            "content": {
+              "$redacted": {
+                "length": 44,
+                "digest": "hmac-sha256:7f67fd14a63f99b13d58ca8fb941d4b2143ac02c91db5838ee1b23dfef6a08da"
+              }
+            },
+            "origin": {
+              "lore": {
+                "binding": "input",
+                "entry": "fog"
+              }
+            }
+          },
+          {
+            "index": 14,
+            "role": "assistant",
+            "content": {
+              "$redacted": {
+                "length": 66,
+                "digest": "hmac-sha256:fde22221afbb28781d5e0bcae45eaaa986c73324fca6a9762f272e5698e01bdb"
+              }
+            },
+            "origin": {
+              "history": "m2"
+            }
+          },
+          {
+            "index": 15,
+            "role": "user",
+            "content": {
+              "$redacted": {
+                "length": 24,
+                "digest": "hmac-sha256:42a289b38ba8d6223d9d6db6117b5c830f49c389049b8d31334d6c5a75acebdb"
+              }
+            },
+            "origin": {
+              "history": "m3"
+            }
+          },
+          {
+            "index": 16,
+            "role": "system",
+            "content": {
+              "$redacted": {
+                "length": 173,
+                "digest": "hmac-sha256:443b3ee08bdc5f9fb1ebd3e348b3bc7a7dafc8766a4c575cfe9752b66773afc7"
+              }
+            },
+            "origin": {
+              "block": "mood_state"
+            }
+          },
+          {
+            "index": 17,
+            "role": "system",
+            "content": {
+              "$redacted": {
+                "length": 98,
+                "digest": "hmac-sha256:dc09121a22cce9c17191f9d43f431fc9d603bb7c5d640670ce64731de64e4683"
+              }
+            },
+            "origin": {
+              "block": "signboard_rule"
+            }
+          },
+          {
+            "index": 18,
+            "role": "user",
+            "content": {
+              "$redacted": {
+                "length": 88,
+                "digest": "hmac-sha256:c819218630123c6c075c7ce36b9bb4b1fbae9f5ab1520b3ca1f3fd81755ffccd"
+              }
+            },
+            "origin": {
+              "block": "planning"
+            }
+          },
+          {
+            "index": 19,
+            "role": "system",
+            "content": {
+              "$redacted": {
+                "length": 32,
+                "digest": "hmac-sha256:4b06755825794f668a37889715408c333bff1be6460aa389de150ff510e5270e"
+              }
+            },
+            "origin": {
+              "block": "greeting_rule"
+            }
+          },
+          {
+            "index": 20,
+            "role": "system",
+            "content": {
+              "$redacted": {
+                "length": 47,
+                "digest": "hmac-sha256:baa33b92ef315fd28b89ecc88f2023ce8c4c542e5133e5617e7d896b2befe646"
+              }
+            },
+            "origin": {
+              "block": "style_end"
+            }
+          },
+          {
+            "index": 21,
+            "role": "assistant",
+            "content": {
+              "$redacted": {
+                "length": 26,
+                "digest": "hmac-sha256:d70711396d27cd2e4430515ffe597c32596d8ef69009a152ed83db24f23aff1c"
+              }
+            },
+            "origin": {
+              "block": "prefill"
+            }
+          }
+        ],
+        "reads": [
+          {
+            "block": "pov_second",
+            "unit": "when",
+            "path": "opt.pov",
+            "value": "third_past",
+            "pos": {
+              "line": 1,
+              "col": 1,
+              "offset": 0
+            }
+          },
+          {
+            "block": "pov_third",
+            "unit": "when",
+            "path": "opt.pov",
+            "value": "third_past",
+            "pos": {
+              "line": 1,
+              "col": 1,
+              "offset": 0
+            }
+          },
+          {
+            "block": "muse_notes",
+            "unit": "when",
+            "path": "opt.muses",
+            "value": [
+              "cartographer",
+              "cook"
+            ],
+            "pos": {
+              "line": 1,
+              "col": 5,
+              "offset": 4
+            }
+          },
+          {
+            "block": "chat_start",
+            "unit": "when",
+            "path": "history.count",
+            "value": 4,
+            "pos": {
+              "line": 1,
+              "col": 1,
+              "offset": 0
+            }
+          },
+          {
+            "block": "mood_state",
+            "unit": "when",
+            "path": "opt.mood_tracker",
+            "value": true,
+            "pos": {
+              "line": 1,
+              "col": 1,
+              "offset": 0
+            }
+          },
+          {
+            "block": "signboard_rule",
+            "unit": "when",
+            "path": "opt.signboard",
+            "value": true,
+            "pos": {
+              "line": 1,
+              "col": 1,
+              "offset": 0
+            }
+          },
+          {
+            "block": "prefill",
+            "unit": "when",
+            "path": "model.prefill",
+            "value": true,
+            "pos": {
+              "line": 1,
+              "col": 1,
+              "offset": 0
+            }
+          },
+          {
+            "block": "prefill",
+            "unit": "when",
+            "path": "opt.pov",
+            "value": "third_past",
+            "pos": {
+              "line": 1,
+              "col": 19,
+              "offset": 18
+            }
+          },
+          {
+            "block": "setup",
+            "unit": "content",
+            "path": "opt.muses",
+            "value": [
+              "cartographer",
+              "cook"
+            ],
+            "pos": {
+              "line": 1,
+              "col": 37,
+              "offset": 36
+            }
+          },
+          {
+            "block": "setup",
+            "unit": "content",
+            "path": "gen.type",
+            "value": {
+              "$redacted": {
+                "length": 6,
+                "digest": "hmac-sha256:efa94f8e7a28a8e2255923e146d0e02abbb668aeb5628bed6dfb9fbe5961e550"
+              }
+            },
+            "pos": {
+              "line": 2,
+              "col": 7,
+              "offset": 131
+            }
+          },
+          {
+            "block": "setup",
+            "unit": "content",
+            "path": "chat.visits",
+            "value": 2,
+            "pos": {
+              "line": 3,
+              "col": 22,
+              "offset": 226
+            }
+          },
+          {
+            "block": "main",
+            "unit": "content",
+            "path": "char",
+            "value": {
+              "$redacted": {
+                "length": 4,
+                "digest": "hmac-sha256:6e9e64299642ba9de90bcced2630acbe503fbdf97e05d51a381c701fd1be02c0"
+              }
+            },
+            "pos": {
+              "line": 1,
+              "col": 94,
+              "offset": 93
+            }
+          },
+          {
+            "block": "main",
+            "unit": "content",
+            "path": "user",
+            "value": {
+              "$redacted": {
+                "length": 4,
+                "digest": "hmac-sha256:8e991eb72925a15b80476f63dec475668b09035e8e543e6eaba051908d2286bc"
+              }
+            },
+            "pos": {
+              "line": 1,
+              "col": 141,
+              "offset": 140
+            }
+          },
+          {
+            "block": "main",
+            "unit": "content",
+            "path": "turn.muse_line",
+            "value": {
+              "$redacted": {
+                "length": 29,
+                "digest": "hmac-sha256:573e4653ca92938fdf2654b8f7819cb97bbd815f9486a5e6e098849ff009c9e8"
+              }
+            },
+            "pos": {
+              "line": 2,
+              "col": 7,
+              "offset": 212
+            }
+          },
+          {
+            "block": "main",
+            "unit": "content",
+            "path": "turn.muse_line",
+            "value": {
+              "$redacted": {
+                "length": 29,
+                "digest": "hmac-sha256:573e4653ca92938fdf2654b8f7819cb97bbd815f9486a5e6e098849ff009c9e8"
+              }
+            },
+            "pos": {
+              "line": 3,
+              "col": 29,
+              "offset": 257
+            }
+          },
+          {
+            "block": "char_description",
+            "unit": "content",
+            "path": "char",
+            "value": {
+              "$redacted": {
+                "length": 4,
+                "digest": "hmac-sha256:6e9e64299642ba9de90bcced2630acbe503fbdf97e05d51a381c701fd1be02c0"
+              }
+            },
+            "pos": {
+              "line": 1,
+              "col": 21,
+              "offset": 20
+            }
+          },
+          {
+            "block": "char_description",
+            "unit": "content",
+            "path": "source",
+            "value": {
+              "$redacted": {
+                "length": 82,
+                "digest": "hmac-sha256:b6ea8449237a9475574f68ac875c2c9d2ae13c1c43a2f9fa336099a69d25a8fa"
+              }
+            },
+            "pos": {
+              "line": 2,
+              "col": 4,
+              "offset": 33
+            }
+          },
+          {
+            "block": "char_personality",
+            "unit": "content",
+            "path": "char",
+            "value": {
+              "$redacted": {
+                "length": 4,
+                "digest": "hmac-sha256:6e9e64299642ba9de90bcced2630acbe503fbdf97e05d51a381c701fd1be02c0"
+              }
+            },
+            "pos": {
+              "line": 1,
+              "col": 4,
+              "offset": 3
+            }
+          },
+          {
+            "block": "char_personality",
+            "unit": "content",
+            "path": "source",
+            "value": {
+              "$redacted": {
+                "length": 55,
+                "digest": "hmac-sha256:a01e45d55331bbf54aad308dd4b2ca7ec9928b29fcf43fa7dd0d22d1a183c12f"
+              }
+            },
+            "pos": {
+              "line": 1,
+              "col": 30,
+              "offset": 29
+            }
+          },
+          {
+            "block": "persona",
+            "unit": "content",
+            "path": "user",
+            "value": {
+              "$redacted": {
+                "length": 4,
+                "digest": "hmac-sha256:8e991eb72925a15b80476f63dec475668b09035e8e543e6eaba051908d2286bc"
+              }
+            },
+            "pos": {
+              "line": 1,
+              "col": 10,
+              "offset": 9
+            }
+          },
+          {
+            "block": "persona",
+            "unit": "content",
+            "path": "source",
+            "value": {
+              "$redacted": {
+                "length": 40,
+                "digest": "hmac-sha256:0e35e4cf2f73d95c5508c05f68778b6e29c00eed1b7af8cd9f877313d8381bde"
+              }
+            },
+            "pos": {
+              "line": 1,
+              "col": 22,
+              "offset": 21
+            }
+          },
+          {
+            "block": "scenario",
+            "unit": "content",
+            "path": "source",
+            "value": {
+              "$redacted": {
+                "length": 43,
+                "digest": "hmac-sha256:265576a045a697d7903e99e02f312aaf5540c85ce9accbee3790a877e4235883"
+              }
+            },
+            "pos": {
+              "line": 2,
+              "col": 4,
+              "offset": 14
+            }
+          },
+          {
+            "block": "mood_state",
+            "unit": "content",
+            "path": "chat.mood",
+            "value": {
+              "$redacted": {
+                "length": 4,
+                "digest": "hmac-sha256:b454e2e320832c1786b649d2a87a4e67611ed5bf19967258b27b8fb072accb83"
+              }
+            },
+            "pos": {
+              "line": 1,
+              "col": 25,
+              "offset": 24
+            }
+          },
+          {
+            "block": "mood_state",
+            "unit": "content",
+            "path": "chat.rumours",
+            "value": [
+              {
+                "$redacted": {
+                  "length": 28,
+                  "digest": "hmac-sha256:5d9a1f7236a78f8d9b386d366a80a9fa6e5ed4d70de93ea00a1742060d223cc8"
+                }
+              }
+            ],
+            "pos": {
+              "line": 1,
+              "col": 48,
+              "offset": 47
+            }
+          },
+          {
+            "block": "mood_state",
+            "unit": "content",
+            "path": "chat.rumours",
+            "value": [
+              {
+                "$redacted": {
+                  "length": 28,
+                  "digest": "hmac-sha256:5d9a1f7236a78f8d9b386d366a80a9fa6e5ed4d70de93ea00a1742060d223cc8"
+                }
+              }
+            ],
+            "pos": {
+              "line": 1,
+              "col": 103,
+              "offset": 102
+            }
+          },
+          {
+            "block": "style_end",
+            "unit": "content",
+            "path": "opt.length",
+            "value": 250,
+            "pos": {
+              "line": 1,
+              "col": 16,
+              "offset": 15
+            }
+          },
+          {
+            "block": "style_end",
+            "unit": "content",
+            "path": "opt.language",
+            "value": {
+              "$redacted": {
+                "length": 1,
+                "digest": "hmac-sha256:02761aff6d69e5bac23cacf7607b2ac677615dd853de4fc688aeffc828336f95"
+              }
+            },
+            "pos": {
+              "line": 1,
+              "col": 47,
+              "offset": 46
+            }
+          },
+          {
+            "block": "greeting_rule",
+            "unit": "content",
+            "path": "user",
+            "value": {
+              "$redacted": {
+                "length": 4,
+                "digest": "hmac-sha256:8e991eb72925a15b80476f63dec475668b09035e8e543e6eaba051908d2286bc"
+              }
+            },
+            "pos": {
+              "line": 1,
+              "col": 22,
+              "offset": 21
+            }
+          },
+          {
+            "block": "greeting_rule",
+            "unit": "content",
+            "path": "chat.visits",
+            "value": 3,
+            "pos": {
+              "line": 1,
+              "col": 125,
+              "offset": 124
+            }
+          }
+        ],
+        "writes": [
+          {
+            "block": "setup",
+            "target": "turn.muse_line",
+            "value": {
+              "$redacted": {
+                "length": 29,
+                "digest": "hmac-sha256:573e4653ca92938fdf2654b8f7819cb97bbd815f9486a5e6e098849ff009c9e8"
+              }
+            },
+            "staged": false,
+            "pos": {
+              "line": 1,
+              "col": 8,
+              "offset": 7
+            }
+          },
+          {
+            "block": "setup",
+            "target": "chat.visits",
+            "value": 3,
+            "staged": true,
+            "pos": {
+              "line": 3,
+              "col": 8,
+              "offset": 212
+            }
+          }
+        ],
+        "draws": [
+          {
+            "index": 0,
+            "fn": "random",
+            "block": "prefill",
+            "u": 0.7415648787718233,
+            "result": {
+              "$redacted": {
+                "length": 26,
+                "digest": "hmac-sha256:d70711396d27cd2e4430515ffe597c32596d8ef69009a152ed83db24f23aff1c"
+              }
+            },
+            "pos": {
+              "line": 1,
+              "col": 4,
+              "offset": 3
+            }
+          },
+          {
+            "index": 1,
+            "fn": "pick",
+            "block": "greeting_rule",
+            "u": 0.1599103928769201,
+            "result": {
+              "$redacted": {
+                "length": 6,
+                "digest": "hmac-sha256:cf9eec856e6843932685ecd6f583db249fa6fff1f56c4ec36894b66daba85c03"
+              }
+            },
+            "pos": {
+              "line": 1,
+              "col": 34,
+              "offset": 33
+            }
+          }
+        ],
+        "picks": [
+          {
+            "block": "greeting_rule",
+            "key": "barkeep_name_for_user",
+            "value": {
+              "$redacted": {
+                "length": 6,
+                "digest": "hmac-sha256:cf9eec856e6843932685ecd6f583db249fa6fff1f56c4ec36894b66daba85c03"
+              }
+            },
+            "pos": {
+              "line": 1,
+              "col": 34,
+              "offset": 33
+            }
+          }
+        ],
+        "staged": {
+          "chat": {
+            "visits": 3
+          },
+          "picks": {
+            "barkeep_name_for_user": {
+              "$redacted": {
+                "length": 6,
+                "digest": "hmac-sha256:cf9eec856e6843932685ecd6f583db249fa6fff1f56c4ec36894b66daba85c03"
+              }
+            }
+          }
+        },
+        "removed": [],
+        "transforms": [
+          {
+            "transform": "sign_prompt_trim",
+            "effect": "prompt",
+            "input": "assistant",
+            "on": {
+              "message": "m0"
+            },
+            "result": "matched",
+            "matches": 1
+          }
+        ],
+        "unmatched": [],
+        "when_false": [],
+        "diagnostics": []
+      },
+      "commit": {
+        "status": "committed",
+        "R": {
+          "$redacted": {
+            "length": 195,
+            "digest": "hmac-sha256:2f879808f077e04d3a38126577f09a1bd7dd38bf53cf7f49810dbeecbdf0b994"
+          }
+        },
+        "captures": [
+          {
+            "id": "mood",
+            "ran": true,
+            "no_match": false,
+            "matches": [
+              {
+                "$redacted": {
+                  "length": 14,
+                  "digest": "hmac-sha256:a95a992e446b025c39dafbb0035217e0131523b20c141ba2d44c4216d24ba675"
+                }
+              }
+            ],
+            "ranges": [
+              [
+                181,
+                195
+              ]
+            ],
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.mood",
+                "value": {
+                  "$redacted": {
+                    "length": 6,
+                    "digest": "hmac-sha256:85bfe7e81a66cc385f82edabcd00d82ab2ebd4653aa551da0537ca1725c5233d"
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "id": "rumour",
+            "ran": true,
+            "no_match": false,
+            "matches": [
+              {
+                "$redacted": {
+                  "length": 51,
+                  "digest": "hmac-sha256:32f4a0a8f5d582e37a1fe97bbfaf3fcea2139a2b2f3f7773a934b79762f1bf06"
+                }
+              }
+            ],
+            "ranges": [
+              [
+                73,
+                124
+              ]
+            ],
+            "ops": [
+              {
+                "op": "remove",
+                "var": "chat.rumours",
+                "value": {
+                  "$redacted": {
+                    "length": 41,
+                    "digest": "hmac-sha256:c1582cfaec91f0d9c6d8d64cadc1763f32182abe344e47fc13648d611d84fd8f"
+                  }
+                }
+              },
+              {
+                "op": "push",
+                "var": "chat.rumours",
+                "value": {
+                  "$redacted": {
+                    "length": 41,
+                    "digest": "hmac-sha256:c1582cfaec91f0d9c6d8d64cadc1763f32182abe344e47fc13648d611d84fd8f"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "stripped": [
+          [
+            73,
+            124
+          ],
+          [
+            181,
+            195
+          ]
+        ],
+        "commit": {
+          "template": [
+            {
+              "op": "set",
+              "var": "chat.visits",
+              "value": 3
+            }
+          ],
+          "picks": {
+            "barkeep_name_for_user": {
+              "$redacted": {
+                "length": 6,
+                "digest": "hmac-sha256:cf9eec856e6843932685ecd6f583db249fa6fff1f56c4ec36894b66daba85c03"
+              }
+            }
+          },
+          "captures": [
+            {
+              "op": "set",
+              "var": "chat.mood",
+              "value": {
+                "$redacted": {
+                  "length": 6,
+                  "digest": "hmac-sha256:85bfe7e81a66cc385f82edabcd00d82ab2ebd4653aa551da0537ca1725c5233d"
+                }
+              }
+            },
+            {
+              "op": "remove",
+              "var": "chat.rumours",
+              "value": {
+                "$redacted": {
+                  "length": 41,
+                  "digest": "hmac-sha256:c1582cfaec91f0d9c6d8d64cadc1763f32182abe344e47fc13648d611d84fd8f"
+                }
+              }
+            },
+            {
+              "op": "push",
+              "var": "chat.rumours",
+              "value": {
+                "$redacted": {
+                  "length": 41,
+                  "digest": "hmac-sha256:c1582cfaec91f0d9c6d8d64cadc1763f32182abe344e47fc13648d611d84fd8f"
+                }
+              }
+            }
+          ]
+        },
+        "state_after": {
+          "chat": {
+            "mood": {
+              "$redacted": {
+                "length": 6,
+                "digest": "hmac-sha256:85bfe7e81a66cc385f82edabcd00d82ab2ebd4653aa551da0537ca1725c5233d"
+              }
+            },
+            "rumours": [
+              {
+                "$redacted": {
+                  "length": 28,
+                  "digest": "hmac-sha256:5d9a1f7236a78f8d9b386d366a80a9fa6e5ed4d70de93ea00a1742060d223cc8"
+                }
+              },
+              {
+                "$redacted": {
+                  "length": 41,
+                  "digest": "hmac-sha256:c1582cfaec91f0d9c6d8d64cadc1763f32182abe344e47fc13648d611d84fd8f"
+                }
+              }
+            ],
+            "visits": 3
+          },
+          "picks": {
+            "barkeep_name_for_user": {
+              "$redacted": {
+                "length": 6,
+                "digest": "hmac-sha256:cf9eec856e6843932685ecd6f583db249fa6fff1f56c4ec36894b66daba85c03"
+              }
+            }
+          }
+        },
+        "stored": {
+          "$redacted": {
+            "length": 124,
+            "digest": "hmac-sha256:22cd31ee05aeb2d5b4dc74862d7223478c91b89e11144736787d33956a4d8785"
+          }
+        },
+        "display": {
+          "$redacted": {
+            "length": 156,
+            "digest": "hmac-sha256:e15522fc006e3b391ea17e477a0637e8a469cc3d2d7cf3bc24f7e5446059c4d9"
+          }
+        },
+        "reads": [
+          {
+            "transform": "sign_card",
+            "effect": "display",
+            "on": {
+              "reply": true
+            },
+            "unit": "when",
+            "path": "opt.signboard",
+            "value": true,
+            "pos": {
+              "line": 1,
+              "col": 1,
+              "offset": 0
+            }
+          },
+          {
+            "transform": "sign_card",
+            "effect": "display",
+            "on": {
+              "reply": true
+            },
+            "unit": "replace",
+            "path": "chat.mood",
+            "value": {
+              "$redacted": {
+                "length": 6,
+                "digest": "hmac-sha256:85bfe7e81a66cc385f82edabcd00d82ab2ebd4653aa551da0537ca1725c5233d"
+              }
+            },
+            "pos": {
+              "line": 1,
+              "col": 35,
+              "offset": 34
+            }
+          }
+        ],
+        "transforms": [
+          {
+            "transform": "ellipsis",
+            "effect": "stored",
+            "input": "assistant",
+            "on": {
+              "reply": true
+            },
+            "result": "matched",
+            "matches": 1
+          },
+          {
+            "transform": "sign_card",
+            "effect": "display",
+            "input": "assistant",
+            "on": {
+              "reply": true
+            },
+            "result": "matched",
+            "matches": 1
+          }
+        ],
+        "unmatched": [],
+        "when_false": [],
+        "diagnostics": []
+      }
+    }
+  ],
+  "extensions": {
+    "org_mors-rp.example_notes": {
+      "source": "tests/preset/cases/lantern.case.json over examples/preset/lantern.json (MORS repository)",
+      "built_by": "a script, from the case and the preset; positions as Preset §14 defines them",
+      "placeholders": {
+        "/turns/0/reply/message_id": "the case names no id for the new reply; m4 is the next free id",
+        "/turns/0/assembly/messages/3/origin/lore/0/binding": "the case's lore input names no binding, so the runner writes \"input\" (Trace 0.3 §2.9)",
+        "/turns/0/assembly/messages/13/origin/lore/binding": "the case's lore input names no binding, so the runner writes \"input\" (Trace 0.3 §2.9)",
+        "/turns/0/id": "a label chosen by the producer",
+        "/producer/name": "illustrative"
+      },
+      "redaction": "Digests are HMAC-SHA256 under the published TEST key \"mors-trace-0.3-test-key-not-secret\" (ASCII), so that anyone can check them. A real key is the user's secret and never appears in a trace."
+    }
+  }
+}

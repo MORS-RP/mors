@@ -77,7 +77,8 @@ One JSON file holds every input of one generation and, optionally, what the run 
 - **Lore** comes as entry lists per slot, already activated (activation is MORS Lore's job), joined by `joiner`:
   `anchors` is keyed by Lore slot name (any slot except `at_depth` and `named`, so including `personality_append`,
   `scenario_append`, `author_note_top` and `author_note_bottom`), `named` by outlet, and `at_depth` lists depth
-  entries. The engine applies Preset §6.3 to them.
+  entries. The engine applies Preset §6.3 to them. An entry MAY carry `binding`, the id of the book it came from;
+  traces name an entry by `{binding, entry}` (MORS Trace 0.3 §2.9), and a runner uses `"input"` when it is absent.
 - **`author_note`**: the note's text, or `null` when the host leaves it out. Absent: `null`. A note in the prompt
   with empty text (`""`) still carries its slot entries (Preset §6.3). (Unlike `mors.lore.case`, where `author_note`
   is a boolean and absent means in the prompt. Each format follows its own convention for an absent member: here an
@@ -94,7 +95,9 @@ One JSON file holds every input of one generation and, optionally, what the run 
   without `expect` is not a test (a runner reports it as skipped and must not count it as passed).
 - `messages` compares the whole list (role and content).
 - Lists of records (`draws`, `writes`, `picks`, `removed`, `captures`) compare item by item, on the fields each
-  expected item lists, and must have the same length. `blocks` compares the listed blocks by id.
+  expected item lists, and must have the same length. `blocks` compares the listed blocks by id. These are the list
+  rules of MORS Trace 0.3 §6.3, where each member is the same-named member of a trace turn's `assembly` or `commit`
+  (Trace 0.3 Annex A).
 - **Expected items.** `blocks`: `{id, ran, reason}`, where `reason` is the block's trace reason (Preset §5.1, §5.2,
   §8.3) or `null`. `captures`: `{id, ran, no_match, matches, ranges, ops}`: the matched texts, their `[start, end)`
   ranges in UTF-16 code units of `R`, and the resolved operations (Preset §9.5). `draws`: `{index, fn, block, u,

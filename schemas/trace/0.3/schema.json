@@ -1,0 +1,3352 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mors-rp.org/schemas/trace/0.3/schema.json",
+  "title": "MORS Trace 0.3 (draft)",
+  "description": "Shape only. Semantics, ordering, comparison and validation rules are in spec/trace/0.3/spec.md.",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "producer",
+    "run",
+    "turns"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "The URL of the schema this document follows, for editors and validators; engines ignore it."
+    },
+    "format": {
+      "const": "mors.trace"
+    },
+    "version": {
+      "const": "0.3"
+    },
+    "producer": {
+      "$ref": "#/$defs/Producer"
+    },
+    "run": {
+      "$ref": "#/$defs/Run"
+    },
+    "turns": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Turn"
+      },
+      "description": "One turn per generation (spec §3.2)."
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Event"
+      },
+      "description": "Actions that are not generations; record kind events (spec §2.7)."
+    },
+    "extensions": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "Producer": {
+      "type": "object",
+      "required": [
+        "name",
+        "policy"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string"
+        },
+        "policy": {
+          "type": "string",
+          "pattern": "^(portable|native:[a-z0-9_-]+(@[^\\s]+)?)$",
+          "description": "The lore execution policy that produced every lore decision in this trace (spec §1.2)."
+        },
+        "deviations": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)*$"
+          },
+          "description": "For a native policy: ids of the producer's documented deviations from the native engine."
+        },
+        "capabilities": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          },
+          "description": "Policy-optional reasons/vias this producer can emit, e.g. reason.window, via.regex."
+        },
+        "implements": {
+          "$ref": "#/$defs/Implements"
+        },
+        "records": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/RecordKind"
+          },
+          "description": "The record kinds this trace contains (spec §2.1). Absent: [\"lore\"], as every 0.2 trace. On a turn with status ok, a member that belongs to a listed kind is present; an absent member means not recorded, [] means recorded and none happened."
+        }
+      }
+    },
+    "Implements": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What the producer's engine implements (spec §2.1): MORS Lore §4.3, MORS Preset §13 and §9.6.",
+      "properties": {
+        "lore": {
+          "type": "object",
+          "required": [
+            "profile"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "profile": {
+              "enum": [
+                "keyword",
+                "extended"
+              ]
+            }
+          }
+        },
+        "preset": {
+          "type": "object",
+          "required": [
+            "profiles"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "profiles": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "core",
+                  "logic",
+                  "state",
+                  "transforms"
+                ]
+              }
+            },
+            "state": {
+              "enum": [
+                "S0",
+                "S1",
+                "S2"
+              ],
+              "description": "The state level the engine claims (Preset §9.6)."
+            },
+            "library_only": {
+              "type": "boolean",
+              "default": false,
+              "description": "\"State (S2, library only)\" (Preset §9.6)."
+            },
+            "transforms": {
+              "enum": [
+                "portable",
+                "native"
+              ]
+            }
+          }
+        },
+        "agents": {
+          "type": "object",
+          "description": "Reserved for MORS Agents (spec §2.11): its claims, in the shape that module defines."
+        }
+      }
+    },
+    "RecordKind": {
+      "anyOf": [
+        {
+          "enum": [
+            "lore",
+            "assembly",
+            "assembly.reads",
+            "assembly.transforms",
+            "assembly.units",
+            "commit",
+            "commit.reads",
+            "commit.transforms",
+            "events"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^agents(\\.[a-z_]+)*$",
+          "description": "Kinds defined by MORS Agents (spec §2.11)."
+        }
+      ],
+      "description": "A record kind (spec §2.1, table of record kinds)."
+    },
+    "Run": {
+      "type": "object",
+      "required": [
+        "mode",
+        "books",
+        "cost"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": [
+            "recorded",
+            "replayed",
+            "preview"
+          ]
+        },
+        "seed": {
+          "type": "string",
+          "pattern": "^[0-9]+$",
+          "description": "Unsigned 64-bit run seed as a decimal string."
+        },
+        "books": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Book"
+          }
+        },
+        "cost": {
+          "type": "object",
+          "required": [
+            "method"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "enum": [
+                "tokenizer",
+                "chars",
+                "fixed"
+              ]
+            },
+            "tokenizer": {
+              "type": "string",
+              "description": "Required when method is tokenizer, e.g. o200k, or the registered name codepoints/4 (spec §3.8)."
+            },
+            "scale": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "if": {
+            "properties": {
+              "method": {
+                "const": "tokenizer"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "tokenizer"
+            ]
+          }
+        },
+        "settings": {
+          "type": "object",
+          "description": "Effective run settings as the producer resolved them (spec §3.4): lore scan, budget and recursion settings; the assembly's state_level, allow_overrides, transform_timeout_ms and context_limit."
+        },
+        "includes_text": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether text is included (spec §3.7). Covers every text in the trace; false: texts are redaction objects."
+        },
+        "source": {
+          "type": "object",
+          "required": [
+            "engine"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "engine": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string"
+            },
+            "format": {
+              "type": "string"
+            }
+          }
+        },
+        "includes_titles": {
+          "type": "boolean",
+          "default": true
+        },
+        "filter": {
+          "type": "object",
+          "required": [
+            "refs"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "refs": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/Ref"
+              }
+            }
+          }
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "description": "Load and import findings (spec §2.8, §3.5)."
+        },
+        "preset": {
+          "type": "object",
+          "required": [
+            "id",
+            "digest"
+          ],
+          "additionalProperties": false,
+          "description": "The preset the assembly ran (spec §2.2).",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "preset_version": {
+              "type": "string"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+:[0-9a-f]+$",
+              "description": "<algorithm>:<hex> over the preset's RFC 8785 form."
+            }
+          }
+        },
+        "inputs": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[a-z0-9-]+:[0-9a-f]+$"
+          },
+          "description": "Digests of inputs that are not in the trace (spec §2.2, §3.4): card, persona, chat, lore, global, or other names."
+        },
+        "start_state": {
+          "$ref": "#/$defs/State",
+          "description": "The state before the first message of the chat (spec §3.6)."
+        },
+        "replayable": {
+          "type": "boolean",
+          "default": false,
+          "description": "Every oracle output is present in full (spec §3.7). Such a trace is private."
+        },
+        "redaction": {
+          "type": "object",
+          "required": [
+            "method"
+          ],
+          "additionalProperties": false,
+          "description": "What stands in for text (spec §3.7).",
+          "properties": {
+            "method": {
+              "enum": [
+                "length",
+                "hmac-sha256"
+              ]
+            },
+            "key_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$",
+              "description": "The first 16 hex digits of HMAC-SHA256 of the ASCII string mors.trace.key_id under the key. Equal key_id: digests compare."
+            }
+          }
+        },
+        "summarise_above": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Values whose RFC 8785 form is longer than this many UTF-8 bytes may be summarised (spec §3.6)."
+        },
+        "narrator": {
+          "enum": [
+            "marked",
+            "omitted"
+          ],
+          "default": "marked",
+          "description": "Narrator content: kept and marked, or redacted (spec §3.7)."
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "Reserved for MORS Agents (spec §2.11): the enabled agents in binding order."
+        },
+        "info": {
+          "$ref": "#/$defs/Info"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "mode": {
+                "enum": [
+                  "replayed",
+                  "preview"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "seed"
+            ]
+          }
+        }
+      ]
+    },
+    "Book": {
+      "type": "object",
+      "required": [
+        "binding",
+        "name",
+        "scope"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "binding": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique per run; stable across turns and replays."
+        },
+        "name": {
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "card",
+            "persona",
+            "chat",
+            "global",
+            "session",
+            "other"
+          ]
+        },
+        "revision": {
+          "type": "string"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+:[0-9a-f]+$",
+          "description": "<algorithm>:<hex> over the book's RFC 8785 form."
+        },
+        "entries": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Entries in the book, disabled ones included. Absent: accounted per turn."
+        },
+        "settings": {
+          "type": "object"
+        },
+        "shadowed_by": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "Ref": {
+      "type": "object",
+      "required": [
+        "binding",
+        "entry"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "binding": {
+          "type": "string",
+          "minLength": 1
+        },
+        "entry": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "Turn": {
+      "type": "object",
+      "required": [
+        "index",
+        "chat_length",
+        "generation"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Position on the active path of the message being generated."
+        },
+        "message_id": {
+          "type": "string",
+          "description": "The message this generation produced (0.2). When reply is present too, the two agree (spec §2.3)."
+        },
+        "chat_length": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "generation": {
+          "enum": [
+            "normal",
+            "continue",
+            "swipe",
+            "regenerate",
+            "impersonate",
+            "quiet",
+            "preview"
+          ],
+          "description": "The generation type. preview is a turn mode that 0.2 lets into this list; kept as is (spec §2.3)."
+        },
+        "greeting_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "seed": {
+          "type": "string",
+          "pattern": "^[0-9]+$",
+          "description": "The generation's 64-bit seed: lore rolls and preset draws (spec §3.3). Required on a turn with an assembly."
+        },
+        "recomputed": {
+          "type": "boolean",
+          "description": "Decisions were recomputed, not read from a stored record."
+        },
+        "passes": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "budget": {
+          "type": "object",
+          "required": [
+            "used",
+            "overflowed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "limit": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "The merged budget's limit in cost units; null = no merged budget, or one without a limit in cost units."
+            },
+            "used": {
+              "type": "number",
+              "minimum": 0
+            },
+            "overflowed": {
+              "type": "boolean"
+            }
+          },
+          "description": "The lore budget (spec §2.4). The assembly's budget is assembly.budget."
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Decision"
+          }
+        },
+        "deliveries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Delivery"
+          }
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "description": "Run-time findings of the lore run, and of the turn as a whole (spec §2.8)."
+        },
+        "mode": {
+          "enum": [
+            "recorded",
+            "replayed",
+            "preview"
+          ]
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "unavailable"
+          ],
+          "default": "ok"
+        },
+        "cost_scale": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "message_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A label unique in the document, chosen by the producer (spec §2.3). Informative."
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Recording order, shared with events (spec §3.2)."
+        },
+        "target": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The id of the message this generation replaces or extends; null for none (spec §2.3, Preset §8.2)."
+        },
+        "reply": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "message_id"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "message_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "swipe": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "number": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "The reply number (MORS Agents)."
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The message and swipe this generation produced; null when it produced none (spec §2.3)."
+        },
+        "gen": {
+          "type": "object",
+          "required": [
+            "group",
+            "speaker"
+          ],
+          "additionalProperties": false,
+          "description": "The gen root as templates read it (Preset §7.3), defaults written (spec §2.3).",
+          "properties": {
+            "group": {
+              "type": "boolean"
+            },
+            "speaker": {
+              "$ref": "#/$defs/Text"
+            }
+          }
+        },
+        "clock": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "instant",
+                "zone"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "instant": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$",
+                  "description": "RFC 3339 date-time with an offset."
+                },
+                "zone": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "IANA zone."
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The run's declared clock (Preset §7.3); null: none, and time.* reads null (spec §2.3)."
+        },
+        "model": {
+          "type": "object",
+          "required": [
+            "id",
+            "context",
+            "prefill",
+            "system_role",
+            "reasoning"
+          ],
+          "additionalProperties": false,
+          "description": "The model root as templates read it (Preset §7.3), defaults written (spec §2.3).",
+          "properties": {
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "context": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "prefill": {
+              "type": "boolean"
+            },
+            "system_role": {
+              "type": "boolean"
+            },
+            "reasoning": {
+              "type": "boolean"
+            }
+          }
+        },
+        "selections": {
+          "type": "object",
+          "description": "The stored option selections the host passed, raw (Preset §4; spec §2.3); {} when it passed none. REQUIRED on every turn that records an assembly. Their effective values are assembly.options."
+        },
+        "assembly": {
+          "$ref": "#/$defs/Assembly"
+        },
+        "commit": {
+          "$ref": "#/$defs/CommitStage"
+        },
+        "agents": {
+          "type": "object",
+          "description": "Reserved for MORS Agents (spec §2.11): the agent runs of this turn, in the shape that module defines."
+        },
+        "info": {
+          "$ref": "#/$defs/Info"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "unavailable"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "entries": {
+                "maxItems": 0
+              },
+              "deliveries": {
+                "maxItems": 0
+              }
+            },
+            "required": [
+              "diagnostics"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "assembly"
+                  ]
+                },
+                {
+                  "required": [
+                    "commit"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "assembly"
+            ]
+          },
+          "then": {
+            "required": [
+              "seed",
+              "target",
+              "gen",
+              "clock",
+              "model",
+              "selections"
+            ]
+          },
+          "description": "A turn that records an assembly carries its inputs, selections included (spec §2.1, §2.3)."
+        },
+        {
+          "if": {
+            "required": [
+              "commit"
+            ]
+          },
+          "then": {
+            "required": [
+              "reply"
+            ]
+          },
+          "description": "A turn that records a commit stage carries reply (spec §2.1)."
+        }
+      ]
+    },
+    "Decision": {
+      "type": "object",
+      "required": [
+        "ref",
+        "result"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/Ref"
+        },
+        "title": {
+          "type": "string"
+        },
+        "result": {
+          "enum": [
+            "delivered",
+            "fired_empty",
+            "stopped"
+          ]
+        },
+        "stopped_at": {
+          "enum": [
+            "eligibility",
+            "match",
+            "selection",
+            "admission",
+            "placement"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "disabled",
+            "invalid",
+            "delay",
+            "cooldown",
+            "window",
+            "generation_type",
+            "character_filter",
+            "greeting",
+            "manual_not_requested",
+            "unsupported_condition",
+            "routed",
+            "no_key_match",
+            "secondary_logic",
+            "regex_error",
+            "exclude_recursion",
+            "recursion_limit",
+            "chance",
+            "group_lost",
+            "budget_cut",
+            "budget_overflowed",
+            "unbound_outlet",
+            "unbound_slot",
+            "disallowed_role",
+            "dropped"
+          ]
+        },
+        "via": {
+          "enum": [
+            "constant",
+            "key",
+            "secondary",
+            "regex",
+            "tag",
+            "recursion",
+            "sticky",
+            "semantic",
+            "manual"
+          ]
+        },
+        "matched_keys": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "pass": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "roll": {
+          "type": "object",
+          "required": [
+            "value",
+            "needed"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 0,
+              "exclusiveMaximum": 1,
+              "description": "Truncated toward zero to 10 decimals; the pass rule uses the unrounded value. (A preset draw's u is the full double, spec §2.4.)"
+            },
+            "needed": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "group": {
+          "type": "object",
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "winner": {
+              "$ref": "#/$defs/Ref"
+            }
+          }
+        },
+        "cost": {
+          "type": "object",
+          "required": [
+            "units"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "units": {
+              "type": "number",
+              "minimum": 0
+            },
+            "left": {
+              "type": "number"
+            }
+          }
+        },
+        "timers": {
+          "type": "object",
+          "description": "Counts in the policy's unit (spec §1.2): sticky and cooldown in generations under portable; delay_left counts messages.",
+          "additionalProperties": false,
+          "properties": {
+            "sticky_left": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cooldown_left": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "delay_left": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "placement": {
+          "type": "object",
+          "required": [
+            "requested",
+            "status"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "requested": {
+              "$ref": "#/$defs/Anchor"
+            },
+            "status": {
+              "enum": [
+                "bound",
+                "unbound",
+                "remapped",
+                "disallowed",
+                "dropped",
+                "empty"
+              ],
+              "description": "bound: placed where it asked; remapped: placed elsewhere (a remapped role, or a slot that fell back); unbound: an unbound_outlet or unbound_slot stop; disallowed: a disallowed_role stop; dropped: a dropped stop; empty: a fired_empty entry, wherever it was placed, also one a prompt transform emptied (spec §2.4)."
+            },
+            "delivery": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Index into the turn's deliveries."
+            },
+            "deliveries": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "regex_errors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Failing patterns as written (without flags), in the entry's trigger order, each once, never compiler messages. A key written as /pattern/flags (a native policy's form) is listed as the text between its delimiters as written, before any unescaping. Present only on regex_error, and on invalid for a failed regex_pattern check."
+        },
+        "text": {
+          "type": "string",
+          "description": "Only when run.includes_text is true."
+        },
+        "policy_notes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "policy",
+              "rule",
+              "would"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "policy": {
+                "type": "string"
+              },
+              "rule": {
+                "type": "string",
+                "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)*$"
+              },
+              "would": {
+                "enum": [
+                  "delivered",
+                  "fired_empty",
+                  "stopped"
+                ]
+              },
+              "detail": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "woken_by": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "const": "stopped"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "stopped_at",
+              "reason"
+            ]
+          },
+          "else": {
+            "required": [
+              "via"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "stopped_at"
+                  ]
+                },
+                {
+                  "required": [
+                    "reason"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "stopped_at"
+            ],
+            "properties": {
+              "stopped_at": {
+                "enum": [
+                  "eligibility",
+                  "match"
+                ]
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "via"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "stopped_at"
+            ],
+            "properties": {
+              "stopped_at": {
+                "const": "eligibility"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "enum": [
+                  "disabled",
+                  "invalid",
+                  "delay",
+                  "cooldown",
+                  "window",
+                  "generation_type",
+                  "character_filter",
+                  "greeting",
+                  "manual_not_requested",
+                  "unsupported_condition",
+                  "routed"
+                ]
+              }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "pass"
+                  ]
+                },
+                {
+                  "required": [
+                    "matched_keys"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "stopped_at"
+            ],
+            "properties": {
+              "stopped_at": {
+                "const": "match"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "pass"
+            ],
+            "properties": {
+              "reason": {
+                "enum": [
+                  "no_key_match",
+                  "secondary_logic",
+                  "regex_error",
+                  "exclude_recursion",
+                  "recursion_limit"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "stopped_at"
+            ],
+            "properties": {
+              "stopped_at": {
+                "const": "selection"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "via"
+            ],
+            "properties": {
+              "reason": {
+                "enum": [
+                  "chance",
+                  "group_lost"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "stopped_at"
+            ],
+            "properties": {
+              "stopped_at": {
+                "const": "admission"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "via",
+              "cost"
+            ],
+            "properties": {
+              "reason": {
+                "enum": [
+                  "budget_cut",
+                  "budget_overflowed"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "stopped_at"
+            ],
+            "properties": {
+              "stopped_at": {
+                "const": "placement"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "via",
+              "placement"
+            ],
+            "properties": {
+              "reason": {
+                "enum": [
+                  "unbound_outlet",
+                  "unbound_slot",
+                  "disallowed_role",
+                  "dropped"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "result": {
+                "const": "delivered"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "placement"
+            ],
+            "properties": {
+              "placement": {
+                "required": [
+                  "delivery"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "via": {
+                "enum": [
+                  "recursion",
+                  "tag"
+                ]
+              }
+            },
+            "required": [
+              "via"
+            ]
+          },
+          "then": {},
+          "else": {
+            "not": {
+              "required": [
+                "woken_by"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "Anchor": {
+      "type": "object",
+      "required": [
+        "anchor"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "anchor": {
+          "enum": [
+            "before_character",
+            "after_character",
+            "before_examples",
+            "after_examples",
+            "before_scenario",
+            "after_scenario",
+            "author_note_top",
+            "author_note_bottom",
+            "at_depth",
+            "named",
+            "personality_append",
+            "scenario_append",
+            "prompt_top",
+            "prompt_bottom",
+            "before_chat",
+            "other"
+          ]
+        },
+        "depth": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "role": {
+          "enum": [
+            "system",
+            "user",
+            "assistant"
+          ]
+        },
+        "outlet": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "anchor": {
+                "const": "at_depth"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "depth"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "anchor": {
+                "const": "named"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "outlet"
+            ]
+          }
+        }
+      ]
+    },
+    "Delivery": {
+      "type": "object",
+      "required": [
+        "index",
+        "at",
+        "entries",
+        "units"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "at": {
+          "$ref": "#/$defs/Anchor"
+        },
+        "message": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Index in the producer's own message list before provider adaptation. Informative, never compared; the comparable link is the message origin (spec §2.5)."
+        },
+        "entries": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Ref"
+          }
+        },
+        "units": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Cost of the bucket's joined text, separators included, wrappers excluded."
+        },
+        "in": {
+          "enum": [
+            "message",
+            "prefill"
+          ],
+          "default": "message"
+        }
+      }
+    },
+    "Diagnostic": {
+      "type": "object",
+      "required": [
+        "code",
+        "severity"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)*$"
+        },
+        "severity": {
+          "enum": [
+            "info",
+            "warning",
+            "error"
+          ]
+        },
+        "ref": {
+          "$ref": "#/$defs/Ref"
+        },
+        "message": {
+          "type": "string",
+          "description": "Prose for people. Informative; never quotes text when run.includes_text is false (spec §3.7)."
+        },
+        "data": {
+          "type": "object"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The id of the item the finding is about: a block, option, capture or transform; a history message for state.replay (Preset §14)."
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^(/.*)?$",
+          "description": "A JSON pointer to the member that holds the mistake (Preset §14)."
+        },
+        "pos": {
+          "$ref": "#/$defs/Pos"
+        },
+        "agent": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The key of the agent the finding is about (MORS Agents)."
+        }
+      },
+      "description": "A finding (spec §2.8). Cases name severity level (tests/FORMAT.md)."
+    },
+    "Pos": {
+      "type": "object",
+      "required": [
+        "line",
+        "col",
+        "offset"
+      ],
+      "additionalProperties": false,
+      "description": "A position in a string (Preset §14; spec §2.9): 1-based line and column in UTF-16 code units, 0-based UTF-16 offset; lines end at LF, CRLF or CR.",
+      "properties": {
+        "line": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "col": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "Id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "description": "A preset id (Preset §3)."
+    },
+    "Info": {
+      "type": "object",
+      "description": "Informative values (spec §2.10). Never compared."
+    },
+    "Redacted": {
+      "type": "object",
+      "required": [
+        "$redacted"
+      ],
+      "additionalProperties": false,
+      "description": "What stands in for a text or a value (spec §3.7).",
+      "properties": {
+        "$redacted": {
+          "type": "object",
+          "required": [
+            "length"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "length": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "UTF-16 code units of the text (of the RFC 8785 form, for a map)."
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+:[0-9a-f]+$",
+              "description": "hmac-sha256:<hex> under the user's key, when run.redaction.method is hmac-sha256."
+            }
+          }
+        }
+      }
+    },
+    "Text": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/Redacted"
+        }
+      ],
+      "description": "A text, or its redaction object (spec §3.7)."
+    },
+    "State": {
+      "type": "object",
+      "required": [
+        "chat",
+        "picks"
+      ],
+      "additionalProperties": false,
+      "description": "Chat variables and the pick map (Preset §9.6; spec §3.6). Values may hold redaction objects.",
+      "properties": {
+        "chat": {
+          "type": "object"
+        },
+        "picks": {
+          "type": "object"
+        },
+        "agents": {
+          "type": "object",
+          "description": "Reserved for MORS Agents (spec §2.11): agent fields."
+        },
+        "reserved": {
+          "type": "object",
+          "description": "Reserved for MORS Agents (spec §2.11): its reserved lists."
+        }
+      }
+    },
+    "Range": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "integer",
+          "minimum": 0
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "[start, end) in UTF-16 code units of the text captures ran over (Preset §9.4)."
+    },
+    "Target": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "message"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "message": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A history message id."
+            },
+            "swipe": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "lore"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "lore": {
+              "$ref": "#/$defs/Ref"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "reply"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "reply": {
+              "const": true
+            }
+          }
+        }
+      ],
+      "description": "What a transform ran on (spec §2.5): a history message, a lore entry, or the reply being committed."
+    },
+    "Assembly": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "options",
+        "snapshot",
+        "blocks",
+        "messages",
+        "writes",
+        "draws",
+        "picks",
+        "staged",
+        "removed",
+        "diagnostics"
+      ],
+      "description": "The assembly stage (Preset §15 first paragraph; spec §2.5). Member names and item shapes are those of the mors.preset.case expect members.",
+      "properties": {
+        "options": {
+          "type": "object",
+          "description": "The effective value of every option, block toggles included (Preset §4.1, §4.3)."
+        },
+        "snapshot": {
+          "$ref": "#/$defs/State",
+          "description": "The state the assembly actually started from (spec §3.6)."
+        },
+        "blocks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/BlockRecord"
+          },
+          "description": "Every block of the preset once, in document order, invalid ones included (spec §2.5)."
+        },
+        "messages": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MessageRecord"
+          },
+          "description": "The canonical message list, with origins (spec §2.5)."
+        },
+        "reads": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReadRecord"
+          },
+          "description": "Record kind assembly.reads (spec §2.5)."
+        },
+        "writes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WriteRecord"
+          }
+        },
+        "draws": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DrawRecord"
+          }
+        },
+        "picks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PickRecord"
+          },
+          "description": "The picks the assembly staged; a pick the pick map answers is a read (spec §2.5)."
+        },
+        "staged": {
+          "$ref": "#/$defs/State",
+          "description": "The writes and picks the assembly staged, also when Preset §9.3 discards them."
+        },
+        "removed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Removal"
+          },
+          "description": "Budget removals in removal order (Preset §8.3; spec §2.5)."
+        },
+        "transforms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TransformRecord"
+          },
+          "description": "Prompt-effect transform records; record kind assembly.transforms (spec §2.5)."
+        },
+        "unmatched": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "description": "Transforms that passed the filters for at least one target of this stage and have neither a record nor a when_false item in it, in document order (spec §2.5)."
+        },
+        "when_false": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WhenFalse"
+          },
+          "description": "Record kind assembly.transforms: the prompt transforms whose when was false, one item per transform, in document order (spec §2.5)."
+        },
+        "budget": {
+          "type": "object",
+          "required": [
+            "limit",
+            "used",
+            "overflowed"
+          ],
+          "additionalProperties": false,
+          "description": "The context budget (Preset §8.3), in run.cost units; record kind assembly.units (spec §2.5).",
+          "properties": {
+            "limit": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "used": {
+              "type": "number",
+              "minimum": 0
+            },
+            "overflowed": {
+              "type": "boolean"
+            }
+          }
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "description": "Run-time findings of the assembly (spec §2.8)."
+        },
+        "info": {
+          "$ref": "#/$defs/Info"
+        }
+      }
+    },
+    "BlockRecord": {
+      "type": "object",
+      "required": [
+        "id",
+        "ran",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "description": "A block (Preset §5.1, §5.2, §7.8, §8.3; spec §2.5). reason is always present: null when there is none.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "ran": {
+          "type": "boolean"
+        },
+        "reason": {
+          "enum": [
+            null,
+            "generation_type",
+            "toggle_off",
+            "when_false",
+            "invalid",
+            "limit",
+            "trimmed",
+            "source_empty",
+            "empty",
+            "override_applied",
+            "override_blocked"
+          ]
+        },
+        "phase": {
+          "enum": [
+            "early",
+            "normal",
+            "late"
+          ]
+        },
+        "placement": {
+          "$ref": "#/$defs/ResolvedPlacement"
+        },
+        "messages": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "description": "Indexes of its messages in the canonical list, ascending; [] when it contributed none."
+        },
+        "units": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Record kind assembly.units: the total of its messages' units."
+        },
+        "info": {
+          "$ref": "#/$defs/Info"
+        }
+      },
+      "if": {
+        "properties": {
+          "ran": {
+            "const": false
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "reason": {
+            "enum": [
+              "generation_type",
+              "toggle_off",
+              "when_false",
+              "invalid"
+            ]
+          }
+        },
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "phase"
+              ]
+            },
+            {
+              "required": [
+                "placement"
+              ]
+            },
+            {
+              "required": [
+                "messages"
+              ]
+            },
+            {
+              "required": [
+                "units"
+              ]
+            }
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "phase",
+          "placement",
+          "messages"
+        ],
+        "properties": {
+          "reason": {
+            "enum": [
+              null,
+              "limit",
+              "trimmed",
+              "source_empty",
+              "empty",
+              "override_applied",
+              "override_blocked"
+            ]
+          }
+        }
+      }
+    },
+    "ResolvedPlacement": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "position"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "position": {
+              "const": "sequence"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "position",
+            "depth",
+            "order"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "position": {
+              "const": "depth"
+            },
+            "depth": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "order": {
+              "type": "number"
+            }
+          }
+        }
+      ],
+      "description": "The placement after a switch is resolved, defaults written (Preset §5.4; spec §2.5)."
+    },
+    "MessageRecord": {
+      "type": "object",
+      "required": [
+        "index",
+        "role",
+        "content",
+        "origin"
+      ],
+      "additionalProperties": false,
+      "description": "One message of the canonical list (Preset §2, §8.1; spec §2.5).",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "role": {
+          "enum": [
+            "system",
+            "user",
+            "assistant"
+          ]
+        },
+        "content": {
+          "$ref": "#/$defs/Text"
+        },
+        "origin": {
+          "$ref": "#/$defs/Origin"
+        },
+        "visibility": {
+          "const": "narrator",
+          "description": "Narrator content (spec §3.7): tools hide it until the user reveals it; with run.narrator 'omitted' its text is redacted."
+        },
+        "units": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Record kind assembly.units."
+        },
+        "info": {
+          "$ref": "#/$defs/Info"
+        }
+      }
+    },
+    "Origin": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "block"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "block": {
+              "$ref": "#/$defs/Id"
+            },
+            "lore": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/Ref"
+              },
+              "description": "The lore entries whose text this message carries, in text order."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "examples",
+            "dialogue"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "examples": {
+              "$ref": "#/$defs/Id"
+            },
+            "dialogue": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "message": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "separator": {
+              "const": true
+            }
+          },
+          "oneOf": [
+            {
+              "required": [
+                "message"
+              ]
+            },
+            {
+              "required": [
+                "separator"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "history"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "history": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A history message id."
+            },
+            "swipe": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "depth_prompt"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "depth_prompt": {
+              "const": true
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "lore"
+          ],
+          "additionalProperties": false,
+          "description": "An at_depth lore entry, which is its own message (Preset §6.2; MORS Lore §5).",
+          "properties": {
+            "lore": {
+              "$ref": "#/$defs/Ref"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "continue"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "continue": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The target's id."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "channel"
+          ],
+          "properties": {
+            "channel": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "description": "Channel text placed outside any block; reserved for MORS Agents, which defines further members."
+        }
+      ],
+      "description": "Where a message came from (spec §2.5)."
+    },
+    "ReadRecord": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "block",
+            "unit",
+            "value",
+            "pos"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "block": {
+              "$ref": "#/$defs/Id"
+            },
+            "unit": {
+              "enum": [
+                "when",
+                "content"
+              ]
+            },
+            "path": {
+              "type": "string",
+              "pattern": "^(opt|turn|chat|global|char|user|card|persona|gen|model|history|time|group|source)([.\\[].*)?$",
+              "description": "The access chain as evaluated, from any root of Preset §7.3; a bare root is its name (spec §2.5)."
+            },
+            "value": {
+              "description": "The value read; strings may be redaction objects."
+            },
+            "pos": {
+              "$ref": "#/$defs/Pos"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 2,
+              "description": "Identical reads merged into the first."
+            },
+            "visibility": {
+              "const": "narrator",
+              "description": "Narrator content (spec §3.7): tools hide it until the user reveals it; with run.narrator 'omitted' its text is redacted."
+            },
+            "pick": {
+              "type": "string",
+              "description": "A pick the pick map answered: its key (Preset §7.7)."
+            }
+          },
+          "oneOf": [
+            {
+              "required": [
+                "path"
+              ],
+              "not": {
+                "required": [
+                  "pick"
+                ]
+              }
+            },
+            {
+              "required": [
+                "pick"
+              ],
+              "not": {
+                "required": [
+                  "path"
+                ]
+              },
+              "properties": {
+                "unit": {
+                  "const": "content"
+                }
+              }
+            }
+          ],
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "unit": {
+                    "const": "when"
+                  }
+                },
+                "required": [
+                  "unit"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "path": {
+                    "pattern": "^(opt|chat|global|char|user|card|persona|gen|model|history|time|group)([.\\[].*)?$"
+                  }
+                }
+              },
+              "description": "A block when reads every root except turn and source (Preset §7.8)."
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "required": [
+            "capture",
+            "unit",
+            "path",
+            "value",
+            "pos"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "capture": {
+              "$ref": "#/$defs/Id"
+            },
+            "unit": {
+              "const": "when"
+            },
+            "path": {
+              "type": "string",
+              "pattern": "^(opt|chat)([.\\[].*)?$",
+              "description": "The access chain as evaluated; a capture when reads opt and chat (Preset §7.8; spec §2.5)."
+            },
+            "value": {
+              "description": "The value read; strings may be redaction objects."
+            },
+            "pos": {
+              "$ref": "#/$defs/Pos"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 2,
+              "description": "Identical reads merged into the first."
+            },
+            "visibility": {
+              "const": "narrator",
+              "description": "Narrator content (spec §3.7): tools hide it until the user reveals it; with run.narrator 'omitted' its text is redacted."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "transform",
+            "effect",
+            "on",
+            "unit",
+            "path",
+            "value",
+            "pos"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "transform": {
+              "$ref": "#/$defs/Id"
+            },
+            "effect": {
+              "enum": [
+                "prompt",
+                "stored",
+                "display"
+              ]
+            },
+            "on": {
+              "$ref": "#/$defs/Target"
+            },
+            "unit": {
+              "enum": [
+                "when",
+                "find",
+                "replace"
+              ]
+            },
+            "path": {
+              "type": "string",
+              "pattern": "^(opt|chat|global|char|user)([.\\[].*)?$",
+              "description": "The access chain as evaluated; transform tags read opt, chat, global, char and user, a transform when only opt and chat (Preset §7.8; spec §2.5)."
+            },
+            "value": {
+              "description": "The value read; strings may be redaction objects."
+            },
+            "pos": {
+              "$ref": "#/$defs/Pos"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 2,
+              "description": "Identical reads merged into the first."
+            },
+            "visibility": {
+              "const": "narrator",
+              "description": "Narrator content (spec §3.7): tools hide it until the user reveals it; with run.narrator 'omitted' its text is redacted."
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "unit": {
+                    "const": "when"
+                  }
+                },
+                "required": [
+                  "unit"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "path": {
+                    "pattern": "^(opt|chat)([.\\[].*)?$"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "description": "A read: the evaluation of an access chain from any root of Preset §7.3, as far as Preset §7.8 lets the expression read it; or a pick the pick map answered (spec §2.5). Reads of input roots are decisions like the others."
+    },
+    "WriteRecord": {
+      "type": "object",
+      "required": [
+        "block",
+        "target",
+        "value",
+        "staged",
+        "pos"
+      ],
+      "additionalProperties": false,
+      "description": "A #set (Preset §7.1, §9.3; spec §2.5). Writes a limit undid are not listed.",
+      "properties": {
+        "block": {
+          "$ref": "#/$defs/Id"
+        },
+        "target": {
+          "type": "string",
+          "pattern": "^(turn|chat)\\.[A-Za-z0-9_]+(\\.[A-Za-z0-9_]{1,64})*$"
+        },
+        "value": {},
+        "staged": {
+          "type": "boolean"
+        },
+        "pos": {
+          "$ref": "#/$defs/Pos"
+        },
+        "visibility": {
+          "const": "narrator",
+          "description": "Narrator content (spec §3.7): tools hide it until the user reveals it; with run.narrator 'omitted' its text is redacted."
+        }
+      },
+      "if": {
+        "properties": {
+          "target": {
+            "pattern": "^chat\\."
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "staged": {
+            "const": true
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "staged": {
+            "const": false
+          }
+        }
+      }
+    },
+    "DrawRecord": {
+      "type": "object",
+      "required": [
+        "index",
+        "fn",
+        "block",
+        "u",
+        "result",
+        "pos"
+      ],
+      "additionalProperties": false,
+      "description": "A random draw (Preset §7.7; spec §2.5). For roll, one record per die, result the die.",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fn": {
+          "enum": [
+            "random",
+            "weighted",
+            "randint",
+            "roll",
+            "pick"
+          ]
+        },
+        "block": {
+          "$ref": "#/$defs/Id"
+        },
+        "u": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 1,
+          "description": "The full double (Preset §7.7)."
+        },
+        "result": {},
+        "pos": {
+          "$ref": "#/$defs/Pos"
+        }
+      }
+    },
+    "PickRecord": {
+      "type": "object",
+      "required": [
+        "block",
+        "key",
+        "value",
+        "pos"
+      ],
+      "additionalProperties": false,
+      "description": "A pick the assembly staged (Preset §7.7; spec §2.5).",
+      "properties": {
+        "block": {
+          "$ref": "#/$defs/Id"
+        },
+        "key": {
+          "type": "string"
+        },
+        "value": {},
+        "pos": {
+          "$ref": "#/$defs/Pos"
+        }
+      }
+    },
+    "Removal": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "id"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "history"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "The history message's id."
+            },
+            "units": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "index"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "examples"
+            },
+            "index": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The dialogue's 0-based index in the card's examples."
+            },
+            "units": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        }
+      ],
+      "description": "A budget removal (Preset §8.3; spec §2.5). units: record kind assembly.units."
+    },
+    "TransformRecord": {
+      "type": "object",
+      "required": [
+        "transform",
+        "effect",
+        "input",
+        "on",
+        "result"
+      ],
+      "additionalProperties": false,
+      "description": "A transform that matched on a target, or was skipped there for a timeout, an error or a limit (Preset §10; spec §2.5). A false when is not a record: the stage's when_false lists it.",
+      "properties": {
+        "transform": {
+          "$ref": "#/$defs/Id"
+        },
+        "effect": {
+          "enum": [
+            "prompt",
+            "stored",
+            "display"
+          ]
+        },
+        "input": {
+          "enum": [
+            "assistant",
+            "user",
+            "reasoning",
+            "lore"
+          ]
+        },
+        "on": {
+          "$ref": "#/$defs/Target"
+        },
+        "result": {
+          "enum": [
+            "matched",
+            "skipped"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "timeout",
+            "error",
+            "limit"
+          ]
+        },
+        "matches": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "info": {
+          "$ref": "#/$defs/Info"
+        }
+      },
+      "if": {
+        "properties": {
+          "result": {
+            "const": "matched"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "matches"
+        ],
+        "not": {
+          "required": [
+            "reason"
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "reason"
+        ],
+        "not": {
+          "required": [
+            "matches"
+          ]
+        }
+      }
+    },
+    "WhenFalse": {
+      "type": "object",
+      "required": [
+        "transform",
+        "effect",
+        "on"
+      ],
+      "additionalProperties": false,
+      "description": "A transform whose when was false (spec §2.5): one item per transform and effect in a stage, with every target on which its when was false, in the order the stage processed them. The when is still evaluated per target (Preset §10.2); only the recording is grouped.",
+      "properties": {
+        "transform": {
+          "$ref": "#/$defs/Id"
+        },
+        "effect": {
+          "enum": [
+            "prompt",
+            "stored",
+            "display"
+          ]
+        },
+        "on": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/Target"
+          },
+          "description": "The targets on which the when was false, each once, in the stage's target order (spec §2.5)."
+        },
+        "info": {
+          "$ref": "#/$defs/Info"
+        }
+      }
+    },
+    "CommitStage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "R",
+        "captures",
+        "stripped",
+        "commit",
+        "state_after",
+        "stored",
+        "display",
+        "diagnostics"
+      ],
+      "description": "The commit stage (Preset §15 second paragraph; spec §2.6). Member names and item shapes are those of the mors.preset.case expect members.",
+      "properties": {
+        "status": {
+          "enum": [
+            "committed",
+            "kept_stopped",
+            "discarded"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "failed",
+            "stopped",
+            "quiet",
+            "impersonate"
+          ],
+          "description": "Present iff status is discarded (spec §2.6)."
+        },
+        "R": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The text the model returned, without the prefill (Preset §9.4); null when none came back."
+        },
+        "captures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CaptureRecord"
+          },
+          "description": "One record per capture in document order, invalid ones included; [] when captures did not run."
+        },
+        "stripped": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Range"
+          },
+          "description": "The merged strip ranges (Preset §9.4 step 4)."
+        },
+        "commit": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Commit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The commit (Preset §9.5); for a continue, the commit the target holds afterwards; null when none."
+        },
+        "state_after": {
+          "$ref": "#/$defs/State"
+        },
+        "stored": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "display": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Text"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reads": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ReadRecord"
+          },
+          "description": "Record kind commit.reads: capture when, stored and display transforms."
+        },
+        "transforms": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TransformRecord"
+          },
+          "description": "Record kind commit.transforms: stored, then display."
+        },
+        "unmatched": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/Id"
+          },
+          "description": "Record kind commit.transforms. Transforms that passed the filters for at least one target of this stage and have neither a record nor a when_false item in it, in document order (spec §2.5)."
+        },
+        "when_false": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/WhenFalse"
+          },
+          "description": "Record kind commit.transforms: the transforms whose when was false on the reply, one item per transform and effect, the stored items before the display items, each in document order (spec §2.5)."
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Diagnostic"
+          },
+          "description": "Run-time findings of the commit stage (spec §2.8)."
+        },
+        "info": {
+          "$ref": "#/$defs/Info"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "committed"
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "reason"
+              ]
+            },
+            "properties": {
+              "R": {
+                "$ref": "#/$defs/Text"
+              },
+              "commit": {
+                "$ref": "#/$defs/Commit"
+              },
+              "stored": {
+                "$ref": "#/$defs/Text"
+              },
+              "display": {
+                "$ref": "#/$defs/Text"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "kept_stopped"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "captures": {
+                "maxItems": 0
+              },
+              "stripped": {
+                "maxItems": 0
+              },
+              "commit": {
+                "type": "null"
+              },
+              "stored": {
+                "$ref": "#/$defs/Text"
+              },
+              "display": {
+                "$ref": "#/$defs/Text"
+              }
+            },
+            "not": {
+              "required": [
+                "reason"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "discarded"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "captures": {
+                "maxItems": 0
+              },
+              "stripped": {
+                "maxItems": 0
+              },
+              "commit": {
+                "type": "null"
+              },
+              "stored": {
+                "type": "null"
+              },
+              "display": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "CaptureRecord": {
+      "type": "object",
+      "required": [
+        "id",
+        "ran",
+        "no_match",
+        "matches",
+        "ranges",
+        "ops"
+      ],
+      "additionalProperties": false,
+      "description": "A capture (Preset §9.4; spec §2.6).",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "ran": {
+          "type": "boolean"
+        },
+        "no_match": {
+          "type": "boolean"
+        },
+        "matches": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Text"
+          }
+        },
+        "ranges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Range"
+          }
+        },
+        "ops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Op"
+          },
+          "description": "The resolved operations of its matches, in text order (Preset §9.5); [] when Preset §9.4 step 3 failed, because no operation was applied (spec §2.6)."
+        }
+      }
+    },
+    "Commit": {
+      "type": "object",
+      "required": [
+        "template",
+        "picks",
+        "captures"
+      ],
+      "additionalProperties": false,
+      "description": "A commit (Preset §9.5).",
+      "properties": {
+        "template": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Op"
+          }
+        },
+        "picks": {
+          "type": "object"
+        },
+        "captures": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Op"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "capture_error": {
+          "type": "object",
+          "required": [
+            "capture",
+            "reason",
+            "message"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "capture": {
+              "$ref": "#/$defs/Id"
+            },
+            "match": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "op": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "reason": {
+              "enum": [
+                "not_a_list",
+                "not_numeric",
+                "not_a_map",
+                "not_text",
+                "not_bool",
+                "json",
+                "patch",
+                "path",
+                "timeout",
+                "regex_error"
+              ]
+            },
+            "message": {
+              "$ref": "#/$defs/Text",
+              "description": "Prose. Informative."
+            }
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "captures": {
+            "type": "null"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "capture_error"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "capture_error"
+          ]
+        }
+      }
+    },
+    "Op": {
+      "type": "object",
+      "required": [
+        "op",
+        "var"
+      ],
+      "additionalProperties": false,
+      "description": "A resolved operation (Preset §9.4, §9.5, §9.7). MORS Agents adds its operations and variables.",
+      "properties": {
+        "op": {
+          "enum": [
+            "set",
+            "push",
+            "remove",
+            "append",
+            "add",
+            "unset",
+            "pop",
+            "shift",
+            "merge",
+            "patch"
+          ]
+        },
+        "var": {
+          "type": "string",
+          "pattern": "^chat\\.[A-Za-z0-9_]+(\\.[A-Za-z0-9_]{1,64})*$"
+        },
+        "value": {},
+        "key": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "enum": [
+                  "unset",
+                  "pop",
+                  "shift"
+                ]
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "value"
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "value"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "merge"
+              }
+            }
+          },
+          "then": {},
+          "else": {
+            "not": {
+              "required": [
+                "key"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "Event": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "seq",
+            "kind",
+            "message_id",
+            "captures",
+            "before",
+            "after",
+            "diagnostics"
+          ],
+          "additionalProperties": false,
+          "description": "Reprocess (Preset §9.7; spec §2.7).",
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "kind": {
+              "const": "reprocess"
+            },
+            "message_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A message id."
+            },
+            "swipe": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "captures": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/CaptureRecord"
+              }
+            },
+            "before": {
+              "$ref": "#/$defs/Commit"
+            },
+            "after": {
+              "$ref": "#/$defs/Commit"
+            },
+            "reads": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ReadRecord"
+              }
+            },
+            "diagnostics": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Diagnostic"
+              }
+            },
+            "info": {
+              "$ref": "#/$defs/Info"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "seq",
+            "kind",
+            "message_id",
+            "ops",
+            "before",
+            "after",
+            "diagnostics"
+          ],
+          "additionalProperties": false,
+          "description": "A manual commit (Preset §9.7; spec §2.7).",
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "kind": {
+              "const": "manual"
+            },
+            "message_id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "null: the chat's start state."
+            },
+            "swipe": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "ops": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Op"
+              },
+              "minItems": 1
+            },
+            "before": {
+              "type": "object"
+            },
+            "after": {
+              "type": "object"
+            },
+            "diagnostics": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Diagnostic"
+              }
+            },
+            "info": {
+              "$ref": "#/$defs/Info"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "seq",
+            "kind",
+            "message_id",
+            "before",
+            "edited",
+            "stored",
+            "diagnostics"
+          ],
+          "additionalProperties": false,
+          "description": "An edit, with the stored transforms it re-ran (Preset §10.1 on_edit; spec §2.7).",
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "kind": {
+              "const": "edit"
+            },
+            "message_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A message id."
+            },
+            "swipe": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "before": {
+              "$ref": "#/$defs/Text"
+            },
+            "edited": {
+              "$ref": "#/$defs/Text"
+            },
+            "stored": {
+              "$ref": "#/$defs/Text"
+            },
+            "reads": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ReadRecord"
+              }
+            },
+            "transforms": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/TransformRecord"
+              }
+            },
+            "unmatched": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/Id"
+              },
+              "description": "Transforms that passed the filters for at least one target of this stage and have neither a record nor a when_false item in it, in document order (spec §2.5)."
+            },
+            "when_false": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/WhenFalse"
+              },
+              "description": "Record kind commit.transforms: the stored transforms whose when was false, one item per transform, in document order (spec §2.5)."
+            },
+            "diagnostics": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Diagnostic"
+              }
+            },
+            "info": {
+              "$ref": "#/$defs/Info"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "seq",
+            "kind",
+            "run"
+          ],
+          "additionalProperties": false,
+          "description": "A manual or repeated agent run (spec §2.7, §2.11).",
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "kind": {
+              "const": "agent_run"
+            },
+            "run": {
+              "type": "object",
+              "description": "Reserved for MORS Agents (spec §2.11)."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "seq",
+            "kind",
+            "message_id",
+            "swipe"
+          ],
+          "additionalProperties": false,
+          "description": "The user chose a swipe (spec §2.7).",
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "kind": {
+              "const": "select_swipe"
+            },
+            "message_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A message id."
+            },
+            "swipe": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "seq",
+            "kind",
+            "message_id"
+          ],
+          "additionalProperties": false,
+          "description": "The user deleted a message (spec §2.7).",
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "kind": {
+              "const": "delete"
+            },
+            "message_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A message id."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "seq",
+            "kind",
+            "message_id"
+          ],
+          "additionalProperties": false,
+          "description": "The user forked the chat after a message (spec §2.7).",
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "kind": {
+              "const": "fork"
+            },
+            "message_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A message id."
+            }
+          }
+        }
+      ],
+      "description": "An action that is not a generation (spec §2.7)."
+    }
+  }
+}

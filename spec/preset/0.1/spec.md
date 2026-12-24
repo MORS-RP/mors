@@ -254,7 +254,9 @@ A block MUST have `content`, `source`, or both (a source with a wrapper, §6.1).
 A block **runs** in a generation when all hold: its generation type is listed in `on` (or `on` is absent); its
 toggle (if any) is on; its `when` (if any) is truthy. A block that does not run is not evaluated at all: its
 `#set` statements have no effect and its random draws are not consumed. The trace records why a block did not run
-(`generation_type`, `toggle_off`, `when_false`, or `invalid` for a block skipped because of a load error, 7.8).
+(`generation_type`, `toggle_off`, `when_false`, or `invalid` for a block skipped because of a load error, 7.8). When
+several apply, it records the first of `invalid`, `generation_type`, `toggle_off`, `when_false`: an invalid block
+never runs, whatever its conditions say, and its `when` is not decided.
 
 ### 5.2 Empty blocks
 
@@ -616,7 +618,8 @@ Seeds are carried as decimal strings (up to 2^64−1) or `0x` strings with up to
 because JSON numbers lose precision above 2^53.
 
 `pick(list, key)` reads the reserved chat entry for `key`. If it holds a value that is still an element of `list`,
-that value is returned without a draw. Otherwise one draw chooses an element, which is staged as a chat write
+that value is returned without a draw; such a call stages nothing, and a trace lists it among its block's reads, not
+among the picks or the draws (MORS Trace 0.3 §2.5). Otherwise one draw chooses an element, which is staged as a chat write
 (§9.3) and therefore committed with the reply: the choice is stable for the rest of the chat, and a regeneration of
 the reply that first made it may choose again. Keys are strings; the reserved entries (the **pick map**) are not
 visible as `chat.*`. An engine without the State profile, or running at S0, stages nothing: `pick` draws on every
@@ -675,7 +678,8 @@ a call, a branch of `? :`, and the operand of a prefix `-` or `not`. Binary oper
 `1 + 1 + … + 1` is flat however long.
 
 A block that exceeds a limit contributes no message (trace reason `limit`); its `turn` and `chat` writes and picks
-are undone; the draws and loop iterations it consumed stay consumed. A `when` that exceeds a limit is false. A
+are undone; the draws and loop iterations it consumed stay consumed. A trace lists none of the undone writes and
+picks, and keeps the draws (MORS Trace 0.3 §2.5). A `when` that exceeds a limit is false. A
 transform whose `find` or `replace` tags exceed a limit is skipped for that message. Each reports `logic.limit`.
 
 ## 8. Assembly (normative)
@@ -1263,13 +1267,16 @@ snapshot it started from; every block **in document order** with whether it ran 
 `toggle_off`, `when_false`, `invalid`), its phase, placement and message indexes, and its result reason
 (`source_empty`, `empty`, `override_applied`, `override_blocked`, `limit`, `trimmed`); the origin of every message
 (block, history message, lore entry); every variable read (with the unit, `when` or `content`, and position) and
-write with values; every random draw (index, function, block, position, `u`, result); picks; staged writes; budget
-removals; and the prompt-effect transform records (history ids, `lore:<id>` for lore entries).
+write with values; every random draw (index, function, block, position, `u`, result); staged picks; staged writes; budget
+removals; and the prompt-effect transform records (history ids, and a lore entry by its ref, MORS Trace 0.3 §2.9).
 
 The commit stage records, per reply: its status (or the discard reason), `R`, captures in document order with
 whether they ran, their matches and ranges in text order, the resolved operations and `no_match`; the merged
 stripped ranges; the commit (9.5); the state after; the stored and display text; and the transforms applied per
-effect. Reprocess and manual commits are recorded with before and after values (9.7).
+effect. It also records the variable reads of capture `when` expressions and of transform `when` expressions and
+tags, with their positions, as the assembly stage records those of blocks (the reads of prompt transforms belong to
+the assembly stage). Reprocess and manual commits are recorded with before and after values (9.7), and an edit with
+the stored text before and after and the `stored` transforms that its `on_edit` re-ran (10.1).
 
 Per-block token counts are optional and name their counter. A trace MAY summarise read or written values above a size
 it states (chat writes are kept whole: they are the commit's template operations). The shapes go into the trace

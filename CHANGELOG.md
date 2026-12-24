@@ -77,6 +77,30 @@ Each module is versioned separately. Drafts change without notice until publishe
 - Checker: a bad `extensions` key is one `schema` finding that names the key (was two, one printing
   `[object Object]`).
 
+## Trace 0.3 (draft for discussion), 2026-12-24
+- First draft. A strict extension of Trace 0.2: a 0.2 trace is a valid 0.3 trace once `version` changes
+  (`tools/validate.py` checks the 0.2 examples that way). The lore part keeps its meaning and its comparison.
+- New turn parts: `assembly` (Preset §15: options, the snapshot used, every block with its reason, phase, placement
+  and messages, every prompt message with its origin, reads of every root with positions, writes, draws, staged picks,
+  staged state, budget removals, prompt transforms) and `commit` (status or discard reason, `R`, captures, stripped
+  ranges, the commit, state after, stored and display text, transforms); document-level `events` (reprocess, manual
+  commits, edits); `agents` reserved for MORS Agents.
+- Record shapes are the `tests/FORMAT.md` case shapes verbatim, so a Preset case's `expect` is a part of a trace turn
+  (Annex A maps each member).
+- One generation per turn; continue, swipe, regenerate, impersonate and quiet are turns of their own, with `target`
+  and `reply`. Whatever the engine cannot decide deterministically (the model's reply, timeouts, the clock, user
+  actions) is an input.
+- Comparison (§6): inputs, decisions, measured values and informative values (`info`), with list rules that FORMAT
+  cites. Validation (§7): `trace.invalid` with a named check.
+- Privacy (§3.7): `includes_text` covers every text; redacted text keeps its length and an optional HMAC digest under
+  a key the user keeps; narrator content is marked or omitted; a replayable trace is private.
+- Worked examples: `examples/trace/lantern-turn.json` (the `lantern` Preset case as a full turn) and
+  `lantern-turn.redacted.json` (the same turn as a shareable report, digests under a published test key).
+- Preset 0.1 and Lore 0.1 gain the sentences this needs: a pick answered from the pick map stages nothing; the order
+  of the reasons of a block that did not run (`invalid` first); undone writes are not listed; capture and transform
+  reads, and edits, are recorded; an entry a prompt transform empties is `fired_empty`. FORMAT: an optional
+  `binding` on Preset case lore entries, and the list rules point at Trace 0.3 §6.3.
+
 ## Lore 0.1 (draft) — revision 4, 2026-12-24
 - Answers the first independent implementation's notes on revision 3. No expectation of a merged case changes.
 - Decided:

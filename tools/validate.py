@@ -103,6 +103,9 @@ def check_documents(validators):
             fail(f"{rel(path)}: no schema for {fmt} {version}")
             continue
         validate_doc(v, path, doc)
+        # Trace 0.3 is a strict extension of 0.2: a 0.2 trace is a valid 0.3 trace once its version changes
+        if module == "trace" and version == "0.2" and ("trace", "0.3") in validators:
+            validate_doc(validators[("trace", "0.3")], path + " (as Trace 0.3)", {**doc, "version": "0.3"})
         for p, key in walk_keys(doc):
             if key in CONNECTION_NAMES and not author_data(p, key):
                 fail(f"{rel(path)}: {p}: reserved connection field name {key!r} (Preset §12)")
