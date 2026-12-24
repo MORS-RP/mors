@@ -1,7 +1,7 @@
 # MORS Preset 0.1 — draft
 
-`format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision 6,
-2026-12-24: answers to the implementation's notes on revision 5 (see the changelog).
+`format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision 7,
+2026-12-24: answers to the implementation's notes on revision 6 (see the changelog).
 Companion documents: [MORS Lore 0.1](../../lore/0.1/spec.md), [MORS Trace 0.2](../../trace/0.2/spec.md).
 Schema: [`schemas/preset/0.1/schema.json`](../../../schemas/preset/0.1/schema.json).
 Example: [`examples/preset/lantern.json`](../../../examples/preset/lantern.json).
@@ -99,14 +99,16 @@ type Requirements = {
 type Group = { id: Id; label: string; description?: string; parent?: Id; collapsed?: boolean };
 ```
 
-Ids of options, blocks, captures and transforms share one namespace and MUST be unique across all four. Variable
+Ids of options, blocks, captures and transforms share one namespace and MUST be unique across all four. Of two items
+that share an id, the later is the one that comes later in the order options, blocks, captures, transforms (each
+array in its own order); a block skipped as the later of two sharing an id declares no toggle option (4.4). Variable
 names are unique per scope. Choice `value`s are unique within an option. Group ids are unique among groups (a
 namespace of their own); every `group` and `parent` names a declared group, and parents form a tree. The schema
 allows no members it does not define, at the top level as everywhere else: an app's own data goes in `native` or
 `extensions` (§12), so a misspelt member is a schema violation instead of being ignored.
 
 **Static checks.** Rules of §3–§10 that the schema can't express (the namespaces above, choice ranges and defaults,
-placement switches, one history block, declared capture variables, option cycles, pattern validity) are static
+placement switches, one block per source, declared capture variables, option cycles, pattern validity) are static
 checks. A violation is `preset.invalid` (§14) naming the check; 7.8 says what an engine that still runs the preset
 skips.
 
@@ -247,7 +249,13 @@ type PlacementSwitch = {
 ```
 
 A block MUST have `content`, `source`, or both (a source with a wrapper, §6.1). A block with
-`source: { from: "history" }` MUST NOT have `content`, and a preset has at most one history block.
+`source: { from: "history" }` MUST NOT have `content`.
+
+**Each source is placed by at most one block.** A block's source is its `source.from`, together with `anchor` and
+`outlet` for `lore` and `name` for `channel` (`separator` and `names` don't count). A preset has at most one block per
+source, so at most one history block and at most one examples block. A block whose source is the same as an earlier
+block's is invalid and skipped (7.8), whether or not either of them runs: `preset.invalid` with the check
+`history_blocks` for an extra history block, and `duplicate_source` for any other source.
 
 ### 5.1 Running a block
 
@@ -292,8 +300,9 @@ the card's field when that field is a non-empty string:
   default 100); ties: preset blocks, then the card's depth prompt, then lore entries; then document order (lore: the
   lore engine's order). Each insertion is its own message; merging adjacent messages of the same role is the
   adapter's business, not the canonical list's.
-- **Deeper than the history**: insertions whose depth exceeds the number of history messages go to the top of the
-  history, deepest first, then by the order above.
+- **At the top of the history**: insertions whose depth exceeds the number of history messages go to the top of the
+  history, where those whose depth equals it stand too; all of them are placed deepest first (by their own depth),
+  then by the order above.
 - **No running history block**: depth insertions are placed as one run, deepest first and then in the order above,
   where the history block stands (a valid history block that does not run), or, without a valid history block,
   after the last sequence message that is not a trailing assistant message (so a prefill stays last). An invalid
@@ -626,8 +635,9 @@ call.
 
 **Load-time errors** make the item that holds them invalid: parse errors (text that the grammar of 7.2, or the tag
 syntax and nesting of 7.1, rejects); unknown roots or functions; wrong arity; writes to read-only roots; writes to
-undeclared `chat` variables; `choice_label` / `choice_text` without a string literal naming a choice option; reads of
-a root the expression may not use (table below); calls to `random`, `weighted`, `randint`, `roll` or `pick` in any
+undeclared `chat` variables (in a template; a capture that writes one is `capture_var`, 9.4); `choice_label` /
+`choice_text` without a string literal naming a choice option; reads of a root the expression may not use (table
+below); calls to `random`, `weighted`, `randint`, `roll` or `pick` in any
 `when` or transform tag (conditions are decided before evaluation, 8.1 step 4, and must not depend on evaluation order
 or consume draws). Validators MUST reject such a preset; they report every error they find (conformance compares
 each error's code, the position it points at, and the normative `data` members of §14). A load error points at the
@@ -645,16 +655,16 @@ each, at the tag's `{{` (an unterminated `{{` is not an end-of-input error).
 
 An item is **invalid** when an engine that runs the preset skips it (below): a load error in one of its expressions
 or templates, a pattern that does not compile, a non-portable capture, a capture writing an undeclared variable, the
-later of two items sharing an id, an extra history block. Other static checks (an undeclared `group`) leave it valid;
-`enabled: false` does not make a transform invalid.
+later of two items sharing an id, the later of two blocks with the same source (5; an extra history block is one).
+Other static checks (an undeclared `group`) leave it valid; `enabled: false` does not make a transform invalid.
 
 **What an engine that still runs an invalid preset skips.** A file that is not JSON or fails the schema is refused
 as a whole: nothing in it runs. Otherwise the engine MUST skip every invalid block (trace reason `invalid`), capture
 and transform, and MUST NOT send the raw text of an invalid block to the model. An option whose
-`when` is invalid, or that has no valid value, is inactive. Of two items sharing an id, the later one is skipped.
-Extra history blocks are skipped. A capture writing an undeclared variable is disabled. A placement switch whose `by`
-is not a single choice uses its `default`, else `sequence`. A refused option default gives way to the implicit
-default. It reports `logic.parse` or `preset.invalid`.
+`when` is invalid, or that has no valid value, is inactive. Of two items sharing an id, the later one is skipped, and
+so is the later of two blocks with the same source (5), an extra history block included. A capture writing an
+undeclared variable is disabled. A placement switch whose `by` is not a single choice uses its `default`, else
+`sequence`. A refused option default gives way to the implicit default. It reports `logic.parse` or `preset.invalid`.
 
 **Runtime problems** (type mismatches, division by zero, degenerate random calls) produce `null` or `false` as
 defined above and a `logic.type` warning with the item id and source position. They never abort assembly. A
@@ -718,9 +728,9 @@ names, else the last message if it is an assistant message (otherwise nothing is
 assembles like `normal`, while `gen.type` and `on` still see the requested type). The history excludes the target and everything after it, and the state snapshot is the
 target's **baseline**: the state before it (9.6). For `continue`, the snapshot also includes the target's own
 template part and picks (9.5) and then the target's manual commits (9.7), and the canonical list ends with the
-target's partial text (its stored text, as the history would render it) as an assistant message, after layout and
-budget, never trimmed but counted toward the budget like a protected message (after a prefill, if a prefill block
-also runs on `continue`).
+target's partial text (its stored text, as the history would render it; that text is also what it costs) as an
+assistant message, after layout and budget (after a prefill, if a prefill block also runs on `continue`); the partial
+text is counted toward the budget and never removed (8.3).
 
 ### 8.3 Budget
 
@@ -733,15 +743,35 @@ type Budget = {
 };
 ```
 
-The limit is the host's; the preset's numbers are hints. Tokens are counted per message content with the host's
-counter (conformance cases fix one, so results don't depend on a provider's tokenizer). If the assembled list
-exceeds the limit, the engine removes, in `trim_order`: the **oldest** history messages one by one (never below
-`keep_min_messages` history messages), then example dialogues whole (a unit is one dialogue with its separator),
-last first. After each removal the list is laid out again, so depth insertions are placed against the history that
-is left. A wrapper over examples is one message and is not trimmed. Lore budgets are the lore engine's (MORS Lore).
-If the list is still too long, the engine reports `budget.overflow` and the host decides. A block that lost all its
-messages gets the trace reason `trimmed` (the history block included, when it had messages and the budget removed all
-of them); the trace lists everything removed.
+The limit is the host's; the preset's numbers are hints. The host may use `context_tokens` and `reply_tokens` to
+choose its limit (for example, to keep room for the reply); the engine applies only the limit the host gives it, and
+without one it removes nothing. Tokens are counted per message content with the host's counter (conformance cases
+fix one, so results don't depend on a provider's tokenizer). The list's size is the sum of its messages' counts;
+roles and framing count nothing (a host that must allow for them sets a lower limit).
+
+If the assembled list exceeds the limit (a list exactly at the limit fits), the engine removes units one at a time
+until it no longer does. It takes the kinds in `trim_order` in turn, each until it has no unit left or the list fits:
+
+- `history`: the **oldest** history message, never below `keep_min_messages` history messages. History messages are
+  the chat messages the history block lays out (6.2): a greeting, a system message and a message that a prompt
+  transform left empty count and are removed like any other. Depth insertions are not history messages, and the
+  target of a regenerate, swipe or continue is not in the history (8.2).
+- `examples`: an example dialogue whole, last first. A unit is one dialogue of the examples block (a preset has at
+  most one, 5) with its separator, wherever the block is placed. A wrapper over examples, an examples block that an
+  override replaces (5.3) and the empty message of a `keep_empty` examples block are one message each and are never
+  trimmed.
+
+A kind that `trim_order` does not list is never removed, so `[]` removes nothing. A unit that costs nothing is still
+removed and listed. No other message is removed: the messages of other blocks, wrappers, the card's depth prompt,
+lore `at_depth` entries and a continue's partial text are counted and stay. After each removal the list is laid out
+again from the start (8.1 step 6) with the history that is left, so depth insertions are placed against it; nothing
+is evaluated again. Lore budgets are the lore engine's (MORS Lore).
+
+If the list still exceeds the limit when no unit is left to remove, the engine emits the trimmed list and reports
+`budget.overflow`; the host decides what to send. A block that lost all its messages gets the trace reason `trimmed`
+(5.2 gives the order of reasons): the history block too, when it laid out chat messages and the budget removed all of
+them. A history block with no chat messages to lay out has no reason. The trace lists every removal, in removal
+order.
 
 ## 9. State
 
@@ -767,9 +797,11 @@ type Variable = {
 
 `chat` variables MUST be declared; writes to undeclared ones are load-time errors. `turn` variables MAY be declared
 (for defaults and lint); undeclared turn variables start as `null`. `global` declarations document dependencies on
-the host store. A `default` must match `type` (`null` always does); a mismatch is a `logic.type` warning at load. A
-write whose value doesn't match the declared `type` is stored anyway and reported as `logic.type`: a declared-type
-mismatch only warns, it never makes an operation fail.
+the host store. A `default` must match `type` (`null` always does); a mismatch is a `logic.type` warning at load, and
+the default is still the variable's starting value. Of two declarations of one name in one scope, the later is
+`duplicate_variable` and is skipped: its `default` is not used and it is not checked further. A write whose value
+doesn't match the declared `type` is stored anyway and reported as `logic.type`: a declared-type mismatch only warns,
+it never makes an operation fail.
 
 ### 9.3 Writes during assembly
 
@@ -995,7 +1027,8 @@ pipeline. Each of these evaluations reports its own run-time problems (7.8). A t
 effect, depth, `enabled` or `on_edit` evaluates nothing and reports nothing; one whose `when` is false evaluates
 nothing further; one whose `find` does nothing for that message (it is made only of tags whose output tags all give
 `""`, 10.3) does not evaluate its `replace` tags. Every other transform evaluates its `replace` tags before the
-pipeline runs, whether or not its pattern then matches.
+pipeline runs, whether or not its pattern then matches, unless its `find` has already skipped it for that message (its
+tags exceeded a limit, 7.8, or the pattern does not compile after interpolation, 10.3).
 
 ### 10.3 Replacement and inputs
 
@@ -1153,7 +1186,9 @@ drop them and report `import.connection_dropped`. Validators check the reserved 
 `api_key`, `apiKey`, `secret_key`, `access_token`, `password`, `proxy`, `proxy_password`, `reverse_proxy`,
 `endpoint`, `custom_url`, `api_url`, `base_url` (a validator can't tell an API key from other text, so names are what it
 checks). A reserved member name is `preset.invalid` (check `reserved_name`) at the member's path; values are never
-checked. Two places hold names the creator chooses and are not checked: the keys of a placement switch's `cases`,
+checked. A file that fails the schema is still checked for reserved names and for nothing else: a reserved name that
+the schema also rejects fails both checks (as in MORS Lore §3.2), and no other static check runs on a refused file.
+Two places hold names the creator chooses and are not checked: the keys of a placement switch's `cases`,
 valid or not (choice values, 5.4), and anything inside a variable's `default` (9.2). A choice answer called `proxy`
 or a story map with a `password` entry is therefore fine; the same names anywhere else, `native` and `extensions`
 included, are not.
@@ -1216,23 +1251,28 @@ the preset uses, Core and the profiles a used profile builds on included, so `["
 | `foreign_template` | warning | 11 |
 | `import.connection_dropped` | info | 12 |
 
-Diagnostics carry the id of the block, option, capture or transform (for `state.replay`, the history message's id)
-and a `path` to the member that holds the mistake: the `find` or `pattern` string for a pattern problem
-(`regex_pattern`, `transform.not_portable` at warning or error level, `capture_not_portable`, and a matching failure
-of `capture.error`); the `profile` member for the info-level `transform.not_portable` (a passing transform declared
-`native`); `/captures/<i>/ops/<j>` for a failed capture operation; the `group` or `parent` member for an undeclared
-group; the `id` of the later item for a duplicate (`value` for a choice, `name` for a variable); `/requires/profiles`
-and `/requires/transforms` for the requires-level reports; the string that holds the expression or template, for a
-problem found in it at load or at run (`/blocks/<i>/content`, `/blocks/<i>/when`, `/options/<i>/when`,
-`/captures/<i>/when`, `/transforms/<i>/when`, `/transforms/<i>/find`, `/transforms/<i>/replace`);
+Diagnostics carry the id of the block, option, capture or transform (for `state.replay`, the history message's id;
+for a problem in a variable declaration, the variable's `name`) and a `path` to the member that holds the mistake: the
+`find` or `pattern` string for a pattern problem (`regex_pattern`, `transform.not_portable` at warning or error level,
+`capture_not_portable`, and a matching failure of `capture.error`); the `profile` member for the info-level
+`transform.not_portable` (a passing transform declared `native`); `/captures/<i>/ops/<j>` for a failed capture
+operation; `/captures/<i>/ops/<j>/var` for `capture_var`, one for each operation that writes an undeclared variable,
+and for the `logic.type` lint on a key path into a variable that is not declared `map` or `any` (7.1); the `group` or
+`parent` member for an undeclared group; the `id` of the later item for a duplicate (`value` for a choice, `name` for
+a variable), and the later block's `source` (`/blocks/<i>/source`) for `history_blocks` and `duplicate_source`;
+`/requires/profiles` and `/requires/transforms` for the requires-level reports; the string that holds the expression
+or template, for a problem found in it at load or at run (`/blocks/<i>/content`, `/blocks/<i>/when`,
+`/options/<i>/when`, `/captures/<i>/when`, `/transforms/<i>/when`, `/transforms/<i>/find`, `/transforms/<i>/replace`);
 `/variables/<i>/default` for a default that does not match its `type`; `/captures/<i>/ops/<j>` for a capture write
 whose value does not match the declared `type`; `/blocks/<i>/override` for `block.override_ignored`;
 `/blocks/<i>/placement` for `block.depth_without_history` at load; `/blocks/<i>/placement/by` for `placement_switch`
 on the `by`, and `/blocks/<i>/placement/cases/<value>` for each key that is not a value; `/blocks` for the load form
-of `lore.unbound_anchor` (the run form has no path). For strings, `pos` is a position in the string `path` points to:
-1-based line and column in UTF-16 code units, and the 0-based UTF-16 offset; lines end at LF, CRLF or CR. An error at
-the end of an expression points just after its last character that is not whitespace; any other load error points at
-the first character of the token that cannot be accepted.
+of `lore.unbound_anchor`; `/options/<i>` for `option.invalid_selection` (`/blocks/<i>` for a block toggle's). The run
+forms of `block.depth_without_history` and `lore.unbound_anchor`, and `budget.overflow`, have no id and no path. For
+strings, `pos` is a position in the string `path` points to: 1-based line and column in UTF-16 code units, and the
+0-based UTF-16 offset; lines end at LF, CRLF or CR. An error at the end of an expression points just after its last
+character that is not whitespace; any other load error points at the first character of the token that cannot be
+accepted.
 
 Diagnostics may carry **`data`**, an object. These members are normative, and conformance compares only them:
 
@@ -1244,7 +1284,7 @@ Diagnostics may carry **`data`**, an object. These members are normative, and co
 - `data.check` of `preset.invalid`: `schema` (the file is not JSON, is not a MORS preset, or fails the schema),
   `duplicate_id`, `duplicate_group`, `duplicate_variable`, `unknown_group`, `group_cycle`, `duplicate_choice`,
   `choice_range`, `number_range`, `option_default`, `option_cycle`, `placement_switch`, `history_blocks`,
-  `capture_var`, `regex_pattern`, `capture_not_portable`, `reserved_name`.
+  `duplicate_source`, `capture_var`, `regex_pattern`, `capture_not_portable`, `reserved_name`.
 
 Other members are informative. How many diagnostics one schema violation gives, and which `path` and `pos` each
 carries, is up to the validator.
