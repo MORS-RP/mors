@@ -148,6 +148,12 @@ export const MESSAGES = {
     explain: 'The condition compares an option that takes several answers with one answer. Such an option holds a list, so == is never true and != is always true.',
     fix: 'Write \'value\' in opt.<name> to ask whether that answer is picked.',
   },
+  'default_type': {
+    level: 'warning',
+    title: 'A variable starts with the wrong kind of value',
+    explain: 'The variable says what kind of value it holds (text, a number, a list…), but its "default" is another kind. Apps still use the default; templates that expect the declared kind may misbehave.',
+    fix: 'Change the default, or the variable\'s "type", so they match. null always fits.',
+  },
   'override_ignored': {
     level: 'warning',
     title: 'The chat history block ignores "override"',

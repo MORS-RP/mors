@@ -21,6 +21,11 @@ function compileTransform(find, flags) {
   return {};
 }
 
+// the declared-type names of §9.2 for a JSON value
+const jsonKind = (v) => (v === null ? 'null' : Array.isArray(v) ? 'list' : typeof v === 'string' ? 'text'
+  : typeof v === 'number' ? 'number' : typeof v === 'boolean' ? 'bool' : isObj(v) ? 'map' : 'other');
+const KIND_WORD = { text: 'text', number: 'a number', bool: 'true or false', list: 'a list', map: 'a map', other: 'not a JSON value' };
+
 export function presetFindings(doc) {
   const out = [];
   const add = (code, where, detail, extra = {}) => out.push({ code, where, detail, ...extra });
@@ -39,15 +44,16 @@ export function presetFindings(doc) {
       if (typeof item.id !== 'string') continue;
       const first = owners.get(item.id);
       if (first && kind === 'block') laterDuplicate.add(index);
-      if (first) add('duplicate_id', `${kind} "${item.id}"`, `the id "${item.id}" is already used by ${first}`, { spec: 'preset.invalid', check: 'duplicate_id' });
+      // §14: the path is the id of the later item
+      if (first) add('duplicate_id', `${kind} "${item.id}"`, `the id "${item.id}" is already used by ${first}`, { spec: 'preset.invalid', check: 'duplicate_id', path: `/${kind}s/${index}/id` });
       else owners.set(item.id, `${kind} "${item.id}"`);
     }
   }
 
   // --- groups (§3)
   const groupIds = new Set();
-  for (const { item } of groups) {
-    if (groupIds.has(item.id)) add('duplicate_id', `group "${item.id}"`, 'two groups share this id', { spec: 'preset.invalid', check: 'duplicate_group' });
+  for (const { item, index } of groups) {
+    if (groupIds.has(item.id)) add('duplicate_id', `group "${item.id}"`, 'two groups share this id', { spec: 'preset.invalid', check: 'duplicate_group', path: `/groups/${index}/id` });
     groupIds.add(item.id);
   }
   const checkGroup = (g, where) => {
@@ -71,11 +77,16 @@ export function presetFindings(doc) {
   // --- variables (§9.2)
   const varKeys = new Set();
   const chatVars = new Set();
-  for (const { item } of variables) {
+  for (const { item, index } of variables) {
     const key = `${item.scope}.${item.name}`;
-    if (varKeys.has(key)) add('duplicate_id', `variable "${item.name}"`, `declared twice with scope "${item.scope}"`, { spec: 'preset.invalid', check: 'duplicate_variable' });
+    if (varKeys.has(key)) add('duplicate_id', `variable "${item.name}"`, `declared twice with scope "${item.scope}"`, { spec: 'preset.invalid', check: 'duplicate_variable', path: `/variables/${index}/name` });
     varKeys.add(key);
     if (item.scope === 'chat') chatVars.add(item.name);
+    // §9.2: a default must match the declared type (null always does); a mismatch warns at load
+    const actual = jsonKind(item.default);
+    if (item.default !== undefined && actual !== 'null' && typeof item.type === 'string' && item.type !== 'any' && actual !== item.type) {
+      add('default_type', `variable "${item.name}" › default`, `the default is ${KIND_WORD[actual]}, but the type is "${item.type}"`, { spec: 'logic.type', path: `/variables/${index}/default` });
+    }
   }
 
   // --- options (§4)
@@ -84,14 +95,14 @@ export function presetFindings(doc) {
   const multiIds = new Set(options.filter(({ item }) => item.type === 'choice' && choiceRange(item).max > 1).map(({ item }) => item.id));
   const ctxBase = { choiceIds, optionIds, chatVars, multiIds };
   const optionDeps = new Map();
-  for (const { item: o } of options) {
+  for (const { item: o, index: oi } of options) {
     const at = `option "${o.id}"`;
     checkGroup(o.group, `${at} › group`);
     if (o.type === 'choice' && Array.isArray(o.choices)) {
       const values = new Set();
-      for (const c of o.choices) {
+      for (const [ci, c] of o.choices.entries()) {
         if (!isObj(c)) continue;
-        if (values.has(c.value)) add('duplicate_choice', at, `the answer value "${c.value}" appears twice`, { spec: 'preset.invalid', check: 'duplicate_choice' });
+        if (values.has(c.value)) add('duplicate_choice', at, `the answer value "${c.value}" appears twice`, { spec: 'preset.invalid', check: 'duplicate_choice', path: `/options/${oi}/choices/${ci}/value` });
         values.add(c.value);
       }
       const { min, max } = choiceRange(o);
@@ -170,12 +181,16 @@ export function presetFindings(doc) {
     let usesDepth = false;
     if (isObj(p) && 'by' in p) {
       const target = options.find(({ item }) => item.id === p.by)?.item;
-      if (!target || target.type !== 'choice') add('placement_switch', `${at} › placement`, `"${p.by}" is not a choice option`, { spec: 'preset.invalid', check: 'placement_switch' });
-      else if (choiceRange(target).max !== 1) add('placement_switch', `${at} › placement`, `"${p.by}" allows more than one answer`, { spec: 'preset.invalid', check: 'placement_switch' });
+      // §5.4, §14: one finding for the by, and one per case key that is not a value (keys are checked only when by is
+      // a single choice)
+      const sw = (path) => ({ spec: 'preset.invalid', check: 'placement_switch', path });
+      if (!target || target.type !== 'choice') add('placement_switch', `${at} › placement › by`, `"${p.by}" is not a choice option`, sw(`/blocks/${bi}/placement/by`));
+      else if (choiceRange(target).max !== 1) add('placement_switch', `${at} › placement › by`, `"${p.by}" allows more than one answer`, sw(`/blocks/${bi}/placement/by`));
       else {
         const values = new Set(arr(target.choices).map((c) => c?.value));
-        const unknown = Object.keys(p.cases ?? {}).filter((k) => !values.has(k));
-        if (unknown.length) add('placement_switch', `${at} › placement`, `${unknown.map((v) => `"${v}"`).join(', ')} is not an answer of "${p.by}"`, { spec: 'preset.invalid', check: 'placement_switch' });
+        for (const k of Object.keys(isObj(p.cases) ? p.cases : {}).filter((k) => !values.has(k))) {
+          add('placement_switch', `${at} › placement › cases › ${k}`, `"${k}" is not an answer of "${p.by}"`, sw(pointer(['blocks', bi, 'placement', 'cases', k])));
+        }
       }
       // an invalid switch counts only by its default (§14)
       const switchOk = target && target.type === 'choice' && choiceRange(target).max === 1;

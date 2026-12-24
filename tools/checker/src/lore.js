@@ -70,8 +70,10 @@ export function loreFindings(doc, { schemaInvalid = new Set() } = {}) {
     // one finding per entry and check (§3.1), naming the first failing trigger
     const bad = objs(a.triggers).map(({ item: t, index: ti }) => ({ ti, problems: t.type === 'regex' && typeof t.pattern === 'string' ? loreRegexProblems(t.pattern, t.flags) : [] }))
       .filter((x) => x.problems.length);
-    // §6.2: an allowed pattern that matches the empty string fires on any text (a lint; the entry stays valid)
-    if (!bad.length && objs(a.triggers).some(({ item: t }) => t.type === 'regex' && typeof t.pattern === 'string' && (() => {
+    // §6.2: a trigger whose own pattern and flags are allowed and that matches the empty string fires on any text (a
+    // lint; the entry stays valid). Each trigger is tested, whatever another trigger or the entry fails (§6.8); one
+    // finding per entry
+    if (objs(a.triggers).some(({ item: t }) => t.type === 'regex' && typeof t.pattern === 'string' && !loreRegexProblems(t.pattern, t.flags).length && (() => {
       try { return new RegExp(t.pattern, (t.flags ?? '').includes('u') ? t.flags : `${t.flags ?? ''}u`).test(''); } catch { return false; }
     })())) {
       add('empty_match', at, 'a regex trigger matches the empty string, so it fires on any text', lint('empty_match'));
@@ -83,7 +85,8 @@ export function loreFindings(doc, { schemaInvalid = new Set() } = {}) {
       add('window_range', `${at} › window`, `min_messages (${a.window.min_messages}) is larger than max_messages (${a.window.max_messages})`, inv('window_range'));
     }
     if (isObj(a.group)) {
-      for (const name of Array.isArray(a.group.names) ? a.group.names : []) {
+      // a member is any entry whose names list the group, valid or not (§6 step 6)
+      for (const name of Array.isArray(a.group.names) ? a.group.names.filter((n) => typeof n === 'string') : []) {
         if (!groups.has(name)) groups.set(name, []);
         groups.get(name).push({ e, index, weight: typeof a.group.weight === 'number' ? a.group.weight : 100, select: a.group.select ?? 'weight' });
       }
@@ -127,20 +130,38 @@ export function loreFindings(doc, { schemaInvalid = new Set() } = {}) {
   // a group uses the select of its first member in id order (§6 step 6); members that disagree get a lint. Only a
   // group the book holds whole (no namespace) that picks by weight can be checked for zero weights (§3.1)
   const ownGroups = typeof doc.book?.namespace !== 'string';
-  // the select of the first VALID member in id order, candidate or not (§6 step 6)
+  // a group's select is that of its first member in id order that is valid apart from zero_weights, candidate or
+  // not (§6 step 6). invalidAt is built before zero_weights runs, so the load-time and run-time select agree. A group
+  // with no such member has no select: no group_select and no zero_weights
   const invalidAt = new Set(out.filter((f) => f.spec === 'lore.invalid').map((f) => f.where.split(' › ')[0]));
   for (const i of schemaInvalid) if (isObj(doc.entries?.[i])) invalidAt.add(entryLabel(doc.entries[i], i));
+  const differs = new Map(); // entry label -> { m, groups: [[name, select]] }
+  const zeroSeen = new Set();
   for (const [name, members] of groups) {
     const sorted = [...members].sort((x, y) => (String(x.e.id) < String(y.e.id) ? -1 : String(x.e.id) > String(y.e.id) ? 1 : 0));
-    const firstValid = sorted.find((m) => !invalidAt.has(entryLabel(m.e, m.index))) ?? sorted[0];
-    const select = firstValid?.select ?? 'weight';
-    // one finding per member whose select differs from the group's (L1, Lore §6.8)
+    const firstValid = sorted.find((m) => !invalidAt.has(entryLabel(m.e, m.index)));
+    if (!firstValid) continue;
+    const select = firstValid.select;
     for (const m of members) {
-      if (m.select !== select) add('group_select', `${entryLabel(m.e, m.index)} › group`, `picks by "${m.select}", but group "${name}" uses "${select}" (its first valid member's)`, lint('group_select'));
+      if (m.select === select) continue;
+      const label = entryLabel(m.e, m.index);
+      if (!differs.has(label)) differs.set(label, { m, groups: [] });
+      differs.get(label).groups.push([name, select]);
     }
-    if (ownGroups && members.length && select === 'weight' && members.every((m) => m.weight === 0)) {
-      for (const m of members) add('zero_weights', `${entryLabel(m.e, m.index)} › group`, `every member of group "${name}" has weight 0`, inv('zero_weights'));
+    // every member counts, valid or not (§3.1)
+    if (ownGroups && select === 'weight' && members.every((m) => m.weight === 0)) {
+      for (const m of members) {
+        const label = entryLabel(m.e, m.index);
+        if (zeroSeen.has(label)) continue; // one finding per entry and check (§3.1)
+        zeroSeen.add(label);
+        add('zero_weights', `${label} › group`, `every member of group "${name}" has weight 0`, inv('zero_weights'));
+      }
     }
+  }
+  // one group_select per entry, however many of its groups it differs from (§6 step 6, §6.8)
+  for (const [label, { m, groups: gs }] of differs) {
+    const named = gs.map(([n, s]) => `group "${n}" uses "${s}"`).join(', ');
+    add('group_select', `${label} › group`, `picks by "${m.select}", but ${named} (its first valid member's)`, lint('group_select'));
   }
 
   // notes for creators

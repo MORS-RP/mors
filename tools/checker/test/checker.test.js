@@ -266,3 +266,61 @@ test('lorebook edge cases: reserved names once per entry, an invalid book is not
   assert.ok(r2.items.some((i) => i.code === 'schema'));
   assert.ok(!r2.items.some((i) => i.check === 'reserved_name' || i.code === 'empty_match'));
 });
+
+test('round 3: one group select per entry, groups with no valid member, empty_match per trigger', () => {
+  const grp = (names, select, weight) => ({ mode: 'always', group: { names, select, ...(weight === undefined ? {} : { weight }) } });
+  const bad = { min_messages: 3, max_messages: 1 };
+  const book = { format: 'mors.lore', version: '0.1', book: { name: 'b' }, entries: [
+    // x differs from both of its groups: one group_select
+    { id: 'a', content: 'a', activation: grp(['g1'], 'weight') },
+    { id: 'b', content: 'b', activation: grp(['g2'], 'weight') },
+    { id: 'x', content: 'x', activation: grp(['g1', 'g2'], 'order') },
+    // g3 has no valid member: no select, so no group_select and no zero_weights
+    { id: 'p', content: 'p', activation: { ...grp(['g3'], 'weight', 0), window: bad } },
+    { id: 'q', content: 'q', activation: { ...grp(['g3'], 'order', 0), window: bad } },
+    // a zero-weight group counts its invalid member too (L3-11 A): weight 50 on an invalid member hides the zero total
+    { id: 'r', content: 'r', activation: grp(['g4'], 'weight', 0) },
+    { id: 's', content: 's', activation: { ...grp(['g4'], 'weight', 50), window: bad } },
+    // one trigger not allowed, another matching "": both findings
+    { id: 't', content: 't', activation: { mode: 'triggered', triggers: [{ type: 'regex', pattern: '(a' }, { type: 'regex', pattern: 'x?' }] } }] };
+  const r = checkText(JSON.stringify(book));
+  const on = (code) => r.items.filter((i) => i.code === code).map((i) => i.where.split(' › ')[0]);
+  assert.deepEqual(on('group_select'), ['entry "x"']);
+  assert.deepEqual(on('zero_weights'), []);
+  assert.deepEqual(on('regex_pattern'), ['entry "t"']);
+  assert.deepEqual(on('empty_match'), ['entry "t"']);
+  // without the invalid weighted member, g4 is a zero total
+  book.entries[6].activation.group.weight = 0;
+  assert.deepEqual(checkText(JSON.stringify(book)).items.filter((i) => i.code === 'zero_weights').map((i) => i.where.split(' › ')[0]), ['entry "r"', 'entry "s"']);
+});
+
+test('round 3: placement_switch paths, and a variable default of the wrong type', () => {
+  const preset = JSON.parse(read(`${repo}examples/preset/lantern.json`));
+  const plan = preset.blocks.findIndex((b) => b.placement && 'by' in b.placement);
+  const cases = Object.keys(preset.blocks[plan].placement.cases);
+  preset.blocks[plan].placement.cases = { ...preset.blocks[plan].placement.cases, nowhere: { position: 'sequence' }, 'a/b': { position: 'sequence' } };
+  preset.variables.push({ name: 'gold', scope: 'chat', type: 'number', default: 'lots' }, { name: 'seen', scope: 'chat', type: 'list', default: null });
+  const r = checkText(JSON.stringify(preset));
+  assert.deepEqual(r.items.filter((i) => i.code === 'placement_switch').map((i) => i.path),
+    [`/blocks/${plan}/placement/cases/nowhere`, `/blocks/${plan}/placement/cases/a~1b`]);
+  const dt = r.items.filter((i) => i.code === 'default_type');
+  assert.deepEqual(dt.map((i) => [i.spec, i.level, i.path]), [['logic.type', 'warning', `/variables/${preset.variables.length - 2}/default`]]);
+  assert.ok(cases.length > 0);
+  // a by that is not a single choice: one finding at the by, keys unchecked
+  preset.blocks[plan].placement.by = 'muses';
+  const r2 = checkText(JSON.stringify(preset));
+  assert.deepEqual(r2.items.filter((i) => i.code === 'placement_switch').map((i) => i.path), [`/blocks/${plan}/placement/by`]);
+});
+
+test('duplicates carry the path of the later item (§14)', () => {
+  const preset = JSON.parse(read(`${repo}examples/preset/lantern.json`));
+  const toggled = preset.blocks.find((b) => b.toggle);
+  preset.options.push({ id: toggled.id, type: 'toggle', label: 'Again', default: false });
+  const choice = preset.options.findIndex((o) => o.type === 'choice');
+  preset.options[choice].choices.push({ ...preset.options[choice].choices[0] });
+  const r = checkText(JSON.stringify(preset));
+  const bi = preset.blocks.indexOf(toggled);
+  assert.deepEqual(r.items.filter((i) => i.check === 'duplicate_id').map((i) => i.path), [`/blocks/${bi}/id`]);
+  assert.deepEqual(r.items.filter((i) => i.check === 'duplicate_choice').map((i) => i.path),
+    [`/options/${choice}/choices/${preset.options[choice].choices.length - 1}/value`]);
+});
