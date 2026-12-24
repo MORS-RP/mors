@@ -3,6 +3,11 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- FORMAT: a `null` in an expected item means "absent" only for a field that is never `null`; where the specification
+  defines `null` as the field's value (`lore.unbound_anchor`'s `data.fallback`, an operation's `value`, a block's
+  `reason`), it is that value. Seven merged cases are read this way; their bytes do not change.
+- Guides: "Why did that happen? Traces in brief" (`docs/guides/traces.md`): what a trace shows, the three usual causes
+  of "the model ignored my lore", rebuilding a trace from a saved chat, and why the same reply rarely comes back.
 - Lore 0.1: section 7.1 maps Marinara Engine and Lumiverse.
 - All modules: versions are named by module and number ("Lore 0.1"), no more "v0"; schema descriptions point at the spec paths in this repository.
 - Converter, SillyTavern ↔ MORS (issue #5), checked on SillyTavern 1.20.1's own macro engine with eight public presets:

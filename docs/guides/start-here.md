@@ -23,7 +23,7 @@ MORS writes down one set of rules, with tests. An app that follows them gives th
   question and shows them a form. See [Declare your choices](/guides/preset-options/).
 - **No surprises.** The rules are precise: the same chat and the same settings give the same result.
 - **You can see why.** A trace shows, for every lore entry on every turn, whether it reached the model and, if not,
-  where it stopped.
+  where it stopped. See [Why did that happen?](/guides/traces/).
 - **Files are safe to open.** MORS files contain no code; nothing in a preset or lorebook can run on your machine.
 
 :::note[Merge says]

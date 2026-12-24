@@ -71,7 +71,8 @@ Apps claim parts of it in the same way: Core, Logic, State (at a level S1 or S2)
 
 A trace is a record of one turn: for every lore entry, whether it reached the model and, if not, at which step it
 stopped and why ("its key didn't match", "the budget was full", "it lost its group"). Two apps that produce traces
-for the same input can be compared line by line. This is also how MORS checks itself.
+for the same input can be compared line by line. This is also how MORS checks itself. A trace can be rebuilt later
+from a saved chat: see [Why did that happen?](/guides/traces/).
 
 ## What is planned
 

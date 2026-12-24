@@ -149,7 +149,9 @@ One JSON file holds every input of one generation and, optionally, what the run 
 - A case whose preset is refused (not JSON, or fails the schema; Preset §7.8) lists only `diagnostics`: its `schema`
   items and any `reserved_name` items (Preset §12). Nothing runs, and an engine that produces any other result fails
   the case.
-- A field given as `null` inside an expected item means the engine must not produce it; `expect.commit: null`
+- A field given as `null` inside an expected item means the engine must not produce it, unless the specification
+  defines `null` as a value of that field: then `null` is that value and compares by JSON equality
+  (`lore.unbound_anchor`'s `data.fallback`, Preset §14; an operation's `value`; a block's `reason`). `expect.commit: null`
   means no commit (a stopped, failed, `quiet` or `impersonate` generation). For a stopped reply, `stored` and
   `display` are compared, and there are no `captures`.
 - Prose fields (`message`) are compared only when listed.
