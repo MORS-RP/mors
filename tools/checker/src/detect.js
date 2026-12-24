@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // What kind of file is this? MORS files carry "format"; other apps' files are recognised by shape.
 
-export const MORS_FORMATS = { 'mors.preset': '0.1', 'mors.lore': '0.1', 'mors.trace': '0.2' };
+// The newest version of each format; MORS_VERSIONS lists every version the checker reads.
+export const MORS_FORMATS = { 'mors.preset': '0.1', 'mors.lore': '0.1', 'mors.trace': '0.3' };
+export const MORS_VERSIONS = { 'mors.preset': ['0.1'], 'mors.lore': ['0.1'], 'mors.trace': ['0.2', '0.3'] };
 
 const LABELS = {
   preset: 'MORS preset',

@@ -149,6 +149,7 @@ for (const module of readdirSync(join(repo, 'spec'))) {
     '',
     '## Tools',
     `- [Checker in the browser](${SITE}/check/): check and convert files; nothing is uploaded`,
+    `- [Trace viewer in the browser](${SITE}/trace/): read a MORS trace turn by turn and compare two traces; nothing is uploaded`,
     '- npm package @mors-rp/tools: mors-check, mors-convert, mors-choices (Node.js 20+)',
     '',
     '## Optional',

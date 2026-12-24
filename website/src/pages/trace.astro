@@ -1,0 +1,691 @@
+---
+// SPDX-License-Identifier: Apache-2.0
+// The trace viewer. Everything happens in the browser: the trace is read locally and never sent anywhere.
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { Aside } from '@astrojs/starlight/components';
+import baltic from '../assets/merge-06-baltic.svg';
+import mint from '../assets/merge-11-mint.svg';
+import honey from '../assets/merge-13-honey.svg';
+import sky from '../assets/merge-15-sky.svg';
+---
+
+<StarlightPage
+  frontmatter={{
+    title: 'Why did that turn happen?',
+    description: 'Open a MORS trace and read it turn by turn: what reached the model, what didn’t and why, and what the reply changed. Compare two traces. Your file never leaves your computer.',
+    tableOfContents: false,
+  }}
+>
+  <p class="mt-lead">
+    Open a MORS trace and read it turn by turn: every message the model received and where it came from, what didn’t
+    make it and why, what the reply changed. Add a second trace to compare two apps, or two runs, step by step.
+  </p>
+
+  <Aside type="note" title="Your trace stays with you">
+    The viewer runs inside this page. Your trace is not uploaded, stored or sent anywhere. That matters: a full trace
+    can hold the whole story.
+  </Aside>
+
+  <div
+    class="mt"
+    id="mors-trace"
+    data-mood-idle={baltic.src}
+    data-mood-pass={mint.src}
+    data-mood-fail={honey.src}
+    data-mood-other={sky.src}
+  >
+    <label class="mt-drop" id="mt-drop" for="mt-file">
+      <img src={baltic.src} alt="" width="96" height="96" class="mt-drop-merge" />
+      <span class="mt-drop-text">
+        <span class="mt-drop-title">Drop a trace here</span>
+        <span class="mt-drop-sub">or click to choose one · a .json file (MORS Trace 0.2 or 0.3)</span>
+      </span>
+      <input id="mt-file" class="mt-visually-hidden" type="file" accept=".json,application/json" />
+    </label>
+
+    <div class="mt-actions">
+      <label class="mt-chip mt-pick" for="mt-file-b" id="mt-pick-b">
+        Compare with another trace
+        <input id="mt-file-b" class="mt-visually-hidden" type="file" accept=".json,application/json" />
+      </label>
+      <details class="mt-paste">
+        <summary>Paste JSON instead</summary>
+        <textarea id="mt-text" rows="8" spellcheck="false" aria-label="Trace JSON" placeholder='{ "format": "mors.trace", ... }'></textarea>
+        <button type="button" id="mt-run" class="mt-button">Open</button>
+      </details>
+    </div>
+
+    <p class="mt-examples">
+      <span>Or try an example:</span>
+      <button type="button" class="mt-chip" data-example="lantern-turn">the Lantern turn</button>
+      <button type="button" class="mt-chip" data-example="lantern-turn-redacted">the same turn, redacted</button>
+      <button type="button" class="mt-chip" data-example="harbor-town">the Harbor Town lore trace</button>
+      <button type="button" class="mt-chip" data-example="compare">compare the two Lantern traces</button>
+    </p>
+
+    <section id="mt-report" class="mt-report" aria-live="polite" hidden></section>
+    <section id="mt-compare" class="mt-report" aria-live="polite" hidden></section>
+  </div>
+
+  <p class="mt-foot">
+    New to traces? <a href="/guides/traces/">Why did that happen? Traces in brief</a> explains them in plain words. The
+    details are in the <a href="/spec/trace/0.3/">Trace 0.3 specification</a>. To check a lorebook or a preset, use the
+    <a href="/check/">checker</a>. App developers: the same logic runs in Node, from
+    <a href="https://github.com/MORS-RP/mors/tree/main/tools/checker/src/trace"><code>tools/checker/src/trace</code></a>.
+  </p>
+</StarlightPage>
+
+<script>
+  import { loadTrace } from '../../../tools/checker/src/trace/load.js';
+  import { explainTurn, explainEvent, explainRun } from '../../../tools/checker/src/trace/explain.js';
+  import { compareTraces } from '../../../tools/checker/src/trace/compare.js';
+  import lanternTurn from '../../../examples/trace/lantern-turn.json?raw';
+  import lanternRedacted from '../../../examples/trace/lantern-turn.redacted.json?raw';
+  import harborTown from '../../../examples/trace/harbor-town.json?raw';
+  import lanternPreset from '../../../examples/preset/lantern.json?raw';
+
+  // The examples ship with the preset they ran, so their sentences can quote its conditions.
+  const EXAMPLES: Record<string, [string, string]> = {
+    'lantern-turn': [lanternTurn, 'lantern-turn.json'],
+    'lantern-turn-redacted': [lanternRedacted, 'lantern-turn.redacted.json'],
+    'harbor-town': [harborTown, 'harbor-town.json'],
+  };
+  const EXAMPLE_PRESET = JSON.parse(lanternPreset);
+  // Set by check.astro's "Open in the trace viewer" button; read once, then removed.
+  const HANDOFF = 'mors-trace-handoff';
+
+  type Loaded = { load: any; filename?: string; example: boolean };
+  let first: Loaded | null = null;
+  let second: Loaded | null = null;
+  let userPreset: any = null;
+  let presetNote: string | null = null;
+  const view = { selected: 0, tab: 'prompt', reveal: false, ignoreChat: false };
+
+  const root = document.getElementById('mors-trace') as HTMLElement;
+  const report = document.getElementById('mt-report') as HTMLElement;
+  const comparePanel = document.getElementById('mt-compare') as HTMLElement;
+  const drop = document.getElementById('mt-drop') as HTMLElement;
+  const input = document.getElementById('mt-file') as HTMLInputElement;
+  const inputB = document.getElementById('mt-file-b') as HTMLInputElement;
+  const moods = { idle: root.dataset.moodIdle!, pass: root.dataset.moodPass!, fail: root.dataset.moodFail!, other: root.dataset.moodOther! };
+
+  type Child = Node | string | null | undefined | false;
+  function h(tag: string, attrs: Record<string, string> = {}, ...children: (Child | Child[])[]) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+    for (const c of children.flat()) if (c !== null && c !== undefined && c !== false) el.append(c);
+    return el;
+  }
+  function button(label: string, onClick: () => void, cls = 'mt-chip', attrs: Record<string, string> = {}) {
+    const b = h('button', { type: 'button', class: cls, ...attrs }, label);
+    b.addEventListener('click', onClick);
+    return b;
+  }
+  const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+  const muted = (text: string) => h('p', { class: 'mt-muted' }, text);
+
+  /** A sentence of the explain module: plain text with {code} and {name} pieces. */
+  function sentence(s: any, tag = 'span') {
+    return h(tag, {}, ...(s?.parts ?? []).map((p: any) => (typeof p === 'string' ? p : 'code' in p ? h('code', {}, p.code) : h('em', {}, p.name))));
+  }
+  /** A text view: the text, "hidden (N characters)", narrator content, none, or not recorded. */
+  function textBlock(v: any, cls = 'mt-text') {
+    if (v.kind === 'text') return h('pre', { class: cls }, v.text);
+    return h('p', { class: `mt-hidden mt-${v.kind}` }, v.label);
+  }
+  function section(title: string, ...children: (Child | Child[])[]) {
+    return h('section', { class: 'mt-section' }, h('h3', {}, title), ...children);
+  }
+  function list(items: any[], render: (x: any) => Node, empty: string) {
+    return items.length ? h('ul', { class: 'mt-list' }, ...items.map((x) => h('li', {}, render(x)))) : muted(empty);
+  }
+
+  // --- the head of a report ----------------------------------------------------------------------------------------
+
+  function head(mood: keyof typeof moods, kicker: string, title: string, sub: Child, extra?: Child) {
+    return h('div', { class: `mt-head mt-head-${mood}` },
+      h('img', { src: moods[mood], alt: '', width: '120', height: '120' }),
+      h('div', {}, h('p', { class: 'mt-kicker' }, kicker), h('h2', {}, title), h('p', { class: 'mt-sub' }, sub), extra));
+  }
+
+  function problemHead(l: any, filename?: string) {
+    if (l.problem === 'json') return head('fail', `Not JSON${filename ? ` · ${filename}` : ''}`, 'The viewer can’t read this', `It isn’t valid JSON: ${l.detail}.`);
+    if (l.problem === 'version') return head('fail', `MORS trace${filename ? ` · ${filename}` : ''}`, 'A trace version the viewer doesn’t know', `${l.detail}.`);
+    const isPreset = l.doc?.format === 'mors.preset';
+    return head('other', filename ?? 'A file', isPreset ? 'That’s a preset, not a trace' : 'This isn’t a MORS trace',
+      isPreset ? 'Open a trace first, then drop its preset: the viewer then quotes the preset’s conditions and names.'
+        : h('span', {}, `The viewer reads MORS traces; ${l.detail}. For lorebooks and presets, use the `, h('a', { href: '/check/' }, 'checker'), '.'));
+  }
+
+  // --- one trace ---------------------------------------------------------------------------------------------------
+
+  function presetFor(f: Loaded) {
+    return userPreset ?? (f.example ? EXAMPLE_PRESET : null);
+  }
+
+  function renderReport(scroll = false) {
+    if (!first) { report.hidden = true; return; }
+    const { load: l, filename } = first;
+    if (!l.doc || (l.problem && l.problem !== 'schema')) {
+      report.replaceChildren(problemHead(l, filename));
+      report.hidden = false;
+      return;
+    }
+    const run = explainRun(l.doc);
+    const kicker = `MORS trace ${l.version}${filename ? ` · ${filename}` : ''}${run.producer ? ` · made by ${run.producer}` : ''}`;
+    const stats = h('ul', { class: 'mt-stats' },
+      h('li', {}, plural(run.turns, 'turn')), run.events ? h('li', {}, plural(run.events, 'event')) : null,
+      ...run.records.map((r: any) => h('li', {}, r.label)));
+    const top = l.ok
+      ? head('pass', kicker, 'Ready to read', run.modeLabel ? `This trace was ${run.modeLabel}. Pick a turn below.` : 'Pick a turn below.', stats)
+      : head('fail', kicker, `${plural(l.errors.length, 'thing doesn’t', 'things don’t')} match the schema`, 'Apps may refuse this file. The viewer shows what it can.', stats);
+    const parts: Child[] = [top];
+    if (!l.ok) {
+      parts.push(section(`Doesn’t match the schema (${l.errors.length})`,
+        h('ul', { class: 'mt-findings' }, ...l.errors.slice(0, 50).map((e: any) => h('li', { class: 'mt-finding mt-error' },
+          h('p', { class: 'mt-finding-title' }, e.detail), h('p', { class: 'mt-where' }, h('code', {}, e.where))))),
+        l.errors.length > 50 ? muted(`And ${l.errors.length - 50} more.`) : null,
+        h('p', { class: 'mt-small' }, 'The ', h('a', { href: '/check/' }, 'checker'), ' explains the same findings.')));
+    }
+    parts.push(aboutRun(run, l.doc));
+    if (l.timeline.length) parts.push(timeline(l), itemPanel(l));
+    else parts.push(muted('This trace has no turns.'));
+    report.replaceChildren(...parts.filter(Boolean) as Node[]);
+    report.hidden = false;
+    if (scroll) report.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function aboutRun(run: any, doc: any) {
+    const facts: Child[] = [];
+    if (run.policy) facts.push(h('li', {}, 'Lore rules: ', h('code', {}, run.policy)));
+    if (run.preset) facts.push(h('li', {}, 'Preset: ', h('code', {}, run.preset.id), run.preset.version ? ` ${run.preset.version}` : ''));
+    if (run.books.length) facts.push(h('li', {}, 'Lorebooks: ', run.books.map((b: any) => `${b.name}${b.entries !== null ? ` (${plural(b.entries, 'entry', 'entries')})` : ''}`).join(', ')));
+    const privacy = run.privacy.map((s: any) => h('li', { class: run.shareWarning && s === run.privacy[0] ? 'mt-warn' : '' }, sentence(s)));
+    const presetLine = presetNote ? h('p', { class: 'mt-small' }, presetNote)
+      : doc.run?.preset && !presetFor(first!) ? h('p', { class: 'mt-small' }, 'Have the preset file? Drop it here too, and the sentences quote its conditions and names.') : null;
+    const diags = run.diagnostics.length ? h('details', { class: 'mt-more' }, h('summary', {}, `Findings about the whole trace (${run.diagnostics.length})`),
+      h('ul', { class: 'mt-findings' }, ...run.diagnostics.map(finding))) : null;
+    return section('About this trace', h('ul', { class: 'mt-facts' }, ...facts), h('ul', { class: 'mt-privacy' }, ...privacy), presetLine, diags);
+  }
+
+  function finding(d: any) {
+    return h('li', { class: `mt-finding mt-${d.severity === 'info' ? 'note' : d.severity}` },
+      h('p', { class: 'mt-finding-title' }, h('code', {}, d.code), d.message ? ` ${d.message}` : ''),
+      d.about ? h('p', { class: 'mt-where' }, d.about) : null);
+  }
+
+  function timeline(l: any) {
+    const items = l.timeline.map((x: any, i: number) => {
+      const status = x.type === 'turn' && x.status === 'unavailable' ? ' · couldn’t be built' : '';
+      const b = button(`${x.label}${status}`, () => { view.selected = i; renderReport(); }, `mt-turn${i === view.selected ? ' mt-turn-on' : ''}${x.type === 'event' ? ' mt-turn-event' : ''}`,
+        i === view.selected ? { 'aria-current': 'true' } : {});
+      return h('li', {}, b);
+    });
+    return section(l.events.length ? 'Turns and events' : 'Turns', h('ol', { class: 'mt-turns' }, ...items));
+  }
+
+  const TAB_LABEL: Record<string, string> = { prompt: 'Prompt', notInPrompt: 'Not in the prompt', state: 'State', reply: 'Reply', lore: 'Lore', raw: 'Raw JSON' };
+
+  function itemPanel(l: any) {
+    const entry = l.timeline[Math.min(view.selected, l.timeline.length - 1)];
+    if (entry.type === 'event') {
+      const ev = explainEvent(l.doc, l.doc.events[entry.position], { reveal: view.reveal });
+      return h('section', { class: 'mt-panel' }, h('h3', {}, entry.label), sentence(ev.title, 'p'),
+        ...ev.texts.map((t: any) => h('div', {}, h('p', { class: 'mt-label' }, t.label), textBlock(t.view))),
+        ev.lines.length ? h('ul', { class: 'mt-list' }, ...ev.lines.map((s: any) => h('li', {}, sentence(s)))) : null,
+        ev.diagnostics.length ? h('ul', { class: 'mt-findings' }, ...ev.diagnostics.map(finding)) : null,
+        h('details', { class: 'mt-more' }, h('summary', {}, 'Raw JSON'), h('pre', { class: 'mt-raw' }, JSON.stringify(ev.raw, null, 2))));
+    }
+    let v: any;
+    try {
+      v = explainTurn(l.doc, entry.position, { preset: presetFor(first!), reveal: view.reveal });
+    } catch (e) {
+      console.error(e);
+      return h('section', { class: 'mt-panel' }, h('h3', {}, entry.label), muted('The viewer tripped over this turn. Its Raw JSON is below.'),
+        h('pre', { class: 'mt-raw' }, JSON.stringify(l.doc.turns[entry.position], null, 2)));
+    }
+    const tabs = [...v.tabs, 'raw'];
+    if (!tabs.includes(view.tab)) view.tab = tabs[0];
+    const facts = h('ul', { class: 'mt-stats' }, ...v.header.facts.map((f: any) => h('li', {}, `${f.label}: `, h('strong', {}, f.value))));
+    const reveal = v.narrator.count ? (() => {
+      const box = h('input', { type: 'checkbox', ...(view.reveal ? { checked: '' } : {}) }) as HTMLInputElement;
+      box.addEventListener('change', () => { view.reveal = box.checked; renderReport(); renderCompare(); });
+      return h('label', { class: 'mt-reveal' }, box, h('span', {}, `Reveal narrator content (${plural(v.narrator.count, 'part', 'parts')}). It may spoil the story.`));
+    })() : null;
+    const tabBar = h('div', { class: 'mt-tabs', role: 'tablist' }, ...tabs.map((t) => button(TAB_LABEL[t], () => { view.tab = t; renderReport(); },
+      `mt-tab${t === view.tab ? ' mt-tab-on' : ''}`, { role: 'tab', 'aria-selected': String(t === view.tab), id: `mt-tab-${t}`, 'aria-controls': 'mt-tabpanel' })));
+    const body = v.unavailable
+      ? h('div', {}, muted('This turn couldn’t be built, so the trace lists it without its parts. The findings below say why.'))
+      : TABS[view.tab](v);
+    const notes: Child[] = [];
+    if (v.loreOnly) notes.push(h('p', { class: 'mt-small' }, 'This trace records lore decisions only, so the turn has a Lore tab and no prompt.'));
+    if (v.presetUsed) notes.push(h('p', { class: 'mt-small' }, 'Conditions and names come from the preset file (matched by its id and version).'));
+    return h('section', { class: 'mt-panel' },
+      h('h3', {}, v.header.label), facts, reveal, ...notes,
+      v.unavailable ? null : tabBar,
+      h('div', { class: 'mt-tabpanel', role: 'tabpanel', id: 'mt-tabpanel', 'aria-labelledby': `mt-tab-${view.tab}` }, body),
+      v.diagnostics.items.length ? h('div', { class: 'mt-turn-findings' }, h('h4', {}, `Findings on this turn (${v.diagnostics.items.length})`),
+        h('ul', { class: 'mt-findings' }, ...v.diagnostics.items.map((d: any) => finding({ ...d, about: [d.place, d.about].filter(Boolean).join(' · ') })))) : null);
+  }
+
+  // --- the tabs ------------------------------------------------------------------------------------------------------
+
+  const notRecorded = (part: any) => h('p', { class: 'mt-muted' }, h('strong', {}, 'Not recorded. '), part.note ?? '');
+
+  const TABS: Record<string, (v: any) => Node> = {
+    prompt(v) {
+      const p = v.prompt;
+      if (!p.recorded) return notRecorded(p);
+      const summary = h('p', { class: 'mt-small' }, `${plural(p.count, 'message')}${p.units !== null ? ` · ${p.units} units` : ''}. `,
+        'Each chip says where a message came from.', p.note ? ` ${p.note}` : '');
+      const msgs = p.messages.map((m: any) => h('div', { class: `mt-msg mt-role-${m.role}` },
+        h('div', { class: 'mt-msg-meta' }, h('span', { class: 'mt-idx' }, String(m.index)), h('span', { class: 'mt-role' }, m.role),
+          ...m.chips.map((c: any) => h('span', { class: `mt-origin mt-origin-${c.kind}` }, c.label)),
+          m.prefill ? h('span', { class: 'mt-origin mt-origin-prefill' }, 'prefill: the model continues from here') : null,
+          m.units !== null ? h('span', { class: 'mt-units' }, `${m.units} units`) : null),
+        textBlock(m.content)));
+      const options = p.options?.length ? h('details', { class: 'mt-more' }, h('summary', {}, `Option values on this turn (${p.options.length})`),
+        h('ul', { class: 'mt-list mt-compact' }, ...p.options.map((o: any) => h('li', {}, h('code', {}, o.id), ' = ', h('code', {}, o.value))))) : null;
+      return h('div', {}, summary, h('div', { class: 'mt-msgs' }, ...msgs), options);
+    },
+    notInPrompt(v) {
+      const n = v.notInPrompt;
+      const named = (x: any) => h('span', {}, x.title ? h('strong', {}, `${x.title} `) : null, h('code', {}, x.id), ': ', sentence(x.sentence));
+      return h('div', {},
+        h('h4', {}, 'Preset blocks that didn’t run'),
+        n.blocks.recorded ? list(n.blocks.items, named, 'Every block ran.') : notRecorded(n.blocks),
+        n.gaveNothing.recorded && n.gaveNothing.items.length ? [h('h4', {}, 'Blocks that ran but added nothing'), list(n.gaveNothing.items, named, '')] : null,
+        h('h4', {}, 'Lore that didn’t reach the model'),
+        n.lore.recorded ? list(n.lore.items, (x: any) => h('span', {}, h('em', {}, x.name), ': ', sentence(x.sentence)), 'Every lore entry reached the model.') : notRecorded(n.lore),
+        h('h4', {}, 'Left out to fit the context'),
+        n.removed.recorded ? list(n.removed.items, (x: any) => sentence(x.sentence), 'Nothing was left out: the prompt fit.') : notRecorded(n.removed),
+        h('h4', {}, 'Changed on the way'),
+        n.changed.recorded ? list(n.changed.items, (x: any) => sentence(x.sentence), 'No rule changed any text on the way.')
+          : notRecorded({ note: 'Prompt rules (transforms) were not recorded for this turn.' }));
+    },
+    state(v) {
+      const s = v.state;
+      if (!s.recorded) return notRecorded(s);
+      const rows = s.variables.map((x: any) => h('tr', { class: x.changed ? 'mt-changed' : '' },
+        h('th', { scope: 'row' }, h('code', {}, x.name)), h('td', {}, x.before), h('td', {}, x.after),
+        h('td', {}, x.writers.length ? h('ul', { class: 'mt-compact' }, ...x.writers.map((w: any) => h('li', {}, sentence(w)))) : h('span', { class: 'mt-muted' }, 'nobody'))));
+      const table = s.variables.length
+        ? h('div', { class: 'mt-table-wrap' }, h('table', { class: 'mt-table' },
+          h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Variable'), h('th', { scope: 'col' }, 'Before this turn'), h('th', { scope: 'col' }, 'After the reply'), h('th', { scope: 'col' }, 'Who changed it'))),
+          h('tbody', {}, ...rows)))
+        : muted('This preset keeps no chat variables.');
+      const commit = s.commit ? h('details', { class: 'mt-more' }, h('summary', {}, 'The commit attached to the reply'),
+        s.commit.committed ? h('div', {},
+          s.commit.error ? h('p', { class: 'mt-bad' }, sentence(s.commit.error)) : null,
+          h('p', { class: 'mt-label' }, 'From the preset’s templates'), list(s.commit.template, sentence, 'nothing'),
+          h('p', { class: 'mt-label' }, 'From the reply’s captures'), s.commit.captures === null ? muted('nothing: the captures failed') : list(s.commit.captures, sentence, 'nothing'),
+          h('p', { class: 'mt-label' }, 'Picks'), list(s.commit.picks, (p: any) => h('span', {}, h('code', {}, p.key), ' = ', h('code', {}, p.value)), 'none'))
+          : sentence(s.commit.sentence, 'p')) : null;
+      return h('div', {},
+        s.afterNote ? h('p', { class: 'mt-small' }, s.afterNote) : null,
+        table,
+        h('h4', {}, 'Picks'), list(s.picks, sentence, 'No picks on this turn.'),
+        s.turnValues.length ? [h('h4', {}, 'Values for this turn only'), list(s.turnValues, (x: any) => sentence(x.sentence), '')] : null,
+        h('h4', {}, 'Random draws'), s.drawsRecorded ? list(s.draws, sentence, 'No random draws on this turn.') : muted('Not recorded.'),
+        s.agents.present ? h('div', {}, h('h4', {}, 'Agents'), muted(s.agents.note), s.agents.value ? h('pre', { class: 'mt-raw' }, s.agents.value) : null) : null,
+        commit);
+    },
+    reply(v) {
+      const r = v.reply;
+      if (!r.recorded) return notRecorded(r);
+      let reply: Node;
+      if (r.R.nothingBack) reply = muted('Nothing came back from the model.');
+      else if (r.R.mappable) {
+        reply = h('pre', { class: 'mt-text mt-reply' }, ...r.R.segments.map((s: any) => {
+          const cls = [s.kind === 'match' ? 'mt-match' : '', s.stripped ? 'mt-strike' : '', s.view.kind !== 'text' ? 'mt-hidden-run' : ''].filter(Boolean).join(' ');
+          const text = s.view.kind === 'text' ? s.view.text : `[${s.view.label}]`;
+          return cls ? h(s.stripped ? 'del' : 'mark', { class: cls, title: s.captures.length ? `capture ${s.captures.join(', ')}` : 'removed before storing' }, text) : text;
+        }));
+      } else reply = textBlock(r.R.view);
+      const capture = (c: any) => h('span', {}, h('code', {}, c.id), ': ', sentence(c.sentence),
+        c.matches.length ? h('span', { class: 'mt-id' }, c.matches.map((m: any) => m.label).join(' · ')) : null,
+        c.ops.length ? h('ul', { class: 'mt-compact' }, ...c.ops.map((o: any) => h('li', {}, sentence(o)))) : null);
+      const reasoning = r.reasoning.recorded && !r.reasoning.none ? h('details', { class: 'mt-more' }, h('summary', {}, 'Reasoning'),
+        h('p', { class: 'mt-label' }, 'As returned'), textBlock(r.reasoning.R), h('p', { class: 'mt-label' }, 'Stored'), textBlock(r.reasoning.stored),
+        h('p', { class: 'mt-label' }, 'Shown'), textBlock(r.reasoning.display)) : null;
+      return h('div', {},
+        h('p', {}, r.statusSentence),
+        h('h4', {}, 'What the model wrote'),
+        reply,
+        r.R.mappable && r.R.segments.some((s: any) => s.kind === 'match')
+          ? h('p', { class: 'mt-small' }, h('mark', { class: 'mt-match' }, 'highlighted'), ': a capture matched · ', h('del', { class: 'mt-strike' }, 'struck through'), ': removed before storing') : null,
+        r.R.note ? h('p', { class: 'mt-small' }, r.R.note) : null,
+        h('h4', {}, 'Captures'), list(r.captures, capture, 'This preset has no captures.'),
+        h('h4', {}, 'Stored'), textBlock(r.stored),
+        h('h4', {}, 'Shown in the chat'), textBlock(r.display),
+        reasoning,
+        h('h4', {}, 'Reply rules'), r.transformsRecorded ? list(r.transforms, sentence, 'No rule changed the reply.') : muted('Not recorded.'));
+    },
+    lore(v) {
+      const lo = v.lore;
+      if (!lo.recorded) return notRecorded(lo);
+      const rows = lo.rows.map((x: any) => h('tr', { class: `mt-r-${x.result}` },
+        h('th', { scope: 'row' }, h('em', {}, x.entry), x.entry !== x.id ? h('span', { class: 'mt-id' }, x.id) : null),
+        h('td', {}, x.resultLabel), h('td', {}, x.stageLabel ?? '–'), h('td', {}, sentence(x.sentence)),
+        h('td', {}, x.via ? h('code', {}, x.via) : '–'), h('td', {}, x.pass ?? '–'),
+        h('td', {}, x.matchedKeys === null ? '–' : x.matchedKeys.length ? x.matchedKeys.join(', ') : 'none')));
+      return h('div', {},
+        h('p', {}, sentence(lo.summary), lo.budget ? [' ', sentence(lo.budget.sentence)] : null),
+        lo.policyLabel ? h('p', { class: 'mt-small' }, `Decided by ${lo.policyLabel}.${lo.passes !== null ? ` ${plural(lo.passes, 'scan pass', 'scan passes')}.` : ''}`) : null,
+        h('div', { class: 'mt-table-wrap' }, h('table', { class: 'mt-table mt-lore' },
+          h('thead', {}, h('tr', {}, ...['Entry', 'Result', 'Stage', 'Why', 'Via', 'Pass', 'Matched keys'].map((t) => h('th', { scope: 'col' }, t)))),
+          h('tbody', {}, ...rows))),
+        h('h4', {}, 'Where the sent entries went'),
+        list(lo.deliveries, (d: any) => h('span', {}, h('strong', {}, d.at), d.prefill ? ' (in the prefill)' : '', ': ', d.entries.join(', '), d.units !== null ? ` · ${d.units} units` : ''), 'No entry was sent.'));
+    },
+    raw(v) {
+      return h('pre', { class: 'mt-raw' }, JSON.stringify(v.raw, null, 2));
+    },
+  };
+
+  // --- comparison ----------------------------------------------------------------------------------------------------
+
+  const STATUS_LABEL: Record<string, string> = {
+    equal: 'agree', differ: 'disagree', 'inputs differ': 'inputs differ', 'not comparable': 'can’t compare', coverage: 'only in one trace',
+  };
+  const COMPARE_MOOD: Record<string, keyof typeof moods> = { equal: 'pass', differ: 'fail', 'inputs differ': 'other', 'not comparable': 'idle' };
+
+  function diffLine(d: any) {
+    const hide = d.narrator && !view.reveal;
+    return h('li', { class: `mt-diff mt-diff-${d.kind === 'differ' ? 'differ' : 'nc'}` },
+      h('code', {}, d.path), d.class !== 'decision' ? h('span', { class: 'mt-id' }, d.class) : null, ': ',
+      hide ? 'narrator content, hidden' : [h('span', { class: 'mt-a' }, d.a), ' → ', h('span', { class: 'mt-b' }, d.b)],
+      d.why ? h('span', { class: 'mt-why' }, ` (${d.why})`) : null);
+  }
+  function diffList(diffs: any[]) {
+    const shown = diffs.slice(0, 25);
+    return [h('ul', { class: 'mt-diffs' }, ...shown.map(diffLine)), diffs.length > 25 ? muted(`And ${diffs.length - 25} more.`) : null];
+  }
+
+  function renderCompare(scroll = false) {
+    if (!second) { comparePanel.hidden = true; return; }
+    const { load: lb, filename } = second;
+    const close = button('Remove the second trace', () => { second = null; renderCompare(); }, 'mt-chip');
+    if (!lb.doc || (lb.problem && lb.problem !== 'schema')) {
+      comparePanel.replaceChildren(section('Comparison'), problemHead(lb, filename), close);
+      comparePanel.hidden = false;
+      return;
+    }
+    if (!first || !first.load.doc || (first.load.problem && first.load.problem !== 'schema')) {
+      comparePanel.replaceChildren(section('Comparison', muted('Open the first trace above, and the comparison appears here.')), close);
+      comparePanel.hidden = false;
+      return;
+    }
+    let r: any;
+    try {
+      r = compareTraces(first.load.doc, lb.doc, { ignoreChatDigest: view.ignoreChat });
+    } catch (e) {
+      console.error(e);
+      comparePanel.replaceChildren(section('Comparison', muted('The comparison tripped over these traces. That is a bug in the viewer; please tell us what kind of traces they were.')), close);
+      comparePanel.hidden = false;
+      return;
+    }
+    const kicker = `${first.filename ?? 'first trace'} ↔ ${filename ?? 'second trace'}`;
+    const sub = r.first ? r.first.sentence : r.firstNotComparable ? r.firstNotComparable.sentence : 'Every decision both traces record is the same.';
+    const top = head(COMPARE_MOOD[r.verdict], kicker, r.headline, sub, h('ul', { class: 'mt-stats' },
+      ...['equal', 'differ', 'inputs differ', 'not comparable', 'coverage'].filter((s) => r.counts[s]).map((s) => h('li', {}, `${r.counts[s]} ${STATUS_LABEL[s]}`))));
+    const chat = h('input', { type: 'checkbox', ...(view.ignoreChat ? { checked: '' } : {}) }) as HTMLInputElement;
+    chat.addEventListener('change', () => { view.ignoreChat = chat.checked; renderCompare(); });
+    const cov = r.coverage;
+    const coverage = section('What was compared',
+      h('p', {}, cov.compared.length ? ['Both traces record: ', cov.compared.join(', '), '.'] : 'The traces record nothing in common.'),
+      cov.onlyFirst.length ? h('p', {}, 'Only the first records: ', cov.onlyFirst.join(', '), '.') : null,
+      cov.onlySecond.length ? h('p', {}, 'Only the second records: ', cov.onlySecond.join(', '), '.') : null,
+      ...cov.notes.map((n: string) => h('p', { class: 'mt-small' }, n)),
+      cov.oneSided.length ? h('details', { class: 'mt-more' }, h('summary', {}, `Recorded by one trace only (${cov.oneSided.length})`),
+        h('ul', { class: 'mt-compact' }, ...cov.oneSided.map((o: any) => h('li', {}, h('code', {}, o.member), ` (${o.where}): only the ${o.side} trace`)))) : null,
+      h('label', { class: 'mt-reveal' }, chat, h('span', {}, 'The traces come from two different apps (leave out the chat fingerprint, which differs between apps)')));
+    const runPart = r.run.inputs.length || r.run.decisions.length
+      ? section(`The run: ${STATUS_LABEL[r.run.status] ?? r.run.status}`, ...diffList([...r.run.inputs, ...r.run.decisions])) : null;
+    const rows = r.items.map((it: any) => h('li', { class: `mt-cmp mt-cmp-${it.status.replace(/ /g, '-')}` },
+      h('p', { class: 'mt-cmp-title' }, h('strong', {}, it.label), ` · ${STATUS_LABEL[it.status] ?? it.status}`,
+        it.type === 'turn' ? button('Show this turn', () => { selectTurn(it.position); }, 'mt-chip mt-chip-small') : null),
+      ...it.notes.map((n: string) => h('p', { class: 'mt-small' }, n)),
+      it.inputs.length ? [h('p', { class: 'mt-label' }, 'Inputs'), ...diffList(it.inputs)] : null,
+      it.status === 'inputs differ' && it.inputs.length ? h('p', { class: 'mt-small' }, 'The decisions of this turn are not compared: they follow from different inputs.') : null,
+      it.decisions.length ? [h('p', { class: 'mt-label' }, 'Decisions'), ...diffList(it.decisions)] : null,
+      typeof it.measured === 'string' && it.measured !== 'compared' ? h('p', { class: 'mt-small' }, `Sizes: ${it.measured}.`) : null));
+    const panel: Child[] = [top, coverage, runPart, section('Turn by turn', h('ul', { class: 'mt-cmps' }, ...rows)), h('div', { class: 'mt-actions' }, close)];
+    comparePanel.replaceChildren(...panel.filter(Boolean) as Node[]);
+    comparePanel.hidden = false;
+    if (scroll) comparePanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  function selectTurn(position: number) {
+    if (!first) return;
+    const i = first.load.timeline.findIndex((x: any) => x.type === 'turn' && x.position === position);
+    if (i >= 0) { view.selected = i; renderReport(true); }
+  }
+
+  // --- opening files -------------------------------------------------------------------------------------------------
+
+  function safely(fn: () => void) {
+    try {
+      fn();
+    } catch (e) {
+      console.error(e);
+      report.replaceChildren(h('div', { class: 'mt-head mt-head-other' }, h('img', { src: moods.other, alt: '', width: '120', height: '120' }),
+        h('div', {}, h('h2', {}, 'The viewer tripped over this file'), h('p', { class: 'mt-sub' }, 'That is a bug in the viewer, not necessarily in your trace. ',
+          h('a', { href: 'https://github.com/MORS-RP/mors/issues' }, 'Tell us'), ' what kind of trace it was (no need to share the file itself).'))));
+      report.hidden = false;
+    }
+  }
+
+  /** Open a file as the first trace. A preset dropped after a trace becomes its preset instead. */
+  function openFirst(text: string, filename?: string, example = false, scroll = true) {
+    safely(() => {
+      const l = loadTrace(text);
+      if (l.problem === 'not_trace' && l.doc?.format === 'mors.preset' && first?.load.doc) {
+        userPreset = l.doc;
+        const ref = first.load.doc.run?.preset;
+        presetNote = ref && ref.id === l.doc.id
+          ? `Conditions and names come from ${filename ?? 'the preset you added'}.`
+          : `${filename ?? 'That preset'} (${l.doc.id ?? 'no id'}) isn’t the preset this trace ran${ref ? ` (${ref.id})` : ''}, so the viewer doesn’t use it.`;
+        renderReport(scroll);
+        return;
+      }
+      first = { load: l, filename, example };
+      if (!example) { userPreset = null; presetNote = null; }
+      view.selected = 0;
+      view.tab = 'prompt';
+      view.reveal = false;
+      renderReport(scroll);
+      renderCompare();
+    });
+  }
+
+  function openSecond(text: string, filename?: string, example = false) {
+    safely(() => {
+      second = { load: loadTrace(text), filename, example };
+      renderCompare(true);
+    });
+  }
+
+  async function readFile(file: File) {
+    return new TextDecoder('utf-8').decode(new Uint8Array(await file.arrayBuffer()));
+  }
+
+  input.addEventListener('change', async () => { const f = input.files?.[0]; if (f) openFirst(await readFile(f), f.name); input.value = ''; });
+  inputB.addEventListener('change', async () => { const f = inputB.files?.[0]; if (f) openSecond(await readFile(f), f.name); inputB.value = ''; });
+  for (const type of ['dragenter', 'dragover']) drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.add('mt-over'); });
+  for (const type of ['dragleave', 'drop']) drop.addEventListener(type, () => drop.classList.remove('mt-over'));
+  drop.addEventListener('drop', async (e) => { e.preventDefault(); e.stopPropagation(); const f = (e as DragEvent).dataTransfer?.files?.[0]; if (f) openFirst(await readFile(f), f.name); });
+  // A file dropped next to the zone should not make the browser leave the page.
+  window.addEventListener('dragover', (e) => e.preventDefault());
+  window.addEventListener('drop', async (e) => { e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (f) openFirst(await readFile(f), f.name); });
+  document.getElementById('mt-run')!.addEventListener('click', () => {
+    const text = (document.getElementById('mt-text') as HTMLTextAreaElement).value;
+    if (text.trim()) openFirst(text);
+  });
+  function openExample(name: string, scroll = true) {
+    if (name === 'compare') {
+      openFirst(...EXAMPLES['lantern-turn'], true, false);
+      openSecond(...EXAMPLES['lantern-turn-redacted'], true);
+      return;
+    }
+    const [text, file] = EXAMPLES[name];
+    openFirst(text, file, true, scroll);
+  }
+  for (const b of root.querySelectorAll<HTMLButtonElement>('[data-example]')) b.addEventListener('click', () => openExample(b.dataset.example!));
+
+  // A trace handed over by the checker (sessionStorage, this tab only), or /trace/#example=harbor-town.
+  let handed: { text: string; filename?: string } | null = null;
+  try {
+    const raw = sessionStorage.getItem(HANDOFF);
+    if (raw) { sessionStorage.removeItem(HANDOFF); handed = JSON.parse(raw); }
+  } catch {
+    handed = null;
+  }
+  const fromHash = location.hash.match(/^#example=([a-z-]+)$/);
+  if (handed && typeof handed.text === 'string') openFirst(handed.text, handed.filename, false, false);
+  else if (fromHash && (EXAMPLES[fromHash[1]] || fromHash[1] === 'compare')) openExample(fromHash[1], false);
+</script>
+
+<style is:global>
+  .mt-lead { font-size: var(--sl-text-lg); }
+  .mt-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .mt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; margin-top: 1.5rem; }
+  .mt > *, .mt-report > *, .mt-section, .mt-panel, .mt-head > div { min-width: 0; }
+  .mt > * { margin: 0 !important; }
+  .mt-drop {
+    display: flex; align-items: center; gap: 1.25rem; padding: 1.5rem; cursor: pointer;
+    border: 2px dashed var(--sl-color-gray-4); border-radius: 1rem; background: var(--sl-color-gray-6);
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .mt-drop:hover, .mt-drop:focus-within, .mt-drop.mt-over { border-color: var(--sl-color-accent); background: var(--sl-color-accent-low); }
+  .mt-drop-merge { width: 96px; height: 96px; border-radius: 1rem; flex: none; }
+  .mt-drop-text { display: grid; gap: 0.25rem; }
+  .mt-drop-title { font-family: var(--mors-heading-font); font-weight: 800; font-size: var(--sl-text-2xl); color: var(--sl-color-white); }
+  .mt-drop-sub { color: var(--sl-color-gray-2); }
+  .mt-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.75rem 1.25rem; }
+  .mt-actions > * { margin: 0 !important; }
+  .mt-pick:focus-within, .mt-chip:focus-visible, .mt-tab:focus-visible, .mt-turn:focus-visible { outline: 2px solid var(--sl-color-accent); outline-offset: 2px; }
+  .mt-paste summary { cursor: pointer; color: var(--sl-color-gray-2); padding-top: 0.3rem; }
+  .mt-paste textarea {
+    display: block; width: 100%; min-width: min(36rem, 80vw); margin: 0.75rem 0; padding: 0.75rem; font-family: var(--sl-font-mono); font-size: var(--sl-text-sm);
+    color: var(--sl-color-white); background: var(--sl-color-gray-6); border: 1px solid var(--sl-color-gray-5); border-radius: 0.5rem;
+  }
+  .mt-button, .mt-chip {
+    font: inherit; cursor: pointer; border-radius: 999px; border: 1px solid var(--sl-color-accent);
+    padding: 0.3rem 0.9rem; color: var(--sl-color-white); background: transparent; display: inline-block;
+  }
+  .mt-button { background: var(--sl-color-accent); color: var(--sl-color-black); font-weight: 700; padding: 0.4rem 1.2rem; }
+  .mt-chip:hover { background: var(--sl-color-accent-low); }
+  .mt-chip-small { font-size: var(--sl-text-xs); padding: 0.1rem 0.6rem; margin-inline-start: 0.5rem; }
+  .mt-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; color: var(--sl-color-gray-2); }
+  .mt-examples > * { margin: 0 !important; }
+  .mt-report { margin-top: 1rem; scroll-margin-top: 5rem; }
+  .mt-report > * + * { margin-top: 1.5rem; }
+  .mt-head { display: flex; gap: 1.25rem; align-items: center; padding: 1.25rem; border-radius: 1rem; border: 1px solid var(--sl-color-gray-5); background: var(--sl-color-gray-6); }
+  .mt-head img { width: 120px; height: 120px; border-radius: 1rem; flex: none; margin: 0 !important; }
+  .mt-head h2 { margin: 0.1rem 0 0.25rem; font-size: var(--sl-text-3xl); line-height: 1.15; }
+  .mt-head-pass { border-color: var(--sl-color-green); }
+  .mt-head-fail { border-color: #ffcc00; }
+  :root[data-theme='light'] .mt-head-fail { border-color: #b38f00; }
+  .mt-kicker { margin: 0 !important; color: var(--sl-color-gray-3); font-size: var(--sl-text-sm); overflow-wrap: anywhere; }
+  .mt-sub { margin: 0 !important; color: var(--sl-color-gray-2); overflow-wrap: anywhere; }
+  .mt-stats { display: flex; flex-wrap: wrap; gap: 0.4rem; padding: 0; margin: 0.6rem 0 0 !important; list-style: none; }
+  .mt-stats li { margin: 0 !important; padding: 0.1rem 0.6rem; border-radius: 999px; background: var(--sl-color-gray-5); font-size: var(--sl-text-sm); }
+  .mt-section h3, .mt-panel h3 { font-size: var(--sl-text-xl); margin-bottom: 0.5rem; }
+  .mt-panel h4, .mt-section h4 { font-size: var(--sl-text-base); margin: 1.1rem 0 0.4rem !important; color: var(--sl-color-white); }
+  .mt-facts, .mt-privacy { margin: 0.3rem 0 0 !important; padding-inline-start: 1.1rem; }
+  .mt-facts li, .mt-privacy li { margin: 0.15rem 0 0 !important; }
+  .mt-warn { color: var(--sl-color-white); font-weight: 700; }
+  .mt-small { font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); margin: 0.4rem 0 0 !important; }
+  .mt-muted { color: var(--sl-color-gray-3); margin: 0.3rem 0 0 !important; }
+  .mt-label { font-size: var(--sl-text-sm); font-weight: 700; color: var(--sl-color-gray-2); margin: 0.6rem 0 0.2rem !important; }
+  .mt-bad { color: var(--sl-color-red); font-weight: 700; }
+  .mt-id { display: inline-block; margin-inline-start: 0.4rem; font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); font-family: var(--sl-font-mono); }
+  .mt-turns { list-style: none; padding: 0; margin: 0 !important; display: flex; flex-wrap: wrap; gap: 0.4rem; max-height: 14rem; overflow-y: auto; }
+  .mt-turns li { margin: 0 !important; }
+  .mt-turn { font: inherit; font-size: var(--sl-text-sm); cursor: pointer; border-radius: 0.5rem; border: 1px solid var(--sl-color-gray-4); padding: 0.25rem 0.7rem; color: var(--sl-color-white); background: var(--sl-color-gray-6); }
+  .mt-turn-event { border-style: dashed; }
+  .mt-turn:hover { border-color: var(--sl-color-accent); }
+  .mt-turn-on { border-color: var(--sl-color-accent); background: var(--sl-color-accent-low); font-weight: 700; }
+  .mt-panel { padding: 1.25rem; border-radius: 1rem; border: 1px solid var(--sl-color-gray-5); background: var(--sl-color-gray-6); }
+  .mt-panel > * + * { margin-top: 0.75rem; }
+  .mt-panel h3 { margin-top: 0 !important; }
+  .mt-tabs { display: flex; flex-wrap: wrap; gap: 0.3rem; border-bottom: 1px solid var(--sl-color-gray-5); padding-bottom: 0.5rem; margin-top: 1rem !important; }
+  .mt-tab { font: inherit; cursor: pointer; border: 1px solid transparent; border-radius: 0.5rem; padding: 0.3rem 0.8rem; color: var(--sl-color-gray-2); background: transparent; margin: 0 !important; }
+  .mt-tab:hover { color: var(--sl-color-white); border-color: var(--sl-color-gray-4); }
+  .mt-tab-on { color: var(--sl-color-black); background: var(--sl-color-accent); font-weight: 700; }
+  .mt-tabpanel > div > *:first-child { margin-top: 0 !important; }
+  .mt-reveal { display: flex; align-items: center; gap: 0.5rem; font-size: var(--sl-text-sm); margin-top: 0.5rem !important; }
+  .mt-reveal input { width: 1.1rem; height: 1.1rem; accent-color: var(--sl-color-accent); flex: none; margin: 0; }
+  .mt-list { margin: 0.2rem 0 0 !important; padding-inline-start: 1.1rem; }
+  .mt-list > li { margin: 0.3rem 0 0 !important; overflow-wrap: anywhere; }
+  .mt-compact { margin: 0.2rem 0 0 !important; padding-inline-start: 1rem; font-size: var(--sl-text-sm); }
+  .mt-compact li { margin: 0.1rem 0 0 !important; }
+  .mt-msgs { display: grid; gap: 0.5rem; margin-top: 0.75rem; }
+  .mt-msgs > * { margin: 0 !important; }
+  .mt-msg { border-inline-start: 4px solid var(--sl-color-gray-4); background: var(--sl-color-black); border-radius: 0.5rem; padding: 0.5rem 0.75rem; }
+  .mt-role-user { border-inline-start-color: var(--sl-color-accent); }
+  .mt-role-assistant { border-inline-start-color: var(--sl-color-green); }
+  .mt-msg-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; font-size: var(--sl-text-xs); }
+  .mt-msg-meta > * { margin: 0 !important; }
+  .mt-idx { color: var(--sl-color-gray-3); font-family: var(--sl-font-mono); min-width: 1.5rem; }
+  .mt-role { font-weight: 700; color: var(--sl-color-gray-2); text-transform: uppercase; letter-spacing: 0.04em; }
+  .mt-units { margin-inline-start: auto !important; color: var(--sl-color-gray-3); }
+  .mt-origin { padding: 0.05rem 0.55rem; border-radius: 999px; background: var(--sl-color-gray-5); color: var(--sl-color-white); }
+  .mt-origin-lore { background: var(--sl-color-accent-low); color: var(--sl-color-accent-high); }
+  .mt-origin-history { border: 1px solid var(--sl-color-gray-4); background: transparent; }
+  .mt-origin-prefill { background: transparent; border: 1px dashed var(--sl-color-green); }
+  .mt-text { margin: 0.35rem 0 0 !important; padding: 0.5rem 0.65rem; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--sl-text-sm); background: var(--sl-color-gray-6); border-radius: 0.4rem; border: 1px solid var(--sl-color-gray-5); max-height: 22rem; overflow-y: auto; }
+  .mt-msg .mt-text { background: transparent; border: 0; padding: 0.25rem 0 0; }
+  .mt-hidden { margin: 0.35rem 0 0 !important; font-style: italic; color: var(--sl-color-gray-3); font-size: var(--sl-text-sm); }
+  .mt-narrator { color: #ffcc00; }
+  :root[data-theme='light'] .mt-narrator { color: #8a6d00; }
+  .mt-reply { background: var(--sl-color-black); }
+  mark.mt-match { background: var(--sl-color-accent-low); color: var(--sl-color-accent-high); border-radius: 0.2rem; padding: 0 0.1rem; }
+  del.mt-strike { text-decoration: line-through; text-decoration-thickness: 2px; text-decoration-color: var(--sl-color-red); }
+  del.mt-match { background: var(--sl-color-accent-low); color: var(--sl-color-accent-high); border-radius: 0.2rem; }
+  .mt-hidden-run { font-style: italic; }
+  .mt-raw { margin: 0.5rem 0 0 !important; padding: 0.75rem; font-size: var(--sl-text-xs); max-height: 32rem; overflow: auto; background: var(--sl-color-black); border-radius: 0.5rem; white-space: pre; }
+  .mt-table-wrap { overflow-x: auto; margin-top: 0.75rem; }
+  .mt-table { border-collapse: collapse; font-size: var(--sl-text-sm); width: 100%; display: table !important; }
+  .mt-table th, .mt-table td { padding: 0.35rem 0.5rem; border-bottom: 1px solid var(--sl-color-gray-5); text-align: start; vertical-align: top; overflow-wrap: anywhere; }
+  .mt-table thead th { font-size: var(--sl-text-xs); color: var(--sl-color-gray-2); }
+  .mt-table tbody th { font-weight: 700; }
+  .mt-table tr.mt-changed td { background: color-mix(in srgb, var(--sl-color-green) 10%, transparent); }
+  .mt-lore tr.mt-r-delivered th em { color: var(--sl-color-green); }
+  .mt-lore tr.mt-r-stopped th em { color: var(--sl-color-white); }
+  .mt-more { margin-top: 0.75rem !important; }
+  .mt-more summary { cursor: pointer; color: var(--sl-color-accent); font-size: var(--sl-text-sm); font-weight: 700; }
+  .mt-findings { list-style: none; padding: 0; display: grid; gap: 0.5rem; margin: 0.5rem 0 0 !important; }
+  .mt-finding { margin: 0 !important; padding: 0.5rem 0.9rem; border-radius: 0.6rem; border-inline-start: 4px solid var(--sl-color-gray-4); background: var(--sl-color-black); }
+  .mt-finding > * { margin: 0 !important; }
+  .mt-finding-title { color: var(--sl-color-white); overflow-wrap: anywhere; }
+  .mt-where { font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); overflow-wrap: anywhere; }
+  .mt-error { border-inline-start-color: var(--sl-color-red); }
+  .mt-warning { border-inline-start-color: #ffcc00; }
+  :root[data-theme='light'] .mt-warning { border-inline-start-color: #b38f00; }
+  .mt-note { border-inline-start-color: var(--sl-color-accent); }
+  .mt-turn-findings h4 { margin-top: 1.25rem !important; }
+  .mt-cmps { list-style: none; padding: 0; display: grid; gap: 0.6rem; margin: 0 !important; }
+  .mt-cmp { margin: 0 !important; padding: 0.6rem 0.9rem; border-radius: 0.6rem; border-inline-start: 4px solid var(--sl-color-gray-4); background: var(--sl-color-gray-6); }
+  .mt-cmp > * { margin: 0 !important; }
+  .mt-cmp > * + * { margin-top: 0.3rem !important; }
+  .mt-cmp-equal { border-inline-start-color: var(--sl-color-green); }
+  .mt-cmp-differ { border-inline-start-color: var(--sl-color-red); }
+  .mt-cmp-inputs-differ { border-inline-start-color: #ffcc00; }
+  :root[data-theme='light'] .mt-cmp-inputs-differ { border-inline-start-color: #b38f00; }
+  .mt-cmp-title { color: var(--sl-color-white); }
+  .mt-diffs { margin: 0.2rem 0 0 !important; padding-inline-start: 1.1rem; font-size: var(--sl-text-sm); }
+  .mt-diffs li { margin: 0.15rem 0 0 !important; overflow-wrap: anywhere; }
+  .mt-diff-nc { color: var(--sl-color-gray-3); }
+  .mt-a { color: var(--sl-color-gray-2); }
+  .mt-b { color: var(--sl-color-white); font-weight: 700; }
+  .mt-why { color: var(--sl-color-gray-3); }
+  .mt-foot { margin-top: 2.5rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+  @media (max-width: 40rem) {
+    .mt-drop { flex-direction: column; text-align: center; }
+    .mt-head { flex-direction: column; align-items: flex-start; }
+    .mt-head img { width: 88px; height: 88px; }
+    .mt-units { margin-inline-start: 0 !important; }
+  }
+</style>

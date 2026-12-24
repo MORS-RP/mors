@@ -204,12 +204,41 @@ import sky from '../assets/merge-15-sky.svg';
     });
     const convert = conversion(r);
     // For another app's file, converting is the main action: show it first. For a MORS book, after the findings.
+    // For a trace, reading it in the viewer is.
     const body = r.verdict === 'foreign'
       ? [head, convert, ...sections, portability(r)]
-      : [head, ...sections, portability(r), convert];
+      : [head, traceHandoff(r), ...sections, portability(r), convert];
     report.replaceChildren(...body.filter(Boolean) as Node[]);
     report.hidden = false;
     if (scroll) report.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  // --- traces -------------------------------------------------------------------------------------------------------
+
+  // The trace viewer (/trace/) reads this key once, in this tab only, and removes it. Nothing leaves the browser.
+  const TRACE_HANDOFF = 'mors-trace-handoff';
+
+  function traceHandoff(r: any): Node | null {
+    if (r.kind !== 'trace' || !current || r.items.some((i: any) => i.code === 'format.version')) return null;
+    const { text, filename } = current;
+    let doc: any = null;
+    try { doc = JSON.parse(text.replace(/^﻿/, '')); } catch { doc = null; }
+    const story = doc?.run?.includes_text === true || doc?.run?.replayable === true;
+    const status = h('p', { class: 'mc-small' });
+    const open = button('Open in the trace viewer', () => {
+      try {
+        sessionStorage.setItem(TRACE_HANDOFF, JSON.stringify({ text, filename }));
+        location.href = '/trace/';
+      } catch {
+        status.textContent = 'This trace is too big to carry over. Open the trace viewer and drop the file there.';
+      }
+    });
+    return h('section', { class: 'mc-section mc-convert' },
+      h('h3', {}, 'A trace was detected'),
+      h('p', {}, 'A trace explains how a turn was built. The trace viewer reads it turn by turn: what reached the model and where it came from, what didn’t and why, and what the reply changed.'),
+      story ? h('p', { class: 'mc-bad' }, 'This trace holds the story’s text', doc?.run?.replayable === true ? ' and the model’s replies' : '', '. Think twice before you share it.') : null,
+      h('div', { class: 'mc-convert-row' }, open, h('a', { href: '/trace/' }, 'What the viewer shows')),
+      status);
   }
 
   // --- conversion ---------------------------------------------------------------------------------------------------

@@ -82,8 +82,9 @@ shows the point above in practice: on the same Space, the same seed brings back 
 - [Trace 0.3](/spec/trace/0.3/) records the whole turn: lore, preset blocks, transforms and chat state (agents are
   reserved for their own module). It is a draft specification, and it supersedes [Trace 0.2](/spec/trace/0.2/),
   which covered lore only.
-- A viewer in the [checker](/check/), where you load a chat and see why an entry did or didn't fire, is planned.
+- The [trace viewer](/trace/) opens a trace in your browser and explains it turn by turn: the prompt with the origin
+  of every message, what didn't reach it and why, and what the reply changed. It also compares two traces.
 
 :::note[Merge says]
-You don't read traces by hand. Your app, and soon the checker, turns them into sentences like the ones above.
+You don't read traces by hand. Your app, and the [trace viewer](/trace/), turn them into sentences like the ones above.
 :::

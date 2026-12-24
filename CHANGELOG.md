@@ -3,6 +3,11 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- Website: the trace viewer (`/trace/`, "View a trace") opens a Trace 0.2 or 0.3 file in the browser and explains
+  it turn by turn (Prompt, Not in the prompt, State, Reply, Lore, Raw JSON), shows redacted texts as "hidden (N
+  characters)" and narrator content only on request, and compares two traces by Trace 0.3 §6 (inputs first, then the
+  first divergence). The logic is in `tools/checker/src/trace/`; the checker now reads Trace 0.3 as well as 0.2 and
+  offers "Open in the trace viewer" for a trace.
 - Guides: the [MORS Playground](https://huggingface.co/spaces/lazyweasel/mors-playground) (a small MORS engine with a trace panel, on Hugging Face) is linked from
   "What is MORS" and "Why did that happen?".
 - FORMAT: a `null` in an expected item means "absent" only for a field that is never `null`; where the specification

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // MORS checker: one call turns a file into a report that people can read.
 // Runs the same in Node and in the browser; nothing is sent anywhere.
-import { detect, labelFor, cardFromPng, MORS_FORMATS } from './detect.js';
+import { detect, labelFor, cardFromPng, MORS_VERSIONS } from './detect.js';
 import { schemaFindings } from './schema.js';
 import { presetFindings, presetProfiles } from './preset.js';
 import { loreFindings, loreReservedFindings } from './lore.js';
@@ -12,6 +12,11 @@ import { isObj, arr } from './common.js';
 import { stLoreToMors, morsLoreToSt, morsLoreToCardBook, ST_SETTINGS_DEFAULTS, ST_VERSION, CONVERSION_NOTES as LORE_NOTES } from './convert/sillytavern-lore.js';
 import { stPresetToMors, PRESET_NOTES } from './convert/sillytavern-preset.js';
 import { bakePresetToSt, presetQuestions, BAKE_NOTES } from './convert/to-sillytavern.js';
+
+// The trace viewer's logic (Trace 0.2 and 0.3): open, explain turn by turn, compare (website page /trace/).
+export { loadTrace } from './trace/load.js';
+export { explainTurn, explainEvent, explainRun } from './trace/explain.js';
+export { compareTraces } from './trace/compare.js';
 
 export const CONVERSION_NOTES = { ...LORE_NOTES, ...PRESET_NOTES, ...BAKE_NOTES };
 export { presetQuestions };
@@ -65,10 +70,10 @@ export function checkText(text, { filename } = {}) {
   const report = { ...base, kind: d.kind, label: labelFor(d.kind), version: d.version ?? null };
 
   if (d.kind === 'preset' || d.kind === 'lore' || d.kind === 'trace') {
-    const expected = MORS_FORMATS[`mors.${d.kind}`];
+    const known = MORS_VERSIONS[`mors.${d.kind}`];
     report.name = d.kind === 'lore' ? doc.book?.name ?? null : doc.name ?? doc.id ?? null;
-    if (doc.version !== expected) {
-      return finish({ ...report, verdict: 'fail' }, [{ code: 'format.version', where: 'version', detail: `the file says ${JSON.stringify(doc.version)}; this checker knows ${expected}` }]);
+    if (!known.includes(doc.version)) {
+      return finish({ ...report, verdict: 'fail' }, [{ code: 'format.version', where: 'version', detail: `the file says ${JSON.stringify(doc.version)}; this checker knows ${known.join(' and ')}` }]);
     }
     // schema items carry the module's code; a lore entry without a usable id is named by its index (Lore §3.1)
     const items = schemaFindings(doc).map((f) => {
@@ -118,7 +123,7 @@ export function checkText(text, { filename } = {}) {
         engineNote: ENGINE_NOTE,
       };
     } else {
-      report.summary = { stats: [count(doc.events ?? doc.entries, 'event')].filter(Boolean) };
+      report.summary = { stats: [count(doc.turns, 'turn'), count(doc.events, 'event')].filter(Boolean) };
     }
     const errors = items.filter((f) => (f.level ?? messageFor(f.code).level) === 'error').length;
     const warnings = items.filter((f) => (f.level ?? messageFor(f.code).level) === 'warning').length;

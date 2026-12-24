@@ -7,18 +7,32 @@
 import Ajv2020 from 'ajv/dist/2020.js';
 import presetSchema from '../schemas/preset/0.1/schema.json' with { type: 'json' };
 import loreSchema from '../schemas/lore/0.1/schema.json' with { type: 'json' };
-import traceSchema from '../schemas/trace/0.2/schema.json' with { type: 'json' };
+import trace02Schema from '../schemas/trace/0.2/schema.json' with { type: 'json' };
+import trace03Schema from '../schemas/trace/0.3/schema.json' with { type: 'json' };
 
 const ajv = new Ajv2020({ allErrors: true, strict: false, verbose: true });
-const roots = { 'mors.preset': presetSchema, 'mors.lore': loreSchema, 'mors.trace': traceSchema };
-for (const s of Object.values(roots)) ajv.addSchema(s);
+// One schema per format and version. A format's first entry is used when a file names a version we don't know.
+const versions = {
+  'mors.preset': { '0.1': presetSchema },
+  'mors.lore': { '0.1': loreSchema },
+  'mors.trace': { '0.2': trace02Schema, '0.3': trace03Schema },
+};
+const roots = Object.values(versions).flatMap((byVersion) => Object.values(byVersion));
+for (const s of roots) ajv.addSchema(s);
+
+/** The schema for a document's format and version, or null. */
+function rootFor(doc) {
+  const byVersion = versions[doc?.format];
+  if (!byVersion) return null;
+  return byVersion[doc.version] ?? Object.values(byVersion)[0];
+}
 
 const DISCRIMINATORS = ['type', 'from', 'slot', 'op', 'position', 'mode'];
 
 // --- schema walking -----------------------------------------------------------------------------------------------
 
 const pointers = new Map(); // schema object -> {root, pointer}
-for (const root of Object.values(roots)) {
+for (const root of roots) {
   const walk = (node, ptr) => {
     if (node === null || typeof node !== 'object') return;
     if (!pointers.has(node)) pointers.set(node, { root, pointer: ptr });
@@ -221,7 +235,7 @@ function explainAlternatives(doc, path, data, branches, children) {
 
 /** Validate a MORS document; returns [{code: 'schema', where, detail, path}], one per problem. */
 export function schemaFindings(doc) {
-  const root = roots[doc?.format];
+  const root = rootFor(doc);
   if (!root) return [];
   const validate = ajv.getSchema(root.$id);
   if (validate(doc)) return [];

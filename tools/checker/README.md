@@ -148,3 +148,21 @@ The plain-language text of every finding lives in [`src/messages.js`](src/messag
 normative behaviour is in the specifications and the tests under [`tests/`](../../tests/).
 
 Licence: Apache-2.0. Test fixtures in `test/fixtures/` were written for these tests.
+
+## Reading traces
+
+The website's [trace viewer](https://docs.mors-rp.org/trace/) runs on [`src/trace/`](src/trace/): plain functions
+that work the same in Node.
+
+```js
+import { loadTrace, explainTurn, compareTraces } from '@mors-rp/tools';
+const { ok, doc, errors, timeline } = loadTrace(json);      // Trace 0.2 or 0.3, checked against the schema
+const turn = explainTurn(doc, 0, { preset, reveal: false });  // view models: prompt, notInPrompt, state, reply, lore
+turn.notInPrompt.blocks.items[0].sentence.text;             // "its condition was false: opt.pov == 'second_present' …"
+const report = compareTraces(doc, otherDoc);                // Trace 0.3 §6: inputs first, then the first divergence
+report.first?.sentence;                                     // "Turn 1 · reply · g1: assembly.blocks[2].reason differs: …"
+```
+
+Redacted texts come out as "hidden (N characters)", and narrator content stays hidden unless `reveal` is true
+(Trace 0.3 §3.7, §5). `preset` is optional: when it is the preset the turn ran (by id and version), the sentences quote
+its conditions and names.
