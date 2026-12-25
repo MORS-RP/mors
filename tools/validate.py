@@ -197,8 +197,8 @@ def check_fixtures():
 
 
 # mors.state.case 0.1 (tests/FORMAT.md): the members each part of a case may hold
-STATE_CASE_MEMBERS = {"format", "version", "id", "description", "engine", "preset", "books", "agents", "card", "start",
-                      "history", "step", "expect", "readings"}
+STATE_CASE_MEMBERS = {"format", "version", "id", "description", "engine", "preset", "books", "agents", "card", "cards",
+                      "start", "history", "step", "expect", "readings"}
 STATE_STEP_MEMBERS = {
     "send": ({"id", "text"}, {"id", "text"}),
     "greeting": ({"card_greeting", "text"}, {"id", "target", "card_greeting", "text"}),
@@ -210,7 +210,7 @@ STATE_STEP_MEMBERS = {
     "delete": ({"ids"}, {"ids"}),
     "fork": ({"at"}, {"at"}),
     "rebuild": (set(), set()),
-    "bind": (set(), {"preset", "books", "agents", "card"}),
+    "bind": (set(), {"preset", "books", "agents", "card", "cards"}),
     "import": ({"document"}, {"document"}),
     "export": (set(), set()),
     "read": ({"template"}, {"template"}),
@@ -365,7 +365,7 @@ def check_state_cases(validators):
         # documents
         entries = {}
 
-        def documents(where, preset_ref, books, agents, card):
+        def documents(where, preset_ref, books, agents, card, cards=None):
             if preset_ref is not None:
                 doc, dl = state_doc(path, preset_ref, f"{where}preset")
                 if doc is not None:
@@ -412,15 +412,23 @@ def check_state_cases(validators):
                         if "declarations" in a:
                             check_def(validators, "HostDeclarations", a["declarations"],
                                       f"{label} ({where}agents/{i}/declarations)")
-            if card is not None:
-                if not isinstance(card, dict) or set(card) - {"mors_state"}:
-                    fail(f"{label}: {where}card holds only mors_state")
-                elif "mors_state" in card:
-                    check_def(validators, "CardSeeds", card["mors_state"], f"{label} ({where}card/mors_state)")
+            if card is not None and cards is not None:
+                fail(f"{label}: {where}card and {where}cards: a case gives one or the other")
+            member_cards = [(f"{where}card", card)] if card is not None else []
+            if cards is not None:
+                if not isinstance(cards, list) or not cards:
+                    fail(f"{label}: {where}cards must be a non-empty list (the members' cards, in member order)")
+                else:
+                    member_cards += [(f"{where}cards/{i}", c) for i, c in enumerate(cards)]
+            for cl, c in member_cards:
+                if not isinstance(c, dict) or set(c) - {"mors_state"}:
+                    fail(f"{label}: {cl} holds only mors_state")
+                elif "mors_state" in c:
+                    check_def(validators, "CardSeeds", c["mors_state"], f"{label} ({cl}/mors_state)")
 
         if "preset" not in case:
             fail(f"{label}: preset is required")
-        documents("", case.get("preset"), case.get("books"), case.get("agents"), case.get("card"))
+        documents("", case.get("preset"), case.get("books"), case.get("agents"), case.get("card"), case.get("cards"))
         if "start" in case:
             check_def(validators, "StartCommit", case["start"], f"{label} (start)")
         # history
@@ -504,11 +512,20 @@ def check_state_cases(validators):
             if kind == "manual":
                 check_def(validators, "ManualCommit", {"ops": step["ops"]}, f"{label} (step/ops)")
             if kind == "bind":
-                documents("step/", step.get("preset"), step.get("books"), step.get("agents"), step.get("card"))
+                documents("step/", step.get("preset"), step.get("books"), step.get("agents"), step.get("card"),
+                          step.get("cards"))
             if kind == "import":
                 doc, dl = state_doc(path, step["document"], "step/document")
+                exp = case.get("expect") if isinstance(case.get("expect"), dict) else {}
+                refused = any(isinstance(d, dict) and d.get("code") == "state.import"
+                              and isinstance(d.get("data"), dict) and d["data"].get("reason") == "format"
+                              for d in exp.get("diagnostics", []))
                 if doc is not None and ("state", "0.1") in validators:
-                    validate_doc(validators[("state", "0.1")], dl, doc)
+                    if not refused:
+                        validate_doc(validators[("state", "0.1")], dl, doc)
+                    elif not list(validators[("state", "0.1")].iter_errors(doc)):
+                        fail(f"{dl}: the case expects this document refused for its format (state.import, reason "
+                             f"format), but it passes the State schema")
             for k in ("text", "template"):
                 if k in step and not isinstance(step[k], str):
                     fail(f"{label}: step/{k} must be a string")
