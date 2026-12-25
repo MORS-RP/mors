@@ -392,9 +392,12 @@ type CommitStage = {
 };
 type CaptureRecord = { id: Id; ran: boolean; no_match: boolean; matches: Text[]; ranges: Range[]; ops: Op[];
                        info?: object };
-type Commit = { template: Op[]; picks: { [key: string]: unknown }; captures: Op[] | null;
-                capture_error?: { capture: Id; match?: number; op?: number; reason: string; message: Text };
+type Commit = { template: Op[]; picks: { [key: string]: unknown };
+                captures: CommitCapture[];                    // Preset §9.5: one per capture that applied
+                capture_errors?: CaptureError[];              // one per capture that failed; absent when none
                 info?: object };
+type CommitCapture = { capture: Id; ops: Op[] };              // Preset §9.5 `CaptureRecord`
+type CaptureError = { capture: Id; match?: number; op?: number; reason: string };
 type Op = { op: "set"|"push"|"remove"|"append"|"add"|"unset"|"pop"|"shift"|"merge"|"patch";
             var: string; value?: unknown; key?: string };     // resolved (Preset §9.5)
 type Range = [number, number];                                // [start, end), UTF-16 code units
@@ -801,20 +804,22 @@ The commit stage's member names and item shapes are those of the `mors.preset.ca
     continue with a target, the target's raw reply followed by the raw continuation. `R` itself stays the text the
     model returned, and a replay rebuilds the reply text from the list;
   - `no_match`: true when it has no match, whether it ran or not;
-  - `ops`: the resolved operations of its matches, in order (Preset §9.5); `[]` when it has no match (it did not
-    run, or matched nothing) or when step 3 of Preset §9.4 failed, because no operation was applied. A capture whose
-    matching failed (over its time budget, or it could not run; Preset §9.4 step 3) lists no matches. Every other
-    capture lists the matches it found, with `ops: []`, since no operation was applied. A capture that did not run
+  - `ops`: the resolved operations of its matches, in order (Preset §9.5), the same as its record in
+    `commit.captures`; `[]` when it has no match (it did not run, or matched nothing) or when the capture failed
+    (Preset §9.4 step 3), because none of its operations was applied. Each capture is all or nothing on its own, so
+    a failed capture leaves the other captures' `ops` as they are. A capture whose matching failed (over its time
+    budget, or it could not run) lists no matches; a capture that failed at an operation lists the matches it found,
+    with `ops: []`. The commit's `capture_errors` names the captures that failed and why. A capture that did not run
     was skipped as invalid (its load diagnostic is in `run.diagnostics`), or its `when` was false (its `when` reads,
     kind `commit.reads`, show why).
 
   At S0 (Preset §9.6) captures still match and strip: a capture that ran lists its `matches` and `ranges`, and its
-  `ops` is `[]`. The commit is `{"template": [], "picks": {}, "captures": []}` (`captures` is `null` when step 3
-  failed), and `state_after` is the state before the generation. A `pick` at S0 draws on every call: its draw is in
-  `draws`, and `picks` is `[]` (§2.5).
+  `ops` is `[]`. The commit is `{"template": [], "picks": {}, "captures": []}` (with `capture_errors` when a
+  capture's matching failed), and `state_after` is the state before the generation. A `pick` at S0 draws on every
+  call: its draw is in `draws`, and `picks` is `[]` (§2.5).
 - **`stripped`**: the ranges removed at Preset §9.4 step 4, merged and ascending (touching ranges are joined, empty
-  ranges are left out): the union of the ranges of the captures with `strip: true`. `[]` when step 3 failed or
-  nothing was stripped.
+  ranges are left out): the union of the ranges of the captures that applied and have `strip: true`, without any
+  range that overlaps a range of a capture that failed (Preset §9.4 step 4). `[]` when nothing was stripped.
 - **`commit`**: the commit (Preset §9.5) as it is attached to the reply; for a committed continue, the commit the
   target holds afterwards; `null` when nothing is committed (a discarded or kept stopped continue leaves the target's
   commit as it was).
@@ -853,7 +858,8 @@ Every event has `seq` (§3.2) and `kind`. Events are listed in `seq` order.
   stage, over the message's current stored text; `text`, the stored text the captures ran over (optional; an input,
   from the chat); `before` and `after`, the message's commit before and after the reprocess. `before` is `null` when
   the message had none (a kept stopped reply, an imported message), and `after` is then the commit the reprocess made,
-  with an empty template part and picks. The two are equal when the reprocess failed and the old commit stayed.
+  with an empty template part and picks. A reprocess always replaces the capture part (Preset §9.7): a capture that
+  fails is listed in `after.capture_errors`, and the captures that apply are in `after.captures`.
   `reads` (kind `commit.reads`); `diagnostics`.
 - **`manual`** (Preset §9.7): `message_id` (and `swipe`) of the message the manual commit is attached to, `null` for
   the chat's start state; `ops`, resolved; `before` and `after`, keyed by variable name as in `State.chat` (`mood`,
@@ -1129,7 +1135,7 @@ text, state values, agent requests and answers. It is private by default.
 
 **Text.** `includes_text` (default false) covers **every** text in a 0.3 trace. A 0.2 trace holds only lore text, so its
 meaning there is unchanged. These are texts: message contents, `R`, `stored`, `display`, the texts of `reasoning`,
-capture matches, the `gen.speaker` name, `capture_error.message`, the texts of events, computed string keys in read
+capture matches, the `gen.speaker` name, the texts of events, computed string keys in read
 paths (§2.5), the strings of non-normative diagnostic `data` other than ids (§2.8), and every string inside a recorded
 value (option values and selections, read values of every root, write values, draw results, pick values, state values,
 operation values). With `includes_text: false`, each of them is replaced by a **redaction object**:
@@ -1339,10 +1345,10 @@ Every member of a trace other than the steering members below is in one of four 
 
 | Class | Members | Compared |
 |---|---|---|
-| **Inputs** | `run`: `preset`, `books` (by `binding`, `scope`, `digest`, `entries`, `shadowed_by` and `settings` as §6.4 names them; `name` and `revision` are informative), `inputs`, `start_state`, the `run.settings` members that §3.4 names, except `transform_timeout_ms`, `seed`, `filter`, `cost` (where the counter rule below makes it one). Turn: `index`, `chat_length`, `generation`, `greeting_index`, `message_id`, `seed`, `requested_target`, `reply`, `preset`, `gen`, `clock`, `model`, `selections`. Commit stage: `status`, `reason`, `R`, `reasoning.R`. Events: `kind`, `message_id`, `swipe`, and what the user supplied (the `ops` of a manual commit; the `before` and `edited` texts of an edit; the `sent` text of a send; a reprocess's `text`; `hidden`). Recorded timeouts: each transform record with `reason: "timeout"` (by transform, effect and target), each `capture_error` with `reason: "timeout"`, and each `lore.regex_timeout` diagnostic (by `ref` and `data.trigger`, MORS Lore §6.8); agents' recorded answers and timeouts (MORS Agents) | must be equal; otherwise the comparison reports **inputs differ** (§6.2), not "the engines disagree" |
+| **Inputs** | `run`: `preset`, `books` (by `binding`, `scope`, `digest`, `entries`, `shadowed_by` and `settings` as §6.4 names them; `name` and `revision` are informative), `inputs`, `start_state`, the `run.settings` members that §3.4 names, except `transform_timeout_ms`, `seed`, `filter`, `cost` (where the counter rule below makes it one). Turn: `index`, `chat_length`, `generation`, `greeting_index`, `message_id`, `seed`, `requested_target`, `reply`, `preset`, `gen`, `clock`, `model`, `selections`. Commit stage: `status`, `reason`, `R`, `reasoning.R`. Events: `kind`, `message_id`, `swipe`, and what the user supplied (the `ops` of a manual commit; the `before` and `edited` texts of an edit; the `sent` text of a send; a reprocess's `text`; `hidden`). Recorded timeouts: each transform record with `reason: "timeout"` (by transform, effect and target), each `capture_errors` item with `reason: "timeout"`, and each `lore.regex_timeout` diagnostic (by `ref` and `data.trigger`, MORS Lore §6.8); agents' recorded answers and timeouts (MORS Agents) | must be equal; otherwise the comparison reports **inputs differ** (§6.2), not "the engines disagree" |
 | **Decisions** | Assembly: `options`, `snapshot`, `blocks`, `messages`, `reads` (of every root, input roots included, §2.5), `writes`, `draws`, `picks`, `staged`, `removed`, `transforms`, `unmatched`, `when_false`, `diagnostics`. Prompt: `prompt.messages` (without `native`), `prompt.diagnostics`. Commit stage: `captures`, `stripped`, `commit`, `state_after`, `stored`, `display`, `reasoning.stored`, `reasoning.display`, `reads`, `transforms`, `unmatched`, `when_false`, `diagnostics`. Events: their results (`captures`, the `before` and `after` of a reprocess and of a manual commit, `stored`, the transform records, `unmatched`, `when_false`, `reads`, `diagnostics`). Turn: `target`, `diagnostics`. `run.diagnostics`. (In every place, diagnostics of the codes this spec defines, §2.8, and of codes that no MORS module defines are informative.) The lore part, as §6.4 compares it. Agent results (MORS Agents) | yes |
 | **Measured** | `units` (on messages, blocks, removals and deliveries), `assembly.budget`, the lore part's `budget` and `cost` | only when both traces use the same `run.cost` and the same `cost_scale` |
-| **Informative** | every `info` member; `$schema`, `producer`, `extensions`; `run.mode`, `run.source`, `turn.mode`, `turn.recomputed`; `turn.id`, `seq`; `turn.message_count`; the other `run.settings` members, `transform_timeout_ms` among them (a timeout that happened is an input where it happened, §6.1); the privacy settings (`includes_text`, `includes_titles`, `includes_keys`, `narrator`, `replayable`, `redaction`, `summarise_above`); `Decision.title`, `Decision.text`, `policy_notes`; `Book.name`, `Book.revision`; the lore part's other members (`passes`, `woken_by`, `matched_keys`, `roll`, `group`, `timers`, `placement`, `regex_errors`, the delivery records apart from their `units`); `Delivery.message`; `origin.native`; `Diagnostic.message`, `capture_error.message`, and the `data` members that no module makes normative; the diagnostics of the codes this spec defines (§2.8) and of codes that no MORS module defines | never |
+| **Informative** | every `info` member; `$schema`, `producer`, `extensions`; `run.mode`, `run.source`, `turn.mode`, `turn.recomputed`; `turn.id`, `seq`; `turn.message_count`; the other `run.settings` members, `transform_timeout_ms` among them (a timeout that happened is an input where it happened, §6.1); the privacy settings (`includes_text`, `includes_titles`, `includes_keys`, `narrator`, `replayable`, `redaction`, `summarise_above`); `Decision.title`, `Decision.text`, `policy_notes`; `Book.name`, `Book.revision`; the lore part's other members (`passes`, `woken_by`, `matched_keys`, `roll`, `group`, `timers`, `placement`, `regex_errors`, the delivery records apart from their `units`); `Delivery.message`; `origin.native`; `Diagnostic.message`, and the `data` members that no module makes normative; the diagnostics of the codes this spec defines (§2.8) and of codes that no MORS module defines | never |
 
 **Steering members.** `format`, `version`, turn `status`, `producer.records`, `producer.policy`, `producer.implements`,
 `turn.cost_scale` and `run.cost` (outside the counter rule) are not compared; they decide what is: the rules that apply,
@@ -1392,7 +1398,7 @@ values.
 - **`unmatched`**: as lists. **`when_false`**: item by item, in order, each item's `on` as a list.
 - **`options`**, **`snapshot`**, **`staged`**, **`state_after`**: as wholes, leaf by leaf: a whole is equal when every
   leaf is equal, differs when a leaf differs, and is otherwise not comparable, with the leaves that are not comparable
-  named. **`commit`**: as a whole, leaf by leaf like `snapshot`, without `capture_error.message`.
+  named. **`commit`**: as a whole, leaf by leaf like `snapshot`.
 - **Diagnostics**: per place (`run`, each turn, each stage, each event), as a multiset. Each item compares `code`,
   `severity`, `ref`, `id`, `path`, `pos`, `agent` and the normative `data` members (§2.8).
 - **Values** compare by JSON equality (`1` equals `1.0`). A preset draw's `u` compares exactly; the lore part's
@@ -1463,9 +1469,9 @@ them. `trace.inputs_changed` is not a validation finding: it stays the producer 
 | `draw_index` | `draws[].index` is not 0, 1, 2… in list order. |
 | `pick_mismatch` | At S1 or S2, a draw with `fn: "pick"` has no `picks` record whose block, `pos` and value equal the draw's block, `pos` and `result`, or a `picks` record has no such draw; a block with reason `limit` is exempt (its picks are undone). |
 | `staged_mismatch` | `staged.chat` is not the fold of the staged writes, in order, over `snapshot.chat`, restricted to the variables written (§2.5); or `staged.picks` is not the staged picks. |
-| `commit_mismatch` | On a committed turn: `commit.template` is not the staged `chat` writes as `set` operations in evaluation order (for a continue with a target: the target's template part followed by them, so the list ends with them, Preset §9.4; with the input files, the part before them is not the target's template part as the chat holds it); `commit.picks` is not `staged.picks` (for a continue with a target: the target's picks joined by the new ones); `commit.captures`, when not `null`, is not the captures' `ops` in document order. |
+| `commit_mismatch` | On a committed turn: `commit.template` is not the staged `chat` writes as `set` operations in evaluation order (for a continue with a target: the target's template part followed by them, so the list ends with them, Preset §9.4; with the input files, the part before them is not the target's template part as the chat holds it); `commit.picks` is not `staged.picks` (for a continue with a target: the target's picks joined by the new ones); `commit.captures` is not one record `{capture, ops}` for each capture whose `ops` is not empty, in document order, with that capture's id and `ops`; or a capture listed in `commit.capture_errors` has operations, or `commit.capture_errors` is not in document order. |
 | `capture_mismatch` | `no_match` is not "`matches` is empty"; `matches` and `ranges` differ in length; the ranges are not in text order; a range ends before it starts; a capture with `ran: false` has matches; a capture with `no_match: true` has operations; on a turn that is not a continue with a target, a range lies outside `R`, or, when the assembly's list ends with an assistant message, outside that message's `content` followed by `R` (a prefill that starts the reply is part of the text captures read, Preset §9.4; a continue's captures run over the target's raw reply followed by `R`, and a `reprocess` event's over the message's stored text; neither text is in the trace); with the preset, the captures are not every capture once, in document order. |
-| `stripped_mismatch` | With the preset: `stripped` is not the merged union of the ranges of the captures with `strip: true` while `commit.captures` is not `null`, or is not `[]` while it is. |
+| `stripped_mismatch` | With the preset: `stripped` is not the merged union of the ranges of the captures with `strip: true` that are not listed in `commit.capture_errors`, without the ranges that overlap a range of a capture listed there (Preset §9.4 step 4). |
 | `commit_status` | A `quiet` or `impersonate` turn whose commit stage is not `discarded` with that reason; on a turn with a commit stage, `reply` is `null` while the stage is not `discarded`, or not `null` while it is. |
 | `transform_mismatch` | An `unmatched` item has a record with the same transform and effect in the stage; two `when_false` items of a stage share a transform and effect (in the assembly and in an `edit` or `send` event, which run one effect, two items share a transform); a `when_false` item has an effect the stage does not run (`prompt` in the assembly, `stored` or `display` in the commit stage, `stored` in an `edit` or `send` event); an item lists a target twice, or a target on which the same transform and effect has a record; with the preset, `unmatched` or `when_false` is not in document order; with the preset and the input files (the lore entries and the chat), transform records are not in the order of §2.5; the targets of a `when_false` item are not in the target order of §2.5; a transform record has an effect that its stage does not run, or an input its target cannot have (`lore` on a target other than `{lore}`; `assistant`, `user` or `reasoning` on a `{lore}` target). |
 | `removal_mismatch` | A message's `{history}` origin, or an assembly transform record, read or `when_false` target, names the `from` or `to` of a history removal (a record with `reason: "timeout"` excepted); an assembly transform record, read or `when_false` target names a chat message that is the `{history}` or `{continue}` origin of no message (§2.5) (a record with `reason: "timeout"` excepted); the assembly has two history removal items; a removed example dialogue is the dialogue of an `{examples}` origin. |
