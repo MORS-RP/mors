@@ -119,6 +119,43 @@ Each module is versioned separately. Drafts change without notice until publishe
   0.3 review). Preset §8.3 says the same. The seven budget cases that remove history list it that way; their outcomes
   are the same.
 
+## Logic 0.1 revision 2, Preset 0.1 revision 13 — 2026-12-25 (a second round of notes)
+- MORS Logic revision 2 answers a second round of notes from two independent implementations written from the text,
+  MORS Preset §7 and the table alone; both passed every row and reported where they still differed. Where the text was
+  silent and their reading sound, it now states it: a value once made does not change, so a read taken earlier keeps
+  what it held (§2); only arithmetic and parentheses carry the `null` of a warning (§5); a `round` beyond the largest
+  double is `null` with `logic.type` (§6); a complement set is broad only with the same spelling in both escapes
+  (§7); the first word of a malformed `#each` header (§10); every `~` charged with the length of the string it builds
+  in UTF-16 code units, and `depth` before `size` (§10).
+- Logic, reads: §4 defines the read records itself: the access chain, `path` with computed keys in RFC 8785 form,
+  `value`, `pos`, a held pick, the order they complete in, and `count` for identical reads (the same `path` or
+  `pick`, `pos` and value, by JSON equality). A parenthesised chain ends at its `)`, so `(global.m).k` reads
+  `global.m`. FORMAT and MORS Trace 0.3 §2.5 point here; §12 names no document but FORMAT and this text.
+- Logic, decided: a `#set` target runs to the first whitespace or `=` and an invalid target is one error at its first
+  character (§2); an item with load errors still reports the load-time lints of its tags (§10); `depth` and `size`
+  bound the same values: list literals, `~`, function results, block `#set` text, and a variable after each write
+  (§10); property names are those of the current ECMAScript edition for the `u` flag (`Extended_Pictographic`
+  included), and ES2018 bounds syntax only; properties of strings need the `v` flag (§7).
+- Logic, text fixes: the property-escape example, now `\p{Script=Greek}` and `\p{sc=Grek}` are valid while
+  `\p{Greek}`, `\p{Script=greek}` and `\p{letter}` are not (§7); a `.` directly after a number literal is an
+  error there, and `{{ 1 . }}` points at the `.` (§3); each violation in one expression is an error of its own, and a
+  call's arity is checked at its closing `)` (§10); the first word of a malformed `#each` header is the longest run of
+  letters, digits and `_` at its start (§10). L-Q1 no longer asks about property names added after ES2018.
+- Preset revision 13, host sentences for Logic revision 2: the key-segment lint is also given in an item that has
+  load errors (§7.1); `choice_label` gives the label of the first choice in declaration order whose value equals,
+  and `choice_text` joins each selected choice once (§7.5); a declared-type warning is for a write of the whole
+  variable, while a key-path write gets the load lint and then follows MORS Logic §2 (§9.2); in a transform
+  `replace` the standalone-line rule of MORS Logic §2 does not apply (§10.3).
+- Tests: `tests/FORMAT.md` follows: read records are those of MORS Logic §4; the declarations bullet adds the lint in
+  an invalid item and the run-time rule of a key-path write; choices equal in value take the first in declaration
+  order and join each selected choice once; the `transform` kind keeps its line breaks, and a tag's text is bounded
+  by `size` (Preset §7.8); `reads` compares on the listed fields, a record without `count` has count 1, and no
+  `option_when` row lists reads; rows, `inputs`, `check` and `expect` are closed member lists, and a row that
+  shares its id or an input number beyond the double range is a case error. The Logic table appends 54 rows (775 in
+  all): 33 for readings the engines agree on, 13 for text an engine does not follow yet, 8 for the decisions above.
+  No existing row changes; the notes of the new rows name their documents. `tests/README.md` updates the count and
+  the pins.
+
 ## Logic 0.1 revision 1, Preset 0.1 revision 12 — 2026-12-25 (an independent implementation's notes)
 - MORS Logic revision 1 answers the notes of an independent implementation written from MORS Logic, Preset §7 and
   the Logic table alone. It passed all 646 rows and listed the choices the text had left open; the editors probed

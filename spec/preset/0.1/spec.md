@@ -1,8 +1,8 @@
 # MORS Preset 0.1 — draft
 
 `format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision
-12, 2026-12-25: host sentences for MORS Logic revision 1 (revision 11 corrected the informative Annex A, revision 10
-moved MORS Logic to its own module; see the changelog).
+13, 2026-12-25: host sentences for MORS Logic revision 2 (revision 12 gave the host sentences of Logic revision 1;
+revision 11 corrected the informative Annex A, revision 10 moved MORS Logic to its own module; see the changelog).
 Companion documents: [MORS Logic 0.1](../../logic/0.1/spec.md) (§7: this specification is its reference host),
 [MORS Lore 0.1](../../lore/0.1/spec.md), [MORS Trace 0.2](../../trace/0.2/spec.md), and the
 [MORS Trace 0.3](../../trace/0.3/spec.md) draft (§15).
@@ -457,7 +457,7 @@ Tags, tag syntax, targets, loops and whitespace: MORS Logic §2.
 optionally followed by `.<key>` segments (MORS Logic §2), the same grammar as capture `var` keys (9.4); a key that is
 not a name, such as `0`, is read back with `chat.m['0']`. Key segments are allowed only into variables declared `map`
 or `any`; validators warn otherwise (`logic.type`), at load, at the target of each such `#set`, also one that does not
-run.
+run and one in an item that has load errors.
 
 Together with 5.2, the whitespace rules of MORS Logic §2 make `{{trim}}`-style macros unnecessary.
 
@@ -499,8 +499,8 @@ The functions of MORS Logic §6 (`matches`: MORS Logic §7), and two host functi
 
 | Function | Result |
 |---|---|
-| `choice_label(option_id, value)` | label of the choice whose value equals `value` (MORS Logic §5: `choice_label('n', 1)` finds the choice `"1"`); a value that is no choice's gives `null` with `logic.type`; `option_id` is a string literal naming a choice option |
-| `choice_text(option_id)` | the `text` of the selected choices, in the option's declaration order, joined by the option's `separator`; selected choices without `text` are skipped; `""` when nothing is selected or the option is inactive |
+| `choice_label(option_id, value)` | label of the first choice, in declaration order, whose value equals `value` (MORS Logic §5: `choice_label('n', 1)` finds the choice `"1"`); a value that is no choice's gives `null` with `logic.type`; `option_id` is a string literal naming a choice option |
+| `choice_text(option_id)` | the `text` of each selected choice once, in the option's declaration order, joined by the option's `separator`; selected choices without `text` are skipped; `""` when nothing is selected or the option is inactive |
 
 `pick(list, key)` gives an element stable for the whole chat under `key` (7.7); State profile only (§13).
 
@@ -682,9 +682,11 @@ type Variable = {
 (for defaults and lint); undeclared turn variables start as `null`. `global` declarations document dependencies on
 the host store. A `default` must match `type` (`null` always does); a mismatch is a `logic.type` warning at load, and
 the default is still the variable's starting value. Of two declarations of one name in one scope, the later is
-`duplicate_variable` and is skipped: its `default` is not used and it is not checked further. A write whose value
-doesn't match the declared `type` is stored anyway and reported as `logic.type`: a declared-type mismatch only warns,
-it never makes an operation fail.
+`duplicate_variable` and is skipped: its `default` is not used and it is not checked further. A write of a whole variable whose value
+does not fit its declared `type` is stored anyway and reported as `logic.type` at the target; a declared-type mismatch
+only warns, it never makes an operation fail. A `#set` with key segments into a variable declared other than `map` or
+`any` is the load lint of 7.1 instead; when it runs it follows MORS Logic §2 only (a non-map in the way skips it with
+`logic.type`, and a `null` gives way to a new map).
 
 ### 9.3 Writes during assembly
 
@@ -944,8 +946,9 @@ message at its place would. Lore entries (input `lore`) read the assembly's snap
 - the name tokens of 6.4 (`{{char}}`, `{{user}}` without inner whitespace, `<BOT>`, `<CHAR>`, `<USER>`);
 - `{{ expr }}` output tags reading the roots in 7.8; comment tags (they contribute nothing).
 
-Other tags (control tags, empty tags) are load errors (`logic.parse`). `~` is accepted and trims nothing. Captured
-text and interpolated values are inserted literally.
+Other tags (control tags, empty tags) are load errors (`logic.parse`). `~` is accepted and trims nothing, and the
+standalone-line rule of MORS Logic §2 does not apply, so whitespace and line breaks around a tag stay (a line holding
+only a comment tag keeps its line break). Captured text and interpolated values are inserted literally.
 
 **`find`** may contain `{{ expr }}` output tags with the same roots, and comment tags. Each tag's value is inserted
 as a non-capturing group `(?:…)` around the value with exactly these characters escaped: `^ $ \ . * + ? ( ) [ ] { }

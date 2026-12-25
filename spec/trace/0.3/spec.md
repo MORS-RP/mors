@@ -667,7 +667,9 @@ that no case has: `reads`, `transforms`, `unmatched`, `when_false`, `budget` and
   messages that the budget removed (see "Transform records"). A read is the evaluation of an access chain that
   starts at a root of Preset §7.3, whichever root it is: `opt`, `turn`, `chat`, `global`, `char`, `user`, `card`,
   `persona`, `gen`, `model`, `history`, `time`, `group` or `source`. Preset §7.8 says which roots each expression may
-  read.
+  read. What a read is, and how its `path`, `value`, `pos` and identity are formed, is MORS Logic §4; this section
+  adds what a trace records of them: blocks and units, the order across blocks and transforms, summarising,
+  redaction, `keys`, and the exclusions of substitutions and of option `when`.
   - `path` is the chain as evaluated: the root name, then member names after `.`, and computed members in brackets
     with their evaluated key: a number as MORS Logic §8 writes it (`opt.muses[0]`, as the MORS Logic table writes it),
     a string as its JSON string (`chat.inventory["lamp"]`). A bare root is its name (`char`). `value` is the value the

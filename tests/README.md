@@ -132,13 +132,14 @@ then compared with that implementation and with an earlier sketch), and released
 
 ### Status
 
-The fixtures follow the spec revision 12 text of 2026-12-25 (Preset spec sha256 `8ab44422…`, Preset schema
-`3930157e…`, with the strict root; with MORS Logic spec `f3281013…` (revision 1), Lore spec `ec20f667…` (revision
+The fixtures follow the spec revision 13 text of 2026-12-25 (Preset spec sha256 `4db47764…`, Preset schema
+`3930157e…`, with the strict root; with MORS Logic spec `5b91c622…` (revision 2), Lore spec `ec20f667…` (revision
 9) and schema `cb00fa94…`, Trace 0.2 spec `a0c16f19…` (revision 6) and schema `f81debe6…`, and FORMAT.md
-`2d9c1cb1…`). Preset revision 12 adds the host sentences MORS Logic revision 1 asks for (the key-segment lint at load,
-`choice_label` matching by MORS Logic §5 equality, `choice_text` in declaration order, the form of an option `when`)
-and changes no case expectation; MORS Logic revision 1 changes no row's expectation and adds 75 rows (see
-[Logic](#logic)). Preset revision 11 and Lore revision 9 correct the informative mappings of other engines, and Lore revision 9
+`737e87d7…`). Preset revision 13 adds the host sentences MORS Logic revision 2 asks for (the key-segment lint in an
+item that has load errors, `choice_label` and `choice_text` with equal-valued choices, declared types and key-path
+writes, the standalone-line rule in a transform `replace`) and changes no case expectation; MORS Logic revision 2
+defines read records in §4, changes no row's expectation and adds 54 rows (see [Logic](#logic)).
+Preset revision 11 and Lore revision 9 correct the informative mappings of other engines, and Lore revision 9
 applies its section 7 converter rule to decorators that restrict activation; no expectation changes. Preset
 revision 10 moves MORS Logic to its own module, and Lore revision 8 points to it; neither
 changes a meaning or an expectation, and the Logic table moved to `logic/` with its rows unchanged byte for byte.
@@ -183,7 +184,7 @@ means").
 
 ## Logic
 
-- `logic/logic-cases.json` (`mors.logic.cases` 0.1): 721 MORS Logic rows, run against the fixture of the reference
+- `logic/logic-cases.json` (`mors.logic.cases` 0.1): 775 MORS Logic rows, run against the fixture of the reference
   host, MORS Preset 0.1, that [FORMAT.md](FORMAT.md) describes
   ([MORS Logic §12](../spec/logic/0.1/spec.md#12-conformance)).
   Preset revision 4 added the product rule of `matches()` for nested braced quantifiers (then Preset §7.5, now MORS
@@ -193,7 +194,7 @@ means").
 The rows were written with the Preset cases (above) and follow the same conventions: readings, the revision history
 and the hash pins in [Status](#status) apply to them too.
 
-MORS Logic revision 1 (2026-12-25) appends 75 rows, the last 75 of the table, for the text of that revision. They come
+MORS Logic revision 1 (2026-12-25) appends 75 rows (rows 647 to 721), for the text of that revision. They come
 from the editors' triage of the notes of an independent implementation written from MORS Logic, Preset §7 and the
 table alone, with their inputs probed on more than one engine:
 
@@ -219,6 +220,31 @@ that the notes of the new rows name the document of each section they cite. FORM
 probed. `fn.min_max` keeps its `reading`, which MORS Logic §6 now states (rows are not edited in this revision). An
 engine run on the new rows afterwards fails 20 of them, the decided and text-decided rows it does not follow yet; no
 expectation was changed for it.
+
+MORS Logic revision 2 (2026-12-25) appends 54 rows (rows 722 to 775), from a second round of notes, triaged and
+probed on both engines. Of these:
+
+- 33 pin readings the text now states and both engines already follow: the first word of a malformed `#each` header,
+  arity checked at the closing `)`, one warning through a ternary, `default` and an access on a failed `null`, a value
+  once made, `round` past the largest double, `depth` on a stored value and a function result and before `size`,
+  script properties and complement sets by spelling, key-path writes into declared variables, the transform
+  standalone rule, choice options with equal values, and reads (order, quoted and numeric keys, loop locals, held
+  picks);
+- 13 follow text that the triage fixed or stated, which one engine does not follow yet:
+  `parse.dot_after_number_spaced`, `cond.forbidden_call_wrong_arity`,
+  `parse.unknown_function_before_syntax_error`, `cond.transform_output_deep_value`,
+  the three `\p{…}` spelling rows (`parse.matches_lone_script_name`, `parse.matches_property_value_case`,
+  `parse.matches_property_name_case`), `limit.transform_tag_size`, and the five read rows that rest on MORS Logic §4
+  (`reads.same_chain_two_places`, `reads.loop_value_returns`, `reads.held_pick_twice`, `reads.null_key`,
+  `reads.parenthesised_chain`);
+- 8 pin the editors' decisions of that round: the `#set` target's extent (`parse.set_target_*`,
+  `parse.set_block_target_stray_character`), a lint in an item with load errors (`set.lint_with_parse_error`),
+  `depth` on a stored host value and a function result (`limit.depth_stored_host_value`,
+  `limit.depth_function_result`), and the current ECMAScript property names
+  (`fn.matches_extended_pictographic`).
+
+No existing row changes; the table's `description` now names revisions 1 and 2. An engine run on the new rows fails
+13 of them, the rows of items 1, 4, 8, 10 and 14 it does not follow yet; no expectation was changed for it.
 
 ## Lore
 
