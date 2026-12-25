@@ -4,7 +4,8 @@ Part of **MORS — Measurable Open Roleplay Standard**.
 
 Status: **draft for review**, second pass of 2026-12-25 (the first draft of the same day, with the editors' answers
 to its questions applied), with commits that record their capture part per capture (S-Q14, decided the same day),
-and with the editors' answers to the questions that its first conformance cases raised (the same day).
+and with the editors' answers to the questions that its first conformance cases raised (the same day) and to those
+that the second round of cases left open (the same day).
 Not for implementation commitments yet. It generalises the state model of
 [MORS Preset 0.1](../../preset/0.1/spec.md) §9 (declarations, staged writes, captures, commits, state levels, edits
 and reprocessing, as of revision 15) into a module of its own, and adds what the editors decided on
@@ -56,7 +57,8 @@ planned), or how an engine stores anything.
 - **Variable**: a declared name with a type, a default and constraints (§3). A **chat variable** belongs to the chat
   and follows its history; other scopes belong to a host (§3.1).
 - **Owner**: a document that declares chat variables: the chat's preset, a bound lorebook, an enabled agent (§4.1).
-  A document that declares none, and only reads or writes other owners' variables (`uses`), is not an owner.
+  A document that declares none, and only reads or writes other owners' variables (`uses`), is not an owner, even
+  when it names a namespace (§4.1).
 - **Namespace**: the chat variables of one owner, named by the owner's **key**. The preset's key is `chat`.
 - **Path**: where an operation writes: a namespace, a variable and the key segments after it (§5.1).
 - **Operation**: one change of one variable, in resolved form (§5).
@@ -247,8 +249,9 @@ the effects of a lore entry whole). Reads of a namespace that a document neither
 errors of MORS Logic (`logic.parse`, §4.2).
 
 Lints are load warnings that leave the declaration valid: `state.lint` with `data.check` `default` (§3.2),
-`unbounded` (a list chat variable without `max` that a capture or a lore effect writes), `enum_alias` (an alias equal
-to an enum value) and `migration_value` (§11.1).
+`unbounded` (a list chat variable without `max` that a capture or a lore effect writes with any operation, `remove`,
+`pop`, `shift` and `replace` included; reported once per variable, however many operations write it), `enum_alias`
+(an alias equal to an enum value) and `migration_value` (§11.1).
 
 ### 3.6 Verdicts and `fallback`
 
@@ -322,7 +325,9 @@ them to people (in an editor, or as help on a panel).
 One store per chat, partitioned by owner:
 
 - the chat's preset owns the namespace `chat` (MORS Preset, §15.1);
-- a bound lorebook that declares state owns the namespace its `book.state.namespace` names (MORS Lore 0.2, §15.2);
+- a bound lorebook that declares chat variables owns the namespace its `book.state.namespace` names (MORS Lore 0.2,
+  §15.2); a lorebook that names a namespace but declares no variables is not an owner, as for agents: it has no
+  namespace, no member in `head.namespaces` (§12.1), and claims no key;
 - an enabled agent that declares chat variables owns the namespace named by its key (MORS Agents, §15.3); an agent
   that declares only `uses` (no variables) is not an owner and has no namespace: no member in `head.namespaces`
   (§12.1);
@@ -395,8 +400,9 @@ manual commits (§10.2) are not limited by `writers`.
 The namespace and the variable of every write are literal (§5.1, §6.2), so an engine checks every write target at
 bind. A target whose owner is bound but does not declare the variable is `state.missing_dependency` (with `var`); a
 target whose owner does not allow the writer is `state.denied` (warning, `data.var`, `data.writer`). Both disable the
-item that holds the write, as `capture_var` does (§3.5): a capture whole, a lore entry's effects whole; a template
-write is skipped each time it runs, with `state.denied` at its target. A write to a namespace that no bound owner
+item that holds the write, as `capture_var` does (§3.5): a capture whole, a lore entry's effects whole. These are
+bind diagnostics, reported once per bind (§4.5). A template write is skipped each time it runs instead, and its
+`state.denied` at its target is reported each time it runs, not at bind. A write to a namespace that no bound owner
 holds is not an error: its operation is recorded and has no effect until an owner holds the key (§4.4).
 
 ### 4.4 Documents added or removed in a chat
@@ -410,9 +416,10 @@ diagnostic while no owner holds the key, and they apply again when an owner hold
 
 At bind, an engine determines the owners and their keys (§4.1), refuses conflicts, checks dependencies (§4.2) and
 write targets (§4.3), and compares each owner's `state_version` with the recorded one (§11.4). It reports
-`state.namespace_conflict`, `state.missing_dependency`, `state.denied` and a version change (`state.migrate` with
-`data.kind` `version`) once per bind where it keeps chats, else once per assembly (as MORS Preset §9.6 reports
-`state.level`). These are the **bind diagnostics**; their ids and paths are in §14.
+`state.namespace_conflict`, `state.missing_dependency`, `state.denied` (of captures and lore effects; a template
+write's is reported each time it runs, §4.3) and a version change (`state.migrate` with `data.kind` `version`) once
+per bind where it keeps chats, else once per assembly (as MORS Preset §9.6 reports `state.level`). These are the
+**bind diagnostics**; their ids and paths are in §14.
 
 ## 5. Operations
 
@@ -455,7 +462,8 @@ An operation is applied to a state by a writer, with a base (§5.4):
    **skipped**: the state is unchanged and the operation does not fail. When the operation is being made (not
    replayed), the engine reports `state.locked` (info, `data.var`, `data.writer`).
 3. **Effect.** The new value at the path is computed as the table below says. `null` at the path counts as `0` for
-   `add`, `""` for `append`, `[]` for the list operations and `{}` for `merge`.
+   `add` on a number (an ordered enum starts from its default, as the table says), `""` for `append`, `[]` for the
+   list operations and `{}` for `merge`.
 4. **Conform** the variable's whole new value to its declaration (§3.4), with the base.
 
 If step 1, 3 or 4 fails, the operation fails with that reason and the state is unchanged. `lock` and `unlock` change
@@ -495,7 +503,7 @@ writing there fails at step 1 (`path`) or step 4.
 | capture | that capture fails alone: none of its operations is applied and its matched text is not stripped, `capture.error`; the message's other captures still apply (§6.5) |
 | template (MORS Preset `#set`) | the write is skipped, and is not recorded in the template part (§7.1): `logic.type` at its target (MORS Logic §10), `logic.limit` (`size`), or `state.denied` |
 | lore effect | the entry's effects are skipped whole, `state.effect_error` (§15.2) |
-| agent | the agent's part is skipped whole (MORS Agents, in preparation) |
+| agent | the agent's part is skipped whole and is not recorded in `agents` (§7.1); its diagnostic is MORS Agents' (in preparation), and State reports nothing of its own |
 | recorded fallback | the `set` is skipped with `state.replay`, as on replay (a fallback fits its declaration, so only a host limit can refuse it) |
 | manual commit | the whole manual commit is refused, `state.manual_refused` (§10.2) |
 
@@ -1118,10 +1126,10 @@ values.
 An importer compares the document with the chat it imports into: the number of messages (`position.messages`), the
 last message's active swipe (`position.last.swipe`), and every `sha256` it can check against the stored texts.
 
-1. **Log.** An importer at S2 uses `log` when it is present, the counts are equal and every `sha256` given for an
-   active swipe matches. It attaches each commit and manual commit to its message and swipe (a swipe the chat does not
-   have is left out), records `log.start` as the chat's start, and derives the state (§8.1), migrating operations
-   (§11.2).
+1. **Log.** An importer at S2 uses `log` when it is present, the counts are equal, the last message's active swipe
+   matches and every `sha256` given for an active swipe matches. It attaches each commit and manual commit to its
+   message and swipe (a swipe the chat does not have is left out), records `log.start` as the chat's start, and
+   derives the state (§8.1), migrating operations (§11.2).
 2. **Head.** Otherwise, or without `log`, it takes `head`: it records `head`, as it came, as the chat start's `base`
    (§7.1), undeclared values and their locks included, without an empty `locked` or `namespaces`, and normalises the
    base against the current declarations each time it derives a state from it (§8.1 step 1, §11.3). So every history
@@ -1134,6 +1142,12 @@ last message's active swipe (`position.last.swipe`), and every `sha256` it can c
 3. A difference in the count, the swipe or a hash is `state.import` (warning, `data.reason` `count`, `swipe` or
    `hash`), and the importer falls back to the head. A document that fails the schema, or whose `head` does not match
    its `owners`, is not imported (`state.import`, `data.reason` `format` or `owners`).
+
+An import, by its log or by its head, records the `state_version` of each owner the document lists in `owners` as the
+version the chat's state was last derived under (§11.4; an owner listed without one, `""`). So a bound owner whose
+`state_version` differs from the document's reports a version change (`state.migrate` with `data.kind` `version`),
+and an older document gives one for each owner it lists at an older version. A document that is not imported records
+nothing.
 
 ### 12.4 Carrying a `mors.state` document (informative)
 
@@ -1216,12 +1230,17 @@ as §4.3 does (`preset`, `lore:<key>`, `lore` for a book without a namespace, `a
 - `state.level` carries a lorebook's binding id, and none for a preset (MORS Preset §14: a finding in `requires`);
 - `state.effect_error` carries the entry's ref, and a lorebook capture's `capture.error` the book's binding id, which
   `data.binding` repeats;
+- a lorebook's `state.lint` carries the book's binding id; a preset's, the id MORS Preset §14 gives (a variable's
+  `name`);
 - `state.manual_refused` and `state.import` carry none.
 
 **Paths.** `path` is a JSON pointer to the member that holds the mistake in the host document: `/variables/3/max`,
 `/captures/1/ops/0/var`, `/book/state/variables/2/enum`. In particular:
 
 - `state.lint` with check `default`: the default (`/variables/<i>/default`, `/book/state/variables/<i>/default`);
+  with check `unbounded`: the variable's declaration (`/variables/<i>`, `/book/state/variables/<i>`); with check
+  `enum_alias`: the alias (`/variables/<i>/aliases/<alias>`); with check `migration_value`: the `values` key
+  (`/migrations/<i>/values/<key>`), each inside `book.state` for a lorebook (keys escaped as RFC 6901 says);
 - `state.denied`, and `state.missing_dependency` for a write target: the operation that writes the target
   (`/captures/<i>/ops/<j>`, `/book/state/captures/<i>/ops/<j>`, `/entries/<i>/effects/<j>`; for a template write, the
   block's content, as MORS Preset §14 points at it);
@@ -1297,14 +1316,14 @@ subsection numbers, each pointing here, as MORS Preset §7 points to MORS Logic.
    JSON values as written, on the book's namespace or on variables that allow the book (§4.3). When an entry is
    **admitted** (MORS Lore §6 step 8; an entry later dropped at placement included, the same set as the activation
    history of MORS Lore §6.4), its effects are staged into the generation's **lore part**: admitted entries in binding
-   order (rank, then binding id), then by entry id; each entry's effects in listed order, conformed with the message's
-   base (§5.4); all or nothing per entry (`state.effect_error` when one fails). An entry that stages no operation has no
-   item in the lore part (§7.1). Staged effects are visible to the assembly's templates (MORS Preset: block content) but
-   not to lore activation in the same generation, nor to block `when`. They are committed with the reply as its lore
-   part and discarded with it. The book's **captures** write as the writer `lore:<key>` (`lore` for a book without a
-   namespace) and join the capture order after the preset's, books in owner order (§6.6); each applies or fails on its
-   own (§6.5), and each that applied is a capture record in the commit's `captures` with the book's binding id as
-   `binding` (§7.1).
+   order (rank, then binding id), then by entry id in code point order (as MORS Lore §6 orders ids); each entry's
+   effects in listed order, conformed with the message's base (§5.4); all or nothing per entry (`state.effect_error`
+   when one fails). An entry that stages no operation has no item in the lore part (§7.1). Staged effects are visible
+   to the assembly's templates (MORS Preset: block content) but not to lore activation in the same generation, nor to
+   block `when`. They are committed with the reply as its lore part and discarded with it. The book's **captures**
+   write as the writer `lore:<key>` (`lore` for a book without a namespace) and join the capture order after the
+   preset's, books in owner order (§6.6); each applies or fails on its own (§6.5), and each that applied is a capture
+   record in the commit's `captures` with the book's binding id as `binding` (§7.1).
 3. **Reads.** Three conditions, MORS Logic expressions: `activation.when` on an entry, `book.when` on the book, and
    `when` on a group, declared in a new top-level list `groups: [{name, when}]`. They may read `chat` and
    `state.<key>` (own and `uses`, §4.2), `global`, and `history.count`, `history.user_count` and
@@ -1358,8 +1377,9 @@ only through declared operations (decision 0002), and a lock stops it like any w
 
 ## 16. Conformance
 
-The conformance format `mors.state.case` 0.1 will be written with the first cases, in `tests/FORMAT.md`
-([decision 0007](../../../decisions/0007-conformance-formats.md)). Outline:
+The conformance format `mors.state.case` 0.1 is defined in `tests/FORMAT.md`
+([decision 0007](../../../decisions/0007-conformance-formats.md)), and its cases are in `tests/state/cases`. In
+outline:
 
 - **Inputs**: the declaring documents, inline or by path (the State members of a preset, Lore 0.2 books, agent stubs
   that name their key and writers), card seeds, the engine's level, the documents bound and whether agents are
@@ -1373,7 +1393,7 @@ The conformance format `mors.state.case` 0.1 will be written with the first case
   the stored text, the captures (as `mors.preset.case` lists them), the exported document, and diagnostics, compared as
   `tests/FORMAT.md` compares them.
 
-First cases cover: each operation with each constraint; typed resolution, bracket targets, structured values and
+The cases cover: each operation with each constraint; typed resolution, bracket targets, structured values and
 `matches`; the three capture sources, captures in lorebooks, and captures that fail on their own beside captures that
 apply; replay over swipes, regenerations, deletions (rollback and fold), forks and edits; locks; recorded fallbacks;
 the layers of §9; migrations and normalisation; namespaces, dependencies, writers and conflicts; export and import
@@ -1552,6 +1572,16 @@ For converters. Compiled from the research behind this draft (December 2026); co
 
 ## Changelog
 
+- **2026-12-25, the questions the case fixes left open.** Eight editorial decisions on the questions of the second
+  round of `mors.state.case` cases. A failed agent part is not recorded in `agents`, and its diagnostic is MORS
+  Agents' (§5.3). `state.lint` paths for `unbounded`, `enum_alias` and `migration_value`, and a lorebook's lint
+  carries its binding id (§14). An import records the document's versions, so an older document gives a version
+  change (§12.3). `null` counts as `0` for `add` on a number only; an ordered enum starts from its default (§5.2
+  step 3). The log is used only when the last message's active swipe matches too (§12.3 step 1). `unbounded` counts
+  every list write and is reported once per variable (§3.5). A lorebook that names a namespace but declares no
+  variables is not an owner (§2, §4.1). Entry ids in the lore part are in code point order, as MORS Lore orders ids
+  (§15.2); a denied template write is reported each time it runs, the other denials once per bind (§4.3, §4.5); and
+  §16 points at the format, which exists now.
 - **2026-12-25, answers to the conformance cases' questions.** The editors' answers to the questions that the first
   `mors.state.case` cases raised. A template write that fails is not recorded, and one that applies records the value
   the block computed (§5.3, §7.2); the lore part lists only the entries that staged an operation (§7.1, §15.2); a

@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-op-map-01",
-  "description": "State §15.2 item 2: admitted entries are staged \"in binding order (rank, then binding id), then by entry id\", so `inventory`, `paid_off`, `restock`. The patch applies whole, and conforming its result renames the added \"Pitch\" to `pitch` under `keys: \"lower\"`; `delete` \"on a map: removes the key `value`, normalised as in step 1\", and \"on a list whose type has `key` k: removes every item whose k equals `value`\"; `merge` is MORS Preset §9.4's deep merge, where \"`null` in the source sets `null`\" and the `berths` lists of maps \"are merged by `key`\". `crew` has no `max` and an effect writes it, so the book has the `unbounded` lint (§3.5). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §15.2 item 2: admitted entries are staged \"in binding order (rank, then binding id), then by entry id in code point order\", so `inventory`, `paid_off`, `restock`. The patch applies whole, and conforming its result renames the added \"Pitch\" to `pitch` under `keys: \"lower\"`; `delete` \"on a map: removes the key `value`, normalised as in step 1\", and \"on a list whose type has `key` k: removes every item whose k equals `value`\"; `merge` is MORS Preset §9.4's deep merge, where \"`null` in the source sets `null`\" and the `berths` lists of maps \"are merged by `key`\". `crew` has no `max` and an effect writes it, so the book has the `unbounded` lint (§3.5); \"a lorebook's `state.lint` carries the book's binding id\" (§14). State §14 points an `unbounded` lint at \"the variable's declaration (`/variables/<i>`, `/book/state/variables/<i>`)\". Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
   "engine": {
     "level": "S2",
     "hosts": [
@@ -356,11 +356,9 @@
         "id": "chandlery",
         "data": {
           "check": "unbounded"
-        }
+        },
+        "path": "/book/state/variables/1"
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics": "Each `state.lint` item (check `unbounded`) leaves out `path`: State §14 fixes a pointer for `state.lint` only with check `default`, and no member holds a missing `max`. Reading, all derivations alike: the lint on a book's variable carries the binding id, as MORS Lore §6.8 gives a finding about the whole book; State §14 does not name the id of a book's `state.lint`."
   }
 }

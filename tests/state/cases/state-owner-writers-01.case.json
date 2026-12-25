@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-owner-writers-01",
-  "description": "State §4.2: \"A path names the same variable wherever it is written: `chat.tension` in a preset and in a lorebook is one variable.\" The book writes `chat.lamp_lit` through `uses` and the declaration's `writers: [\"lore\"]` (§4.3). §15.2 item 2: effects are staged \"admitted entries in binding order (rank, then binding id), then by entry id\", so `harbour_mouth` comes before `lamp_room` whatever the order of `step.lore`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §4.2: \"A path names the same variable wherever it is written: `chat.tension` in a preset and in a lorebook is one variable.\" The book writes `chat.lamp_lit` through `uses` and the declaration's `writers: [\"lore\"]` (§4.3). §15.2 item 2: effects are staged \"admitted entries in binding order (rank, then binding id), then by entry id in code point order (as MORS Lore §6 orders ids)\", so `harbour_mouth` comes before `lamp_room` whatever the order of `step.lore`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
   "engine": {
     "level": "S2",
     "hosts": [

@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-capture-as-01",
-  "description": "State §6.3 step 2: \"With `as` (a string value only), as MORS Preset §9.4 defines it: `text`, `number`, `bool`, `json`\". `as: \"text\"` records \"7\" as text, and conforming stores the number (§3.4 step 4 accepts a numeric string); `as: \"number\"` gives 12 for an `any` variable, where typed resolution would keep the text; \"Yes\" is a word of `as: \"bool\"` (MORS Preset §9.4); `as: \"json\"` parses the item pushed onto `cargo`, which has no `max`, hence the `unbounded` lint (§3.5). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §6.3 step 2: \"With `as` (a string value only), as MORS Preset §9.4 defines it: `text`, `number`, `bool`, `json`\". `as: \"text\"` records \"7\" as text, and conforming stores the number (§3.4 step 4 accepts a numeric string); `as: \"number\"` gives 12 for an `any` variable, where typed resolution would keep the text; \"Yes\" is a word of `as: \"bool\"` (MORS Preset §9.4); `as: \"json\"` parses the item pushed onto `cargo`, which has no `max`, hence the `unbounded` lint (§3.5). State §14 points an `unbounded` lint at \"the variable's declaration (`/variables/<i>`, `/book/state/variables/<i>`)\". Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
   "engine": {
     "level": "S2",
     "hosts": [
@@ -188,11 +188,9 @@
         "id": "cargo",
         "data": {
           "check": "unbounded"
-        }
+        },
+        "path": "/variables/3"
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics": "Each `state.lint` item (check `unbounded`) leaves out `path`: State §14 fixes a pointer for `state.lint` only with check `default`, and no member holds a missing `max`. Its id is the variable's name (MORS Preset §14)."
   }
 }

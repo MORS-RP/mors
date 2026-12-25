@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-op-list-01",
-  "description": "State §5.2: `replace` \"replaces every element equal to `value` with `with`, in place\"; `remove` \"removes every element equal (MORS Logic §5) to `value`\"; `pop` and `shift` remove \"the last or the first element; an empty list stays empty\". §6.3: the place of a `remove` value is \"an item of the target list\", so \"3\" is recorded as the number 3. `drop_spare` applies with an operation, so it has a record although its list does not change. The four lists have no `max` and captures write them, so each has the `unbounded` lint (§3.5). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §5.2: `replace` \"replaces every element equal to `value` with `with`, in place\"; `remove` \"removes every element equal (MORS Logic §5) to `value`\"; `pop` and `shift` remove \"the last or the first element; an empty list stays empty\". §6.3: the place of a `remove` value is \"an item of the target list\", so \"3\" is recorded as the number 3. `drop_spare` applies with an operation, so it has a record although its list does not change. The four lists have no `max` and captures write them, so each has the `unbounded` lint (§3.5), which counts a write \"with any operation, `remove`, `pop`, `shift` and `replace` included\" and is \"reported once per variable\". State §14 points an `unbounded` lint at \"the variable's declaration (`/variables/<i>`, `/book/state/variables/<i>`)\". Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
   "engine": {
     "level": "S2",
     "hosts": [
@@ -220,7 +220,8 @@
         "id": "nets",
         "data": {
           "check": "unbounded"
-        }
+        },
+        "path": "/variables/0"
       },
       {
         "code": "state.lint",
@@ -228,7 +229,8 @@
         "id": "catch",
         "data": {
           "check": "unbounded"
-        }
+        },
+        "path": "/variables/1"
       },
       {
         "code": "state.lint",
@@ -236,7 +238,8 @@
         "id": "queue",
         "data": {
           "check": "unbounded"
-        }
+        },
+        "path": "/variables/2"
       },
       {
         "code": "state.lint",
@@ -244,11 +247,9 @@
         "id": "spare",
         "data": {
           "check": "unbounded"
-        }
+        },
+        "path": "/variables/3"
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics": "Each `state.lint` item (check `unbounded`) leaves out `path`: State §14 fixes a pointer for `state.lint` only with check `default`, and no member holds a missing `max`. Its id is the variable's name (MORS Preset §14: a problem in a variable declaration). Reading, all derivations alike: `replace`, `remove`, `pop` and `shift` are writes (§3.5), and the lint is reported once per variable."
   }
 }

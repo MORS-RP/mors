@@ -473,14 +473,15 @@ added (the exported log, the import's base, empty namespaces for agents that onl
 third derivation for the adjudication; all three agreed on every member they listed. Readings that remain record what
 the text still leaves open: the block pointer of a template write's `logic.type` (`state-conform-type-01`), the
 optional `position.last` of an export (`state-export-01`, `state-level-s1-01`) and the head of an S1 engine
-(`state-level-s1-01`), the `path` of an `unbounded` lint and the id of a book's (`state-op-list-01`,
-`state-op-map-01`, `state-capture-as-01`), where `add` on a `null` ordered enum starts (`state-op-enum-01`), the
-version an import records (`state-migrate-02`), and the record and diagnostic of a failed agent part
-(`state-owner-agents-01`). No implementation was run or written. Each description cites the deciding sections and
+(`state-level-s1-01`). The editors' second round of answers (State's changelog, 2026-12-25, "the questions the case
+fixes left open") settled the others: the `path` of an `unbounded` lint and the id of a book's, now expected
+(`state-op-list-01`, `state-op-map-01`, `state-capture-as-01`); where `add` on a `null` ordered enum starts
+(`state-op-enum-01`); the version an import records (`state-migrate-02`); and the record and diagnostic of a failed
+agent part, whose commit and empty diagnostics are now expected (`state-owner-agents-01`). No implementation was run or written. Each description cites the deciding sections and
 quotes their sentences, and every quote was checked word for word against the texts.
 
-**Pins.** The cases follow the State 0.1 draft text of 2026-12-25 with the answers to the cases' questions (State
-spec sha256 `c7f9101e…`, State schema `cb2c66b1…`) and FORMAT.md `ed1aae46…`. Of the other modules they read MORS Preset 0.1
+**Pins.** The cases follow the State 0.1 draft text of 2026-12-25 with both rounds of answers to the cases' questions
+(State spec sha256 `437edbcf…`, State schema `cb2c66b1…`) and FORMAT.md `ed1aae46…`. Of the other modules they read MORS Preset 0.1
 revision 15 §9 and §14 (spec `a5d37a6d…`, as pinned above).
 
 ## Trace

@@ -3,6 +3,14 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- State 0.1, the questions the second round of cases left open (`spec/state/0.1/spec.md`, `tests/state/`): a failed
+  agent part is not recorded in `agents` and State reports nothing of its own; `state.lint` paths for `unbounded`,
+  `enum_alias` and `migration_value`, a lorebook's lint carrying its binding id; an import records the document's
+  versions; `null` counts as `0` for `add` on a number only; the log is used only when the last message's active swipe
+  matches; `unbounded` counts every list write, once per variable; a lorebook that names a namespace but declares no
+  variables is not an owner; entry ids in code point order; a denied template write is reported each time it runs.
+  The readings these settle are gone from six cases, and `state-owner-agents-01` now expects its commit and no
+  diagnostic.
 - State 0.1 conformance cases, second round (`tests/state/`, `tests/FORMAT.md`, `tools/validate.py`): nineteen new
   cases, seventy in all. They cover two captures failing in one message, `state.missing_dependency`,
   `state.effect_error`, `state.manual_refused`, manual commits skipped on replay, the operations `replace`, `remove`,

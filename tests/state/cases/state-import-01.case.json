@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-import-01",
-  "description": "State §12.3 step 1: \"An importer at S2 uses `log` when it is present, the counts are equal and every `sha256` given for an active swipe matches. It attaches each commit and manual commit to its message and swipe (a swipe the chat does not have is left out), records `log.start` as the chat's start, and derives the state (§8.1)\". The start's seeds become the log's (05:00), and the head equals the document's. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §12.3 step 1: \"An importer at S2 uses `log` when it is present, the counts are equal, the last message's active swipe matches and every `sha256` given for an active swipe matches. It attaches each commit and manual commit to its message and swipe (a swipe the chat does not have is left out), records `log.start` as the chat's start, and derives the state (§8.1)\". The start's seeds become the log's (05:00), and the head equals the document's. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
   "engine": {
     "level": "S2",
     "hosts": [

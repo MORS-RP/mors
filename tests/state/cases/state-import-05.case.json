@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-import-05",
-  "description": "State §12.3: the importer compares \"the last message's active swipe (`position.last.swipe`)\". The document names swipe 0 while m2 shows swipe 1, so step 3 reports `state.import` with reason `swipe` and falls back to the head, although the counts are equal and no hash differs: the head becomes the start's `base` and the messages' commits are removed. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §12.3: the importer compares \"the last message's active swipe (`position.last.swipe`)\". Step 1 uses the log only when \"the last message's active swipe matches\". The document names swipe 0 while m2 shows swipe 1, so step 3 reports `state.import` with reason `swipe` and falls back to the head, although the counts are equal and no hash differs: the head becomes the start's `base` and the messages' commits are removed. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
   "engine": {
     "level": "S2",
     "hosts": [

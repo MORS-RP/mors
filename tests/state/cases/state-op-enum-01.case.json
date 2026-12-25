@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-op-enum-01",
-  "description": "State §5.2: `add` on \"A text whose type is an `ordered` enum: moves `value` steps along the enum, stopping at its ends; the current position is that of the value, or for `null` that of the default when the default is on the scale, else 0\". `trust` is `null` after the manual `unset`, so -1 moves from \"wary\" (the default) to \"cold\", and +9 stops at \"warm\". The capture's two operations are recorded in text order. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §5.2: `add` on \"A text whose type is an `ordered` enum: moves `value` steps along the enum, stopping at its ends; the current position is that of the value, or for `null` that of the default when the default is on the scale, else 0\". `trust` is `null` after the manual `unset`, so -1 moves from \"wary\" (the default) to \"cold\", and +9 stops at \"warm\". Step 3 agrees: \"`null` at the path counts as `0` for `add` on a number (an ordered enum starts from its default, as the table says)\". The capture's two operations are recorded in text order. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
   "engine": {
     "level": "S2",
     "hosts": [
@@ -92,8 +92,5 @@
     },
     "stored": "Maren frowns at first.\nThen she laughs and pours the rum.",
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/state/chat/trust": "Reading, all derivations alike: the §5.2 table's rule for an ordered enum (the position of the default for `null`) applies, not step 3's general rule that `null` counts as `0` for `add`, which would make the table's clause idle."
   }
 }
