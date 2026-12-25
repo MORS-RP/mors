@@ -1,0 +1,207 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "hawser-continue-depth-01",
+  "description": "Preset 0.1 revision 9, §8.2, §10.1 and §6.2: the prompt transform `lamp` (inputs `user` and `assistant`, effect `prompt`, `depth: {max: 0}`; `find` `lantern`, `replace` `lamp`). The history is the greeting `m0`, the user message `m1` and the assistant message `m2`; each holds `lantern` once. A `continue` with `gen.target` `m2` (raw text given, no commit); the history block has `names: \"none\"`. Exercises §8.2: \"For prompt transforms the partial text has distance 0 (10.1); the history messages keep the distances they have in the history, so the newest history message has distance 0 too\" and \"The history excludes the target and everything after it\"; §10.1: \"`depth` limits `prompt` and `display` to messages whose distance from the end lies in `[min, max]`\". Separates the text from the nearest other readings: the partial text takes distance 0 and pushes the history one step deeper, or the target still counts in the history's distances. No `reply.id` (FORMAT: a continue with a target). Outcome: `m1` (the newest history message, distance 0) and the partial text (distance 0) become `Bring the lamp closer.` and `He lifts the lamp`, while the greeting `m0` (distance 1) keeps `lantern`; under either other reading `m1` would keep `lantern`. The stored text is the raw original followed by the continuation, which the prompt transform does not touch: `He lifts the lantern and the yard goes gold.` Expectations derived by hand from the Preset 0.1 revision 9 text, twice and independently, and adjudicated item by item. Original material (CC0).",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.hawser-continue-depth",
+      "name": "Hawser continue depth (conformance fixture)",
+      "description": "A prompt transform limited to distance 0. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "blocks": [
+        {
+          "id": "yard",
+          "content": "You are foreman of the ropewalk at Saltmere."
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history",
+            "names": "none"
+          }
+        },
+        {
+          "id": "ask",
+          "content": "Answer as the foreman in one short turn."
+        }
+      ],
+      "transforms": [
+        {
+          "id": "lamp",
+          "find": "lantern",
+          "replace": "lamp",
+          "inputs": [
+            "user",
+            "assistant"
+          ],
+          "effects": [
+            "prompt"
+          ],
+          "depth": {
+            "max": 0
+          }
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Corwen",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Halden",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The lantern hangs unlit by the gate."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Bring the lantern closer."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "He lifts the lantern",
+      "raw": "He lifts the lantern"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "continue",
+    "group": false,
+    "speaker": "Corwen",
+    "target": "m2"
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-25T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": " and the yard goes gold.",
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are foreman of the ropewalk at Saltmere."
+      },
+      {
+        "role": "assistant",
+        "content": "The lantern hangs unlit by the gate."
+      },
+      {
+        "role": "user",
+        "content": "Bring the lamp closer."
+      },
+      {
+        "role": "system",
+        "content": "Answer as the foreman in one short turn."
+      },
+      {
+        "role": "assistant",
+        "content": "He lifts the lamp"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "yard",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "ask",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "draws": [],
+    "writes": [],
+    "picks": [],
+    "removed": [],
+    "options": {},
+    "snapshot": {
+      "chat": {},
+      "picks": {}
+    },
+    "staged": {
+      "chat": {},
+      "picks": {}
+    },
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": []
+    },
+    "state_after": {
+      "chat": {},
+      "picks": {}
+    },
+    "stored": "He lifts the lantern and the yard goes gold.",
+    "display": "He lifts the lantern and the yard goes gold.",
+    "captures": [],
+    "diagnostics": []
+  }
+}

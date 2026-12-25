@@ -1,0 +1,229 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "prefill-start-continue-01",
+  "description": "Preset 0.1 revision 9, §8.2, §9.4 (Start of the reply, Continue) and FORMAT `reply` and `captures`: a `continue` with `gen.target` `m2`, the last history message, whose raw text opens with a `<sea>` tag that its commit's capture part already applied; the preset of `prefill-start-normal-01`, whose `opener` (a sequence block without a source, role `assistant`, `starts_reply: true`, no `on`, `when: \"model.prefill\"`) also runs on `continue`. `model.prefill` is true; `includes_prefill` is not set, so `reply.text` is `R`, the continuation, which ends with a `[MOOD: …]` tag. Exercises §9.4: \"On a continue it has no effect either, since the partial text ends the list (8.2): the reply extends the target\"; \"`R` … on a continue, it is the continuation alone, without the partial text and without a prefill block's text before it\"; \"captures re-run over the target's **raw** reply followed by the raw continuation, from the target's baseline plus that template part\" and \"The stored message is steps 4–5 run over the raw original followed by the raw continuation\"; FORMAT `captures`: ranges in \"the target's raw reply followed by `R`\"; and §8.2 for the list: the partial text comes \"after a prefill block's message, if a prefill block also runs on `continue`\". The history block has the default `names` and `gen.group` is false. Separates this from the nearest other reading, that `opener`'s text starts the continuation (target raw, then the prefill text, then `R`), and from reading the prefill text and `R` alone, as on a normal turn. No `reply.id` (FORMAT: a continue with a target). Outcome: the list ends with `opener`'s message and then the partial text `She ties the` (no name prefix); the captures read `<sea>flat</sea>`, a line break, `She ties the knot. [MOOD: glad]` (the target's raw reply followed by `R`, 47 code units): `sea` at [0, 15) and `mood` at [35, 47); the snapshot leaves out the target's capture part (`sea` `unread`, `mood` `steady`); the commit the target holds afterwards keeps its template part and picks (both empty) and its capture part becomes `set chat.sea \"flat\"`, `set chat.mood \"glad\"`; the stored text is `She ties the knot.`; the state after has `sea` `flat` and `mood` `glad`. Under the nearest other reading (`opener`'s text starting the continuation) `mood` would be at [69, 81) and the stored text would hold the prefill sentence; reading the prefill and `R` alone, `sea` would not match and the state after would lose `flat`. `display` is not compared (see `readings`). The preset places neither `before_character` nor `after_character`, so the load warning `lore.unbound_anchor` (path `/blocks`, no id) is expected too (§6.3: \"Validators warn (with the same code) when a preset places neither `before_character` nor `after_character`\"; §14: \"an engine that checks and runs a preset reports both\"). Expectations derived by hand from the Preset 0.1 revision 9 text, twice and independently, and adjudicated item by item. Original material (CC0).",
+  "preset": {
+    "path": "../presets/prefill-start.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Brannock",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Pell",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The skiff waits at the slip, sail furled."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Take us out past the reef."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "She ties the",
+      "raw": "<sea>flat</sea>\nShe ties the",
+      "commit": {
+        "template": [],
+        "picks": {},
+        "captures": [
+          {
+            "op": "set",
+            "var": "chat.sea",
+            "value": "flat"
+          }
+        ]
+      }
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "continue",
+    "group": false,
+    "speaker": "Brannock",
+    "target": "m2"
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-25T09:00:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": " knot. [MOOD: glad]",
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "Narrate the skiff's crossing in short turns. Mark the sea with <sea>word</sea> and the skipper's mood with [MOOD: word]."
+      },
+      {
+        "role": "assistant",
+        "content": "The skiff waits at the slip, sail furled."
+      },
+      {
+        "role": "user",
+        "content": "Take us out past the reef."
+      },
+      {
+        "role": "assistant",
+        "content": "The skipper reads the water. <sea>"
+      },
+      {
+        "role": "assistant",
+        "content": "She ties the"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "opener",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "draws": [],
+    "writes": [],
+    "picks": [],
+    "removed": [],
+    "options": {},
+    "snapshot": {
+      "chat": {
+        "sea": "unread",
+        "mood": "steady"
+      },
+      "picks": {}
+    },
+    "staged": {
+      "chat": {},
+      "picks": {}
+    },
+    "diagnostics": [
+      {
+        "code": "lore.unbound_anchor",
+        "level": "warning",
+        "path": "/blocks"
+      }
+    ],
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": [
+        {
+          "op": "set",
+          "var": "chat.sea",
+          "value": "flat"
+        },
+        {
+          "op": "set",
+          "var": "chat.mood",
+          "value": "glad"
+        }
+      ]
+    },
+    "state_after": {
+      "chat": {
+        "sea": "flat",
+        "mood": "glad"
+      },
+      "picks": {}
+    },
+    "stored": "She ties the knot.",
+    "captures": [
+      {
+        "id": "sea",
+        "ran": true,
+        "no_match": false,
+        "matches": [
+          "<sea>flat</sea>"
+        ],
+        "ranges": [
+          [
+            0,
+            15
+          ]
+        ],
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.sea",
+            "value": "flat"
+          }
+        ]
+      },
+      {
+        "id": "mood",
+        "ran": true,
+        "no_match": false,
+        "matches": [
+          "[MOOD: glad]"
+        ],
+        "ranges": [
+          [
+            35,
+            47
+          ]
+        ],
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.mood",
+            "value": "glad"
+          }
+        ]
+      }
+    ]
+  },
+  "readings": {
+    "/expect/display": "Not listed. On a continue `opener` does not start the reply (Preset §9.4: \"On a continue it has no effect either\"), and §9.4 says \"A host that shows the prefill as part of the message still runs captures on the reply text only, and prepends a prefill that does not start the reply for display only.\" FORMAT does not say whether a case runner is such a host, nor, on a continue, where that prefill would go (before the target's text or before the continuation). A host that does not show prefills gives the stored text (no display transforms)."
+  }
+}

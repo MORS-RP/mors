@@ -1,0 +1,192 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "hawser-continue-emptied-01",
+  "description": "Preset 0.1 revision 9, §8.2, §6.2 and §10.1: the prompt transform `hush` (input `assistant`, effect `prompt`; `find` `Hush\\.`, `replace` absent, so \"\"). A `continue` with `gen.target` `m2`, whose stored and raw text is `Hush.` (no commit); the history block has `names: \"none\"`; no other history message matches. Exercises §8.2: \"A partial text that the prompt transforms empty is still emitted, with its name prefix if any\" and the partial text \"as the history would render it: after prompt transforms\"; §6.2: \"A message that a prompt transform empties is still laid out\"; §9.4 Continue for the stored text, and §10.1 (a `prompt` transform changes \"only what the model sees\"). Separates the text from the nearest other readings: an emptied partial text is left out like an empty block, or is emitted untransformed. No `reply.id` (FORMAT: a continue with a target). Outcome: the list ends, after `ask`, with an assistant message whose content is empty; the stored text is `Hush. Count the strokes.` Expectations derived by hand from the Preset 0.1 revision 9 text, twice and independently, and adjudicated item by item. Original material (CC0).",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.hawser-continue-emptied",
+      "name": "Hawser continue emptied (conformance fixture)",
+      "description": "A prompt transform that deletes one exact assistant text. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "blocks": [
+        {
+          "id": "yard",
+          "content": "You are foreman of the ropewalk at Saltmere."
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history",
+            "names": "none"
+          }
+        },
+        {
+          "id": "ask",
+          "content": "Answer as the foreman in one short turn."
+        }
+      ],
+      "transforms": [
+        {
+          "id": "hush",
+          "find": "Hush\\.",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "prompt"
+          ]
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Corwen",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Halden",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is that the bell?"
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Hush.",
+      "raw": "Hush."
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "continue",
+    "group": false,
+    "speaker": "Corwen",
+    "target": "m2"
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-25T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": " Count the strokes.",
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are foreman of the ropewalk at Saltmere."
+      },
+      {
+        "role": "user",
+        "content": "Is that the bell?"
+      },
+      {
+        "role": "system",
+        "content": "Answer as the foreman in one short turn."
+      },
+      {
+        "role": "assistant",
+        "content": ""
+      }
+    ],
+    "blocks": [
+      {
+        "id": "yard",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "ask",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "draws": [],
+    "writes": [],
+    "picks": [],
+    "removed": [],
+    "options": {},
+    "snapshot": {
+      "chat": {},
+      "picks": {}
+    },
+    "staged": {
+      "chat": {},
+      "picks": {}
+    },
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": []
+    },
+    "state_after": {
+      "chat": {},
+      "picks": {}
+    },
+    "stored": "Hush. Count the strokes.",
+    "display": "Hush. Count the strokes.",
+    "captures": [],
+    "diagnostics": []
+  }
+}

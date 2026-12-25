@@ -1,0 +1,206 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "prefill-start-normal-01",
+  "description": "Preset 0.1 revision 9, §9.4 (Start of the reply) and FORMAT `reply`: a `normal` turn whose last block, `opener`, is a sequence block without a source, role `assistant`, with `starts_reply: true` and `when: \"model.prefill\"`; `model.prefill` is true, the history ends with a user message, so `opener`'s message is the one trailing assistant message and ends the list. Its text, `The skipper reads the water. <sea>`, has no leading or trailing whitespace, so the trimming of §5.2 does not change it. `reply.text` opens with the rest of a `<sea>` tag and ends with a `[MOOD: …]` tag; `includes_prefill` is not set, so `reply.text` is `R` (FORMAT: \"otherwise `reply.text` is `R`\"). Exercises §9.4: \"When its message is an `assistant` message that ends the list (8.1) and the adapter sent it as a prefill, the reply text is that message's text followed directly by `R`\" and \"Captures, their positions and ranges, and the stored message all use the reply text, so a match may begin in the prefill, and the history holds the whole reply\", with \"Positions and ranges are counted in UTF-16 code units of the reply text\" and the strip and tidy of §9.4 step 4: the `<sea>` tag opens in the prefill text and closes in `R`, and the `[MOOD: …]` tag lies wholly in `R`. Separates this from the nearest other reading, the default of §9.4 (\"the reply text is `R`\"), under which `sea` would read only `R`, and from a join with a separator between the prefill and `R` (\"followed directly\"). No `reply.id`. Outcome: the list ends with `opener`'s message; the reply text is `The skipper reads the water. <sea>choppy</sea>`, a line break, `She lets the sail out. [MOOD: glad]` (82 UTF-16 code units); `sea` matches `<sea>choppy</sea>` at [29, 46) and `mood` matches `[MOOD: glad]` at [70, 82); the stored text is `The skipper reads the water.` and `She lets the sail out.` on two lines (each line held a removed range, so its trailing space goes), the display text is the same (no display transforms; \"A host that shows prefills for display only does not prepend this one again\"), and the state after has `sea` `choppy` and `mood` `glad`. Under the default reading (`R` alone) `sea` would find nothing and stay `unread`, `mood` would be at [36, 48) and the stored text would begin with `choppy</sea>`; with a separator, `sea` would not match either. The preset places neither `before_character` nor `after_character`, so the load warning `lore.unbound_anchor` (path `/blocks`, no id) is expected too (§6.3: \"Validators warn (with the same code) when a preset places neither `before_character` nor `after_character`\"; §14: \"an engine that checks and runs a preset reports both\"). Expectations derived by hand from the Preset 0.1 revision 9 text, twice and independently, and adjudicated item by item. Original material (CC0).",
+  "preset": {
+    "path": "../presets/prefill-start.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Brannock",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Pell",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The skiff waits at the slip, sail furled."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Take us out past the reef."
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Brannock",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-25T09:00:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "choppy</sea>\nShe lets the sail out. [MOOD: glad]",
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "Narrate the skiff's crossing in short turns. Mark the sea with <sea>word</sea> and the skipper's mood with [MOOD: word]."
+      },
+      {
+        "role": "assistant",
+        "content": "The skiff waits at the slip, sail furled."
+      },
+      {
+        "role": "user",
+        "content": "Take us out past the reef."
+      },
+      {
+        "role": "assistant",
+        "content": "The skipper reads the water. <sea>"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "opener",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "draws": [],
+    "writes": [],
+    "picks": [],
+    "removed": [],
+    "options": {},
+    "snapshot": {
+      "chat": {
+        "sea": "unread",
+        "mood": "steady"
+      },
+      "picks": {}
+    },
+    "staged": {
+      "chat": {},
+      "picks": {}
+    },
+    "diagnostics": [
+      {
+        "code": "lore.unbound_anchor",
+        "level": "warning",
+        "path": "/blocks"
+      }
+    ],
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": [
+        {
+          "op": "set",
+          "var": "chat.sea",
+          "value": "choppy"
+        },
+        {
+          "op": "set",
+          "var": "chat.mood",
+          "value": "glad"
+        }
+      ]
+    },
+    "state_after": {
+      "chat": {
+        "sea": "choppy",
+        "mood": "glad"
+      },
+      "picks": {}
+    },
+    "stored": "The skipper reads the water.\nShe lets the sail out.",
+    "display": "The skipper reads the water.\nShe lets the sail out.",
+    "captures": [
+      {
+        "id": "sea",
+        "ran": true,
+        "no_match": false,
+        "matches": [
+          "<sea>choppy</sea>"
+        ],
+        "ranges": [
+          [
+            29,
+            46
+          ]
+        ],
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.sea",
+            "value": "choppy"
+          }
+        ]
+      },
+      {
+        "id": "mood",
+        "ran": true,
+        "no_match": false,
+        "matches": [
+          "[MOOD: glad]"
+        ],
+        "ranges": [
+          [
+            70,
+            82
+          ]
+        ],
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.mood",
+            "value": "glad"
+          }
+        ]
+      }
+    ]
+  }
+}

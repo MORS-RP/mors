@@ -1,0 +1,242 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "gate-source-03",
+  "description": "Preset 0.1 revision 9, §5, §6.3, §7.8 and §14: two blocks name the lore anchor `before_scenario`. The earlier, `scene_lore` (block 2, before the history block), has `when: \"turn.calm\"`, a read of a root that a block `when` may not read (§7.8: \"block `when` | every root except `turn` and `source`\"); the later, `scene_lore_late` (block 4, after the history block), has no `when`, no `on` and no toggle. `before_scenario` holds one admitted entry (`fog`); `after_character` holds one (`walk`) and is placed by the valid block `lore_after`. Exercises §5: \"A block whose source is the same as an earlier block's, valid or not, is invalid and skipped (7.8)\" and \"So a source whose first block is invalid for another reason is placed by no block (for `lore`, its anchor or outlet is not placed, 6.3)\"; §6.3: \"An anchor counts as **placed** when a valid block names it\", \"Entries of an **ordinary** anchor ... that is not placed are appended to `after_character` if it is placed, else to `before_character` if it is placed, else dropped\" and \"The engine reports `lore.unbound_anchor` once per assembly for each unplaced ordinary anchor or outlet that has admitted entries\"; §7.8 on load errors; §14 for the paths, ids and the `data` of `lore.unbound_anchor` at run. Separates the text from the nearest other readings: the first valid block naming a source owns it (so `scene_lore_late` would place `before_scenario` after the history), and an anchor named by an invalid block counts as placed. Outcome: `scene_lore` is invalid (`logic.parse` at `/blocks/2/when`, line 1, column 1, the root `turn`) and `scene_lore_late` is invalid as the later block with the same source (`preset.invalid` `duplicate_source` at `/blocks/4/source`); both have the trace reason `invalid`. No valid block names `before_scenario`, so the anchor is not placed: `fog` falls back to `after_character` and is appended after `walk` in the `lore_after` message (joined by the case's `\"\\n\"`, Lore §5.1), nothing follows the history, and the run form of `lore.unbound_anchor` is reported once with `data` `{slot: \"before_scenario\", fallback: \"after_character\"}`, no id and no path. Expectations that rest on a reading of the spec text have an entry in the top-level \"readings\" map. Expectations derived by hand from the Preset 0.1 revision 9 text, twice and independently, and adjudicated item by item. Original material (CC0).",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.gate-source-3",
+      "name": "Gate source 3 (conformance fixture)",
+      "description": "Two blocks naming the lore anchor `before_scenario`, the earlier with a `when` that reads `turn`. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "blocks": [
+        {
+          "id": "main",
+          "content": "The harbour gate at dusk."
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        },
+        {
+          "id": "scene_lore",
+          "source": {
+            "from": "lore",
+            "anchor": "before_scenario"
+          },
+          "when": "turn.calm"
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "scene_lore_late",
+          "source": {
+            "from": "lore",
+            "anchor": "before_scenario"
+          }
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Hallam",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {
+      "after_character": [
+        {
+          "id": "walk",
+          "content": "The gate ledger is bound in sailcloth.",
+          "order": 100
+        }
+      ],
+      "before_scenario": [
+        {
+          "id": "fog",
+          "content": "Fog rolls in off the harbour mouth.",
+          "order": 100
+        }
+      ]
+    },
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The gatekeeper lifts the lantern."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "May I pass?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Hallam",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-25T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Show me your pass first.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "The harbour gate at dusk."
+      },
+      {
+        "role": "system",
+        "content": "The gate ledger is bound in sailcloth.\nFog rolls in off the harbour mouth."
+      },
+      {
+        "role": "assistant",
+        "content": "The gatekeeper lifts the lantern."
+      },
+      {
+        "role": "user",
+        "content": "May I pass?"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "scene_lore",
+        "ran": false,
+        "reason": "invalid"
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "scene_lore_late",
+        "ran": false,
+        "reason": "invalid"
+      }
+    ],
+    "draws": [],
+    "writes": [],
+    "picks": [],
+    "removed": [],
+    "options": {},
+    "snapshot": {
+      "chat": {},
+      "picks": {}
+    },
+    "staged": {
+      "chat": {},
+      "picks": {}
+    },
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": []
+    },
+    "state_after": {
+      "chat": {},
+      "picks": {}
+    },
+    "stored": "Show me your pass first.",
+    "display": "Show me your pass first.",
+    "captures": [],
+    "diagnostics": [
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "id": "scene_lore",
+        "path": "/blocks/2/when",
+        "pos": {
+          "line": 1,
+          "col": 1
+        }
+      },
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "id": "scene_lore_late",
+        "path": "/blocks/4/source",
+        "data": {
+          "check": "duplicate_source"
+        }
+      },
+      {
+        "code": "lore.unbound_anchor",
+        "level": "warning",
+        "data": {
+          "slot": "before_scenario",
+          "fallback": "after_character"
+        }
+      }
+    ]
+  },
+  "readings": {
+    "/expect/diagnostics/0/pos": "MORS Logic §10: a load error \"points at the first character of the token that cannot be accepted\". For a read of a root the expression may not read, that token is taken to be the root name `turn` (line 1, column 1), as in tide-profiles-05; the sentence is written for tokens the grammar rejects, and `turn` is grammatical."
+  }
+}

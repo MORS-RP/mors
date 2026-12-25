@@ -1,0 +1,220 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "hawser-greeting-01",
+  "description": "Preset 0.1 revision 9, §6.4, §6.2 and FORMAT (Inputs, History): the greeting `m0` (`kind: \"greeting\"`) is given as stored. Its names are written out (`Corwen`, `Halden`), and it also holds the literal text `{{user}}`, as after a hand edit of the stored message (§9.7). The card's one example dialogue holds `{{char}}` and `{{user}}`; the examples block has a separator and `names: \"none\"`, the history block `names: \"none\"`. Exercises FORMAT: \"History messages are given as stored: a greeting's name tokens are already substituted (Preset §6.4)\"; §6.4: name substitution applies in \"example messages\" and \"is not applied to ... chat history. A greeting gets name substitution once, when it becomes a chat message\"; §6.2: \"Example messages get name substitution (6.4)\"; §11 item 2 (chat messages are data). Separates the text from the nearest other reading: an engine or runner substitutes names in a history message marked as a greeting, as in card text. Outcome: the example messages become `Where is the tally board, Corwen?` and `On the hook by the door, Halden.`; the greeting is laid out exactly as given, the literal `{{user}}` included. Expectations that rest on a reading of the spec text have an entry in the top-level \"readings\" map. Expectations derived by hand from the Preset 0.1 revision 9 text, twice and independently, and adjudicated item by item. Original material (CC0).",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.hawser-greeting",
+      "name": "Hawser greeting (conformance fixture)",
+      "description": "One examples block with a separator and the history block, neither writing name prefixes. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "blocks": [
+        {
+          "id": "yard",
+          "content": "You are foreman of the ropewalk at Saltmere."
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        },
+        {
+          "id": "samples",
+          "source": {
+            "from": "examples",
+            "separator": "[Yard scene]",
+            "names": "none"
+          }
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history",
+            "names": "none"
+          }
+        },
+        {
+          "id": "ask",
+          "content": "Answer as the foreman in one short turn."
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Corwen",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": [
+      [
+        {
+          "role": "user",
+          "content": "Where is the tally board, {{char}}?"
+        },
+        {
+          "role": "assistant",
+          "content": "On the hook by the door, {{user}}."
+        }
+      ]
+    ]
+  },
+  "persona": {
+    "name": "Halden",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Corwen hands Halden the tally board. Across the top someone has chalked {{user}}."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Who wrote that?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Corwen",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-25T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Not me. Ask the night shift.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are foreman of the ropewalk at Saltmere."
+      },
+      {
+        "role": "system",
+        "content": "[Yard scene]"
+      },
+      {
+        "role": "user",
+        "content": "Where is the tally board, Corwen?"
+      },
+      {
+        "role": "assistant",
+        "content": "On the hook by the door, Halden."
+      },
+      {
+        "role": "assistant",
+        "content": "Corwen hands Halden the tally board. Across the top someone has chalked {{user}}."
+      },
+      {
+        "role": "user",
+        "content": "Who wrote that?"
+      },
+      {
+        "role": "system",
+        "content": "Answer as the foreman in one short turn."
+      }
+    ],
+    "blocks": [
+      {
+        "id": "yard",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "samples",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "ask",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "draws": [],
+    "writes": [],
+    "picks": [],
+    "removed": [],
+    "options": {},
+    "snapshot": {
+      "chat": {},
+      "picks": {}
+    },
+    "staged": {
+      "chat": {},
+      "picks": {}
+    },
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": []
+    },
+    "state_after": {
+      "chat": {},
+      "picks": {}
+    },
+    "stored": "Not me. Ask the night shift.",
+    "display": "Not me. Ask the night shift.",
+    "captures": [],
+    "diagnostics": []
+  },
+  "readings": {
+    "/history/0/content": "FORMAT says a greeting's name tokens are \"already substituted\"; the literal `{{user}}` here is read as text the user wrote in a hand edit of the stored message (§9.7), not as an unsubstituted token, so the case is valid and the text stays literal."
+  }
+}

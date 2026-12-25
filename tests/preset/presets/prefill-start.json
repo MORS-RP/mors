@@ -1,0 +1,24 @@
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "org.mors-rp.tests.prefill-start",
+  "name": "Prefill start (conformance fixture)",
+  "description": "A system block, the history block and a prefill block that starts the reply with the opening of a tag, guarded by model.prefill; two captures read the reply. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+  "authors": ["MORS contributors"],
+  "license": "CC0-1.0",
+  "preset_version": "0.1.0",
+  "requires": { "state": "S2", "transforms": "portable" },
+  "variables": [
+    { "name": "sea", "scope": "chat", "type": "text", "default": "unread" },
+    { "name": "mood", "scope": "chat", "type": "text", "default": "steady" }
+  ],
+  "blocks": [
+    { "id": "main", "content": "Narrate the skiff's crossing in short turns. Mark the sea with <sea>word</sea> and the skipper's mood with [MOOD: word]." },
+    { "id": "history", "source": { "from": "history" } },
+    { "id": "opener", "role": "assistant", "when": "model.prefill", "starts_reply": true, "content": "The skipper reads the water. <sea>" }
+  ],
+  "captures": [
+    { "id": "sea", "pattern": "<sea>([a-z]{1,12})</sea>", "ops": [{ "op": "set", "var": "chat.sea", "value": "$1" }] },
+    { "id": "mood", "pattern": "\\[MOOD: ([a-z]{1,12})\\]", "ops": [{ "op": "set", "var": "chat.mood", "value": "$1" }] }
+  ]
+}

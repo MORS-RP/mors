@@ -1,0 +1,123 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "gate-schema-10",
+  "description": "Preset 0.1 revision 9, §12, §7.8 and §14: the inline document has every member of a valid MORS preset except `format`, which it lacks; its `extensions` entry `example.gatehouse` (a well-formed key, whose content the schema leaves open) holds the member `proxy_password`, a reserved member name (§12). Missing `format` is the document's one schema violation. Exercises §12: \"A document that is not a MORS preset (not JSON, not a JSON object, or without `\"format\": \"mors.preset\"`) gets only a `schema` finding: it is not checked for reserved names\", against \"A file that fails the schema is still checked for reserved names and for nothing else\" and \"the same names anywhere else, `native` and `extensions` included, are not [fine]\"; §14 `data.check` `schema` (\"the file is not JSON, is not a MORS preset, or fails the schema\"); FORMAT: \"A case lists one `preset.invalid` item with `data.check` `schema` per schema violation\" and \"A case whose preset is refused ... lists only `diagnostics`\". Separates the text from the nearest other reading: a document without `format` is a MORS preset that fails the schema, and is checked for reserved names like any refused file. The control is `gate-schema-11`. Outcome: one `preset.invalid` item with `data.check` `schema` and nothing else; no `reserved_name` for `/extensions/example.gatehouse/proxy_password`. Expectations derived by hand from the Preset 0.1 revision 9 text, twice and independently, and adjudicated item by item. Original material (CC0).",
+  "preset": {
+    "inline": {
+      "version": "0.1",
+      "id": "org.mors-rp.tests.gate-schema-10",
+      "name": "Gate schema 10 (conformance fixture)",
+      "description": "A preset-shaped object without a `format` member, holding the reserved name `proxy_password` inside `extensions`. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "blocks": [
+        {
+          "id": "main",
+          "content": "The ropewalk."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ],
+      "extensions": {
+        "example.gatehouse": {
+          "proxy_password": "swordfish"
+        }
+      }
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Ansel",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Ansel coils a length of rope by the door."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is the long rope ready?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Ansel",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-25T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Not until the tar dries.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "diagnostics": [
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "data": {
+          "check": "schema"
+        }
+      }
+    ]
+  }
+}
