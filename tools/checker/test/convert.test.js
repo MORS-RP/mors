@@ -189,3 +189,54 @@ test('a Card V2 lorebook comes back as the same card entries', () => {
     position: e.extensions?.position ?? (e.position === 'before_char' ? 0 : 1), constant: Boolean(e.constant) });
   assert.deepEqual(back.entries.map(pick), orig.entries.map(pick));
 });
+
+test('Card V3 decorators are read as SillyTavern reads them, kept for the way back', () => {
+  const entry = (uid, content, extra = {}) => ({ uid, key: ['bell'], keysecondary: [], comment: `e${uid}`, content, constant: false, selective: true, order: 100, position: 1, disable: false, ...extra });
+  const wi = { entries: {
+    0: entry(0, '@@activate\nThe bell rings.'),
+    1: entry(1, '@@dont_activate\nNever sent.', { constant: true }),
+    2: entry(2, '@@depth 4\n@@activate_only_after 3\nThe tide turns.'),
+    3: entry(3, '@@scan_depth 2\n@@@activate\nFallback activates.'),
+    4: entry(4, '@@@activate\nA lone fallback is skipped.'),
+    5: entry(5, '@@activate'),
+    6: entry(6, 'No decorators here.\n@@activate'),
+  }, scan_depth: 100, recursive_scanning: false, token_budget: 12288 };
+  const r = convertToMors(JSON.stringify(wi), { filename: 'bells.json' });
+  assert.equal(r.check.verdict, 'pass', JSON.stringify(r.check.items.filter((i) => i.level === 'error')));
+  const e = Object.fromEntries(r.output.entries.map((x) => [x.id, x]));
+  assert.equal(e[0].content, 'The bell rings.');
+  assert.equal(e[0].activation.mode, 'always');
+  assert.deepEqual(e[0].extensions['x-ccv3'].decorators, ['@@activate']);
+  assert.equal(e[1].enabled, false, '@@dont_activate wins over constant in SillyTavern');
+  assert.equal(e[1].content, 'Never sent.');
+  assert.equal(e[2].content, 'The tide turns.');
+  assert.equal(e[2].activation.mode, 'triggered');
+  assert.deepEqual(e[2].extensions['x-ccv3'].decorators, ['@@depth 4', '@@activate_only_after 3']);
+  assert.equal(e[3].activation.mode, 'always', 'an unknown decorator lets its @@@ fallback be read');
+  assert.equal(e[4].activation.mode, 'triggered', 'a @@@ line after nothing unknown is skipped');
+  assert.equal(e[4].content, 'A lone fallback is skipped.');
+  assert.equal(e[5].content, '@@activate', 'with no other line SillyTavern leaves the text as it is');
+  assert.equal(e[5].activation.mode, 'always');
+  assert.equal(e[6].content, 'No decorators here.\n@@activate');
+  assert.equal(e[6].extensions?.['x-ccv3'], undefined);
+  const n = Object.fromEntries(r.notes.map((x) => [x.code, x.entries]));
+  assert.ok(n.decorator_activate.includes('e0'));
+  assert.ok(n.decorator_dont_activate.includes('e1'));
+  assert.ok(n.decorators_ignored.includes('e2'));
+  assert.ok(n.decorators_would_limit.includes('e2'));
+  assert.ok(!(n.decorators_would_limit ?? []).includes('e0'));
+  assert.deepEqual(n.file_settings_ignored, ['scan_depth: 100 (--st-depth 100)', 'recursive_scanning: false (--st-recursive off)', 'token_budget: 12288']);
+
+  // the way back: decorator lines return to the text, and SillyTavern's own flags are as they were
+  const back = convertToSillyTavern(r.text).output.entries;
+  const b = Object.fromEntries(Object.values(back).map((x) => [x.comment, x]));
+  assert.equal(b.e0.content, '@@activate\nThe bell rings.');
+  assert.equal(b.e0.constant, false);
+  assert.equal(b.e1.content, '@@dont_activate\nNever sent.');
+  assert.equal(b.e1.disable, false);
+  assert.equal(b.e1.constant, true);
+  assert.equal(b.e2.content, '@@depth 4\n@@activate_only_after 3\nThe tide turns.');
+  // and into a card lorebook (Card V3), where the decorators belong
+  const card = convertToCardBook(r.text).output;
+  assert.equal(card.data.entries.find((x) => x.comment === 'e2').content, '@@depth 4\n@@activate_only_after 3\nThe tide turns.');
+});

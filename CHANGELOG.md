@@ -3,6 +3,13 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- Converter, SillyTavern -> MORS: Character Card V3 decorators (leading `@@` lines) are read as SillyTavern 1.20.1
+  reads them: the lines are taken out of the entry's text (they used to reach the model), `@@activate` makes the entry
+  always active and `@@dont_activate` writes it disabled (it wins over constant, as in SillyTavern); every decorator
+  line is kept in the entry's `extensions["x-ccv3"].decorators` and comes back on export to SillyTavern or to a card
+  lorebook. Entries whose decorators would limit activation in Card V3 apps are listed, since SillyTavern ignores
+  those. A World Info file that names its own scan depth, recursion, case, whole-word or budget settings gets a note
+  with the flags that follow them; as in SillyTavern, the conversion uses the SillyTavern settings.
 - Guides: "Conditions and values: MORS Logic in brief" (`docs/guides/logic.md`): what the template language can do,
   what it deliberately can't (it always finishes, reaches nothing outside the preset, runs no foreign code), why the
   same seed gives the same prompt, how mistakes are handled, four rules that surprise people, and a table from

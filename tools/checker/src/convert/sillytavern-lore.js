@@ -8,6 +8,7 @@
 // Goal: the converted book behaves in MORS the way the original behaved in SillyTavern, and the other way round.
 // Where that is impossible, the converter says so in plain words (notes), and keeps SillyTavern-only data in
 // extensions["x-st"] (Lore D8) so a round trip loses nothing.
+import { stDecorators, LIMITING } from './decorators.js';
 import { isObj, arr } from '../common.js';
 import { makeCollector } from './notes.js';
 
@@ -50,7 +51,7 @@ const ST_ENTRY_TEMPLATE = Object.freeze({
 export const CONVERSION_NOTES = {
   st_settings: {
     kind: 'info',
-    text: 'A SillyTavern lorebook file does not store scan depth, whole-word matching, recursion or name prefixes: they are your SillyTavern settings. The MORS book uses the settings shown above. Change them if yours were different.',
+    text: 'SillyTavern does not take scan depth, whole-word matching, recursion or name prefixes from a lorebook file: they are your SillyTavern settings. The MORS book uses the settings shown above. Change them if yours were different.',
   },
   st_budget: {
     kind: 'info',
@@ -67,6 +68,26 @@ export const CONVERSION_NOTES = {
   card_regex_keys: {
     kind: 'info',
     text: 'These entries have regex keys, written the SillyTavern way (/…/flags). Apps that follow Card V3 to the letter read them as plain text.',
+  },
+  decorator_activate: {
+    kind: 'info',
+    text: 'These entries start with the decorator @@activate, so SillyTavern activates them whatever their keys. The MORS book makes them always active; the decorator line is kept in the entry\'s extensions for the way back and no longer sent to the model.',
+  },
+  decorator_dont_activate: {
+    kind: 'info',
+    text: 'These entries start with the decorator @@dont_activate, so SillyTavern never activates them. The MORS book writes them disabled; the decorator line is kept for the way back.',
+  },
+  decorators_ignored: {
+    kind: 'info',
+    text: 'These entries start with Character Card V3 decorators (lines beginning with @@). SillyTavern takes those lines out of the text and acts only on @@activate and @@dont_activate; the MORS book does the same and keeps every decorator line in the entry\'s extensions (x-ccv3), so they come back on export.',
+  },
+  decorators_would_limit: {
+    kind: 'changed',
+    text: 'These entries have decorators that, in apps that follow Character Card V3, limit when the entry activates (for example @@activate_only_after, @@is_greeting, @@exclude_keys, @@is_user_icon). SillyTavern ignores them, so the entry activates more often there than its author may have meant; the MORS book follows SillyTavern. If you meant the card\'s rule, express it in MORS (window, greetings, secondary keys) or switch the entry off.',
+  },
+  file_settings_ignored: {
+    kind: 'info',
+    text: 'This lorebook file also names its own settings (listed). SillyTavern ignores them when it imports the file and uses its global settings, and so does this conversion. To follow the file instead, convert again with the flags shown.',
   },
   card_settings_ignored: {
     kind: 'info',
@@ -282,6 +303,20 @@ export function stLoreToMors(input, { settings = {}, name } = {}) {
   if (isObj(input.entries)) {
     from = 'SillyTavern World Info';
     stEntries = Object.entries(input.entries).filter(([, e]) => isObj(e)).map(([k, e]) => ({ uid: e.uid ?? k, ...e }));
+    // Card-lorebook style settings at the top of a World Info file: SillyTavern does not read them
+    const onOff = (v) => (v ? 'on' : 'off');
+    const fileSettings = [
+      ['scan_depth', (v) => typeof v === 'number' && `--st-depth ${v}`],
+      ['recursive_scanning', (v) => typeof v === 'boolean' && `--st-recursive ${onOff(v)}`],
+      ['case_sensitive', (v) => typeof v === 'boolean' && `--st-case ${onOff(v)}`],
+      ['match_whole_words', (v) => typeof v === 'boolean' && `--st-whole-words ${onOff(v)}`],
+      ['token_budget', () => null],
+    ];
+    for (const [key, flag] of fileSettings) {
+      if (input[key] === undefined || input[key] === null) continue;
+      const f = flag(input[key]);
+      notes.add('file_settings_ignored', `${key}: ${JSON.stringify(input[key])}${f ? ` (${f})` : ''}`);
+    }
   } else {
     if ((input.spec === 'chara_card_v2' || input.spec === 'chara_card_v3') && isObj(input.data)) {
       cardBook = input.data.character_book;
@@ -319,6 +354,9 @@ export function stLoreToMors(input, { settings = {}, name } = {}) {
     const out = { id };
     if (title) out.title = title;
     out.content = typeof e.content === 'string' ? e.content : '';
+    // Card V3 decorators, read as SillyTavern reads them
+    const dec = stDecorators(out.content);
+    if (dec.lines.length) out.content = dec.rest;
     if (e.disable === true) out.enabled = false;
     const xst = {};
     if (String(e.uid) !== id) xst.uid = e.uid;
@@ -409,6 +447,21 @@ export function stLoreToMors(input, { settings = {}, name } = {}) {
     if (Object.keys(scan).length) activation.scan = scan;
     if (e.ignoreBudget) activation.budget_exempt = true;
     out.activation = activation;
+    const x3 = {};
+    if (dec.lines.length) {
+      x3.decorators = dec.lines;
+      if (dec.activate) {
+        if (!e.constant) xst.decoratorConstant = true;
+        activation.mode = 'always';
+        notes.add('decorator_activate', label);
+      } else if (dec.dontActivate) {
+        if (e.disable !== true) xst.decoratorDisabled = true;
+        out.enabled = false;
+        notes.add('decorator_dont_activate', label);
+      }
+      if (dec.ignored.length) notes.add('decorators_ignored', label);
+      if (dec.ignored.some((n) => LIMITING.has(n))) notes.add('decorators_would_limit', label);
+    }
 
     // SillyTavern-only settings, kept for the way back
     if (e.delayUntilRecursion) { xst.delayUntilRecursion = e.delayUntilRecursion; notes.add('delay_until_recursion', label); }
@@ -439,7 +492,9 @@ export function stLoreToMors(input, { settings = {}, name } = {}) {
     const order = typeof e.order === 'number' ? e.order : 100;
     out.order = order;
     out.priority = order;
-    if (Object.keys(xst).length) out.extensions = { 'x-st': xst };
+    if (Object.keys(xst).length || Object.keys(x3).length) {
+      out.extensions = { ...(Object.keys(xst).length ? { 'x-st': xst } : {}), ...(Object.keys(x3).length ? { 'x-ccv3': x3 } : {}) };
+    }
     return out;
   });
   if (entries.length) notes.add('priority_from_order');
@@ -521,7 +576,9 @@ export function morsLoreToSt(doc) {
     const e = { uid, ...structuredClone(ST_ENTRY_TEMPLATE) };
     e.comment = m.title ?? m.id;
     e.content = typeof m.content === 'string' ? m.content : '';
-    e.disable = m.enabled === false;
+    const decorators = arr(m.extensions?.['x-ccv3']?.decorators).filter((l) => typeof l === 'string' && l.startsWith('@@'));
+    if (decorators.length) e.content = `${decorators.join('\n')}\n${e.content}`;
+    e.disable = m.enabled === false && !(xst.decoratorDisabled && decorators.includes('@@dont_activate'));
     e.displayIndex = xst.displayIndex ?? index;
     e.addMemo = xst.addMemo ?? Boolean(m.title);
     e.order = typeof m.order === 'number' ? m.order : 100;
@@ -529,7 +586,7 @@ export function morsLoreToSt(doc) {
     if (m.parent !== undefined) notes.add('parent_lost', label);
 
     if (a) {
-      if (a.mode === 'always') e.constant = true;
+      if (a.mode === 'always') e.constant = !(xst.decoratorConstant && decorators.includes('@@activate'));
       if (a.mode === 'manual') { e.disable = true; notes.add('manual_disabled', label); }
       const entryWhole = a.scan?.whole_words ?? bookWhole;
       // Case sensitivity is per entry in SillyTavern: take the most common setting, express the rest as regex.
