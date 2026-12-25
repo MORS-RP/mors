@@ -5,7 +5,7 @@ Fixtures for [MORS Lore 0.1](../../spec/lore/0.1/spec.md). Formats: `mors.lore.c
 
 ## What is here
 
-- `cases/*.case.json`: 81 portable cases (`"policy": "portable"`), one lore activation each. Together they cover
+- `cases/*.case.json`: 83 portable cases (`"policy": "portable"`), one lore activation each. Together they cover
   the steps of Lore §6 (scan buffer and scan depth, candidates, the step-4 filters and their order, probability,
   groups with `weight` / `order` / `score` selection, recursion by text and by tags, budgets per book (in tokens and
   as a `context_fraction`), merged and exempt, name substitution before costs),
@@ -36,7 +36,11 @@ Fixtures for [MORS Lore 0.1](../../spec/lore/0.1/spec.md). Formats: `mors.lore.c
   after NFC), ids whose UTF-16 and code point orders differ (in a group's `select` and draw, and within one slot),
   `group` on winners, a loser and a match stop, `cooldown` and `greeting` stops of entries whose key matched, and a
   regex trigger that matches only across the join of the scan buffer and the lore buffer on an entry that lore
-  cannot trigger (`exclude_recursion`). No case has a budget with both `tokens` and `context_fraction`: the schema
+  cannot trigger (`exclude_recursion`), regex flags that fail the schema while also repeating a letter (`schema`
+  only) or beside a pattern that breaks the rules of §6.2 (`schema` and `regex_pattern`, with `regex_errors`), and a
+  book that fails the schema outside its entries and holds a reserved name only inside an entry (`schema` and
+  `reserved_name` on the book, no finding for the entry, no decision for the book's entries).
+  No case has a budget with both `tokens` and `context_fraction`: the schema
   refuses it, so the whole book is invalid (§3.1).
 - `books/*.json`: the Lore books those cases load by `path`. Every book is valid against
   [`schemas/lore/0.1/schema.json`](../../schemas/lore/0.1/schema.json); books that a static check must reject are
@@ -44,7 +48,9 @@ Fixtures for [MORS Lore 0.1](../../spec/lore/0.1/spec.md). Formats: `mors.lore.c
   instead, because entries without a usable id fail the schema (§3.1); `lore-static-reserved-01` carries its book
   inline because the repository check of this folder refuses reserved member names at any depth, the places §3.2
   exempts included; so do `lore-static-reserved-02` and `lore-static-reserved-03` for their books with reserved names
-  outside the entries (the one of `-03` also fails the schema there), and `lore-static-regex-03` and
+  outside the entries (the one of `-03` also fails the schema there), and `lore-static-reserved-04` for its book that
+  fails the schema outside the entries and holds a reserved name inside one (its control book,
+  `reserved-ferry.json`, is here), and `lore-static-regex-03`, `lore-static-regex-04` and
   `lore-static-zero-weights-03` carry theirs inline because they fail the schema inside `entries`.
 - `roll-vectors.json` (`mors.lore.roll-cases`): addressed-roll rows for §6.7, the raw roll (`h`, `x`, `u`) and the
   weighted choice. Its `description` explains the columns.
@@ -102,14 +108,20 @@ first pass that ran in which a key or pattern of the entry matched in the lore b
 there (§6.9, Trace §2), so `lore-recursion-exclude-03` no longer carries a `reading` on the decision of `keeper`.
 With FORMAT's new `expect.no_decision`, `lore-static-reserved-02` and `lore-static-reserved-03` list the entries of
 the unbound book as having no decision; `by_slot`, `texts`, `budget_used` and the diagnostics, where no extra item
-is allowed, show it too.
+is allowed, show it too. Two cases were added for revision 7: `lore-static-regex-04` (flags `iiv` on `bell`: `schema`
+only; flags `g` on `(`: `schema` and `regex_pattern`, `regex_errors` `["("]`, no `empty_match`) and
+`lore-static-reserved-04` (an unbound book with an unknown top-level member and `password` inside an entry's
+`extensions`: `schema` and `reserved_name` on the book, no entry finding, its entries in `no_decision`, beside the
+control book `reserved-ferry.json`). They carry no reading; each lists `budget_used` and the `cost` of every decision
+that reached admission, and lists as `null` the members Trace §2 says a decision does not carry where it tests them
+(`via`, `pass` and `matched_keys` on the `invalid` stops, `index` on the book-level findings).
 
 Two rules hold for the whole suite:
 
 - `passes` counts the scan passes that ran, the last pass that woke nothing included (1 = the direct scan only), as
   Trace 0.2 and Lore §6 step 7 say. Passes are numbered from 0, the direct scan.
 - `budget_used` is Trace `budget.used`, defined with or without a merged budget; `lore-empty-depth-01` and the
-  cases added for revisions 4, 5 and 6 list it without one, the other cases only where they have one.
+  cases added for revisions 4 to 7 list it without one, the other cases only where they have one.
 
 A member a case leaves out of `expect` is not compared. Optional members are left out where their value would rest
 on an open point that the case does not test.
@@ -130,4 +142,7 @@ added for revision 5 follow directly from the revision 5 text (§6.7, Trace §2)
 were made the same way: inputs first, two blind derivations from the text, adjudication item by item, the roll values
 computed by independent scripts; the two derivations agreed on every value and differed only in which optional
 members they listed, which the adjudication settled by the text. The implementation was run on them only after the
-adjudication, and changed no expectation.
+adjudication, and changed no expectation. The two cases added for revision 7 were made the same way: inputs first,
+two blind derivations from the Lore 0.1 revision 7 text, adjudication item by item; the two derivations agreed on every
+value and differed only in which optional members they listed as `null`. An implementation run on them afterwards
+changed no expectation.

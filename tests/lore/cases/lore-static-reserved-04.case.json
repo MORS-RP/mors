@@ -1,0 +1,124 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-static-reserved-04",
+  "description": "§3.1 and §3.2: a book that fails the schema outside `entries` and holds a reserved member name only inside an entry (Keyword). The `customs` book has a member `notes` at the top level of the file, beside `book` (§3: \"Members not defined here are not allowed\"). Its entry `strongroom` holds `{password: …}` directly in its `extensions` (the value is in-story words, not connection data); the schema's `Extensions` constrains no key, so that entry passes the schema. Both entries of `customs`, `strongroom` and `tariff`, are `always`. Deciding sentences: §3.1 \"A book that fails the schema outside `entries`, or holds a reserved name outside its entries (3.2), is invalid as a whole (`lore.invalid`, check `schema` or `reserved_name`, or both) and is not bound: its entries are not checked and take no part in the run, and a trace lists neither the book nor decisions for its entries\"; §3.2 \"A book that is not bound (3.1) gets one `reserved_name` if it holds a reserved name anywhere, its entries included, and its entries get no finding of their own\"; §6.8 \"a finding about the whole book carries the binding and is reported once per book and check\"; FORMAT: \"a book-level item has no `index`\", and `no_decision`. The case separates these sentences from the two nearest other readings: that the reserved name is reported for the entry (`customs/strongroom`), as §3.2's \"Inside an entry it makes that entry invalid\" does in a bound book (`lore-static-reserved-01`), and that the entries of a book that is not bound are not looked at for reserved names at all, leaving the book's `schema` item alone. The `ferry` book (`crossing`, `always`; kind `chat`, rank 0) is the control. `customs` is inline because it fails the schema and the repository's check of `tests/lore/books` refuses reserved names; both books set `max_recursion: 0`. So the case lists two `lore.invalid` items with `ref` `customs`, checks `schema` and `reserved_name`, each with `index` null (FORMAT: \"a book-level item has no `index`\"), and no item for `customs/strongroom`; the book is not bound, so `customs/strongroom` and `customs/tariff` have no decision (`no_decision`) and are not delivered. `ferry/crossing` is delivered through `constant`, `pass` 0, `matched_keys` `[]`, cost 11, in `after_character`; a Keyword engine runs only pass 0 (`passes` 1). Expectations derived by hand from the Lore 0.1 revision 7 text, twice and independently, and adjudicated item by item; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 5. Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "customs",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "inline": {
+          "format": "mors.lore",
+          "version": "0.1",
+          "book": {
+            "name": "Customs house",
+            "description": "An unknown top-level member and a reserved name inside an entry, for lore-static-reserved-04.",
+            "language": "en",
+            "license": "CC0-1.0"
+          },
+          "notes": "The customs house keeps its own hours.",
+          "scan": {
+            "max_recursion": 0
+          },
+          "entries": [
+            {
+              "id": "strongroom",
+              "content": "The strongroom key hangs behind the clerk's desk.",
+              "activation": {
+                "mode": "always"
+              },
+              "extensions": {
+                "password": "gull and anchor"
+              }
+            },
+            {
+              "id": "tariff",
+              "content": "Salt pays a penny a sack at the customs house.",
+              "activation": {
+                "mode": "always"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "binding": "ferry",
+      "kind": "chat",
+      "rank": 0,
+      "book": {
+        "path": "../books/reserved-ferry.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The customs clerk is counting sacks."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "When does the last ferry cross?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "ferry/crossing"
+      ]
+    },
+    "texts": {
+      "after_character": "The last ferry crosses at the ninth bell."
+    },
+    "decisions": [
+      {
+        "entry": "ferry/crossing",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 11
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        }
+      }
+    ],
+    "no_decision": [
+      "customs/strongroom",
+      "customs/tariff"
+    ],
+    "passes": 1,
+    "budget_used": 11,
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "customs",
+        "check": "schema",
+        "index": null
+      },
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "customs",
+        "check": "reserved_name",
+        "index": null
+      }
+    ]
+  }
+}

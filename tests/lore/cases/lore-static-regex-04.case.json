@@ -1,0 +1,167 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore-static-regex-04",
+  "description": "§3.1, §6.2 and §6.9: regex trigger flags that fail the schema, once with a repeated letter and once beside a pattern that does not compile (Extended). `quarter`'s only trigger is `bell` with flags `iiv`: the flags hold a letter outside `imsu` (`v`) and repeat one (`i`). `clapper`'s only trigger is `(` with flags `g`: the flags hold a letter outside `imsu`, and the pattern does not compile. `tenor` (`bell`, flags `i`) is the control. `bell` occurs in the buffer. Deciding sentences: §3.1 \"Flags that are not a string, or hold a letter outside `imsu`, fail the schema only, even when they also repeat a letter; the trigger's pattern is still checked (6.2)\"; §6.2 \"Whether a pattern follows these rules does not depend on its flags: it is checked under `u` alone\" and \"A pattern outside these rules, or a repeated flag (flags that fail the schema don't), fails the static check `regex_pattern`\"; §6.9 for `regex_errors`: \"a trigger fails when its pattern breaks the rules of 6.2 or its flags repeat a letter (flags that fail the schema don't)\"; §6.8 \"`lore.invalid` is reported once per invalid entry and check\". The case separates these sentences from the two nearest other readings: that a repeated letter fails `regex_pattern` whatever else the flags hold (`quarter`), and that a trigger whose flags fail the schema is not checked for its pattern at all (`clapper`). The book is inline because it fails the schema inside `entries`; it sets `max_recursion: 0`. So `quarter` gets one `schema` item and no `regex_pattern` (its pattern `bell` is allowed, and its repeated `i` does not count), and its decision has no `regex_errors`; `clapper` gets a `schema` item and a `regex_pattern` item (one per entry and check), and its decision lists `regex_errors` `[\"(\"]`, the pattern as written without its flags. Both are eligibility stops, `invalid`, with `via`, `pass` and `matched_keys` null (Trace §2). No trigger gets `empty_match` (§6.2): `bell` finds no match in `\"\"`, and `(` breaks the rules, so the case asserts it absent but does not turn on that sentence. `tenor` is delivered through `regex` (`requires` `via.regex`, which Trace §1 keeps optional under `portable`), cost 10, in `after_character`; no further pass runs (the other entries are invalid; `passes` 1). Expectations derived by hand from the Lore 0.1 revision 7 text, twice and independently, and adjudicated item by item; `matched_keys`, `cost` and `placement` follow Trace 0.2 revision 5. Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "carillon",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "inline": {
+          "format": "mors.lore",
+          "version": "0.1",
+          "book": {
+            "name": "Carillon",
+            "description": "Regex trigger flags that fail the schema, for lore-static-regex-04.",
+            "language": "en",
+            "license": "CC0-1.0"
+          },
+          "scan": {
+            "max_recursion": 0
+          },
+          "entries": [
+            {
+              "id": "quarter",
+              "content": "The quarter bell is cracked along its lip.",
+              "activation": {
+                "mode": "triggered",
+                "triggers": [
+                  {
+                    "type": "regex",
+                    "pattern": "bell",
+                    "flags": "iiv"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "clapper",
+              "content": "A spare clapper hangs in the ringing room.",
+              "activation": {
+                "mode": "triggered",
+                "triggers": [
+                  {
+                    "type": "regex",
+                    "pattern": "(",
+                    "flags": "g"
+                  }
+                ]
+              }
+            },
+            {
+              "id": "tenor",
+              "content": "The tenor bell weighs more than a cart.",
+              "activation": {
+                "mode": "triggered",
+                "triggers": [
+                  {
+                    "type": "regex",
+                    "pattern": "bell",
+                    "flags": "i"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The ringing room is cold this morning."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Is the bell ready for the feast day?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "42",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "carillon/tenor"
+      ]
+    },
+    "texts": {
+      "after_character": "The tenor bell weighs more than a cart."
+    },
+    "decisions": [
+      {
+        "entry": "carillon/quarter",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid",
+        "via": null,
+        "pass": null,
+        "matched_keys": null,
+        "regex_errors": null
+      },
+      {
+        "entry": "carillon/clapper",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid",
+        "via": null,
+        "pass": null,
+        "matched_keys": null,
+        "regex_errors": [
+          "("
+        ]
+      },
+      {
+        "entry": "carillon/tenor",
+        "result": "delivered",
+        "via": "regex",
+        "pass": 0,
+        "matched_keys": [
+          "bell"
+        ],
+        "cost": {
+          "units": 10
+        },
+        "placement": {
+          "requested": {
+            "anchor": "after_character"
+          },
+          "status": "bound"
+        },
+        "requires": [
+          "via.regex"
+        ]
+      }
+    ],
+    "passes": 1,
+    "budget_used": 10,
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "carillon/quarter",
+        "check": "schema"
+      },
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "carillon/clapper",
+        "check": "schema"
+      },
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "carillon/clapper",
+        "check": "regex_pattern"
+      }
+    ]
+  }
+}
