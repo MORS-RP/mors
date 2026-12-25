@@ -132,10 +132,11 @@ then compared with that implementation and with an earlier sketch), and released
 
 ### Status
 
-The fixtures follow the spec revision 10 text of 2026-12-25 (Preset spec sha256 `624f279c…`, Preset schema
-`3930157e…`, with the strict root; with MORS Logic spec `ab874e83…` (first draft), Lore spec `47975561…` (revision
-8) and schema `cb00fa94…`, Trace 0.2 spec `a0c16f19…` (revision 6) and schema `f81debe6…`, and FORMAT.md
-`8e9fea95…`). Preset revision 10 moves MORS Logic to its own module, and Lore revision 8 points to it; neither
+The fixtures follow the spec revision 11 text of 2026-12-25 (Preset spec sha256 `aca30e0b…`, Preset schema
+`3930157e…`, with the strict root; with MORS Logic spec `ab874e83…` (first draft), Lore spec `642aab61…` (revision
+9) and schema `cb00fa94…`, Trace 0.2 spec `a0c16f19…` (revision 6) and schema `f81debe6…`, and FORMAT.md
+`8e9fea95…`). Preset revision 11 and Lore revision 9 correct only the informative mappings of other engines. Preset
+revision 10 moves MORS Logic to its own module, and Lore revision 8 points to it; neither
 changes a meaning or an expectation, and the Logic table moved to `logic/` with its rows unchanged byte for byte.
 Preset revision 9 and Lore revision 7 change no expectation: the readings they settle were removed (below). Preset revision 8 and Lore revision 6 add the
 sentences Trace 0.3 needs and change no expectation. Revision 7 changes no expectation: `hawser-budget-overflow-01`

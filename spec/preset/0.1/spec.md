@@ -1,7 +1,8 @@
 # MORS Preset 0.1 — draft
 
 `format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision
-10, 2026-12-25: moves MORS Logic to its own module; no change of meaning (see the changelog).
+11, 2026-12-25: corrects the informative Annex A after a check against other engines' code (revision 10 moved MORS
+Logic to its own module; see the changelog).
 Companion documents: [MORS Logic 0.1](../../logic/0.1/spec.md) (§7: this specification is its reference host),
 [MORS Lore 0.1](../../lore/0.1/spec.md), [MORS Trace 0.2](../../trace/0.2/spec.md), and the
 [MORS Trace 0.3](../../trace/0.3/spec.md) draft (§15).
@@ -1229,7 +1230,8 @@ list. It MUST report every construct it inferred or could not convert.
 
 ## Annex A. Transform stages in existing engines (informative)
 
-Compiled from each engine's documentation and exported files, December 2026. Corrections welcome from maintainers.
+Compiled from each engine's documentation and exported files, December 2026; the SillyTavern and Lumiverse columns
+were checked against their code. Corrections welcome from maintainers.
 
 | MORS | SillyTavern | Lumiverse | Marinara Engine | Tavo |
 |---|---|---|---|---|
@@ -1239,10 +1241,10 @@ Compiled from each engine's documentation and exported files, December 2026. Cor
 | input `lore` | placement world info | world info | — | Lorebook |
 | effect `display` | "markdown only" | target `display` | apply mode Only Display | On Display |
 | effect `prompt` | "prompt only" | target `prompt` | apply mode Only Prompt | On Send |
-| effects `display` + `prompt` | — | targets `display`, `prompt` | apply mode Both | On Send and Display |
-| effect `stored` | neither flag set | target `response` | — | On Receive / Receive and Rewrite (unclear which) |
-| `depth` | min/max depth | `min_depth`/`max_depth` | Depth Range | — |
-| `{{ }}` in `find` (escaped) | "substitute regex: escaped" | bounded inputs | macros in pattern | replace parameter "escape" (unclear) |
+| effects `display` + `prompt` | both "markdown only" and "prompt only" | targets `display`, `prompt` | apply mode Both | On Send and Display |
+| effect `stored` | neither flag set | target `response` | — | On Receive (`receive`); On Receive and Rewrite (`editAndReceive`) also runs on edited messages |
+| `depth` | min/max depth | `min_depth`/`max_depth` | Depth Range | `minDepth`/`maxDepth` (API) |
+| `{{ }}` in `find` (escaped) | "substitute regex: escaped" | bounded inputs of preset activation scripts (escaped as literals); in other scripts `substitute_macros` inserts macro values into `find` unescaped | macros in pattern | `substitution: 'escaped'` (UI: Escape Replace; documented by name only) |
 
 Lumiverse's `memory` input (text written to long-term memory) has no MORS equivalent yet.
 

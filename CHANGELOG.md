@@ -112,6 +112,31 @@ Each module is versioned separately. Drafts change without notice until publishe
   0.3 review). Preset §8.3 says the same. The seven budget cases that remove history list it that way; their outcomes
   are the same.
 
+## Lore 0.1 revision 9, Preset 0.1 revision 11 — 2026-12-25 (mappings checked against code)
+- The informative mappings of other engines were checked against their code and official documentation (SillyTavern
+  1.20.1, RisuAI 2026.12.242, Marinara Engine 2.5.4, Lumiverse 1.2.5, Agnai `dev`, JanitorAI, Wyvern and Tavo help
+  pages) and corrected. No normative text and no conformance expectation changes.
+- Lore §7: the Risu column now follows its `@@` decorators (`@@probability`, `@@activate_only_after`, `@@is_greeting`,
+  the activate-after-match pair, recursion and whole-word decorators); keys always ignore case; Risu has no `enabled`
+  and its card import ignores it, so a converter leaves disabled entries out. Agnai matches whole words (ASCII `\b`)
+  and joins with `"\n"`. The JanitorAI column describes Lorebook scripts; the Advanced Lorebook script moves to a
+  note. The Wyvern column gains `name`, `priority`, `activation_chance`, scan depth, case sensitivity and its regex
+  list. SillyTavern's `probability` applies only with `useProbability`; two more scan sources are named.
+  Saucepan chapters nest by `level` in a flat list.
+- Lore §7.1: Lumiverse's secondary-key codes (0–3 are `and_all`, `not_any`, `and_any`, `not_all`, a primary key is
+  always required), its placement order (priority first, then order value), its position codes 7 (At Marker) and 8
+  (Outlet Only, named by `outlet_name`; SillyTavern's outlet is 7), its probability roll (after cooldown and delay, as
+  in Lore), folders and tags, constants that skip probability and timers, and ASCII-only word boundaries. Marinara
+  Engine's group weights, per-entry recursion switch and scan depth, its position codes and its Delay. The table now
+  says it follows the code where a guide differs.
+- Lore Annex A (SillyTavern): recursion and budget (rolled but unadmitted entries feed the next pass; remaining
+  `delayUntilRecursion` levels still run after an overflow), group losers in later passes, and the `\x01` scan-buffer
+  marker.
+- Lore §9: Saucepan Playbook scripts are Luau.
+- Preset Annex A: SillyTavern runs a script in both display and prompt when both flags are set; Tavo's stored stages
+  and depth range; Lumiverse's bounded inputs belong to preset activation scripts, and other scripts insert macro values
+  into `find` unescaped.
+
 ## Logic 0.1 (draft), Preset 0.1 revision 10, Lore 0.1 revision 8 — 2026-12-25
 - MORS Logic becomes its own module, [MORS Logic 0.1](spec/logic/0.1/spec.md), extracted from Preset 0.1 revision 9
   §7 without change of meaning ([decision 0008](decisions/0008-logic-module.md)). It takes the language from §7

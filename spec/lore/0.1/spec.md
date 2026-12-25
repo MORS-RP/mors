@@ -2,13 +2,14 @@
 
 Part of **MORS — Measurable Open Roleplay Standard**.
 
-Status: **draft for discussion**, revision 8 of 2026-12-25. First draft 2026-12-22; revision 1 (2026-12-23) folded
+Status: **draft for discussion**, revision 9 of 2026-12-25. First draft 2026-12-22; revision 1 (2026-12-23) folded
 in two independent reviews, an engine comparison and the decisions recorded in the changelog; revision 2 answers the
 notes of the first independent implementation; revision 3 (2026-12-23) answers the implementation's notes on
 revision 2; revision 4 (2026-12-24) answers its notes on revision 3; revision 5 (2026-12-24) answers its notes on
 revision 4; revision 6 (2026-12-24) adds the sentences that MORS Trace 0.3 needs; revision 7 of 2026-12-25 answers
 its notes on revisions 5 and 6; revision 8 (2026-12-25) points to MORS Logic, now its own module, for the regex
-rules and `mix64` (see the changelog).
+rules and `mix64`; revision 9 (2026-12-25) corrects the informative mappings of other engines (section 7, Annex A)
+after a check against their code (see the changelog).
 Machine-readable schema: [`schemas/lore/0.1/schema.json`](../../../schemas/lore/0.1/schema.json).
 Companion documents: [MORS Logic 0.1](../../logic/0.1/spec.md) (portable patterns and `matches()`, the SplitMix64
 mixing function), [MORS Preset 0.1](../../preset/0.1/spec.md) (places the slots, defines name substitution),
@@ -618,38 +619,56 @@ that happens only in a pass that did not run, it stays at `no_key_match`.
 
 | Lore 0.1 | V2/V3 | SillyTavern (native) | Risu | Agnai | JanitorAI | Wyvern | Saucepan |
 |---|---|---|---|---|---|---|---|
-| `id` | `id` (opt.) | `uid` | `id` (opt.) | — (index) | — | `entry_id` | chapter `id` |
-| `title` | `name` | `comment` | `comment` | `name` | `name` | `comment` | chapter `title` |
-| `content` | `content` (strip `@@`) | `content` | `content` | `entry` | `content` / `personality`+`scenario` | `content` | chapter `text` |
-| `parent` | — | — | `folder` | — | — | — | subchapter |
-| `enabled` | `enabled` | `!disable` | — | `enabled` | `enabled` | `enabled` | — |
-| `mode` | `constant`→always | `constant` | `alwaysActive` | — | no keys→always | `constant` | (Core only) |
-| keyword keys | `keys` | `key` | `key` (comma string) | `keywords` | `keys` / `keywords` | `keys` | — |
-| regex (portable subset, 6.2) | `use_regex` | `/…/` keys | `useRegex` | — | — | — | — |
-| `secondary` | `selective`+`secondary_keys` (and_any) | `keysecondary`+`selectiveLogic` | `secondkey` | — | `requireAny/All/None`, `notAll` | `secondary_keys`+`key_logic` | — |
-| `order` | `insertion_order` | `order` | `insertorder` | `weight` | list order | `insertion_order` | — |
-| `priority` | `priority` | — | `@@priority` | `priority` | `priority` 1..5 (Advanced) | — | — |
-| `probability` | — | `probability`/100 | `activationPercent`/100 | — | `probability` (0–1 or "N%") | — | — |
-| `group` | — | `group`, `groupWeight`, `groupOverride`, `useGroupScoring` | — | — | Inclusion group, Group Weight | — | — |
-| `emits` / `tag` | — | — | — | — | `triggers` / `tag` (Advanced) | — | — |
-| `window` | `@@activate_only_after` | `delay` → `min_messages` | — | — | `minMessages` / `maxMessages` | `delay` → `min_messages` | — |
-| `greetings` | `@@is_greeting` | — | — | — | — | — | — |
-| `prefix` keys | — | — | — | `*` / `?` wildcards (→ `prefix`, or a regex trigger) | `stem*` | — | — |
+| `id` | `id` (opt.) | `uid` | `id` (opt.) | `id` (opt., kept from V2, unused; entries are used by index) | — | `entry_id` | chapter `id` |
+| `title` | `name` | `comment` | `comment` | `name` | Entry Name | `name` | chapter `title` |
+| `content` | `content` (strip `@@`) | `content` | `content` | `entry` | Content | `content` | chapter `text` |
+| `parent` | — | — | `folder` | — | — | — | subchapters: a flat list of chapters with `level` 0–2, no parent reference |
+| `enabled` | `enabled` | `!disable` | — (see below) | `enabled` | Active | `enabled` | — (a chapter can be switched by a condition, `flip_when`) |
+| `mode` | `constant`→always | `constant` | `alwaysActive` | — | not documented | `constant` | (Core only) |
+| keyword keys | `keys` | `key` | `key` (comma string) | `keywords` | Keys | `keys` | — |
+| regex (portable subset, 6.2) | `use_regex` | `/…/` keys | `useRegex` | — | — | Regex patterns (a separate list; any match activates the entry) | — |
+| `secondary` | `selective`+`secondary_keys` (and_any; V3: ignored when `use_regex` is true); V3 `@@additional_keys` (and_any), `@@exclude_keys` (not_any) | `keysecondary`+`selectiveLogic` | `secondkey` with `selective` (and_any); `@@additional_keys` (and_any), `@@exclude_keys` (not_any), `@@exclude_keys_all` (see below) | — | Secondary Keys: AND ANY / AND ALL / NOT ANY / NOT ALL | `secondary_keys`+`key_logic` | — |
+| `order` | `insertion_order` | `order` | `insertorder` | `weight` | Order | `priority` (lower first within a placement) | — |
+| `priority` | `priority` | — | `@@priority` | `priority` | Priority | `priority` (the token budget keeps the highest) | — |
+| `probability` | — | `probability`/100 when `useProbability` (default on) | `@@probability` N/100 (older `activationPercent` is moved into it) | — | Probability 0–100 (/100) | `activation_chance` 0–100 (/100) | — |
+| `group` | — | `group`, `groupWeight`, `groupOverride`, `useGroupScoring` | — | — | Group Label(s) (comma-separated), Group Weight, Use insertion order, Prioritize by number of matched keys | — | — |
+| `emits` / `tag` | — | — | — | — | not documented | — | — |
+| `window` | `@@activate_only_after` (counts assistant messages); `@@activate_only_every` has no Lore field | `delay` → `min_messages` | `@@activate_only_after` → `min_messages` (counts every message, the first included); `@@activate_only_every` has no Lore field | — | Min Messages | `delay` → `min_messages` | — |
+| `greetings` | `@@is_greeting` | — | `@@is_greeting` | — | — | — | — |
+| `prefix` keys | — | — | — | `*` / `?` wildcards (→ `prefix`, or a regex trigger) | not documented | — | — |
 | `retrieval` | — | vector matching | — | — | — | — | chapters (embeddings only) |
-| `timing` | `@@keep_/dont_activate_after_match` (partial) | `sticky`, `cooldown` | — | — | — | `sticky`, `cooldown` | — |
-| `placement` | `position` / `@@depth`, `@@role`, `@@position` | `position` 0–7 (incl. Author's Note top/bottom), `depth`, `role`, `outletName` | `@@` decorators | — | `personality_append` / `scenario_append` | `position` | engine-decided |
-| `joiner` | — | `"\n"` | — | — | `"\n\n"` | — | — |
-| `scan.depth` | `scan_depth` / `@@scan_depth` | `scanDepth` | book `scanDepth` | — | `WINDOW_DEPTH` | — | — |
-| `whole_words` | — | `matchWholeWords` | `fullWordMatching` | — | always (ASCII only) | `whole_words_only` | — |
-| `case_sensitive` (on each key) | `case_sensitive` | `caseSensitive` | | | | | |
-| `recursion.can_trigger: false` | — | `preventRecursion` | | | | | |
-| `recursion.triggerable_by_lore: false` | — | `excludeRecursion` | | | | | |
+| `timing` | `@@keep_/dont_activate_after_match` (partial) | `sticky`, `cooldown` | `@@keep_/dont_activate_after_match` (partial) | — | — | `sticky`, `cooldown` | — |
+| `placement` | `position` / `@@depth`, `@@role`, `@@position` | `position` 0–7 (incl. Author's Note top/bottom), `depth`, `role`, `outletName` | `@@` decorators | — | not documented | `position`: `before_char`, `after_char`, `in_chat` (depth from `insertion_order`) | engine-decided |
+| `joiner` | — | `"\n"` | — | `"\n"` | not documented | — | — |
+| `scan.depth` | `scan_depth` / `@@scan_depth` | `scanDepth` | `scanDepth` in the character's lore settings (else the global setting); `@@scan_depth` | — | Depth | book Scan Depth; `scan_depth_override` | — |
+| `whole_words` | — | `matchWholeWords` | `fullWordMatching` (per character, default off); `@@match_full_word` / `@@match_partial_word` (see below) | always (JavaScript `\b`, ASCII word characters) | not documented | `whole_words_only` | — |
+| `case_sensitive` (on each key) | `case_sensitive` | `caseSensitive` | — (always case-insensitive) | — (always case-insensitive) | Case Sensitive | `case_sensitive` | |
+| `recursion.can_trigger: false` | — | `preventRecursion` | `@@unrecursive` (recursion is on by default; `@@recursive` turns it on for one entry) | | | | |
+| `recursion.triggerable_by_lore: false` | — | `excludeRecursion` | `@@no_recursive_search` | | | | |
 | `budget_exempt` | — | `ignoreBudget` | | | | | |
-| `scan.sources` | — | `matchCharacterDescription`, `matchCharacterPersonality`, `matchPersonaDescription`, `matchScenario` | | | | | |
+| `scan.sources` | — | `matchCharacterDescription`, `matchCharacterPersonality`, `matchPersonaDescription`, `matchScenario` (`matchCharacterDepthPrompt` and `matchCreatorNotes` have no Lore source) | | | | `scan_persona` (persona) | |
 
 V3 decorators with no Lore field (`@@is_user_icon`, `@@disable_ui_prompt`, `@@instruct_depth`
 and Risu-only ones) are preserved in `extensions["x-ccv3"].decorators` as strings. In the last five rows, empty cells
 are not yet checked. Engine-specific value codes (positions, secondary logic, roles) are listed in Annex A.
+
+Risu has no `enabled` field, and its character-card import does not read `enabled`, so a V2/V3 entry with
+`enabled: false` is active in Risu; a converter writing for Risu leaves disabled entries out. Risu's
+`@@exclude_keys_all` blocks an entry only when every listed key appears in every scanned message, so `not_all` has no
+exact Risu equivalent. In Risu's full-word mode the text is split on spaces only (`dragon,` does not match `dragon`,
+and a key containing a space never matches); without it, spaces are removed from key and text before matching.
+Agnai matches keys as whole words with JavaScript `\b`, which counts only ASCII letters, digits and `_` as word
+characters, so a key written in another script matches only next to one of those characters.
+
+The JanitorAI column describes Lorebook scripts. The Advanced Lorebook script, which JanitorAI's help keeps as a
+legacy option, is a script rather than an entry format: its entries use `keywords`, `requireAny/All/None`, `notAll`,
+`priority` 1–5, `probability` (0–1 or "N%"), `triggers` / `tag`, `minMessages` / `maxMessages` and `stem*` prefixes;
+it scans a `WINDOW_DEPTH` window with whole-word matching on ASCII text and appends each entry's text to
+`personality` and `scenario` (`personality_append` / `scenario_append`) after `"\n\n"`.
+
+Wyvern's `priority` both orders entries within a placement (lower first) and decides what the token budget keeps
+(higher first). Its `insertion_order` applies only to `in_chat` entries; Wyvern's guides describe it as the depth in
+the chat.
 
 A converter that can't express an entry's condition in the target format MUST NOT write the entry so that it
 activates more often: it writes the entry disabled, or leaves it out, and reports the entry and the condition. A lost
@@ -657,8 +676,9 @@ feature that can only make the entry activate less often (an extra trigger, `emi
 
 ### 7.1 Marinara Engine and Lumiverse
 
-Both engines are SillyTavern-like keyword engines. The fields below are taken from their user guides (UI labels,
-not JSON field names) and should be checked against their import/export code before writing converters.
+Both engines are SillyTavern-like keyword engines. The fields below come from their user guides (UI labels, with JSON field names where they help) and were checked
+against their code in December 2026 (Marinara Engine 2.5.4, Lumiverse 1.2.5); where a guide and the code differ, the
+table follows the code.
 Sources: Marinara [overview](https://github.com/Pasta-Devs/Marinara-Engine/blob/main/docs/lorebooks/overview.md),
 [entries](https://github.com/Pasta-Devs/Marinara-Engine/blob/main/docs/lorebooks/entries.md),
 [token budgets](https://github.com/Pasta-Devs/Marinara-Engine/blob/main/docs/lorebooks/token-budgets.md) and
@@ -670,25 +690,25 @@ Lumiverse [Keywords & Activation](https://lumiverse.chat/guides/world-books/keyw
 
 | Lore 0.1 | Marinara Engine | Lumiverse | Difference from Lore 0.1 |
 |---|---|---|---|
-| `title` | entry Name | entry name | — |
+| `title` | entry Name | — (no name field; see `comment`) | Lumiverse labels an entry with its `comment` |
 | `content` | Content (prompt macros allowed) | content | Marinara expands macros beyond `{{char}}`/`{{user}}` (Q5) |
-| `comment` | — (Description is read only by the Knowledge Router agent, never by the main model) | Comment | Marinara Description is an agent hint, not an author note; preserve it in `extensions` |
-| `parent` | entry folders (nestable, each with an enable switch) | — | a disabled folder stops its entries; Lore `parent` is organisation only, so converters must set `enabled: false` on the children |
+| `comment` | — (Description is read only by the Knowledge Router agent, never by the main model) | Comment / Label (`comment`), which also labels the entry | Marinara Description is an agent hint, not an author note; preserve it in `extensions`. Lumiverse has one field for name and note |
+| `parent` | entry folders (nestable, each with an enable switch) | entry `folder` (a name) and `tags` | a disabled Marinara folder stops its entries; Lore `parent` is organisation only, so converters must set `enabled: false` on the children. Lumiverse folders are names, not entries, and only organise; tags have no Lore field |
 | `enabled` | Enabled; plus per-chat entry switches | enabled | per-chat overrides have no Lore field |
-| `mode` | entry type Normal / Constant / Selective | constant | Selective = `triggered` + `secondary`; Constant still obeys timing and probability, as Lore `always` does |
+| `mode` | entry type Normal / Constant / Selective | constant | Selective = `triggered` + `secondary`; Marinara's Constant still obeys timing and probability, as Lore `always` does; Lumiverse constants skip probability, delay, sticky and cooldown |
 | keyword keys | Primary Keys (chips) | primary keywords (comma list) | — |
-| `whole_words` | Whole Words, default **off** | Match Whole Words, default **off**; global force switch | Lore default is `true` |
+| `whole_words` | Whole Words, default **off** | Match Whole Words, default **off**; global force switch; only ASCII letters, digits and `_` count as word characters | Lore default is `true`, with Unicode word boundaries; a Lumiverse whole-word key that starts or ends with any other character (Cyrillic, CJK) matches only next to an ASCII letter, digit or `_` |
 | `case_sensitive` | Case Sensitive, default off | Case Sensitive, default off; global force switch | — |
 | regex | Regex toggle | Use Regex | — |
-| `secondary` | Selective + AND Any / AND All / NOT Any / NOT All | AND / **OR** / NOT / NOT All | Lumiverse OR (primary or secondary) converts to a second keyword trigger; Lumiverse has no AND All |
-| `order` | Order, default 100, lower earlier; also decides budget trimming | Order value, lower first within a position and depth | — |
+| `secondary` | Selective + AND Any / AND All / NOT Any / NOT All | AND All Keys / NOT None / OR Any Key / NOT All (`selective_logic` 0–3); a primary key is always required | Lumiverse codes 0–3 are `and_all`, `not_any`, `and_any`, `not_all`; SillyTavern's `selectiveLogic` codes differ, so converters translate them |
+| `order` | Order, default 100, lower earlier; also decides budget trimming | Order value; entries are placed by Priority (higher first), then Order value (lower first) | Lore `order` alone sets the placement order; Lumiverse sorts by priority first |
 | `priority` | — | Priority; Min Priority cut-off (constants exempt) | Marinara keeps Constant entries first, then entries matching the latest messages, then the rest by Order, skipping any that do not fit; Min Priority has no Lore field |
-| `probability` | Probability %, default 100 | Probability % behind a Use Probability toggle | ×1/100; Lumiverse rolls before delay/cooldown checks (Lore checks them first) |
-| `group` | Group: one entry per reply | Group, Group Weight, Group Override (applied after probability) | Marinara guide documents no weights or selection mode |
-| `timing` | Sticky, Cooldown, Delay, **Ephemeral** (counts activations) | Sticky, Cooldown, Delay | Ephemeral counts activations: state, waits for section 9. SillyTavern-style delay is `window.min_messages`; Lumiverse Delay (the keyword present for N consecutive turns) has no Lore field |
-| `placement` | Before character definitions (default) / After character definitions / @ Depth (default 4, role default System) / Outlet | Before / After Main Prompt, Before / After Author's Note, At Depth (with role), Before / After Example Messages | Marinara maps 1:1 to Lore `before_character` / `after_character` / `at_depth` / `named`. Lumiverse's Author's Note positions map to `author_note_top` / `author_note_bottom`; it lists no named outlet; its position codes 0–6 match SillyTavern's `position` 0–6, so a converter can reuse that mapping |
-| `scan.depth` | book Scan Depth, default **2**, 0 = whole chat | Global Scan Depth, default **unlimited**; per-entry override | Lore default 2; per-entry depth does not limit Lumiverse vector retrieval |
-| `scan.max_recursion` | Recursive (default **off**), Max Depth 1–10, default 3 | Max Recursion Passes, default 3 | Marinara recursion is opt-in per book |
+| `probability` | Probability %, default 100 | Probability % behind a Use Probability toggle (on by default) | ×1/100 |
+| `group` | Group: one entry per reply | Group, Group Weight, Group Override (applied after probability) | Marinara's guide documents no weights; its code draws by `groupWeight` (default 100) and takes the lowest Order when all weights are 0 |
+| `timing` | Sticky, Cooldown, Delay, **Ephemeral** (counts activations) | Sticky, Cooldown, Delay | Ephemeral counts activations: state, waits for section 9. SillyTavern-style delay is `window.min_messages`. Marinara Delay is close to it: the guide describes a gate on chat length, while the code counts down once per generation from the entry's first scan in the chat. Lumiverse Delay (the keyword present for N consecutive turns) has no Lore field |
+| `placement` | Before character definitions (default) / After character definitions / @ Depth (default 4, role default System) / Outlet (codes 0, 1, 2, 7) | Before / After Main Prompt, Before / After Author's Note, At Depth (with role), Before / After Example Messages, At Marker, Outlet Only (codes 0–8) | Marinara maps 1:1 to Lore `before_character` / `after_character` / `at_depth` / `named`; its code 2 is @ Depth, not SillyTavern's 2, and its SillyTavern import maps 2–4 to @ Depth and 5–6 to After character definitions. Lumiverse codes 0–6 match SillyTavern's `position` 0–6 (the Author's Note positions map to `author_note_top` / `author_note_bottom`); 7 is At Marker (no direct Lore slot) and 8 is Outlet Only (Lore `named`, name in `outlet_name`), while SillyTavern's outlet is 7, so converters translate 7 ↔ 8. Any activated Lumiverse entry with an `outlet_name` also feeds `{{outlet::name}}`. The Lumiverse editor offers 0–4, 7 and 8; 5 and 6 still work |
+| `scan.depth` | book Scan Depth, default **2**, 0 = whole chat; per-entry Scan Depth (empty = the book's, 0 = whole chat) | Global Scan Depth, default **unlimited**; per-entry override | Lore default 2; per-entry depth does not limit Lumiverse vector retrieval |
+| `scan.max_recursion` | Recursive (default **off**), Max Depth 1–10, default 3; per-entry Recursion (default **off**) | Max Recursion Passes, default 3 | Marinara recursion needs Recursive on the book and Recursion on the entry; an entry with Recursion off (`preventRecursion: true`) is `recursion.can_trigger: false` |
 | `scan.budget` | Token Budget per book (default 2048) and per chat (default 8192); 0 = none | Max Token Budget, default unlimited; constants never dropped | Lore has per-book and merged budgets (6, step 8); `always` entries can be dropped unless `budget_exempt`, which converters set for engines that never drop constants |
 | `budget.max_entries` | Entry Limit per book (1–1000, default 100) | Max Activated Entries (constants count but are never evicted) | per book and merged; `budget_exempt` entries don't count |
 | `retrieval` | Vectors (per book), Vector Limit (default 10), No Vector per entry | vectorized entries | retrieval is evidence (6.3), supplied as input in conformance cases |
@@ -722,7 +742,7 @@ what the model does with it.
 
 ## 9. Reserved: state module
 
-Saucepan Playbooks (variables, rules before/after a reply, LLM-judged conditions, Lua), JanitorAI scripts and
+Saucepan Playbooks (variables, rules before/after a reply, LLM-judged conditions, Luau scripts), JanitorAI scripts and
 Marinara's Decision activation show real demand for story state and judged conditions. Lore reserves `book.state`
 and `activation.when` (a condition over state, as in MORS Preset) and defines nothing in them. Character, persona
 and tag filters (SillyTavern), JanitorAI tag gates and `nameBlock`, and activation counters (Marinara "Ephemeral")
@@ -816,13 +836,13 @@ pinned. A row moves to a note of its own only when a fork is shown to differ fro
 | Case and normalisation | NFC; Unicode default case folding | lower-casing, no normalisation (`straße` ≠ `STRASSE`) | — |
 | Regex keys | ECMAScript with `u`, portable rules (MORS Logic §7); otherwise a static error | JavaScript regular expressions with the key's own flags; no portability check | — |
 | Recursion limit | `max_recursion` N = passes after the direct scan; 0 = off | a step limit counting the direct scan (N steps = Lore N − 1); 0 = no limit; recursion off is a separate setting; converters map N → N − 1, 0 → `"unlimited"`, off → 0 | — |
-| Recursion and budget | the budget once, after the last pass; the lore buffer holds every activated entry that may trigger, admitted or not | the budget in each pass; only admitted entries feed the next pass; an overflow ends recursion | — |
+| Recursion and budget | the budget once, after the last pass; the lore buffer holds every activated entry that may trigger, admitted or not | the budget in each pass; the text of every entry that passed its roll in a pass, admitted or not, feeds the next pass (unless the entry prevents recursion); an overflow ends ordinary recursion, but remaining `delayUntilRecursion` levels still run | — |
 | Groups across books | local unless books share a namespace | group names are shared by all books | — |
 | Entries in several groups | a winner is taken out of the groups not yet resolved, so it never loses another; name order within each scope (step 6) | the order groups are met; a loser of any group leaves all; a group can end empty | — |
-| Group losers in later passes | not examined again (step 7) | can become candidates again in a later pass | — |
+| Group losers in later passes | not examined again (step 7) | can become candidates again in a later pass, unless an entry admitted in an earlier pass has exactly that `group` value (a winner with `group: "a, b"` does not close group `a`) | — |
 | Zero total weight in a group | no value is drawn; the first survivor in (binding rank, id) order wins (6.7) | a value is still drawn, and the first member in scan order wins (`order` descending: chat books, then persona books, then the others as the insertion strategy merges them); the entry editor keeps weights at 1 or more, so only imported books reach this | — |
 | Timers | `sticky`, `cooldown` in generations, derived from the path (6.4) | `sticky`, `cooldown`, `delay` in chat messages; sticky and cooldown state stored in chat metadata | — |
-| Name prefix in the scan buffer | `"Name: "` | a `\x01` marker before each name | — |
+| Name prefix in the scan buffer | `"Name: "` | `"Name: "` when names are included (the default); a `\x01` marker starts every message and every extra block (scan sources, injected text, recursion text), with or without names | — |
 | Min Activations | — | scans back past the depth until enough entries activate | — |
 | Ties in insertion | `order`, rank, `id` | equal `order`: reverse activation order (later passes first; within a pass, the later entry first) | `sillybunny-wi-keys-01`, `sillybunny-wi-recursion-01` (one book) |
 
