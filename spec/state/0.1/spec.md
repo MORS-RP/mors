@@ -1047,7 +1047,8 @@ A trimmed example, the head of the chat in [`examples/state/`](../../../examples
     "chat": { "clock": "Day 1 · 06:40", "tension": 3, "odile_trust": "friendly",
               "wants": { "odile": "to see the open sea" } },
     "picks": {},
-    "namespaces": { "reach": { "crossed": true, "heron_revealed": false, "tolls_paid": 1 } }
+    "namespaces": { "reach": { "crossed": true, "heron_revealed": false, "river": "slack", "tolls_paid": 1 } },
+    "locked": ["chat.odile_trust"]
   }
 }
 ```

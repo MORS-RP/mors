@@ -24,8 +24,9 @@
     },
     "picks": {},
     "namespaces": {
-      "reach": { "crossed": true, "heron_revealed": false, "tolls_paid": 1 }
-    }
+      "reach": { "crossed": true, "heron_revealed": false, "river": "slack", "tolls_paid": 1 }
+    },
+    "locked": ["chat.odile_trust"]
   },
   "log": {
     "start": {
@@ -38,7 +39,8 @@
           {
             "commit": {
               "seeds": [ { "op": "set", "var": "chat.tension", "value": 2 } ],
-              "captures": [ { "op": "push", "var": "chat.facts", "value": "The ferry is called the Wren." } ]
+              "captures": [ { "op": "push", "var": "chat.facts", "value": "The ferry is called the Wren." } ],
+              "fallbacks": [ { "op": "set", "var": "chat.trusts_heron", "value": false } ]
             },
             "sha256": "3bfb8dc7fda7658c819bd5215b3feb28af7bd8ca6af8e5ba533e276220dfba91"
           },
@@ -49,7 +51,8 @@
                 { "op": "set", "var": "chat.clock", "value": "Day 1 · night, 23:10" },
                 { "op": "set", "var": "chat.odile_trust", "value": "wary" }
               ],
-              "captures": []
+              "captures": [],
+              "fallbacks": [ { "op": "set", "var": "chat.trusts_heron", "value": false } ]
             },
             "sha256": "b13ed57ad02ace5c71c206bbec60749b8736fac3a222040a337350fa869c6800"
           }
@@ -75,7 +78,8 @@
               "captures": [
                 { "op": "set", "var": "chat.wants[\"Brann\"]", "value": "the toll in silver" },
                 { "op": "add", "var": "chat.tension", "value": 3 }
-              ]
+              ],
+              "fallbacks": [ { "op": "set", "var": "chat.trusts_heron", "value": false } ]
             },
             "sha256": "716c1014d4e7dbf7be517e2a7a7a27c283bedb6fa5591bb757d292c8d9806109"
           },
@@ -92,10 +96,15 @@
                 { "op": "set", "var": "chat.clock", "value": "Day 1 · 06:40" },
                 { "op": "add", "var": "chat.tension", "value": 1 },
                 { "op": "add", "var": "state.reach.tolls_paid", "value": 1 }
-              ]
+              ],
+              "lore_captures": [ { "binding": "reach", "ops": [ { "op": "set", "var": "state.reach.river", "value": "slack" } ] } ],
+              "capture_errors": [ { "capture": "trust_set", "match": 0, "op": 0, "reason": "not_in_enum" } ],
+              "fallbacks": [ { "op": "set", "var": "chat.trusts_heron", "value": false } ]
             },
-            "manual": [ { "ops": [ { "op": "set", "var": "chat.odile_trust", "value": "friendly" } ] } ],
-            "sha256": "82f92048c1eab964f8779a60396364ced3d64837bba70c77e37d2e9af43c0c28"
+            "manual": [
+              { "ops": [ { "op": "set", "var": "chat.odile_trust", "value": "friendly" }, { "op": "lock", "var": "chat.odile_trust" } ] }
+            ],
+            "sha256": "31c83ffd29e86d1e42e194c005723be0d6702502646714467dbdf50be694e66b"
           }
         ]
       },

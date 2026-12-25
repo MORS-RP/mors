@@ -19,6 +19,7 @@
       "description": "Every owner whose namespace the document holds, in owner order (spec 4.1)."
     },
     "level": { "enum": ["S0", "S1", "S2"], "description": "The state level of the engine that wrote the document (spec 8.2)." },
+    "window": { "type": "integer", "minimum": 1, "description": "With level S2: the N of \"S2 within window N\" (spec 8.2)." },
     "position": { "$ref": "#/$defs/Position" },
     "head": { "$ref": "#/$defs/State", "description": "The state for the history that `position` names (spec 12.1)." },
     "log": { "$ref": "#/$defs/Log" },
@@ -35,6 +36,8 @@
       "description": "Anything else, keyed \"<vendor>.<name>\"; preserved on re-export."
     }
   },
+  "if": { "required": ["window"] },
+  "then": { "properties": { "level": { "const": "S2" } } },
   "$defs": {
     "Id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
     "Expr": { "type": "string", "minLength": 1, "description": "A MORS Logic expression." },
@@ -43,6 +46,11 @@
       "type": "string",
       "pattern": "^(chat|state\\.[a-z][a-z0-9_]{0,63})\\.[a-z][a-z0-9_]{0,63}(\\.[A-Za-z0-9_]{1,64}|\\[\"([^\"\\\\]|\\\\.)+\"\\])*$",
       "description": "A resolved path (spec 5.1): chat.<name> or state.<key>.<name>, then .<key> segments or [\"<any key>\"] segments holding a JSON string."
+    },
+    "VarPath": {
+      "type": "string",
+      "pattern": "^(chat|state\\.[a-z][a-z0-9_]{0,63})\\.[a-z][a-z0-9_]{0,63}$",
+      "description": "A path that names a variable, without key segments (spec 5.1): what a lock names (spec 10.4)."
     },
     "CaptureTarget": {
       "type": "string",
@@ -123,7 +131,9 @@
         "name": { "$ref": "#/$defs/Id" },
         "scope": { "enum": ["chat", "turn", "global"] },
         "writers": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Writer" } },
-        "fallback": true
+        "fallback": true,
+        "instructions": { "type": "string", "description": "How the model should report the value (spec 3.9)." },
+        "examples": { "type": "array", "items": { "type": "string" }, "description": "Sample reports (spec 3.9)." }
       },
       "unevaluatedProperties": false
     },
@@ -161,7 +171,7 @@
       "description": "Which members each operation takes (spec 5.1, 6.1).",
       "allOf": [
         {
-          "if": { "properties": { "op": { "enum": ["unset", "pop", "shift"] } } },
+          "if": { "properties": { "op": { "enum": ["unset", "pop", "shift", "lock", "unlock"] } } },
           "then": { "not": { "anyOf": [ { "required": ["value"] }, { "required": ["with"] } ] } },
           "else": { "required": ["value"] }
         },
@@ -216,11 +226,11 @@
       }
     },
     "Op": {
-      "description": "A resolved operation (spec 5.1).",
+      "description": "A resolved operation (spec 5.1). `lock` and `unlock` appear in manual commits only (spec 10.4).",
       "type": "object",
       "required": ["op", "var"],
       "properties": {
-        "op": { "$ref": "#/$defs/OpName" },
+        "op": { "enum": ["set", "unset", "add", "append", "push", "remove", "pop", "shift", "replace", "upsert", "delete", "merge", "patch", "lock", "unlock"] },
         "var": { "$ref": "#/$defs/Path" },
         "value": true,
         "with": true,
@@ -232,13 +242,19 @@
         { "if": { "properties": { "op": { "const": "add" } } }, "then": { "properties": { "value": { "type": "number" } } } },
         { "if": { "properties": { "op": { "enum": ["append", "delete"] } } }, "then": { "properties": { "value": { "type": "string" } } } },
         { "if": { "properties": { "op": { "const": "upsert" } } }, "then": { "properties": { "value": { "type": "object" } } } },
-        { "if": { "properties": { "op": { "const": "patch" } } }, "then": { "properties": { "value": { "type": "array" } } } }
+        { "if": { "properties": { "op": { "const": "patch" } } }, "then": { "properties": { "value": { "type": "array" } } } },
+        { "if": { "properties": { "op": { "enum": ["lock", "unlock"] } } }, "then": { "properties": { "var": { "$ref": "#/$defs/VarPath" } } } }
       ]
     },
+    "StoryOp": {
+      "description": "An operation of the story's writers or of seeds: any resolved operation except `lock` and `unlock` (spec 5.1, 10.4).",
+      "$ref": "#/$defs/Op",
+      "properties": { "op": { "not": { "enum": ["lock", "unlock"] } } }
+    },
     "Effects": {
-      "description": "A lore entry's effects (spec 15.2): resolved operations with JSON values as written.",
+      "description": "A lore entry's effects (spec 15.2): resolved operations with JSON values as written, never `lock` or `unlock`.",
       "type": "array",
-      "items": { "$ref": "#/$defs/Op" }
+      "items": { "$ref": "#/$defs/StoryOp" }
     },
     "HostDeclarations": {
       "description": "The State members of a declaring document (spec 15). MORS Preset carries them at its top level; this object is the same set on its own, for fragments and tools.",
@@ -253,7 +269,7 @@
       }
     },
     "BookState": {
-      "description": "MORS Lore 0.2 `book.state` (spec 15.2): a lorebook's declarations. Lore 0.2 holds no captures.",
+      "description": "MORS Lore 0.2 `book.state` (spec 15.2): a lorebook's declarations and captures.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -261,6 +277,7 @@
         "level": { "enum": ["S0", "S1", "S2"] },
         "state_version": { "type": "string" },
         "variables": { "type": "array", "items": { "$ref": "#/$defs/Variable" } },
+        "captures": { "type": "array", "items": { "$ref": "#/$defs/Capture" } },
         "uses": { "type": "array", "items": { "$ref": "#/$defs/Dependency" } },
         "migrations": { "type": "array", "items": { "$ref": "#/$defs/Migration" } }
       },
@@ -278,7 +295,7 @@
           "required": ["binding", "entry"],
           "properties": { "binding": { "type": "string", "minLength": 1 }, "entry": { "type": "string", "minLength": 1 } }
         },
-        "ops": { "type": "array", "items": { "$ref": "#/$defs/Op" } }
+        "ops": { "type": "array", "items": { "$ref": "#/$defs/StoryOp" } }
       }
     },
     "AgentPart": {
@@ -287,14 +304,27 @@
       "required": ["agent", "ops"],
       "properties": {
         "agent": { "$ref": "#/$defs/Id" },
-        "ops": { "type": "array", "items": { "$ref": "#/$defs/Op" } }
+        "phase": { "$ref": "#/$defs/Id", "description": "The phase of the agent's run, as MORS Agents (in preparation) names it (spec 7.3)." },
+        "ops": { "type": "array", "items": { "$ref": "#/$defs/StoryOp" } }
+      }
+    },
+    "LoreCaptures": {
+      "description": "The operations of one lorebook's captures that applied (spec 6.6, 7.1).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["binding", "ops"],
+      "properties": {
+        "binding": { "type": "string", "minLength": 1 },
+        "ops": { "type": "array", "items": { "$ref": "#/$defs/StoryOp" } }
       }
     },
     "CaptureError": {
+      "description": "A capture that failed (spec 6.5 step 3); `binding` names a lorebook's capture.",
       "type": "object",
       "additionalProperties": false,
       "required": ["capture", "reason"],
       "properties": {
+        "binding": { "type": "string", "minLength": 1 },
         "capture": { "$ref": "#/$defs/Id" },
         "match": { "type": "integer", "minimum": 0 },
         "op": { "type": "integer", "minimum": 0 },
@@ -303,31 +333,37 @@
       }
     },
     "Commit": {
-      "description": "One message's commit, in parts (spec 7.1). A MORS Preset 0.1 commit {template, picks, captures} is one.",
+      "description": "One message's commit, in parts (spec 7.1). A MORS Preset 0.1 commit {template, picks, captures} is one; a State host reads Preset's failed capture step (`captures: null` with `capture_error`) as `captures: []` with that record in `capture_errors`, and writes neither.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "seeds": { "type": "array", "items": { "$ref": "#/$defs/Op" } },
+        "seeds": { "type": "array", "items": { "$ref": "#/$defs/StoryOp" } },
         "lore": { "type": "array", "items": { "$ref": "#/$defs/LorePart" } },
-        "template": { "type": "array", "items": { "$ref": "#/$defs/Op" } },
+        "template": { "type": "array", "items": { "$ref": "#/$defs/StoryOp" } },
         "picks": { "type": "object" },
-        "captures": { "oneOf": [ { "type": "array", "items": { "$ref": "#/$defs/Op" } }, { "type": "null" } ] },
-        "capture_error": { "$ref": "#/$defs/CaptureError" },
+        "captures": { "type": "array", "items": { "$ref": "#/$defs/StoryOp" } },
+        "lore_captures": { "type": "array", "items": { "$ref": "#/$defs/LoreCaptures" } },
+        "capture_errors": { "type": "array", "items": { "$ref": "#/$defs/CaptureError" } },
+        "fallbacks": { "type": "array", "items": { "$ref": "#/$defs/StoryOp" } },
         "agents": { "type": "array", "items": { "$ref": "#/$defs/AgentPart" } }
       }
     },
     "ManualCommit": {
+      "description": "A manual commit (spec 10.2): the user's changes, locks included; `picks` only in a fold (spec 10.3).",
       "type": "object",
       "additionalProperties": false,
       "required": ["ops"],
-      "properties": { "ops": { "type": "array", "items": { "$ref": "#/$defs/Op" } } }
+      "properties": {
+        "ops": { "type": "array", "items": { "$ref": "#/$defs/Op" } },
+        "picks": { "type": "object" }
+      }
     },
     "StartCommit": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "base": { "$ref": "#/$defs/State" },
-        "seeds": { "type": "array", "items": { "$ref": "#/$defs/Op" } },
+        "seeds": { "type": "array", "items": { "$ref": "#/$defs/StoryOp" } },
         "manual": { "type": "array", "items": { "$ref": "#/$defs/ManualCommit" } }
       }
     },
@@ -343,6 +379,12 @@
           "propertyNames": { "$ref": "#/$defs/Id" },
           "additionalProperties": { "type": "object" },
           "description": "Every other owner's namespace, by key."
+        },
+        "locked": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/VarPath" },
+          "description": "The locked variables (spec 10.4), in ascending order of UTF-16 code units."
         }
       }
     },

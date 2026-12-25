@@ -16,6 +16,20 @@
           "name": "tolls_paid", "type": "number", "default": 0, "min": 0, "integer": true, "writers": ["preset"],
           "description": "Tolls paid at Brann's post; the preset's [TOLL: +1] capture counts them.",
           "display": { "label": "Tolls paid", "widget": "number" }
+        },
+        {
+          "name": "river", "type": "text", "default": "running",
+          "enum": ["slack", "running", "flood"], "ignore_case": true,
+          "description": "How the Reach runs; the book's own [RIVER: …] capture moves it.",
+          "instructions": "When the river changes, write [RIVER: slack], [RIVER: running] or [RIVER: flood].",
+          "display": { "label": "The river", "widget": "badge" }
+        }
+      ],
+      "captures": [
+        {
+          "id": "river",
+          "pattern": "\\[RIVER:\\s{0,4}([A-Za-z]{1,10})\\s{0,4}\\]",
+          "ops": [ { "op": "set", "var": "state.reach.river", "value": "$1" } ]
         }
       ]
     }
