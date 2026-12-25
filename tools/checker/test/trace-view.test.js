@@ -200,6 +200,63 @@ test('a Trace 0.2 lore trace opens lore-only', () => {
   assert.equal(explainRun(h.doc).diagnostics[0].code, 'import.book_setting_ignored');
 });
 
+test('a commit records its capture part per capture (Preset revision 15)', () => {
+  const doc = JSON.parse(lantern());
+  assert.deepEqual(doc.turns[0].commit.commit.captures.map((r) => [r.capture, r.ops.length]), [['mood', 1], ['rumour', 2]]);
+  const v = explainTurn(loadTrace(lantern()).doc, 0, { preset });
+  assert.deepEqual(v.state.commit.captures.map((s) => s.text), [
+    'capture mood: set chat.mood to "uneasy"',
+    'capture rumour: chat.rumours: removed "the harbourmaster sold the lighthouse oil"',
+    'capture rumour: chat.rumours: added at the end: "the harbourmaster sold the lighthouse oil"',
+  ]);
+  assert.deepEqual(v.state.commit.errors, []);
+
+  // `rumour` fails on its own: `mood` keeps its record and strips its tag; the error names `rumour` only
+  const failed = structuredClone(doc);
+  const c = failed.turns[0].commit;
+  c.captures.find((x) => x.id === 'rumour').ops = [];
+  c.commit.captures = c.commit.captures.filter((r) => r.capture !== 'rumour');
+  c.commit.capture_errors = [{ capture: 'rumour', match: 0, op: 1, reason: 'not_a_list' }];
+  c.stripped = [[181, 195]];
+  assert.equal(checkText(JSON.stringify(failed)).verdict, 'pass');
+  const fv = explainTurn(loadTrace(JSON.stringify(failed)).doc, 0, { preset });
+  assert.deepEqual(fv.state.commit.captures.map((s) => s.text), ['capture mood: set chat.mood to "uneasy"']);
+  assert.equal(fv.state.commit.errors.length, 1);
+  assert.match(fv.state.commit.errors[0].text, /^capture rumour \(match 1\) failed \(not_a_list\), so none of its operations was applied and its tags stay visible/);
+  const sentences = Object.fromEntries(fv.reply.captures.map((x) => [x.id, x.sentence.text]));
+  assert.equal(sentences.mood, 'matched once');
+  assert.match(sentences.rumour, /^capture rumour \(match 1\) failed/);
+
+  // the shapes of earlier revisions fail the schema: a null capture part with one error, a flat list of operations
+  for (const old of [
+    { captures: null, capture_error: { capture: 'rumour', match: 0, op: 1, reason: 'not_a_list', message: 'x' } },
+    { captures: [{ op: 'set', var: 'chat.mood', value: 'uneasy' }] },
+    { captures: [], capture_errors: [] },
+  ]) {
+    const bad = structuredClone(doc);
+    bad.turns[0].commit.commit = { template: bad.turns[0].commit.commit.template, picks: bad.turns[0].commit.commit.picks, ...old };
+    assert.equal(checkText(JSON.stringify(bad)).verdict, 'fail', JSON.stringify(old));
+  }
+
+  // compare: the capture part is a decision; a timeout in `capture_errors` is an input (Trace 0.3 §6.1)
+  const r = compareTraces(lantern(), JSON.stringify(failed));
+  assert.equal(r.verdict, 'differ');
+  assert.ok(r.items[0].decisions.some((d) => d.path === 'commit.commit.capture_errors'));
+  const timeout = structuredClone(doc);
+  timeout.turns[0].commit.commit.capture_errors = [{ capture: 'mood', reason: 'timeout' }];
+  assert.deepEqual(compareTraces(lantern(), JSON.stringify(timeout)).first.members, ['recorded_timeouts']);
+
+  // a reprocess always replaces the capture part: a capture that fails now is in `after.capture_errors`
+  const e = explainEvent({}, {
+    seq: 2, kind: 'reprocess', message_id: 'm2',
+    captures: [{ id: 'mood', ran: true, no_match: false, matches: ['[MOOD: 7]'], ranges: [[0, 9]], ops: [] }],
+    before: { template: [], picks: {}, captures: [{ capture: 'mood', ops: [{ op: 'set', var: 'chat.mood', value: 'calm' }] }] },
+    after: { template: [], picks: {}, captures: [], capture_errors: [{ capture: 'mood', match: 0, op: 0, reason: 'not_text' }] },
+    diagnostics: [],
+  });
+  assert.ok(e.lines.some((l) => /^capture mood: capture mood \(match 1\) failed \(not_text\), so none of its operations was applied/.test(l.text)), JSON.stringify(e.lines.map((l) => l.text)));
+});
+
 test('events are explained', () => {
   const e = explainEvent({}, { seq: 2, kind: 'manual', message_id: null, ops: [{ op: 'set', var: 'chat.mood', value: 'calm' }], before: { mood: 'busy' }, after: { mood: 'calm' }, diagnostics: [] });
   assert.equal(e.title.text, 'A manual change on the start of the chat');
