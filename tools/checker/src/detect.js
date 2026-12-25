@@ -2,13 +2,15 @@
 // What kind of file is this? MORS files carry "format"; other apps' files are recognised by shape.
 
 // The newest version of each format; MORS_VERSIONS lists every version the checker reads.
-export const MORS_FORMATS = { 'mors.preset': '0.1', 'mors.lore': '0.1', 'mors.trace': '0.3' };
-export const MORS_VERSIONS = { 'mors.preset': ['0.1'], 'mors.lore': ['0.1'], 'mors.trace': ['0.2', '0.3'] };
+export const MORS_FORMATS = { 'mors.preset': '0.1', 'mors.lore': '0.1', 'mors.trace': '0.3', 'mors.chat': '0.1' };
+export const MORS_VERSIONS = { 'mors.preset': ['0.1'], 'mors.lore': ['0.1'], 'mors.trace': ['0.2', '0.3'], 'mors.chat': ['0.1'] };
 
 const LABELS = {
   preset: 'MORS preset',
   lore: 'MORS lorebook',
   trace: 'MORS trace',
+  chat: 'MORS chat',
+  'st-chat': 'SillyTavern chat',
   'mors-test': 'MORS test file',
   'st-worldinfo': 'SillyTavern lorebook (World Info)',
   card: 'Character card',
@@ -29,6 +31,8 @@ export function detect(doc) {
     if (doc.format in MORS_FORMATS) return { kind: doc.format.slice(5), version: doc.version };
     if (doc.format.startsWith('mors.')) return { kind: 'mors-test', version: doc.version };
   }
+  // SillyTavern chat file with only its header line (a longer one is JSON Lines; index.js reads those)
+  if (isObj(doc.chat_metadata) && ('user_name' in doc || 'character_name' in doc)) return { kind: 'st-chat' };
   // Character Card V2 / V3 (also as exported by most apps)
   if ((doc.spec === 'chara_card_v2' || doc.spec === 'chara_card_v3') && isObj(doc.data)) {
     return { kind: 'card', version: doc.spec === 'chara_card_v3' ? 'V3' : 'V2', card: doc.data, book: doc.data.character_book };

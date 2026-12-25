@@ -118,7 +118,8 @@ for (const file of files) {
     try { doc = JSON.parse(text); } catch { /* not JSON (a PNG card, a broken file): line 1 */ }
     const locations = doc ? jsonLocations(text) : new Map();
     for (const item of report.items) {
-      const { line, col } = doc ? locate(item, text, doc, locations) : { line: 1, col: 1 };
+      // a JSON Lines chat file is not one JSON text: its findings carry their line
+      const { line, col } = item.line ? { line: item.line, col: 1 } : doc ? locate(item, text, doc, locations) : { line: 1, col: 1 };
       located.push({ file, item, line, col });
     }
     continue;
@@ -127,7 +128,7 @@ for (const file of files) {
   const head = { pass: 'PASS', fail: 'FAIL', foreign: 'NOT MORS', unknown: '???' }[report.verdict];
   console.log(`${head}  ${file}  (${report.label}${report.name ? `: ${report.name}` : ''})`);
   for (const i of report.items) {
-    const pos = i.pos ? ` (line ${i.pos.line}, column ${i.pos.col})` : '';
+    const pos = i.pos ? ` (line ${i.pos.line}, column ${i.pos.col})` : i.line && !String(i.where).startsWith('line ') ? ` (line ${i.line})` : '';
     console.log(`  ${i.level.padEnd(7)} ${i.title} — ${i.where}${i.detail ? `: ${i.detail}` : ''}${pos}`);
   }
   const s = report.summary ?? {};
