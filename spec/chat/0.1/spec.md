@@ -913,7 +913,7 @@ field for in a member `mors` on each level, as MORS State carries its records in
 
 | Where | Holds |
 |---|---|
-| `chat_metadata.mors` | members of the header |
+| `chat_metadata.mors` | members of the header, with `id` always: the chat it was written for |
 | `mors` on a message line | members of the message: `id`, `role`, `speaker`, `persona`, `greeting`, `hidden`, `hidden_from`, and, for a message with swipes, its `extensions` and `native` |
 | `extra.mors` of an alternative: the line's `extra` for a message without swipes and for the active swipe, `swipe_info[i].extra` for swipe `i` | members of the alternative, and `swipe`: the index of the swipe it was written for (0 for a message without swipes) |
 
@@ -921,16 +921,23 @@ field for in a member `mors` on each level, as MORS State carries its records in
   records, each with its whole MORS value; `null` stands for a member that is absent in MORS (no member of these
   levels takes `null` as a value). A chat that came from SillyTavern and goes back unchanged needs no record, so
   SillyTavern → MORS → SillyTavern still gives back every line as it was. The state keeps riding in `mors_state`;
-  commits and manual commits go in records only when the chat has no `state`.
+  commits and manual commits go in records only when the chat has no `state`. On the header, a record holds `id`
+  whenever it holds anything, and a chat that did not come from SillyTavern keeps its `title` there, because
+  SillyTavern renames a chat file it imports (`<character> - <date> imported`). A fork that names its source by
+  `source_name` came from SillyTavern's own link and stays out of the record: given the source chat, an importer finds
+  its point again (§14.2).
 - **Reading.** An importer reads the lines as A.1 says, then replaces each member that a record holds with the
   record's value, or removes it for `null`, on the header, the message and the alternative. It applies an
   alternative's record only when its `swipe` is that alternative's index: a new swipe made in SillyTavern starts with
-  a copy of the active swipe's `extra`, record included, which was written for another swipe. It applies the header's
-  `fork` only while `main_chat` still holds what the exporter wrote there: a branch that SillyTavern makes copies the
-  metadata of its chat, record included. Members that are not members of their level are ignored.
+  a copy of the active swipe's `extra`, record included, which was written for another swipe. A branch or a
+  checkpoint that SillyTavern makes gets a new `integrity` and a copy of its chat's metadata, record included: when
+  the header's record names another chat than `integrity`, the importer applies only what a branch shares with its
+  chat (`$schema`, `refs`, `members`, `settings`, `privacy`, `extensions`), and takes the branch's id, title, times
+  and fork from the branch file. Members that are not members of their level are ignored.
 - **What SillyTavern does with them.** Nothing: it neither reads nor updates the records. A message edited there keeps
-  the records it had, a message added there has none (it gets an id from its place), and a branch made there copies
-  the records of the messages it shares, so those keep their MORS ids, as §14.2 asks.
+  the records it had; a message added there has none (it gets an id from its place, with a suffix when a record
+  already gave that id to another message); a chat renamed there comes back with its MORS title; and a branch made
+  there copies the records of the messages it shares, so those keep their MORS ids, as §14.2 asks.
 
 ## Planned or deferred (informative)
 
