@@ -669,7 +669,7 @@ that no case has: `reads`, `transforms`, `unmatched`, `when_false`, `budget` and
   `persona`, `gen`, `model`, `history`, `time`, `group` or `source`. Preset §7.8 says which roots each expression may
   read.
   - `path` is the chain as evaluated: the root name, then member names after `.`, and computed members in brackets
-    with their evaluated key: a number as Preset §7.6 writes it (`opt.muses[0]`, as the MORS Logic table writes it),
+    with their evaluated key: a number as MORS Logic §8 writes it (`opt.muses[0]`, as the MORS Logic table writes it),
     a string as its JSON string (`chat.inventory["lamp"]`). A bare root is its name (`char`). `value` is the value the
     whole chain gave. `pos` points at the first character of the root name. With `includes_text: false`, a computed
     member whose key is a string is written `[?]` in `path`, and the read carries `keys`: those keys in path order,
@@ -705,13 +705,13 @@ that no case has: `reads`, `transforms`, `unmatched`, `when_false`, `budget` and
     before `opt.muses[1]`).
 - **`writes`**: every `#set` that took effect, in evaluation order: `block`, `target` (as written, key segments
   included), `value`, `staged` (true for a `chat` write, Preset §9.3) and `pos` (the first character of the target).
-  A write that a type problem skips (Preset §7.1) is not listed. The writes and picks of a block that exceeds a limit
+  A write that a type problem skips (MORS Logic §2) is not listed. The writes and picks of a block that exceeds a limit
   are undone (Preset §7.8) and not listed; its reads and draws stay listed (the MORS Logic table's `limit.rollback`
   row shows the kept draw).
 - **`draws`**: every random draw, in evaluation order: `index` (0, 1, 2…, Preset §7.7), `fn`, `block`, `u` (the full
-  double), `result` (the function's result) and `pos` (the start of the call, where Preset §7.8 places a call's
+  double), `result` (the function's result) and `pos` (the start of the call, where MORS Logic §10 places a call's
   diagnostics). `roll` gives one record per die, whose `result` is that die. A `pick` that draws gives a record with
-  `fn: "pick"`. Degenerate calls draw nothing (Preset §7.7) and give no record.
+  `fn: "pick"`. Degenerate calls draw nothing (MORS Logic §9) and give no record.
 - **`picks`**: the picks the assembly staged (Preset §7.7, §9.3): `block`, `key`, `value` and `pos` (the start of the
   call). An engine at S0 or without the State profile stages nothing, so its `picks` is `[]`.
 - **`staged`**: `{chat, picks}`: for each `chat` variable the assembly wrote, its value after its last write (for a
@@ -939,8 +939,8 @@ it `level` (a documented alias, Annex A).
 diagnostic's informative members going in `data`; and apart from the reserved `agent_run` event, §2.11) holds values
 that describe the run and do not decide it: timings, provider token counts, the model that answered, fuel, retries,
 batching, and limit usage. They are never compared (§6). Its members are free; producers SHOULD use these names where
-they apply: `duration_ms`, `tokens` (`{in, out}`), `model`, `retries`, `draws_used`, `loops_used` (Preset §7.8). Apart
-from `info`, only the members that §6.1 lists are informative.
+they apply: `duration_ms`, `tokens` (`{in, out}`), `model`, `retries`, `draws_used`, `loops_used` (MORS Logic
+§10). Apart from `info`, only the members that §6.1 lists are informative.
 
 ### 2.11 Reserved for MORS Agents
 
@@ -1002,7 +1002,7 @@ absent means the default. A 0.2 trace claims `lore` by default, so every 0.2 doc
 ### 3.3 Seeds and modes
 
 **Seeds.** `turn.seed` is the generation's 64-bit seed, written in decimal without leading zeros (at most
-`18446744073709551615`); a seed given in `0x` form (Preset §7.7, MORS Lore §6.7) is converted. A MORS preset's draws
+`18446744073709551615`); a seed given in `0x` form (MORS Logic §9, MORS Lore §6.7) is converted. A MORS preset's draws
 (Preset §7.7) and, under the `portable` policy, MORS Lore's rolls (Lore §6.7) both use it; a native policy uses it as
 its engine does. It is REQUIRED on a turn with an assembly. Each agent run has its own seed (MORS Agents); seeds
 derived from it are not recorded. `run.seed` keeps its 0.2 role: seeds for simulated turns derive from it.

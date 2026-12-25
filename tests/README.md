@@ -125,18 +125,19 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
 - `preset/presets/`: the presets they use (Lantern lives in `examples/preset/`); a preset with load errors is written
   inline in its case instead, so that every file here loads without load errors (some give warnings, such as
   `transform.not_portable` in `buoy.json`). The cases added for revisions 6, 7 and 8 carry their presets inline.
-- `preset/logic-cases.json`: 646 MORS Logic rows (revision 4 added the product rule of `matches()` for nested braced
-  quantifiers, §7.5, and end-of-expression positions with trailing whitespace, §14).
+- The MORS Logic table moved to [`logic/`](#logic) with MORS Logic 0.1.
 
 First written by the first independent implementation from the Preset 0.1 draft text (expectations derived by hand,
 then compared with that implementation and with an earlier sketch), and released here under CC0.
 
 ### Status
 
-The fixtures follow the spec revision 9 text of 2026-12-25 (Preset spec sha256 `d44568a4…`, Preset schema
-`3930157e…`, with the strict root; with Lore spec `ebff828f…` (revision 7) and schema `cb00fa94…`, Trace 0.2 spec
-`a0c16f19…` (revision 6) and schema `f81debe6…`, and FORMAT.md `de63b6e4…`). Preset revision 9 and Lore revision 7
-change no expectation: the readings they settle were removed (below). Preset revision 8 and Lore revision 6 add the
+The fixtures follow the spec revision 10 text of 2026-12-25 (Preset spec sha256 `624f279c…`, Preset schema
+`3930157e…`, with the strict root; with MORS Logic spec `ab874e83…` (first draft), Lore spec `47975561…` (revision
+8) and schema `cb00fa94…`, Trace 0.2 spec `a0c16f19…` (revision 6) and schema `f81debe6…`, and FORMAT.md
+`8e9fea95…`). Preset revision 10 moves MORS Logic to its own module, and Lore revision 8 points to it; neither
+changes a meaning or an expectation, and the Logic table moved to `logic/` with its rows unchanged byte for byte.
+Preset revision 9 and Lore revision 7 change no expectation: the readings they settle were removed (below). Preset revision 8 and Lore revision 6 add the
 sentences Trace 0.3 needs and change no expectation. Revision 7 changes no expectation: `hawser-budget-overflow-01`
 now lists the trimmed `messages` and `hawser-capture-idle-01` lists `ops: []` on the captures that did not run. The
 seven budget cases that remove history now list it as one `removed` range (FORMAT); their outcomes are the same. The
@@ -174,6 +175,17 @@ Two of the revision 3 points have no Logic row kind, so they are cases: `as: "bo
 without `u` (`buoy-portable-01`, `quay-capture-escapes-01`; `matches()` always runs with `u`). The `gate-*` cases and
 `quay-capture-escapes-01` compare `data.check` on load errors, as FORMAT.md's load-error rule says ("What passes
 means").
+
+## Logic
+
+- `logic/logic-cases.json` (`mors.logic.cases` 0.1): 646 MORS Logic rows, run against MORS Preset 0.1 as the
+  reference host ([MORS Logic §12](../spec/logic/0.1/spec.md#12-conformance)). Preset revision 4 added the product
+  rule of `matches()` for nested braced quantifiers (then Preset §7.5, now MORS Logic §7) and end-of-expression
+  positions with trailing whitespace (then Preset §14, now MORS Logic §10). Until 2026-12-25 the table was
+  `preset/logic-cases.json`, format `mors.preset.logic-cases` 0.1, with the same rows.
+
+The rows were written with the Preset cases (above) and follow the same conventions: readings, the revision history
+and the hash pins in [Status](#status) apply to them too.
 
 ## Lore
 

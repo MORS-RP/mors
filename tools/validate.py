@@ -136,6 +136,35 @@ def check_fixtures():
                     fail(f"{rel(path)}: books/{i}/book/path {bp!r} does not exist")
             if "seed" in doc and not isinstance(doc["seed"], str):
                 fail(f"{rel(path)}: seed must be a string")
+        elif isinstance(doc, dict) and doc.get("format") == "mors.preset.logic-cases":
+            fail(f"{rel(path)}: format 'mors.preset.logic-cases' is now 'mors.logic.cases' (decision 0008)")
+    check_logic_table()
+
+
+def check_logic_table():
+    """The MORS Logic table (MORS Logic §12, tests/FORMAT.md): where it lives, its format, and unique row ids."""
+    path = os.path.join(ROOT, "tests", "logic", "logic-cases.json")
+    if not os.path.exists(path):
+        fail(f"{rel(path)}: the MORS Logic table is missing")
+        return
+    doc = load(path)
+    if not isinstance(doc, dict):
+        return
+    if doc.get("format") != "mors.logic.cases" or doc.get("version") != "0.1":
+        fail(f"{rel(path)}: expected format 'mors.logic.cases' version '0.1', got {doc.get('format')!r} {doc.get('version')!r}")
+    rows = doc.get("rows")
+    if not isinstance(rows, list) or not rows:
+        fail(f"{rel(path)}: no rows")
+        return
+    seen = set()
+    for i, row in enumerate(rows):
+        rid = row.get("id") if isinstance(row, dict) else None
+        if not isinstance(rid, str):
+            fail(f"{rel(path)}: rows/{i} has no id")
+        elif rid in seen:
+            fail(f"{rel(path)}: rows/{i}: duplicate id {rid!r}")
+        else:
+            seen.add(rid)
 
 
 def check_links():
@@ -161,7 +190,7 @@ def main():
         for p in problems:
             print("  -", p)
         return 1
-    print(f"ok: {len(validators)} schemas, examples, fixtures and links")
+    print(f"ok: {len(validators)} schemas, examples, fixtures, the Logic table and links")
     return 0
 
 
