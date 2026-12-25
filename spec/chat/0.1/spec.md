@@ -2,9 +2,10 @@
 
 Part of **MORS — Measurable Open Roleplay Standard**.
 
-Status: **first draft for review**, 2026-12-25. Not for implementation commitments yet. It writes down the editors'
-decisions of 2026-12-25 on a portable chat file ([decision 0010](../../../decisions/0010-chat-module.md)), taken
-after a survey of how thirteen apps and exports store chats.
+Status: **draft for review**, second pass of 2026-12-25 (the first draft of the same day, with the editors' answers
+to its questions applied). Not for implementation commitments yet. It writes down the editors' decisions of
+2026-12-25 on a portable chat file ([decision 0010](../../../decisions/0010-chat-module.md)), taken after a survey of
+how thirteen apps and exports store chats.
 Companion documents: [MORS Preset 0.1](../../preset/0.1/spec.md) (§6.2 history, §9 state, §12 forbidden fields),
 [MORS Lore 0.1](../../lore/0.1/spec.md) (§6.4 activation history), the [MORS Trace 0.3](../../trace/0.3/spec.md)
 draft (§2.9 ids, §3.7 privacy), [MORS Logic 0.1](../../logic/0.1/spec.md) (§4: the RFC 8785 form), and MORS State 0.1
@@ -36,12 +37,14 @@ chat between apps and keep all of it. A MORS chat guarantees:
    MORS State replay, and the activation history that MORS Lore §6.4 derives timers from are in the file, in the shapes
    those modules define, so an engine builds its inputs by copying (§9, §11).
 3. **Self-contained branches.** A branch is a document of its own that copies the shared beginning with the same
-   message ids and names, by id, the message it continues from (§14).
+   message ids and names, by id, the message it continues from (§14); an imported branch whose source app does not
+   record that message names its source by name until it is converted with its source (§14.2).
 4. **References, not copies.** The card, persona, preset and lorebooks are named by reference, with a hash where the
    document has no id; copies travel only in a bundle (§7, §14.3).
 5. **No connection data**, anywhere (§13.1), and a defined way to share a chat without its text (§13.2).
 6. **A lossless way back.** Members another app has and MORS does not keep their place in `native`, so a chat
-   imported from that app and exported back to it loses nothing (§15, Annex A).
+   imported from that app and exported back to it loses nothing (§15, Annex A). The other way round, a MORS chat
+   exported to SillyTavern carries what SillyTavern has no field for, and comes back whole (Annex A.4).
 7. **Inert.** A chat holds text and records, never code ([decision 0002](../../../decisions/0002-no-executable-code.md)).
    Stored text is data: no reader runs it, parses it as MORS Logic, or trusts it as markup.
 
@@ -102,7 +105,7 @@ The schema's root is the JSON equivalent; its `$defs/Header` and `$defs/Message`
 ### 3.3 Names
 
 A JSON Lines chat file is named `<name>.mors.jsonl`. Where a media type is needed, `application/jsonl` with the file
-name is enough in 0.1; a registered type may follow. A bundle (§14.3) is named `<name>.mors-chat.zip`. The JSON
+name is enough: MORS registers no media type in 0.1. A bundle (§14.3) is named `<name>.mors-chat.zip`. The JSON
 equivalent has no file name of its own; a file that holds one (a fixture) is named `<name>.mors-chat.json`.
 
 ## 4. The header
@@ -161,7 +164,7 @@ attachment; data of one app goes in `native`, data of one vendor in `extensions`
 type Message = {
   id: string;                         // REQUIRED (4.2)
   role: "user" | "assistant" | "system" | "narrator";    // REQUIRED (5.2)
-  speaker?: string;                   // a member id, or "user" (5.3)
+  speaker?: string;                   // a member id, or "user" (5.3); the default for its swipes
   persona?: { name: Text; ref?: RefKey };   // user messages: the persona the user wrote as (5.3)
   greeting?: true;                    // a greeting (5.4)
   hidden?: true;                      // on the path, out of the prompt (5.2)
@@ -197,12 +200,19 @@ message and to its alternative alike. A writer MAY use either form for a message
 - **`speaker`** names who wrote the message. On an `assistant` message it is REQUIRED and is the `id` of a member
   (§10). On a `user` message it is `"user"` or absent, which means the same. On `system` and `narrator` messages it is
   absent, or a member id when a member wrote the narration. `"user"` is never a member id.
+- **A swipe's own speaker.** In a group chat a regenerate may pick another member: the swipe it makes names that
+  member in its own `speaker`. The message's `speaker` is the default: the **speaker of an alternative** is its own
+  `speaker`, else the message's. A swipe's `speaker` is a member id (`chat.invalid`, check `unknown_member`); swipes
+  of a user message have none (schema), and a message in the inline form has only the message's.
+- **Users.** Every user message has the speaker `"user"`; the persona tells the users' characters apart. Chats with
+  several users, each a member of their own, wait for a multi-user app that needs them.
 - **`persona`** is allowed only on `user` messages: `{name, ref?}`, the persona the user wrote as, with its name as it
   was then and, when the persona is known, the key of its reference (§7). Users switch personas in the middle of a
   chat, so the persona is recorded per message; `settings.persona` (§8) is the chat's default. A user message without
   `persona` was written as the default persona, or the host did not record one.
-- The name that MORS Preset §6.2 puts before a message's text (`names`) is the speaker's: the member's `name` for an
-  assistant message, the persona's `name` for a user message (else the default persona's).
+- The name that MORS Preset §6.2 puts before a message's text (`names`) is the speaker's: the `name` of the member
+  who is the speaker of the active alternative for an assistant message, the persona's `name` for a user message
+  (else the default persona's).
 
 ### 5.4 Greetings
 
@@ -218,7 +228,9 @@ message and to its alternative alike. A writer MAY use either form for a message
   text with the card's text at that index.
 - A greeting is not a generation: its alternatives carry no `activated` (MORS Lore §6.4).
 - **Group chats** have one greeting message per member that greets, each with the member as `speaker` and its own
-  swipes (§10.2).
+  swipes (§10.2). Each greeting swipe may carry its own commit (card seeds, greeting captures); MORS State replays
+  the commits of all the greetings that open the chat, in path order, before the chat's start-state manual commits
+  (MORS State draft §8.1 step 3), not only the first message's.
 
 ## 6. Alternatives and swipes
 
@@ -249,22 +261,28 @@ type Alternative = {
   gen?: Gen;                          // generation data (11.2)
   extensions?: object; native?: object;   // (15)
 };
-type Swipe = Alternative & { id?: string };   // the swipe's id (4.2)
+type Swipe = Alternative & {
+  id?: string;                        // the swipe's id (4.2)
+  speaker?: string;                   // a member id: who wrote this swipe, when not the message's speaker (5.3)
+};
 ```
 
 Everything that belongs to one version of a message is recorded on that version: its commit and manual commits,
-which lore it activated, its reasoning, its tool calls, its attachments, and which model wrote it. Choosing another
-swipe chooses all of it.
+which lore it activated, its reasoning, its tool calls, its attachments, which model wrote it and, in a group, which
+member, when that is not the message's speaker. Choosing another swipe chooses all of it.
 
 ### 6.3 Origin and edits
 
 - **`origin`** says how an alternative came about: `generated` (the first generation for its place), `regenerated`
   (another generation for the same place: a regenerate or a swipe), `continued` (a generation that extended it),
-  `edited` (made by editing another alternative and keeping both), `imported` (taken from another app's file without
-  this information). Absent: not recorded. A message the user typed has none.
+  `edited` (made by editing another alternative and keeping both), `imported` (taken from another app's file). Absent:
+  not recorded. A message the user typed has none.
+- **Imported alternatives.** An importer sets `origin: "imported"` on every alternative it imports, whatever its
+  role: it tells a host that the alternative has no activation history (§11.1) and no record of how it came about. A
+  host that regenerates, continues or edits it later records the new origin as usual.
 - **`edited: true`** says that the alternative's text was edited after it was created. Editing does not change the
   commit (MORS Preset §9.7). The texts before an edit are not part of a chat in 0.1; a host that keeps them puts them
-  in `extensions`.
+  in `extensions`, until a second app keeps them too (Planned or deferred).
 
 ### 6.4 Stored, raw and display text
 
@@ -369,7 +387,8 @@ names:
 **Host settings (hints).** `author_note`'s `depth`, `role`, `position` (`at_depth`: in the history at `depth`;
 `prompt_top`: before everything else; `after_character`: after the character's description) and `interval` (every N
 user messages); `lore`; and `context_start` (the messages before it stay on the path and are left out of the prompt,
-as hidden messages are). A host that implements a hint follows it; one that does not ignores it and still keeps it on
+as hidden messages are). `lore` (bindings left out, budgets, entries switched on or off) is a hint in Chat 0.1; MORS
+Lore 0.2 is to take these as engine inputs, as MORS Preset takes option answers (Planned or deferred). A host that implements a hint follows it; one that does not ignores it and still keeps it on
 re-export. Where the note goes is the preset's business (MORS Preset §6.3): an engine that places the note elsewhere
 keeps its text.
 
@@ -417,8 +436,9 @@ so the counts, swipes and hashes that MORS State §12.3 checks are right by cons
 
 - **Complete commits.** A writer at S2 (`level: "S2"` without `window`) holds every commit of the path and writes
   each on its alternative. A reader at S2 derives the state from the chat's start and the commits of the active
-  alternatives, in path order (MORS Preset §9.6; MORS State draft §8.1), under its own declarations. An operation that
-  no longer applies is `state.replay`, whose `path` is a JSON pointer into the chat
+  alternatives, in path order (MORS Preset §9.6; MORS State draft §8.1, which replays the commits of every greeting
+  that opens the chat before the start-state manual commits), under its own declarations. An operation that no
+  longer applies is `state.replay`, whose `path` is a JSON pointer into the chat
   (`/messages/5/commit/captures/0/ops/0`, `/messages/2/swipes/1/manual/0/ops/0`, `/state/start/manual/0/ops/0`). When
   the derived state differs from `head` (the reader's declarations differ from the writer's), the derived state wins,
   and `head` is rewritten on the next save.
@@ -444,16 +464,18 @@ strategies and other group behaviour are host settings: they go in `native` or `
 
 ### 10.2 Speakers and greetings in a group
 
-Each assistant message names its member in `speaker` (§5.3); speakers are never identified by name. Each member that
+Each assistant message names its member in `speaker` (§5.3), and a swipe that another member wrote, by a regenerate
+that picked that member, names it in its own `speaker`; speakers are never identified by name. Each member that
 greets has its own greeting message, with its own swipes (§5.4); the greetings come first, in the order the host
 created them.
 
 ### 10.3 Per-member visibility
 
 `hidden_from` lists the members that do not see a message: an aside, a whisper, a secret. It is recorded so that
-importing a chat from an app that has it loses nothing. What it means for a prompt (which members' generations leave
-the message out) is left to MORS Agents (in preparation); a host that does not implement it keeps it and lays the
-message out as usual. Every id it lists is a member id (`chat.invalid`, check `unknown_member`).
+importing a chat from an app that has it loses nothing. MORS Agents (in preparation) is to define what it means for a
+prompt. Until then, a host MAY leave a message out of the prompt it builds for a member that the message is hidden
+from; a host that does not keeps the member and lays the message out as usual. Every id it lists is a member id
+(`chat.invalid`, check `unknown_member`).
 
 ## 11. Generation records
 
@@ -467,8 +489,8 @@ activation histories of the path, "and nothing is stored outside the chat": so t
 - An accepted assistant generation in a chat that references a lorebook MUST record `activated` (`chat.lint`, check
   `activation_missing`, for an alternative whose `origin` is `generated`, `regenerated` or `continued` and which has
   none). An accepted `continue` replaces the history of the alternative it extends.
-- Absent: the alternative is not a generation (a greeting, a message someone typed, an imported reply), and timers do
-  not count it, as in `mors.lore.case`.
+- Absent: the alternative is not a generation (a greeting, a message someone typed) or was imported without its
+  history (`origin: "imported"`, §6.3), and timers do not count it, as in `mors.lore.case`.
 - Hidden messages keep their activation history.
 - A binding that no lorebook reference has is `chat.lint`, check `unknown_binding`.
 
@@ -517,14 +539,19 @@ type ToolCall = { id: string; name: string; arguments: unknown; result?: unknown
 `tool_calls` lists the alternative's tool calls in call order: `arguments` as the model gave them (a JSON value, or
 the text when the provider gives text), `result` as the tool returned it, `error` when the call failed, and
 `text_before`, the text the model wrote before this call. The reply with its calls is one message: calls are not
-separate messages on the path. `content` holds the final text only.
+separate messages on the path. `content` holds the final text only. An ordered list of parts (text, call, result,
+text) for tool-heavy apps is not part of 0.1 (Planned or deferred).
+
+An importer whose source keeps tool replies as separate messages folds each into the `tool_calls` of the reply it
+belongs to, with the result on its call, and keeps what the way back needs in that reply's `native` (Annex A.1 for
+SillyTavern before 1.20). It reports `import.tools_folded`.
 
 ### 11.5 Traces
 
 A chat's message ids and swipe ids are the ids MORS Trace uses for them (MORS Trace 0.3 §2.9). `gen.trace` names the
 trace turn that recorded the generation, by the turn's `id` (MORS Trace 0.3 §2.3), and, inside a bundle, the trace
-file's `path`. A trace MAY name a message's stored text by message id, swipe and the SHA-256 of the text's UTF-8 bytes
-instead of copying it; how a trace refers to a chat's texts is left to a later Trace version.
+file's `path`. How a trace refers to a chat's texts (by message id, swipe and the SHA-256 of the text's UTF-8 bytes,
+instead of copying them) is left to the next Trace version (Planned or deferred).
 
 ## 12. Attachments
 
@@ -584,9 +611,9 @@ type Redacted = { $redacted: { length: number; digest?: string } };
 
 - A redacted chat has `privacy: {includes_text: false, redaction: …}`. A chat without `privacy`, or with
   `includes_text: true`, holds its text, and has no redaction object anywhere (`chat.invalid`, check `redaction`).
-- **Texts become redaction objects**: `content`, `raw`, `title`, the names of members, personas and references, the
-  text of reasoning, the `error` and `text_before` of tool calls, the author's note, memory, channel texts and card
-  overrides, an attachment's `name`, `uri`, `alt` and `generated.prompt`, and every string inside a recorded value
+- **Texts become redaction objects**: `content`, `raw`, `title`, `fork.source_name`, the names of members, personas
+  and references, the text of reasoning, the `error` and `text_before` of tool calls, the author's note, memory,
+  channel texts and card overrides, an attachment's `name`, `uri`, `alt` and `generated.prompt`, and every string inside a recorded value
   (state values, operation values, picks, option selections, tool call arguments and results), with the rules of MORS
   Trace 0.3 §3.7 for values: numbers, booleans and `null` stay, a list keeps its places, a map inside a value is
   redacted whole as the text of its RFC 8785 form. A stored option selection that the redactor knows to be one of the
@@ -616,7 +643,12 @@ own. Exporting a story with all its branches is a bundle (§14.3).
 ### 14.2 Branches
 
 ```ts
-type Fork = { chat: string; message: string; swipe?: number };
+type Fork = {
+  chat?: string;          // the source chat's id; REQUIRED unless `source_name` is given
+  message?: string;       // the last copied message; absent only in an imported branch (below)
+  swipe?: number;         // the swipe of that message the branch followed
+  source_name?: Text;     // imports: the name by which the source app names the source chat
+};
 ```
 
 A branch document:
@@ -635,6 +667,20 @@ may change in the branch (an edit, another swipe chosen); `fork.swipe` records t
 was made. `fork.chat` is an id, never a file name; a link by file name breaks when a file is renamed or imported. A
 `fork` whose `chat` is the document's own id is invalid. A reader that finds an invalid `fork` reads the document as
 if it had none.
+
+**Imported branches.** Some apps name a branch's source by its file name and do not record where the branch forked
+(SillyTavern, Annex A.1). For such a branch, `fork.message` is optional:
+
+- An importer that does not have the source chat writes `source_name`, the name by which the source app names the
+  source chat (for SillyTavern, its file name without `.jsonl`), leaves `message` and `swipe` out, writes `chat` only
+  when it knows the source chat's id, and reports `import.fork_by_name`.
+- Given the source chat, the importer finds the fork point and writes `chat`, `message` and, when that message has
+  more than one swipe, `swipe`; it keeps `source_name`, which the way back to the source app uses.
+
+`source_name` is informative: a reader never resolves a fork by it, and a user may convert the branch again with the
+source chat it names. A branch without `message` is self-contained as every branch is; only the end of its shared
+beginning is not named. In the schema, a `fork` has `chat` or `source_name`, `message` needs `chat`, and `swipe` needs
+`message`.
 
 ### 14.3 Bundles
 
@@ -663,7 +709,7 @@ line's object; `{pointer}` for a JSON source). The report goes to the user, not 
 |---|---|---|---|
 | `import.ids_generated` | info | the importer made ids the source does not have | `kind`: `chat`, `message`, `swipe`, `member`; `count` |
 | `import.hidden_mapped` | info | a source flag that means more than one thing was read as `hidden` | — |
-| `import.fork_by_name` | warning | the source names the chat it continues by a file name, not an id | `name` |
+| `import.fork_by_name` | warning | the source names the chat it continues by a file name, not an id: `fork.source_name` holds it, and `fork.message` only when the importer had the source chat (§14.2) | `name` |
 | `import.ref_unresolved` | info | a document the chat uses is named in the source only by a name or a local file name; the reference is name-only | `kind`, `name` |
 | `import.timestamp_assumed` | info | a time without an offset was read as UTC, or a time in another form was converted | `from` |
 | `import.swipe_clamped` | warning | the source's active index was out of range and was clamped | `from`, `to` |
@@ -673,10 +719,12 @@ line's object; `{pointer}` for a JSON source). The report goes to the user, not 
 | `import.members_inferred` | info | the members were inferred from the messages (the source keeps its roster elsewhere) | — |
 | `import.reasoning_extracted` | info | reasoning markup was moved from the text into `reasoning` (§11.3) | — |
 | `import.path_chosen` | warning | the source is a tree without a recorded active leaf; the importer chose the path | — |
+| `import.tools_folded` | info | tool replies that the source keeps as separate messages were folded into the reply they belong to (§11.4) | `count` |
 
 **Everything an importer does not map goes to `native`** under the source's key, on the level where it was found (the
-header, the message, the swipe, the attachment), so that the way back to the source app is lossless (§15). Annex A
-gives the mapping for SillyTavern.
+header, the message, the swipe, the attachment), so that the way back to the source app is lossless (§15). **Every
+alternative it imports has `origin: "imported"`** (§6.3), unless the source carries the MORS origin (Annex A.4).
+Annex A gives the mapping for SillyTavern.
 
 **Tree-shaped sources** (exports that keep every alternative as a node with a parent): the path from the root to the
 shown leaf becomes the main document. Of the siblings of a node on that path, those without descendants become swipes
@@ -721,7 +769,8 @@ checked for connection data (§13.1).
 - `duplicate_binding`: two lorebook references share a binding (§7.1);
 - `ref_path`: a `path` that is not a bundle path (§14.3);
 - `unknown_member`: an assistant message without a speaker, a speaker that is neither a member id nor `"user"`, a user
-  message whose speaker is not `"user"`, or a `hidden_from` id that is not a member id (§5.3, §10.3);
+  message whose speaker is not `"user"`, a swipe speaker that is not a member id, or a `hidden_from` id that is not a
+  member id (§5.3, §10.3);
 - `greeting`: a greeting after a message that is not one, a greeting whose role is not `assistant` or `narrator`, or a
   greeting alternative with `activated` (§5.4);
 - `reserved_name`: a reserved connection name (§13.1);
@@ -733,7 +782,8 @@ checked for connection data (§13.1).
 **What a reader does.** A reader MUST refuse a document with a `jsonl`, `schema`, `duplicate_id` or `active_range`
 finding: it cannot read such a path reliably. For every other check it loads the document and works around the member
 at fault: an invalid `fork` reads as absent; a reference key that names nothing, as a name-only reference; an unknown
-speaker, as an unnamed one; an invalid `context_start` or `hidden_from`, as absent; a reserved name is reported, and a
+speaker, as an unnamed one; an unknown swipe speaker, as absent (the message's speaker applies); an invalid
+`context_start` or `hidden_from`, as absent; a reserved name is reported, and a
 tool MUST NOT share the file until it is removed. Diagnostics carry a `path` (a JSON pointer, §3.2) and, for a JSON
 Lines file, MAY carry the line number. Conformance compares `code`, `level`, `path` and the normative `data` members.
 
@@ -745,7 +795,8 @@ Lines file, MAY carry the line number. Conformance compares `code`, `level`, `pa
 - **A reader** conforms when it reads both forms (§3), refuses what §16 says, keeps every member it does not
   implement on re-export, and builds MORS engine inputs as §5, §8, §9 and §11 say.
 - **An importer** conforms when its output is a conforming document, it returns the import report of §14.4, it drops
-  connection data, and it keeps what it does not map in `native`.
+  connection data, it keeps what it does not map in `native`, and it marks the alternatives it imports with
+  `origin: "imported"`.
 
 A host states what it implements, for example "MORS Chat 0.1: reader and writer; SillyTavern importer". Conformance
 cases follow the formats of [`tests/FORMAT.md`](../../../tests/FORMAT.md) ([decision
@@ -769,12 +820,13 @@ rest stays in native.
 | SillyTavern | MORS | Notes |
 |---|---|---|
 | `chat_metadata.integrity` | `id` | a UUID per file (branches get a new one); without it the importer makes an id from the file name (`import.ids_generated`) |
-| `chat_metadata.main_chat` | `fork` | a file name, not an id (`import.fork_by_name`). The fork point is not in the branch file: with the source chat at hand, the importer finds the message whose `extra.branches` (or `extra.bookmark_link`) names the branch, else the last message the two files share, and writes `fork` with the source's id; without it, `fork` is left out and `main_chat` stays in native |
+| `chat_metadata.main_chat` | `fork.source_name`; with the source chat, also `fork.chat`, `fork.message`, `fork.swipe` | a file name, not an id (`import.fork_by_name`). The fork point is not in the branch file: with the source chat at hand, the importer finds the message whose `extra.branches` (or `extra.bookmark_link`) names the branch, else the last message the two files share, and writes `fork` with the source's id; without it, `fork` holds only `source_name` (§14.2) |
 | `note_prompt`, `note_depth`, `note_position`, `note_role`, `note_interval` | `settings.author_note`: `text`, `depth`, `position` (0 `after_character`, 1 `at_depth`, 2 `prompt_top`), `role` (0 `system`, 1 `user`, 2 `assistant`), `interval` | `note_interval: 0` turns the note off: `author_note: null`, and the `note_*` members stay in native |
 | `world_info` | a lorebook reference `{binding: "chat", scope: "chat", name}` | the chat lorebook's name; its content is not in the file (`import.ref_unresolved`) |
 | `persona` | `settings.persona` | the persona lock is an avatar file name; the name comes from the user messages when they agree; the member stays in native (`import.ref_unresolved`) |
 | `scenario`, `mes_example`, `system_prompt` | `settings.card` | per-chat card overrides |
 | `mors_state` | `state`, and the commits on the alternatives | a `mors.state` document (MORS State draft §12.4), read as its §12.3 says: its `log` when the counts and hashes match, else its `head` as the start's `base` |
+| `mors` | the header members it holds | a MORS chat that went through SillyTavern (A.4) |
 | `tainted`, `variables`, `timedWorldInfo`, `attachments` (Data Bank), `chat_id_hash`, `lastInContextMessageId`, `pick_reroll_seed`, `script_injects`, `quickReply`, `custom_background`, `chat_backgrounds`, `narrator_name`, `cfg_*`, any other member | native (`import.native_kept`) | `variables` are SillyTavern's chat variables, not MORS state; MORS derives lore timers from `activated` |
 | `user_name`, `character_name` | native | deprecated; always `"unused"` |
 | connection names (§13.1), at any depth | dropped (`import.connection_dropped`) | |
@@ -785,8 +837,8 @@ rest stays in native.
 |---|---|---|
 | the line's position k (0-based, header not counted) | `id`: `"st-<k>"` | SillyTavern has no message ids (`import.ids_generated`); a branch file and its source give the shared messages the same ids |
 | `is_user: true` | `role: "user"`, `speaker: "user"`, `persona.name` from `name` | |
-| `is_system`, `extra.type` | `extra.type: "narrator"`: `role: "narrator"`, hidden when `is_system`; `is_system` with another `extra.type`: `role: "system"`, `hidden: true`; `is_system` with `extra.tool_invocations`: `role: "system"`, `hidden: true`, with `tool_calls`; `is_system` on any other message: its role, with `hidden: true` (`import.hidden_mapped`) | the flag means both "hidden from the prompt" and "SillyTavern's own note" |
-| `name`, `original_avatar` | assistant: `speaker`, the member it names; members from `original_avatar` (group chats), else one member named after the replies | group rosters live in another file (`import.members_inferred`); `name` stays in native when it differs from the member's or persona's name |
+| `is_system`, `extra.type` | `extra.type: "narrator"`: `role: "narrator"`, hidden when `is_system`; `is_system` with another `extra.type`: `role: "system"`, `hidden: true`; `is_system` with `extra.tool_invocations`: a tool reply, folded into the reply after it (below); `is_system` on any other message: its role, with `hidden: true` (`import.hidden_mapped`) | the flag means both "hidden from the prompt" and "SillyTavern's own note" |
+| `name`, `original_avatar` | assistant: `speaker`, the member it names; members from `original_avatar` (group chats), else one member named after the replies | group rosters live in another file (`import.members_inferred`); `name` stays in native when it differs from the member's or persona's name. SillyTavern keeps one name per line: a group swipe regenerates the line's member, and a swipe forced to another member keeps the line's name. So the swipes of a line share its speaker, and a swipe has a `speaker` of its own only from its `mors` record (A.4) |
 | `mes` | `content` of the active alternative | `mes` wins over a stale `swipes[swipe_id]`, which stays in native |
 | `send_date` | `created` | ISO 8601 with an offset is kept as is; Unix milliseconds become UTC; ISO without an offset and the legacy forms are read as SillyTavern reads them, as UTC (`import.timestamp_assumed`); the original stays in native when it differs |
 | `gen_started`, `gen_finished` | `gen.started`, `gen.finished` | as `send_date` |
@@ -794,29 +846,54 @@ rest stays in native.
 | `extra.api`, `extra.model` | `gen.api`, `gen.model` | `api` names a kind of API, not an endpoint |
 | `extra.token_count` | assistant: `gen.tokens.out` with `counted: "local"`; others: native | SillyTavern counts the stored text with a local tokenizer |
 | `extra.reasoning`, `extra.reasoning_duration`, `extra.reasoning_signature` | `reasoning`: `text`, `duration_ms`, `signature` | an empty `reasoning` makes none, and the empty members stay in native; `reasoning_type` and `reasoning_display_text` stay in native |
-| `extra.swipe_tool_calls`, `extra.tool_invocations` | `tool_calls`: one per invocation, `arguments` from `parameters`, `result`, `error`, and the segment's `text` as `text_before` of its first call | SillyTavern's objects also stay in native |
+| `extra.swipe_tool_calls` | `tool_calls`: one per invocation, `arguments` from `parameters`, `result`, `error`, and the segment's `text` as `text_before` of its first call | SillyTavern 1.20 keeps a reply's tool calls on the reply; its objects also stay in native |
 | `extra.media`, `extra.image`, `extra.file`, `extra.files` | `attachments` for `https:` and `data:` addresses | files on the SillyTavern server are named by server paths and stay in native (`import.native_kept`) |
 | the first messages, before the first user message, that are not generations | `greeting: true`, `greeting_index` = the swipe's index | SillyTavern makes the first message's swipes from the card's first message and alternate greetings |
+| (every alternative) | `origin: "imported"` | SillyTavern records neither how an alternative came about nor which lore it saw (§6.3) |
+| `mors`, `extra.mors` | the message and alternative members they hold | a MORS chat that went through SillyTavern (A.4) |
 | `extra.display_text`, `extra.bias`, `extra.memory`, `extra.bookmark_link`, `extra.branches`, `extra.isSmallSys`, `extra.swipeable`, `extra.gen_id`, `title`, `force_avatar`, unknown members (extensions' per-message data) | native | the way back restores them |
+
+**Tool replies before 1.20.** SillyTavern before 1.20 wrote a reply's tool calls as a line of their own: `is_system:
+true`, `extra.isSmallSys`, and `extra.tool_invocations` with each call's result, saved after the model asked for the
+tools (its text, if any, already saved as a message, an empty one deleted) and before the reply that was generated
+with the results. The importer folds such a line, or a run of them, into the **assistant reply that follows**, the
+reply the results were for:
+
+- each invocation becomes a tool call (`id`, `name`, `arguments` from `parameters`, `result`, `error`), and the calls,
+  in file order, go at the start of the `tool_calls` of every alternative of that reply, since each of its swipes was
+  generated with them;
+- the folded lines, as they were, go in the reply's message-level native as `tool_lines`, and the way back writes them
+  before the reply's line, so SillyTavern → MORS → SillyTavern gives back every line;
+- a folded line has no message of its own; the messages after it keep their ids by position (`st-<k>`);
+- a tool reply that no assistant reply follows (the chat ends, or a user message comes next) stays where it is, as a
+  hidden `system` message with its `tool_calls`.
+
+The importer reports `import.tools_folded`. SillyTavern 1.20 and later keep the calls on the reply
+(`extra.swipe_tool_calls`), which maps directly.
 
 ### A.2 MORS → SillyTavern
 
 - The header becomes `chat_metadata` with `integrity` (the chat id), the author's note members, `world_info` (the
   name of the lorebook reference with scope `chat`), the card overrides, `tainted` once a user message exists, and
-  `main_chat` from `fork.chat` (an id, which SillyTavern reads as a file name). State rides as `chat_metadata.mors_state`,
-  a `mors.state` document with its `log` (MORS State draft §12.4).
+  `main_chat` from `fork.source_name`, else from `fork.chat` (an id, which SillyTavern reads as a file name). State
+  rides as `chat_metadata.mors_state`, a `mors.state` document with its `log` (MORS State draft §12.4).
 - Each message becomes a line. `hidden` and `system` become `is_system: true` (a hidden system message gets
   `extra.type: "comment"`); a `system` message that is not hidden becomes a narrator message (`extra.type:
   "narrator"`), the only kind of system message SillyTavern sends to the model; `narrator` keeps `extra.type:
   "narrator"`.
 - Swipes become `swipes`, `swipe_id` and `swipe_info`, with the active swipe also at the top level, as SillyTavern
-  keeps it.
+  keeps it. The line's `name` is the name of the speaker of the active alternative (§5.3), since SillyTavern shows one
+  name per line.
+- Tool calls become `extra.swipe_tool_calls`, SillyTavern 1.20's form, on any role; tool replies folded on import are
+  written back from `tool_lines`, before their reply.
 - `native["sillytavern@1.20.1"]` is restored on each level, so SillyTavern → MORS → SillyTavern gives back every member
   of every line.
-- Lost on the way (reported by the converter): message and swipe ids, references other than the chat lorebook's name,
-  members' cards, activation histories, `hidden_from`, `origin` and `edited`, `raw`, generation data other than the
-  model, the kind of API, the times and a local token count, attachments that are not `https:` or `data:`
-  addresses, the commits of a chat without `state`, and branches (SillyTavern links them by file name).
+- What SillyTavern has no field for rides in `mors` members (A.4), so MORS → SillyTavern → MORS gives back every
+  MORS member: message and swipe ids, references, members, settings beyond the note and the card overrides, activation
+  histories, attachments, generation data, `origin`, `edited`, `raw`, swipe speakers, `hidden_from`, the fork, and the
+  commits of a chat without `state`. SillyTavern keeps these but does not use them (reported by the converter as
+  `export.mors_carried`): its lore timers start over, files inside a bundle do not show, and a branch is found by file
+  name.
 
 ### A.3 The import report
 
@@ -824,40 +901,106 @@ The converter reports the codes of §14.4 as conversion notes, each with the sou
 extra.media`). For a SillyTavern chat they are, typically: `import.ids_generated` (always), `import.native_kept`
 (always: `integrity` aside, `chat_metadata` is SillyTavern's), `import.hidden_mapped`, `import.members_inferred`
 (group chats), `import.ref_unresolved` (a chat lorebook, a persona lock), `import.timestamp_assumed` (old files),
-`import.swipe_clamped`, `import.fork_by_name` (branches and checkpoints), and `import.connection_dropped`.
+`import.swipe_clamped`, `import.fork_by_name` (branches and checkpoints), `import.tools_folded` (tool replies before
+1.20), and `import.connection_dropped`.
+
+### A.4 Carrying MORS members through SillyTavern
+
+SillyTavern keeps members it does not know: in `chat_metadata`, on a message line, and in `extra`, which it copies
+along with each swipe (`swipe_info[i].extra`). A MORS chat exported to SillyTavern carries what SillyTavern has no
+field for in a member `mors` on each level, as MORS State carries its records in `mors_state` (MORS State draft
+§12.4):
+
+| Where | Holds |
+|---|---|
+| `chat_metadata.mors` | members of the header |
+| `mors` on a message line | members of the message: `id`, `role`, `speaker`, `persona`, `greeting`, `hidden`, `hidden_from`, and, for a message with swipes, its `extensions` and `native` |
+| `extra.mors` of an alternative: the line's `extra` for a message without swipes and for the active swipe, `swipe_info[i].extra` for swipe `i` | members of the alternative, and `swipe`: the index of the swipe it was written for (0 for a message without swipes) |
+
+- **What a record holds.** Only the members whose MORS value differs from what A.1 reads from the line without its
+  records, each with its whole MORS value; `null` stands for a member that is absent in MORS (no member of these
+  levels takes `null` as a value). A chat that came from SillyTavern and goes back unchanged needs no record, so
+  SillyTavern → MORS → SillyTavern still gives back every line as it was. The state keeps riding in `mors_state`;
+  commits and manual commits go in records only when the chat has no `state`.
+- **Reading.** An importer reads the lines as A.1 says, then replaces each member that a record holds with the
+  record's value, or removes it for `null`, on the header, the message and the alternative. It applies an
+  alternative's record only when its `swipe` is that alternative's index: a new swipe made in SillyTavern starts with
+  a copy of the active swipe's `extra`, record included, which was written for another swipe. It applies the header's
+  `fork` only while `main_chat` still holds what the exporter wrote there: a branch that SillyTavern makes copies the
+  metadata of its chat, record included. Members that are not members of their level are ignored.
+- **What SillyTavern does with them.** Nothing: it neither reads nor updates the records. A message edited there keeps
+  the records it had, a message added there has none (it gets an id from its place), and a branch made there copies
+  the records of the messages it shares, so those keep their MORS ids, as §14.2 asks.
+
+## Planned or deferred (informative)
+
+Questions of the first draft that the editors left for a later version, each to be taken up when a second app needs
+it:
+
+1. **An ordered list of parts** (text, call, result, text) for replies that interleave text and tool calls, in Chat
+   0.2 if a second app asks (C-Q7); until then `text_before` orders text and calls within one reply (§11.4).
+2. **Edit history**: the texts of an alternative before its edits, defined when a second app keeps them (C-Q8); until
+   then a host keeps them in `extensions` (§6.3).
+3. **Lore settings as inputs**: bindings left out, budgets and per-entry switches become engine inputs in MORS Lore
+   0.2 (C-Q10); in Chat 0.1 they are host hints (§8).
+4. **The trace pool**: a trace that names a chat's texts by message id, swipe and hash instead of copying them, in the
+   next Trace version (C-Q11).
+5. **User members**: several users in one chat, each a member, when a multi-user app needs them (C-Q6).
 
 ## Open questions
 
-- **C-Q1. Group greetings and the state order.** MORS State draft §8.1 replays the first message's commit before the
-  chat's start-state manual commits, when that message is a greeting. A group chat has several greetings, each with
-  its own seeds; the others replay after those manual commits. Should every leading greeting replay before them?
-- **C-Q2. Speakers per swipe.** In a group chat a regenerate may pick another member. `speaker` is on the message, so
-  swipes of one message share a speaker. Move `speaker` to the alternative, or make a new speaker a new message?
-- **C-Q3. An id for character cards.** A card is identified by the hash of its RFC 8785 form until MORS gives cards an
-  id; any edit to the card changes the hash. Where does the id live (a card extension?), and what does a chat keep
-  when the card is edited?
-- **C-Q4. The fork point of imported branches.** A SillyTavern branch file does not say where it forked; without the
-  source chat, the importer leaves `fork` out. Should `fork.message` be optional for imports, with the source named by
-  file name?
-- **C-Q5. Per-member visibility.** `hidden_from` is recorded but has no meaning for a prompt in 0.1. MORS Agents is to
-  define it; until then, should a host that sends a member's generation leave such messages out?
-- **C-Q6. Several users.** All user messages have the speaker `"user"`, told apart by persona. Is that enough for
-  multi-user chats, or does a chat need user members?
-- **C-Q7. Interleaved tool calls.** `text_before` orders text and calls within one reply. Tool-heavy apps may need an
-  ordered list of parts (text, call, result, text). Add one in 0.2 if a second app asks.
-- **C-Q8. Edit history.** Only `edited` and `origin: "edited"` in 0.1; previous texts go in `extensions`. Define a
-  member when a second app keeps them.
-- **C-Q9. Carrying MORS members through SillyTavern.** SillyTavern keeps unknown members, so a MORS chat exported to
-  SillyTavern could carry its ids, references, activation histories and attachments in a member per message and come
-  back whole. State already does this for its records (`mors_state`). Define a `mors` member for the rest?
-- **C-Q10. Settings as hints.** Lore exclusions, budgets and per-entry switches are host hints here. Should MORS Lore
-  define them as inputs, as Preset defines option answers?
-- **C-Q11. The trace pool.** A trace could refer to a chat's texts by message id, swipe and hash instead of repeating
-  them (§11.5). That is for the next Trace version.
-- **C-Q12. Media type and file names.** `application/jsonl` and the `.mors.jsonl`, `.mors-chat.zip` and
-  `.mors-chat.json` names are working choices; register a media type?
-- **C-Q13. `origin: "imported"`.** Should importers mark every alternative they import, so a host knows those replies
-  carry no activation history, or leave `origin` out as the SillyTavern importer does?
-- **C-Q14. Tool replies as separate messages.** SillyTavern before 1.20 wrote each tool reply as a hidden system
-  message. The importer keeps it in place, as a hidden system message with `tool_calls`, rather than folding it into
-  the reply before it. Fold it?
+- ~~**C-Q1. Group greetings and the state order.**~~ **Decided (2026-12-25): every opening greeting replays first.**
+  The commits of all the greetings that open a chat, one per member that greets, replay in path order before the
+  chat's start-state manual commits, not only the first message's (MORS State draft §8.1 step 3, changed to say so;
+  §5.4 here).
+- ~~**C-Q2. Speakers per swipe.**~~ **Decided (2026-12-25): a swipe may name its own speaker.** `speaker` stays on the
+  message as the default; a swipe made by a group regenerate that picked another member carries that member in its
+  own optional `speaker` (§5.3, §10.2). SillyTavern keeps one name per line, so the swipe speaker rides through it in
+  the swipe's `mors` record (Annex A.4).
+- **C-Q3. An id for character cards.** Open until MORS defines card ids. Until then a chat keeps the SHA-256 of the
+  RFC 8785 form of the card version it was played with (§7.2) and the card's name; an edit to the card changes the
+  hash, and a reader that finds no card with that hash may fall back to the name (§7.3). Where a card's id lives, and
+  how a chat follows a card from one version to the next, wait for that definition.
+- ~~**C-Q4. The fork point of imported branches.**~~ **Decided (2026-12-25): optional for imports.** An imported branch
+  whose source app does not record the fork point names its source in `fork.source_name` and leaves `fork.message`
+  out, with `import.fork_by_name` in the import report; given the source chat, the importer fills `fork.chat`,
+  `fork.message` and `fork.swipe` (§14.2, Annex A.1).
+- ~~**C-Q5. Per-member visibility.**~~ **Decided for 0.1 (2026-12-25), to be refined by MORS Agents:** a host MAY
+  leave a message out of the prompt it builds for a member that the message is hidden from (§10.3).
+- ~~**C-Q6. Several users.**~~ **Decided (2026-12-25): enough for 0.1.** User messages have the speaker `"user"` and a
+  persona per message; user members wait for a multi-user app (§5.3, Planned or deferred).
+- ~~**C-Q7. Interleaved tool calls.**~~ **Decided (2026-12-25): deferred.** An ordered list of parts waits for 0.2, if
+  a second app asks (Planned or deferred).
+- ~~**C-Q8. Edit history.**~~ **Decided (2026-12-25): deferred.** Previous texts stay in `extensions` until a second
+  app keeps them (§6.3, Planned or deferred).
+- ~~**C-Q9. Carrying MORS members through SillyTavern.**~~ **Decided (2026-12-25): yes.** A MORS chat exported to
+  SillyTavern carries what SillyTavern has no field for in `mors` members, in `chat_metadata`, on each message line
+  and in each swipe's `extra`, and an importer reads them back, so MORS → SillyTavern → MORS keeps every MORS member
+  (Annex A.4).
+- ~~**C-Q10. Settings as hints.**~~ **Decided (2026-12-25): inputs in MORS Lore 0.2.** Lore exclusions, budgets and
+  per-entry switches stay hints in Chat 0.1 (§8, Planned or deferred).
+- ~~**C-Q11. The trace pool.**~~ **Decided (2026-12-25): for the next Trace version** (§11.5, Planned or deferred).
+- ~~**C-Q12. Media type and file names.**~~ **Decided (2026-12-25): the working names stay.** `.mors.jsonl`,
+  `.mors-chat.zip`, `.mors-chat.json` and `application/jsonl`; no media type is registered in 0.1 (§3.3).
+- ~~**C-Q13. `origin: "imported"`.**~~ **Decided (2026-12-25): yes.** Importers set `origin: "imported"` on every
+  alternative they import, so a host knows it has no activation history (§6.3, §14.4); the SillyTavern importer does,
+  and the way back to SillyTavern is unchanged.
+- ~~**C-Q14. Tool replies as separate messages.**~~ **Decided (2026-12-25): fold.** SillyTavern's tool replies before
+  1.20 fold into the `tool_calls` of the reply they belong to, the one after them, with the result on each call; the
+  lines themselves stay in that reply's native for the way back (§11.4, Annex A.1).
+
+## Changelog
+
+- **2026-12-25, second pass.** The editors' answers to the first draft's questions
+  ([decision 0010](../../../decisions/0010-chat-module.md)). Every greeting that opens a chat replays before the
+  start-state manual commits, as MORS State now says (C-Q1). A swipe may carry its own `speaker` (C-Q2). An imported
+  branch may lack `fork.message` and name its source in `fork.source_name` (C-Q4). A host MAY leave a message out of
+  the prompt of a member it is hidden from (C-Q5). A MORS chat exported to SillyTavern carries what SillyTavern lacks in
+  `mors` members, and comes back whole (C-Q9, Annex A.4). Importers mark what they import `origin: "imported"`
+  (C-Q13). SillyTavern's tool replies before 1.20 fold into their reply (C-Q14), reported as `import.tools_folded`.
+  The working file names stay (C-Q12); several users, an ordered list of parts, edit history, lore settings as inputs
+  and the trace pool move to "Planned or deferred" (C-Q6, C-Q7, C-Q8, C-Q10, C-Q11). C-Q3 stays open until MORS
+  defines card ids.
+- **2026-12-25, first draft.** Written from the editors' nineteen decisions of 2026-12-25
+  ([decision 0010](../../../decisions/0010-chat-module.md)), after a survey of how thirteen apps and exports store
+  chats.

@@ -25,6 +25,8 @@ every reference hash names a document in `examples/`.
 - [`quay-fog.group.mors.jsonl`](quay-fog.group.mors.jsonl): a group chat with three members, one of them muted. Two
   members greet, each with a greeting message of their own (Tobin's has two swipes). One user message carries an
   attachment (an `https:` URL), one is hidden from Mara (`hidden_from`), and Tobin's reply carries a tool call.
+  Mara's last reply has a second swipe that a regenerate gave to Tobin: that swipe names him in its own `speaker`,
+  while the message's `speaker`, Mara, stays the default (spec §5.3).
 - [`mara.card.json`](mara.card.json): the Character Card V3 that the chats reference by hash. It is here so the hash
   can be checked; it is not a MORS document.
 

@@ -1,6 +1,7 @@
 # 0010. MORS Chat: one portable file for a chat
 
-Status: accepted for the first draft, 2026-12-25.
+Status: accepted, 2026-12-25 (the draft of the module is for review; its second pass, the same day, applies the
+editors' answers to its questions).
 
 **Context.** A long roleplay chat is where a user's work lives, and it is the one thing that does not move between
 apps. The editors surveyed how thirteen apps and exports store chats (SillyTavern and a fork of it, RisuAI, Agnai,
@@ -51,9 +52,33 @@ in one file with the chat around them.
 18. Chat ids and message ids are the ids traces use; a swipe may name a trace turn.
 19. `content` is the stored text, `raw` the reply text before captures; display text is never stored.
 
+**Second pass (2026-12-25).** The editors answered the first draft's fourteen questions as recommended:
+
+- every greeting that opens a chat, one per member that greets, replays before the chat's start-state manual commits,
+  which MORS State 0.1 (draft) §8.1 now says;
+- `speaker` stays on the message as the default, and a swipe may name its own, for a group regenerate that picked
+  another member;
+- a card stays identified by the hash of the version a chat used, with its name, until MORS defines card ids (the one
+  question left open);
+- an imported branch may lack its fork point: it names its source by file name in `fork.source_name`, and an importer
+  given the source chat fills `fork.message`;
+- until MORS Agents defines `hidden_from` for prompts, a host may leave a message out of the prompt of a member it is
+  hidden from;
+- `"user"` with a persona per message is enough for 0.1; user members, an ordered list of parts, edit history, lore
+  settings as Lore 0.2 inputs and a trace pool are planned or deferred, each until a second app or the next version
+  of the module that owns it needs them;
+- the working file names stay, with no media type registered in 0.1;
+- a MORS chat exported to SillyTavern carries what SillyTavern has no field for in `mors` members, on the header, each
+  message and each swipe, so MORS → SillyTavern → MORS keeps every MORS member, the way MORS State carries its records
+  in `mors_state`;
+- importers mark every alternative they import with `origin: "imported"`, so a host knows it has no activation
+  history;
+- SillyTavern's tool replies before 1.20, separate hidden messages, fold into the tool calls of the reply they belong
+  to, with the lines kept for the way back.
+
 **Consequences.** A chat moves between MORS hosts with its swipes, branches, state and lore timers intact, and an
-importer from SillyTavern, the common format, loses nothing on the way back. Engines read their inputs from the file
-without conversion. The draft depends on MORS State 0.1 only for the extra commit parts; with MORS Preset alone every
-rule holds. Branch files repeat their shared beginning, which costs space and buys files that read on their own. The
-open questions (group greetings and the state order, speakers per swipe, an id for cards, the fork point of imported
-branches, per-member visibility) are listed in the specification.
+importer from SillyTavern, the common format, loses nothing on the way back; a MORS chat that goes through SillyTavern
+and back loses nothing either. Engines read their inputs from the file without conversion. The draft depends on MORS
+State 0.1 only for the extra commit parts; with MORS Preset alone every rule holds. Branch files repeat their shared
+beginning, which costs space and buys files that read on their own. The question of an id for character cards stays
+open in the specification.
