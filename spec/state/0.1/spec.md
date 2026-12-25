@@ -4,8 +4,9 @@ Part of **MORS — Measurable Open Roleplay Standard**.
 
 Status: **draft for review**, second pass of 2026-12-25 (the first draft of the same day, with the editors' answers
 to its questions applied), with commits that record their capture part per capture (S-Q14, decided the same day),
-and with the editors' answers to the questions that its first conformance cases raised (the same day) and to those
-that the second round of cases left open (the same day).
+and with the editors' answers to the questions that its first conformance cases raised (the same day), to those
+that the second round of cases left open (the same day) and to the eleven that its first implementation raised (the
+same day).
 Not for implementation commitments yet. It generalises the state model of
 [MORS Preset 0.1](../../preset/0.1/spec.md) §9 (declarations, staged writes, captures, commits, state levels, edits
 and reprocessing, as of revision 15) into a module of its own, and adds what the editors decided on
@@ -389,9 +390,11 @@ type Writer = "preset" | "lore" | `lore:${Id}` | "agents" | `agent:${Id}`;
 ```
 
 `preset` is the preset's templates and captures (all capture sources, §6.4). `lore` is the effects and captures of
-every bound lorebook, and `lore:<key>` those of the lorebook whose namespace is `<key>`. `agents` and `agent:<key>`
-are the agent parts of every agent, or of the agent with that key. Card seeds (§9.2), recorded fallbacks (§3.6) and
-manual commits (§10.2) are not limited by `writers`.
+every bound lorebook, and `lore:<key>` those of the lorebook whose namespace is `<key>`. A lorebook that names a
+namespace but declares no variables has no namespace (§4.1), so it writes as `lore`, which a `lore` entry of `writers`
+admits and a `lore:<key>` entry never does: an author who wants to allow that one book gives it variables. `agents`
+and `agent:<key>` are the agent parts of every agent, or of the agent with that key. Card seeds (§9.2), recorded
+fallbacks (§3.6) and manual commits (§10.2) are not limited by `writers`.
 
 ```json
 { "name": "heron_seen", "type": "bool", "default": false, "writers": ["lore"] }
@@ -401,9 +404,12 @@ The namespace and the variable of every write are literal (§5.1, §6.2), so an 
 bind. A target whose owner is bound but does not declare the variable is `state.missing_dependency` (with `var`); a
 target whose owner does not allow the writer is `state.denied` (warning, `data.var`, `data.writer`). Both disable the
 item that holds the write, as `capture_var` does (§3.5): a capture whole, a lore entry's effects whole. These are
-bind diagnostics, reported once per bind (§4.5). A template write is skipped each time it runs instead, and its
-`state.denied` at its target is reported each time it runs, not at bind. A write to a namespace that no bound owner
-holds is not an error: its operation is recorded and has no effect until an owner holds the key (§4.4).
+bind diagnostics, reported once per bind (§4.5), one for each operation whose target fails, each with the `path` of
+its own operation (§14), so an item with two failing targets reports two. A template write is skipped each time it
+runs instead, and its `state.denied` at its target is reported each time it runs, not at bind, as is its
+`logic.type` (not `state.missing_dependency`) for a target that its owner does not declare (§5.3). A write to a
+namespace that no bound owner holds is not an error: its operation is recorded and has no effect until an owner holds
+the key (§4.4).
 
 ### 4.4 Documents added or removed in a chat
 
@@ -474,7 +480,7 @@ and with `path` when their path has key segments.
 |---|---|---|
 | `set` | the value replaces the old one | — |
 | `unset` | `null` | — |
-| `add` | a number: adds `value`. A text whose type is an `ordered` enum: moves `value` steps along the enum, stopping at its ends; the current position is that of the value, or for `null` that of the default when the default is on the scale, else 0 | `not_numeric` (not a number, a step that is not an integer, a sum that is not finite), `not_in_enum` (a current text not on the scale) |
+| `add` | a number: adds `value`. A text whose type is an `ordered` enum: moves `value` steps along the enum, stopping at its ends; the current position is that of the value, or for `null` that of the default when the default is on the scale, else 0 | `not_numeric` (a current value that is not a number, a numeric string included, such as `"5"` held by an `any` variable; a step that is not an integer; a sum that is not finite), `not_in_enum` (a current text not on the scale) |
 | `append` | concatenates `value` to the text | `not_text` |
 | `push` | appends `value` to the list | `not_a_list` |
 | `remove` | removes every element equal (MORS Logic §5) to `value` | `not_a_list` |
@@ -501,7 +507,7 @@ writing there fails at step 1 (`path`) or step 4.
 | Writer | When one of its operations fails at the time it is made |
 |---|---|
 | capture | that capture fails alone: none of its operations is applied and its matched text is not stripped, `capture.error`; the message's other captures still apply (§6.5) |
-| template (MORS Preset `#set`) | the write is skipped, and is not recorded in the template part (§7.1): `logic.type` at its target (MORS Logic §10), `logic.limit` (`size`), or `state.denied` |
+| template (MORS Preset `#set`) | the write is skipped, and is not recorded in the template part (§7.1): `logic.type` at its target (MORS Logic §10), also for a variable that the target's owner does not declare (`undeclared`), `logic.limit` (`size`), or `state.denied` |
 | lore effect | the entry's effects are skipped whole, `state.effect_error` (§15.2) |
 | agent | the agent's part is skipped whole and is not recorded in `agents` (§7.1); its diagnostic is MORS Agents' (in preparation), and State reports nothing of its own |
 | recorded fallback | the `set` is skipped with `state.replay`, as on replay (a fallback fits its declaration, so only a host limit can refuse it) |
@@ -591,14 +597,15 @@ Each operation of an applying match is resolved in three steps:
 
 1. **Expand** the templates.
 2. **Convert.** With `as` (a string value only), as MORS Preset §9.4 defines it: `text`, `number`, `bool`, `json`,
-   failing `not_numeric`, `not_bool` or `json`. Without `as`, **typed resolution**: every text that a template
-   produced becomes a number when the type at its place is `number` (it must be a numeric string, else
-   `not_numeric`), or a boolean when that type is `bool` (one of the words of `as: "bool"`, else `not_bool`), and
-   stays text otherwise. The place of a `set` value is the target; of a `push`, `remove`, `replace` or `upsert` value,
-   an item of the target list; of a value inside a structured value, its key or item within that place. While no
-   bound owner holds the target's namespace, every text stays text. `add` takes a
-   numeric string (`+5` included) and gives a number, else `not_numeric`; `append` takes text; `delete` takes the key
-   as text; `merge` and `patch` with a string value parse it as JSON (MORS Preset §9.4), else `json`.
+   failing `not_numeric`, `not_bool` or `json`; on a `replace`, `as` converts `with` too, when it is a string.
+   Without `as`, **typed resolution**: every text that a template produced becomes a number when the type at its
+   place is `number` (it must be a numeric string, else `not_numeric`), or a boolean when that type is `bool` (one of
+   the words of `as: "bool"`, else `not_bool`), and stays text otherwise. The place of a `set` or `merge` value is
+   the target; of a `push`, `remove`, `replace` or `upsert` value, an item of the target list; of a value inside a
+   structured value, its key or item within that place. While no bound owner holds the target's namespace, every text
+   stays text. `add` takes a numeric string (`+5` included) and gives a number, else `not_numeric`; `append` takes
+   text; `delete` takes the key as text; `merge` and `patch` with a string value parse it as JSON (MORS Preset §9.4),
+   else `json`.
 3. The result is the resolved operation (§5.1).
 
 Typed resolution is new: a Preset 0.1 capture that sets a `number` variable from `"$1"` stored the text and warned;
@@ -615,7 +622,7 @@ under State it stores the number (§17.1).
 |---|---|---|---|---|
 | `reply` | each accepted assistant reply (the host defines acceptance: MORS Preset §9.3) | the reply text (MORS Preset §9.4) | the message's baseline, then its lore part, template part and picks | the reply's capture part |
 | `user` | each user message the host accepts: sent by the user, including a generated impersonation the user sends as their own | the text as sent, before `stored` transforms | the message's baseline | the user message's capture part |
-| `greeting` | each greeting swipe, when the host creates it | the greeting's text after name substitution (MORS Preset §6.4) | the greeting's baseline (§9: initial values and start seeds), then its seed part | the greeting swipe's capture part |
+| `greeting` | each greeting swipe, when the host creates it | the greeting's text after name substitution (MORS Preset §6.4) | the greeting's baseline, like any message's (§2, §8.1: the earlier greetings and the chat start's manual commits included), then its seed part | the greeting swipe's capture part |
 
 Captures never run on stopped or failed generations, quiet generations, history rendering or display.
 
@@ -1028,8 +1035,10 @@ included (§12.3), and normalises it each time it derives a state from it (§8.1
 come back when a later version declares their variables again, and a later migration applies to the snapshot as it
 came. Existing values that fit are kept, so new variables get their defaults while the old ones keep their values.
 Each variable that step 1 or 2 changed is reported as `state.migrate`, with `data.kind` `rename`, `drop`, `map`,
-`normalise` (conformed to another value) or `default` (replaced by its initial value), each time the snapshot is
-normalised for a derived state.
+`normalise` (conformed to another value) or `default` (a value that does not conform, replaced by its initial value),
+each time the snapshot is normalised for a derived state. A variable that the snapshot lacks, which takes its initial
+value, is not reported, and neither is a `rename` whose `to` already has a value, which moves nothing: the old value
+is left out as undeclared (step 3).
 
 ### 11.4 Version changes
 
@@ -1128,8 +1137,9 @@ last message's active swipe (`position.last.swipe`), and every `sha256` it can c
 
 1. **Log.** An importer at S2 uses `log` when it is present, the counts are equal, the last message's active swipe
    matches and every `sha256` given for an active swipe matches. It attaches each commit and manual commit to its
-   message and swipe (a swipe the chat does not have is left out), records `log.start` as the chat's start, and
-   derives the state (§8.1), migrating operations (§11.2).
+   message and swipe (a swipe the chat does not have is left out, and a swipe whose entry is `null` keeps the commit
+   and the manual commits the chat holds for it), records `log.start` as the chat's start, and derives the state
+   (§8.1), migrating operations (§11.2).
 2. **Head.** Otherwise, or without `log`, it takes `head`: it records `head`, as it came, as the chat start's `base`
    (§7.1), undeclared values and their locks included, without an empty `locked` or `namespaces`, and normalises the
    base against the current declarations each time it derives a state from it (§8.1 step 1, §11.3). So every history
@@ -1140,7 +1150,9 @@ last message's active swipe (`position.last.swipe`), and every `sha256` it can c
    (§4.4), and values of variables that their owner no longer declares come back when it declares them again (§11.3).
    An engine at S1 loads the normalised head as its state.
 3. A difference in the count, the swipe or a hash is `state.import` (warning, `data.reason` `count`, `swipe` or
-   `hash`), and the importer falls back to the head. A document that fails the schema, or whose `head` does not match
+   `hash`), and the importer falls back to the head. Each reason found gives its own `state.import` (`swipe` and
+   `hash` both, when both differ; `hash` once, however many hashes differ), and after a difference in the count the
+   swipe and the hashes are not compared. A document that fails the schema, or whose `head` does not match
    its `owners`, is not imported (`state.import`, `data.reason` `format` or `owners`).
 
 An import, by its log or by its head, records the `state_version` of each owner the document lists in `owners` as the
@@ -1299,7 +1311,9 @@ A host module embeds MORS State as a host of MORS Logic embeds the language (MOR
    target's recorded fallbacks, and replaces the agent parts of the agents that run again for it (§7.3). Its lore
    conditions read MORS Preset §8.2's snapshot; its block content reads, in this order, the target's baseline, the
    continue's lore part, the target's template part and picks, the target's manual commits and then its own staged
-   writes, which is the replay order of §7.1 and §8.1.
+   writes, which is the replay order of §7.1 and §8.1. Its template writes themselves meet locks where they replay,
+   in the target's template part before the target's manual commits (§7.1): a lock switched on in those manual
+   commits does not skip them, and no `state.locked` is reported for them (§10.4).
 6. **Diagnostics.** Static checks are `preset.invalid` with State's check names; ids as MORS Preset §14 gives them.
 
 What stays in MORS Preset §9: the `turn` and `global` scopes (§9.1); staging, picks, generation types and stopped
@@ -1572,6 +1586,17 @@ For converters. Compiled from the research behind this draft (December 2026); co
 
 ## Changelog
 
+- **2026-12-25, the questions an implementation raised.** The editors' answers to eleven questions that the first
+  implementation of this draft, the MORS Playground's engine, raised. A lorebook that names a namespace but declares
+  no variables writes as `lore`, never as `lore:<key>` (§4.3). A greeting's captures read its baseline like any
+  message's, the earlier greetings and the chat start's manual commits included (§6.4). The place of a `merge` value
+  is the target, and `as` converts a `replace`'s `with` too (§6.3). `add` on a numeric string fails with
+  `not_numeric` (§5.2). Normalising reports neither a variable that the snapshot lacks nor a `rename` that moves
+  nothing (§11.3). An import reports one `state.import` per reason and compares no swipe or hash after a count
+  difference (§12.3 step 3), and a `null` swipe entry of its log keeps the chat's own commit (§12.3 step 1). A bind
+  reports one diagnostic per operation whose target fails (§4.3). A continue's template writes meet locks where they
+  replay, before the target's manual commits (§15.1 item 5). A template write to a variable that its owner does not
+  declare is skipped with `logic.type` (§5.3, §4.3).
 - **2026-12-25, the questions the case fixes left open.** Eight editorial decisions on the questions of the second
   round of `mors.state.case` cases. A failed agent part is not recorded in `agents`, and its diagnostic is MORS
   Agents' (§5.3). `state.lint` paths for `unbounded`, `enum_alias` and `migration_value`, and a lorebook's lint
