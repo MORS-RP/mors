@@ -28,7 +28,7 @@ const cpCompare = (a, b) => {
 };
 const byIdOrder = (p, q) => (usableId(p.e) && usableId(q.e) ? cpCompare(p.e.id, q.e.id) || p.index - q.index
   : usableId(p.e) ? -1 : usableId(q.e) ? 1 : p.index - q.index);
-// flags the schema allows (a subset of imsu); anything else is only a schema finding (Lore §6.9)
+// flags the schema allows (a subset of imsu); anything else is only a schema finding (Lore §3.1, §6.2)
 const flagsAllowed = (f) => f === undefined || (typeof f === 'string' && /^[imsu]*$/.test(f));
 
 /**
@@ -58,6 +58,20 @@ export function loreReservedFindings(doc) {
       ...(inEntry ? (usableId(e) ? { id: e.id } : { data: { index: parts[1] } }) : {}) });
   });
   return { items, bookInvalid, entryInvalid };
+}
+
+/**
+ * Reserved names in a book that is not bound (Lore §3.1: it fails the schema outside `entries`, has another version,
+ * or holds a reserved name outside its entries): one `reserved_name` for the book if it holds a reserved name
+ * anywhere, its entries included; its entries get no finding of their own (§3.2). The finding points at the
+ * book-level name if there is one, else at the first name in an entry.
+ */
+export function loreUnboundReserved(doc) {
+  const { items } = loreReservedFindings(doc);
+  if (!items.length) return [];
+  const first = items.find((f) => f.id === undefined && f.data === undefined) ?? items[0];
+  const { id, data, ...book } = first;
+  return [book];
 }
 
 /**
@@ -111,15 +125,17 @@ export function loreFindings(doc, { schemaInvalid = new Set(), reservedInvalid =
   for (const { item: e, index } of entries) {
     const at = entryLabel(e, index);
     const a = isObj(e.activation) ? e.activation : {};
-    // flags outside imsu (or not a string) are a schema finding only: such a trigger gets neither regex_pattern nor
-    // empty_match (§6.9); a repeated flag is regex_pattern
-    const regexTriggers = objs(a.triggers).filter(({ item: t }) => t.type === 'regex' && typeof t.pattern === 'string' && flagsAllowed(t.flags));
+    // flags outside imsu (or not a string) are a schema finding only, repeated letters or not: no repeat check and no
+    // empty_match; the trigger's pattern is still checked, under `u` alone (§3.1, §6.2). A repeated flag among
+    // allowed letters is regex_pattern
+    const regexTriggers = objs(a.triggers).filter(({ item: t }) => t.type === 'regex' && typeof t.pattern === 'string');
+    const checkedFlags = (t) => (flagsAllowed(t.flags) ? t.flags : '');
     // one finding per entry and check (§3.1), naming the first failing trigger
-    const bad = regexTriggers.map(({ item: t, index: ti }) => ({ ti, problems: loreRegexProblems(t.pattern, t.flags) })).filter((x) => x.problems.length);
+    const bad = regexTriggers.map(({ item: t, index: ti }) => ({ ti, problems: loreRegexProblems(t.pattern, checkedFlags(t)) })).filter((x) => x.problems.length);
     // §6.2: a trigger whose own pattern and flags are allowed and that matches the empty string fires on any text (a
     // lint; the entry stays valid). Each trigger is tested, whatever another trigger or the entry fails (§6.8); one
     // finding per entry
-    if (regexTriggers.some(({ item: t }) => !loreRegexProblems(t.pattern, t.flags).length && (() => {
+    if (regexTriggers.some(({ item: t }) => flagsAllowed(t.flags) && !loreRegexProblems(t.pattern, t.flags).length && (() => {
       try { return new RegExp(t.pattern, (t.flags ?? '').includes('u') ? t.flags : `${t.flags ?? ''}u`).test(''); } catch { return false; }
     })())) {
       add('empty_match', at, 'a regex trigger matches the empty string, so it fires on any text', lint('empty_match', index));

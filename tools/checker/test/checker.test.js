@@ -264,9 +264,62 @@ test('lorebook edge cases: reserved names once per entry, an invalid book is not
   const broken = { ...book, book: { name: 'b', namespace: 7 } };
   const r2 = checkText(JSON.stringify(broken));
   assert.ok(r2.items.some((i) => i.code === 'schema'));
-  // a refused book still gets its reserved names ("fails both checks", Lore §3.2), and no other static check
-  assert.equal(r2.items.filter((i) => i.check === 'reserved_name').length, 1);
+  // a refused book still gets its reserved names ("fails both checks", Lore §3.2), and no other static check. It is
+  // not bound, so the finding is the book's, not the entry's (round 5, L5-18 C)
+  const names = r2.items.filter((i) => i.check === 'reserved_name');
+  assert.equal(names.length, 1);
+  assert.equal(names[0].id, undefined);
+  assert.equal(names[0].data, undefined);
   assert.ok(!r2.items.some((i) => i.code === 'empty_match'));
+});
+
+test('round 5: an unbound book is not checked entry by entry, not even against the schema', () => {
+  const book = { format: 'mors.lore', version: '0.1', book: { name: 'b', namespace: 7 }, entries: [
+    { id: 'a', content: 7 },
+    { content: 'y', extensions: { 'x-app': { password: '1' } } }] };
+  const r = checkText(JSON.stringify(book));
+  const schema = r.items.filter((i) => i.check === 'schema');
+  assert.ok(schema.length >= 1);
+  assert.ok(schema.every((i) => !/^\/entries\//.test(i.path ?? '')), 'no entry-level schema item in an unbound book');
+  const names = r.items.filter((i) => i.check === 'reserved_name');
+  assert.equal(names.length, 1);
+  assert.equal(names[0].id, undefined);
+  assert.equal(names[0].data, undefined);
+  // a bound book keeps its entry-level findings
+  const bound = checkText(JSON.stringify({ ...book, book: { name: 'b' } }));
+  assert.ok(bound.items.some((i) => i.check === 'schema' && i.path.startsWith('/entries/0')));
+  assert.ok(bound.items.some((i) => i.check === 'reserved_name' && i.data?.index === 1));
+});
+
+test('round 5: flags that fail the schema are schema only, and the pattern is still checked', () => {
+  const trig = (pattern, flags) => ({ mode: 'triggered', triggers: [{ type: 'regex', pattern, ...(flags === undefined ? {} : { flags }) }] });
+  const book = { format: 'mors.lore', version: '0.1', book: { name: 'b' }, entries: [
+    { id: 'bell', content: 'b', activation: trig('bell', 'iiv') },
+    { id: 'paren', content: 'p', activation: trig('(', 'g') },
+    { id: 'empty', content: 'e', activation: trig('x?', 'g') },
+    { id: 'twice', content: 't', activation: trig('bell', 'ii') }] };
+  const r = checkText(JSON.stringify(book));
+  const of = (check) => r.items.filter((i) => i.check === check).map((i) => i.id ?? i.where.match(/"([^"]+)"/)?.[1]);
+  // iiv: a letter outside imsu, so schema only, though i repeats (L5-3 A)
+  assert.ok(!of('regex_pattern').includes('bell'));
+  // a pattern that does not compile is regex_pattern whatever the flags (L5-4, R7-2)
+  assert.ok(of('regex_pattern').includes('paren'));
+  // no empty_match under flags that fail the schema
+  assert.ok(!r.items.some((i) => i.code === 'empty_match'));
+  // a repeat among allowed letters is regex_pattern
+  assert.ok(of('regex_pattern').includes('twice'));
+  assert.equal(r.items.filter((i) => i.check === 'schema' && /^\/entries\/[012]\//.test(i.path)).length >= 3, true);
+});
+
+test('round 5: a file of another version is still checked for reserved names', () => {
+  const p = checkText(JSON.stringify({ format: 'mors.preset', version: '0.9', name: 'p', blocks: [{ id: 'a', source: { from: 'card', field: 'description' }, api_key: 'x' }] }));
+  assert.ok(p.items.some((i) => i.code === 'format.version'));
+  assert.equal(p.items.filter((i) => i.check === 'reserved_name').length, 1);
+  const l = checkText(JSON.stringify({ format: 'mors.lore', version: '0.9', book: { name: 'b' }, entries: [{ id: 'a', content: 'x', extensions: { 'x-k': { api_key: 't' } } }] }));
+  assert.ok(l.items.some((i) => i.code === 'format.version'));
+  const names = l.items.filter((i) => i.check === 'reserved_name');
+  assert.equal(names.length, 1);
+  assert.equal(names[0].id, undefined);
 });
 
 test('round 3: one group select per entry, groups with no valid member, empty_match per trigger', () => {

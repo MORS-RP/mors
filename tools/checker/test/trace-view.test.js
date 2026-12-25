@@ -279,6 +279,17 @@ test('compare: measured values, informative values, redaction and the target rul
   assert.equal(red.verdict, 'not comparable');
   assert.equal(red.equal, false);
   assert.match(red.firstNotComparable.sentence, /run\.start_state\.chat\.mood can’t be compared/);
+  // same key, same length, another digest: a difference, never equal and never "not comparable" (§6.3, round 5 T-1)
+  const other = JSON.parse(redacted());
+  const mood = other.run.start_state.chat.mood.$redacted;
+  mood.digest = mood.digest.replace(/.$/, (c) => (c === '0' ? '1' : '0'));
+  const dd = compareTraces(redacted(), other);
+  assert.equal(dd.verdict, 'inputs differ');
+  assert.equal(dd.run.status, 'inputs differ');
+  // a digest missing on one side is not comparable
+  const nodig = JSON.parse(redacted());
+  delete nodig.run.start_state.chat.mood.$redacted.digest;
+  assert.equal(compareTraces(redacted(), nodig).verdict, 'not comparable');
   // the same requested target resolved to another message: a target mismatch, not "inputs differ"
   const s1 = JSON.parse(lantern());
   Object.assign(s1.turns[0], { generation: 'swipe', requested_target: 'm3', target: 'm3' });

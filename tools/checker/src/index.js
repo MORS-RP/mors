@@ -4,7 +4,7 @@
 import { detect, labelFor, cardFromPng, MORS_VERSIONS } from './detect.js';
 import { schemaFindings } from './schema.js';
 import { presetFindings, presetProfiles } from './preset.js';
-import { loreFindings, loreReservedFindings } from './lore.js';
+import { loreFindings, loreReservedFindings, loreUnboundReserved } from './lore.js';
 import { foreignBookFindings, stPresetFindings } from './foreign.js';
 import { ENGINES, ENGINE_NOTE, LORE_FEATURES, loreFeatures, loreProfile, engineSummary } from './engines.js';
 import { MESSAGES, messageFor } from './messages.js';
@@ -73,7 +73,11 @@ export function checkText(text, { filename } = {}) {
     const known = MORS_VERSIONS[`mors.${d.kind}`];
     report.name = d.kind === 'lore' ? doc.book?.name ?? null : doc.name ?? doc.id ?? null;
     if (!known.includes(doc.version)) {
-      return finish({ ...report, verdict: 'fail' }, [{ code: 'format.version', where: 'version', detail: `the file says ${JSON.stringify(doc.version)}; this checker knows ${known.join(' and ')}` }]);
+      // another version fails the schema, so the file is refused: it is still checked for reserved names (Preset §12;
+      // a book with another version is not bound, Lore §3.1, §3.2)
+      const reservedNames = d.kind === 'preset' ? presetFindings(doc).filter((f) => f.check === 'reserved_name')
+        : d.kind === 'lore' ? loreUnboundReserved(doc) : [];
+      return finish({ ...report, verdict: 'fail' }, [{ code: 'format.version', where: 'version', detail: `the file says ${JSON.stringify(doc.version)}; this checker knows ${known.join(' and ')}` }, ...reservedNames]);
     }
     // schema items carry the module's code; a lore entry without a usable id is named by its index (Lore §3.1)
     const items = schemaFindings(doc).map((f) => {
@@ -107,13 +111,20 @@ export function checkText(text, { filename } = {}) {
       };
     } else if (d.kind === 'lore') {
       // reserved names are checked on any book, the schema's verdict aside ("fails both checks", Lore §3.2). A book
-      // that fails the schema outside `entries`, or holds a reserved name outside its entries, is invalid as a whole:
-      // its entries are not checked (Lore §3.1, §3.2)
+      // that fails the schema outside `entries`, or holds a reserved name outside its entries, is not bound: its
+      // entries are not checked, not even against the schema, and the book gets one `reserved_name` if it holds a
+      // reserved name anywhere, its entries included (Lore §3.1, §3.2)
       const reserved = loreReservedFindings(doc);
-      const bookInvalid = reserved.bookInvalid || items.some((f) => typeof f.path === 'string' && !/^\/entries\/\d+/.test(f.path));
+      const inEntries = (f) => /^\/entries\/\d+(\/|$)/.test(f.path ?? '');
+      const bookInvalid = reserved.bookInvalid || items.some((f) => typeof f.path === 'string' && !inEntries(f));
       const schemaInvalid = new Set(items.map((f) => /^\/entries\/(\d+)/.exec(f.path ?? '')?.[1]).filter(Boolean).map(Number));
-      items.push(...reserved.items);
-      if (!bookInvalid) items.push(...loreFindings(doc, { schemaInvalid, reservedInvalid: reserved.entryInvalid }));
+      if (bookInvalid) {
+        for (let i = items.length - 1; i >= 0; i--) if (inEntries(items[i])) items.splice(i, 1);
+        items.push(...loreUnboundReserved(doc));
+      } else {
+        items.push(...reserved.items);
+        items.push(...loreFindings(doc, { schemaInvalid, reservedInvalid: reserved.entryInvalid }));
+      }
       const features = loreFeatures(doc);
       report.summary = {
         stats: [count(doc.entries, 'entry', 'entries')].filter(Boolean),
