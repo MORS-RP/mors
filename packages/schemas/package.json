@@ -1,6 +1,6 @@
 {
   "name": "@mors-rp/schemas",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "JSON Schemas of MORS, the Measurable Open Roleplay Standard (Lore, Preset, Trace).",
   "license": "CC0-1.0",
   "homepage": "https://mors-rp.org",

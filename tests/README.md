@@ -4,7 +4,7 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
 
 ## Preset
 
-- `preset/cases/*.case.json`: one hundred and nineteen generation cases:
+- `preset/cases/*.case.json`: one hundred and twenty-one generation cases:
   - Lantern (a normal generation);
   - options (`ferry-options-01`);
   - layout (`lighthouse-layout-01`, wrappers over empty sources);
@@ -151,10 +151,13 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
       (§6.4, FORMAT) (`hawser-greeting-01`);
     - a hidden history message inside the removed range: not laid out, and not counted in the `removed` item's
       `count` (§6.2, §8.3, FORMAT `removed`) (`hawser-budget-hidden-01`).
+  - added for the spec revision 14 text (2026-12-25):
+    - the card's own prompts read in templates, `{{original}}` left as written, with overrides allowed and turned
+      off (§7.3, §5.3) (`pulley-card-fields-01`, `-02`).
 - `preset/presets/`: the presets they use (Lantern lives in `examples/preset/`); a preset with load errors is written
   inline in its case instead, so that every file here loads without load errors (some give warnings, such as
-  `transform.not_portable` in `buoy.json`). The cases added for revisions 6, 7 and 8 carry their presets inline; of
-  those added for revision 9, the three `prefill-start-*` cases share `prefill-start.json` (a prefill block with
+  `transform.not_portable` in `buoy.json`). The cases added for revisions 6, 7, 8 and 14 carry their presets inline;
+  of those added for revision 9, the three `prefill-start-*` cases share `prefill-start.json` (a prefill block with
   `starts_reply`), and the others carry theirs inline.
 - The MORS Logic table moved to [`logic/`](#logic) with MORS Logic 0.1.
 
@@ -163,10 +166,12 @@ then compared with that implementation and with an earlier sketch), and released
 
 ### Status
 
-The fixtures follow the spec revision 13 text of 2026-12-25 (Preset spec sha256 `4db47764…`, Preset schema
+The fixtures follow the spec revision 14 text of 2026-12-25 (Preset spec sha256 `c8725e72…`, Preset schema
 `3930157e…`, with the strict root; with MORS Logic spec `5b91c622…` (revision 2) and the Logic table `5b566884…`,
 Lore spec `ec20f667…` (revision 9) and schema `cb00fa94…`, Trace 0.2 spec `a0c16f19…` (revision 6) and schema
-`f81debe6…`, Trace 0.3 spec `aa7e77fa…` (draft) and schema `f7fe9a64…`, and FORMAT.md `737e87d7…`). Preset revision 13 adds the host sentences MORS Logic revision 2 asks for (the key-segment lint in an
+`f81debe6…`, Trace 0.3 spec `aa7e77fa…` (draft) and schema `f7fe9a64…`, and FORMAT.md `737e87d7…`). Preset revision 14 lets templates read the card's system prompt and post-history instructions
+(`card.system_prompt`, `card.post_history`); two cases test them (`pulley-card-fields-01`, `-02`, derived by hand from
+the text) and no expectation changes. Preset revision 13 adds the host sentences MORS Logic revision 2 asks for (the key-segment lint in an
 item that has load errors, `choice_label` and `choice_text` with equal-valued choices, declared types and key-path
 writes, the standalone-line rule in a transform `replace`) and changes no case expectation; MORS Logic revision 2
 defines read records in §4, changes no row's expectation and adds 54 rows (see [Logic](#logic)).

@@ -86,16 +86,22 @@ until then the tests pin the mapping field by field (`test/convert.test.js`).
 SillyTavern's own assembly:
 
 - Every prompt in the prompt list becomes a block, in list order, with a switch that is on or off as in the preset.
-  Markers become sources (character fields, persona, lore before and after, examples with lore around them, chat
-  history with the new-chat prompt before it and the group nudge after it); `main` and post-history instructions
-  keep the card overrides; depth prompts keep depth, order and role; generation-type filters become `on`.
-- Empty prompts in the list become groups (section headers); a group ends at the next placeholder.
+  The list is the one SillyTavern uses for every character (100001); other lists are kept in `native` and come back
+  on export. Markers become sources with their own switches (character fields, persona, lore before and after,
+  examples with lore around them, chat history with the new-chat prompt before it and the group nudge after it);
+  the lore around the examples and the new-chat prompt follow their marker's switch. `main` and post-history
+  instructions keep the card overrides; depth prompts keep depth, order and role; generation-type filters become
+  `on`. Names in the list without a prompt are reported, apart for the ones switched on.
+- Empty prompts in the list become groups (section headers); a group runs to the next header, as SillyTavern's list
+  shows it.
 - Macros become MORS Logic, read as SillyTavern's default macro engine reads them (on by default since 1.17; the
   older engine's forms are read too): variables with their shorthands and operators (`{{.x == v}}`, `+=`, `++`, `??`),
   names built from other variables, `{{if}}`/`{{else}}` (also `{{#if}}`), `random`, `pick`, `roll`, scoped
-  `{{setvar}}`, comments, `{{trim}}`, names and card fields. Arguments are trimmed, as SillyTavern trims them. A
+  `{{setvar}}`, comments, `{{trim}}`, names and card fields (`{{charPrompt}}` and `{{charInstruction}}` read the
+  card's own prompts, Preset §7.3). Arguments are trimmed, as SillyTavern trims them. A
   variable that every turn sets before anything reads it becomes a turn variable; the others stay chat state, as in
-  SillyTavern. Macros without a MORS equivalent stay literal in `{{#raw}}` and are listed.
+  SillyTavern. Macros without a MORS equivalent stay literal in `{{#raw}}` and are listed with the blocks they sit
+  in.
 - Regex scripts become transforms; a script on the model's replies whose replacement only sets chat variables from
   the match (`{{setvar::mood::$1}}`, a tracker) becomes a MORS capture. Prefill, continue and impersonation prompts
   become blocks for those generation types. Connection settings (proxy, endpoint, model, custom headers) are dropped at any depth; settings only

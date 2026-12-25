@@ -85,7 +85,19 @@ export function compareWithSource(doc) {
     if (now === 'unknown') differences.push({ block: p.block, before, now, why: 'depends on the chat' });
     else if (now !== before) differences.push({ block: p.block, before, now });
   }
-  return { compared, differences, source: nativeKey };
+  // the denominators: list entries that are not blocks, and blocks the conversion added
+  const prompts = arr(st.prompts);
+  const known = new Set(prompts.map((p) => p.identifier));
+  const listedIds = arr(st.prompt_order.order).map((e) => e.identifier);
+  const not_compared = {
+    headings: prompts.filter((p) => p.group).length,
+    empty: prompts.filter((p) => p.empty).length,
+    missing: listedIds.filter((id) => !known.has(id)).length,
+  };
+  const fromList = new Set(prompts.map((p) => p.block).filter(Boolean));
+  const added = arr(doc.blocks).filter((b) => isObj(b) && !fromList.has(b.id)).map((b) => b.id);
+  const added_running = added.filter((id) => runs.get(id) === true).length;
+  return { compared, differences, source: nativeKey, listed: listedIds.length, not_compared, added, added_running };
 }
 
 /** For every choice: setting one answer runs that answer's blocks and stops the others, and nothing else changes. */
