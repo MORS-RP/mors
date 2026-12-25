@@ -3,6 +3,22 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- Chat 0.1, first draft for review (`spec/chat/0.1/spec.md`, decision 0010): one portable file for a roleplay chat.
+  The file is JSON Lines (line 1 the header, then one message per line), with a JSON equivalent for embedding; one
+  document holds one path, and a branch is its own document that copies the shared beginning with the same message
+  ids and names its fork point by id. Swipes keep everything per swipe (commit, activation history, reasoning, tool
+  calls, attachments, generation data); references name the card, personas, the preset and lorebooks by id, version
+  or the SHA-256 of their RFC 8785 form; settings use the names of the conformance inputs; the commits sit on the
+  swipes and the state head in the header (Preset §9, State 0.1 draft); a redacted chat follows Trace 0.3 §3.7; a
+  bundle is a ZIP with the chat, its branches, media and the referenced documents. Annex A maps SillyTavern chat files
+  field by field, with an import report. The schema `schemas/chat/0.1/schema.json` (the header line, the message line
+  and the JSON equivalent); the examples in `examples/chat/` (a solo chat with the Lantern preset and the Harbor Town
+  lorebook, a branch of it, a group chat); `tools/validate.py` checks them line by line, their forks and their
+  reference hashes. Nothing in the other modules changes.
+- Checker: `mors-check` reads MORS chats (`*.mors.jsonl` and the JSON equivalent) and reports the static checks of
+  Chat §16 with their lines; `mors-convert` turns a SillyTavern chat file into a MORS chat and back (`--to
+  sillytavern`, `--fork-source` for a branch), losslessly for SillyTavern. On the website, Chat 0.1 is in the
+  sidebar with a draft badge, and the checker page converts chats in both directions.
 - Converter and creator tools, from an agent following the creator skill on a public CC0 preset with the published
   tools. Its twelve findings were reproduced and traced to the code:
   - SillyTavern's `{{charPrompt}}` and `{{charInstruction}}` (old name `{{charJailbreak}}`) become

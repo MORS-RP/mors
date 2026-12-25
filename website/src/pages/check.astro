@@ -18,8 +18,8 @@ import sky from '../assets/merge-15-sky.svg';
 >
   <p class="mc-lead">
     Drop a lorebook or a preset. The checker tells you, in plain words, what to fix and which apps can read every part
-    of it. It reads MORS files, SillyTavern lorebooks and presets (and turns them into MORS), and character cards (JSON or PNG).
-    MORS lorebooks and presets turn into SillyTavern files too.
+    of it. It reads MORS files, SillyTavern lorebooks, presets and chat files (and turns them into MORS), and character
+    cards (JSON or PNG). MORS lorebooks, presets and chats turn into SillyTavern files too.
   </p>
 
   <Aside type="note" title="Your file stays with you">
@@ -39,9 +39,9 @@ import sky from '../assets/merge-15-sky.svg';
       <img src={baltic.src} alt="" width="96" height="96" class="mc-drop-merge" />
       <span class="mc-drop-text">
         <span class="mc-drop-title">Drop a file here</span>
-        <span class="mc-drop-sub">or click to choose one · .json or a .png character card</span>
+        <span class="mc-drop-sub">or click to choose one · .json, a .jsonl chat or a .png character card</span>
       </span>
-      <input id="mc-file" class="mc-visually-hidden" type="file" accept=".json,.png,application/json,image/png" />
+      <input id="mc-file" class="mc-visually-hidden" type="file" accept=".json,.jsonl,.png,application/json,application/jsonl,image/png" />
     </label>
 
     <details class="mc-paste">
@@ -121,6 +121,7 @@ import sky from '../assets/merge-15-sky.svg';
     fail: (r) => [`${plural(r.counts.error, 'thing', 'things')} to fix before sharing`, 'Apps skip the parts that have errors, or refuse the whole file.'],
     foreign: (r) => ['Not a MORS file yet', `That’s expected for a file made in another app: nothing is wrong with it. ${r.conversions?.includes('mors')
       ? `Below: the same ${r.kind === 'st-preset' ? 'preset' : 'book'} in MORS, ready to download, and what to know before it travels to other apps.`
+      : r.conversions?.includes('mors-chat') ? 'Below: the same chat in MORS, ready to download, and what changed on the way.'
       : 'Here is what to know before it travels to other apps.'}`],
     unknown: (r) => ['The checker can’t read this', r.items[0]?.detail ? `${r.items[0].title}: ${r.items[0].detail}.` : r.items[0]?.title ?? ''],
   };
@@ -302,6 +303,7 @@ import sky from '../assets/merge-15-sky.svg';
   function conversion(r: any): Node | null {
     if (!current || !r.conversions) return null;
     const { text, filename } = current;
+    if (r.conversions.includes('mors-chat') || r.conversions.includes('sillytavern-chat')) return chatConversion(r.conversions.includes('mors-chat'), text, filename);
     if (r.conversions.includes('mors')) {
       const isPreset = r.kind === 'st-preset';
       const s: Record<string, any> = { ...ST_SETTINGS_DEFAULTS };
@@ -353,6 +355,32 @@ import sky from '../assets/merge-15-sky.svg';
           ...notesList(cardNotes).filter(Boolean) as Node[]));
     }
     return null;
+  }
+
+  // A chat: a SillyTavern chat file becomes a MORS chat, a MORS chat a SillyTavern chat file (MORS Chat, Annex A).
+  function chatConversion(toMors: boolean, text: string, filename?: string): Node {
+    const result = h('div', { class: 'mc-convert-result' });
+    try {
+      const c = toMors ? convertToMors(text, { filename }) : convertToSillyTavern(text);
+      const ok = !toMors || c.check.verdict === 'pass';
+      result.replaceChildren(
+        h('div', { class: 'mc-convert-row' },
+          button(`Download ${c.filename}`, () => download(c.text, c.filename)),
+          toMors ? h('span', { class: ok ? 'mc-ok' : 'mc-bad' }, ok
+            ? `✓ ${plural(c.output.messages.length, 'message', 'messages')}, passes the MORS checker`
+            : `${plural(c.check.counts.error, 'thing', 'things')} to fix in the new file`) : null,
+          toMors ? button('Check the new file', () => show(c.text, c.filename), 'mc-chip') : null),
+        ...notesList(c.notes).filter(Boolean) as Node[]);
+    } catch (e) {
+      console.error(e);
+      result.replaceChildren(h('p', { class: 'mc-bad' }, 'The conversion failed. That is a bug in the converter; please tell us what kind of file it was.'));
+    }
+    return h('section', { class: 'mc-section mc-convert' },
+      h('h3', {}, toMors ? 'Your chat in MORS' : 'Use it in SillyTavern'),
+      h('p', {}, toMors
+        ? 'Every swipe keeps its text, times, model, reasoning and tool calls. What MORS has no field for is kept for the way back to SillyTavern. A branch links to its chat when you convert it together with that chat (mors-convert --fork-source).'
+        : 'A SillyTavern chat file. In SillyTavern, open the character and import the file from its chat list. What SillyTavern cannot keep is listed below.'),
+      result);
   }
 
   // A MORS preset for SillyTavern: the reader answers the preset's questions, and the answers are built in.
