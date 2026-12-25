@@ -121,6 +121,17 @@ Each module is versioned separately. Drafts change without notice until publishe
   0.3 review). Preset §8.3 says the same. The seven budget cases that remove history list it that way; their outcomes
   are the same.
 
+## Preset 0.1 revision 14 — 2026-12-25 (the card's own prompts in templates)
+- The `card` root gains `system_prompt` and `post_history`: the card's `system_prompt` and
+  `post_history_instructions`, name-substituted, `""` when the card has none (§7.3). They are the fields an override
+  puts in place of a block (§5.3); read in a template, an `{{original}}` in them stays literal (§6.4). When the host
+  has turned overrides off, both read `""`, so turning card prompts off removes them from templates too. This is
+  what SillyTavern's `{{charPrompt}}` and `{{charInstruction}}` give (they are empty when its "prefer character
+  prompt / instructions" settings are off); §16 adds the row.
+- Tests: `pulley-card-fields-01` and `-02` (107 preset cases), derived by hand from the text: both fields read
+  with overrides allowed, beside a block the post-history instructions override, and with overrides turned off. No
+  expectation changes; `tests/README.md` updates the pins.
+
 ## Logic 0.1 revision 2, Preset 0.1 revision 13 — 2026-12-25 (a second round of notes)
 - MORS Logic revision 2 answers a second round of notes from two independent implementations written from the text,
   MORS Preset §7 and the table alone; both passed every row and reported where they still differed. Where the text was
