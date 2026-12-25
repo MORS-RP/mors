@@ -65,14 +65,24 @@
         "picks": {},
         "captures": [
           {
-            "op": "add",
-            "var": "chat.level",
-            "value": 3
+            "capture": "level",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.level",
+                "value": 3
+              }
+            ]
           },
           {
-            "op": "push",
-            "var": "chat.boats",
-            "value": "skiff"
+            "capture": "boat",
+            "ops": [
+              {
+                "op": "push",
+                "var": "chat.boats",
+                "value": "skiff"
+              }
+            ]
           }
         ]
       }

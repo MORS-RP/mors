@@ -1,0 +1,265 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "pier-capture-split-02",
+  "description": "Preset revision 15 (§9.4 step 4): \"Remove from the reply text the matched text of every match of every capture that applied and has `strip: true` (the union of their match ranges), except any such range that overlaps a match range of a capture that failed: a failed capture's matched text stays whole, even where an applied capture's range overlaps it.\" `dock` matches two [DOCK -1] tags and applies (berths 2 to 0, one record with both operations). `load` matches \"1] with nets\", which starts inside the first tag, and fails: `crates` holds the text \"none\", so its push is impossible (`not_a_list`). The first [DOCK -1] overlaps the failed match and stays; the second is stripped, and tidying removes the trailing space it leaves on its line. The preset is inline. Expectations derived by hand from the spec text.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.pier-split",
+      "name": "Pier split (conformance fixture)",
+      "description": "Two captures whose matches can overlap: a berth counter read from [DOCK n] tags, and a cargo list read from \"n] with <cargo>\", which starts inside a [DOCK n] tag. The cargo list starts as text, so pushing onto it fails. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "requires": {
+        "state": "S2"
+      },
+      "variables": [
+        {
+          "name": "berths",
+          "scope": "chat",
+          "type": "number",
+          "default": 2
+        },
+        {
+          "name": "crates",
+          "scope": "chat",
+          "type": "any",
+          "default": "none",
+          "description": "A list in normal use; this chat starts it as text."
+        }
+      ],
+      "blocks": [
+        {
+          "id": "main",
+          "content": "Berths free: {{ chat.berths }}."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ],
+      "captures": [
+        {
+          "id": "dock",
+          "pattern": "\\[DOCK (-?[0-9]{1,2})\\]",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.berths",
+              "value": "$1"
+            }
+          ]
+        },
+        {
+          "id": "load",
+          "pattern": "([0-9]{1,2})\\] with ([a-z]{1,12})",
+          "ops": [
+            {
+              "op": "push",
+              "var": "chat.crates",
+              "value": "$2"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Osric",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Gulls wheel over the pier."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is there room for us?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Osric",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "The skiff noses in. [DOCK -1] with nets\nA dory follows. [DOCK -1]\nThe gulls settle.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "Berths free: 2."
+      },
+      {
+        "role": "assistant",
+        "content": "Gulls wheel over the pier."
+      },
+      {
+        "role": "user",
+        "content": "Is there room for us?"
+      }
+    ],
+    "captures": [
+      {
+        "id": "dock",
+        "ran": true,
+        "no_match": false,
+        "matches": [
+          "[DOCK -1]",
+          "[DOCK -1]"
+        ],
+        "ranges": [
+          [
+            20,
+            29
+          ],
+          [
+            56,
+            65
+          ]
+        ],
+        "ops": [
+          {
+            "op": "add",
+            "var": "chat.berths",
+            "value": -1
+          },
+          {
+            "op": "add",
+            "var": "chat.berths",
+            "value": -1
+          }
+        ]
+      },
+      {
+        "id": "load",
+        "ran": true,
+        "no_match": false,
+        "matches": [
+          "1] with nets"
+        ],
+        "ranges": [
+          [
+            27,
+            39
+          ]
+        ],
+        "ops": []
+      }
+    ],
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": [
+        {
+          "capture": "dock",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.berths",
+              "value": -1
+            },
+            {
+              "op": "add",
+              "var": "chat.berths",
+              "value": -1
+            }
+          ]
+        }
+      ],
+      "capture_errors": [
+        {
+          "capture": "load",
+          "match": 0,
+          "op": 0,
+          "reason": "not_a_list"
+        }
+      ]
+    },
+    "state_after": {
+      "chat": {
+        "berths": 0,
+        "crates": "none"
+      },
+      "picks": {}
+    },
+    "stored": "The skiff noses in. [DOCK -1] with nets\nA dory follows.\nThe gulls settle.",
+    "display": "The skiff noses in. [DOCK -1] with nets\nA dory follows.\nThe gulls settle.",
+    "diagnostics": [
+      {
+        "code": "capture.error",
+        "level": "error",
+        "id": "load",
+        "data": {
+          "capture": "load",
+          "match": 0,
+          "op": 0,
+          "reason": "not_a_list"
+        }
+      }
+    ]
+  }
+}

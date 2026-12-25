@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "pier-capture-reasons-04",
-  "description": "A capture operation that fails (§9.4 'Operations' and step 3): `patch` on `chat.cfg` whose only operation is a `test` of `/a` (the number 1) against the string \"north\": the patch fails (RFC 6902, all or nothing) with reason `patch`. No capture operation applies, nothing is stripped (the tag stays in the stored text), and the reply still gets a commit with an empty template part.",
+  "description": "A capture operation that fails (§9.4 'Operations' and step 3): `patch` on `chat.cfg` whose only operation is a `test` of `/a` (the number 1) against the string \"north\": the patch fails (RFC 6902, all or nothing) with reason `patch`. Preset revision 15 (§9.4): \"Each capture is all or nothing on its own. One capture's failure cancels that capture only: none of its operations is applied and its matched text is not stripped, so its tags stay visible.\" It is the reply's only capture that matched, so the commit has no capture record (`captures: []`) and lists it in `capture_errors`, its tag stays in the stored text, and the reply still gets a commit with an empty template part.",
   "preset": {
     "path": "../presets/pier.json"
   },
@@ -93,13 +93,15 @@
     "commit": {
       "template": [],
       "picks": {},
-      "captures": null,
-      "capture_error": {
-        "capture": "check",
-        "match": 0,
-        "op": 0,
-        "reason": "patch"
-      }
+      "captures": [],
+      "capture_errors": [
+        {
+          "capture": "check",
+          "match": 0,
+          "op": 0,
+          "reason": "patch"
+        }
+      ]
     },
     "state_after": {
       "chat": {

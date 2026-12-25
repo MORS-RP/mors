@@ -130,9 +130,14 @@
         "picks": {},
         "captures": [
           {
-            "op": "set",
-            "var": "chat.mood",
-            "value": "grim"
+            "capture": "mood",
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.mood",
+                "value": "grim"
+              }
+            ]
           }
         ]
       }
@@ -231,9 +236,14 @@
       "picks": {},
       "captures": [
         {
-          "op": "set",
-          "var": "chat.mood",
-          "value": "grim"
+          "capture": "mood",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.mood",
+              "value": "grim"
+            }
+          ]
         }
       ]
     },

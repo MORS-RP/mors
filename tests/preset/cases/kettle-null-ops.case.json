@@ -251,41 +251,61 @@
       "picks": {},
       "captures": [
         {
-          "op": "add",
-          "var": "chat.cups",
-          "value": 2
-        },
-        {
-          "op": "merge",
-          "var": "chat.pantry",
-          "value": {
-            "tea": {
-              "black": 3
+          "capture": "cups",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.cups",
+              "value": 2
             }
-          }
+          ]
         },
         {
-          "op": "push",
-          "var": "chat.guests",
-          "value": "oriel"
+          "capture": "pantry",
+          "ops": [
+            {
+              "op": "merge",
+              "var": "chat.pantry",
+              "value": {
+                "tea": {
+                  "black": 3
+                }
+              }
+            }
+          ]
         },
         {
-          "op": "append",
-          "var": "chat.log",
-          "value": "oriel;"
+          "capture": "guest",
+          "ops": [
+            {
+              "op": "push",
+              "var": "chat.guests",
+              "value": "oriel"
+            },
+            {
+              "op": "append",
+              "var": "chat.log",
+              "value": "oriel;"
+            }
+          ]
         },
         {
-          "op": "remove",
-          "var": "chat.spoons",
-          "value": "bent"
-        },
-        {
-          "op": "pop",
-          "var": "chat.plates"
-        },
-        {
-          "op": "shift",
-          "var": "chat.forks"
+          "capture": "clear",
+          "ops": [
+            {
+              "op": "remove",
+              "var": "chat.spoons",
+              "value": "bent"
+            },
+            {
+              "op": "pop",
+              "var": "chat.plates"
+            },
+            {
+              "op": "shift",
+              "var": "chat.forks"
+            }
+          ]
         }
       ]
     },
