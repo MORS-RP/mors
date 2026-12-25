@@ -1,0 +1,107 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-lock-unlock-01",
+  "description": "State §5.2: \"`lock` and `unlock` change the set of locked variables only\". The unlock is attached to m2 and replays after m2's own commit, so m2's +2, skipped under the lock, stays skipped: the tide stays 4 and nothing is locked. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Hold the tide where it is.",
+      "manual": [
+        {
+          "ops": [
+            {
+              "op": "lock",
+              "var": "chat.tide"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "The water rises anyway.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.tide",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "step": {
+    "kind": "manual",
+    "ops": [
+      {
+        "op": "unlock",
+        "var": "chat.tide"
+      }
+    ]
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "path": [
+      {
+        "id": "m0"
+      },
+      {
+        "id": "m1"
+      },
+      {
+        "id": "m2",
+        "manual": [
+          {
+            "ops": [
+              {
+                "op": "unlock",
+                "var": "chat.tide"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "diagnostics": []
+  }
+}

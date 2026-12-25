@@ -1,0 +1,108 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-replay-fallback-01",
+  "description": "State §3.6: \"When a host makes the commit of an assistant message (a reply, or a greeting swipe), it records in the commit's `fallbacks` part (§7.1) one `set` of each verdict of a bound owner that no enabled agent may write at that moment (§4.3) to its `fallback`\". The enabled agent `judge` may write `pilot_trusted` and `fog_due`; nobody enabled may write `storm_due`, so only its fallback is recorded and the others keep their defaults. The expected `state` leaves out `namespaces`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "inline": {
+      "id": "org.mors-rp.tests.harbour-watch",
+      "name": "Harbour watch (conformance fixture)",
+      "description": "Verdicts that judges decide. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+      "variables": [
+        {
+          "name": "pilot_trusted",
+          "scope": "chat",
+          "type": "bool",
+          "default": true,
+          "fallback": false,
+          "writers": [
+            "agent:judge"
+          ]
+        },
+        {
+          "name": "storm_due",
+          "scope": "chat",
+          "type": "bool",
+          "default": true,
+          "fallback": false,
+          "writers": [
+            "agent:forecaster"
+          ]
+        },
+        {
+          "name": "fog_due",
+          "scope": "chat",
+          "type": "bool",
+          "default": false,
+          "fallback": true,
+          "writers": [
+            "agents"
+          ]
+        }
+      ]
+    }
+  },
+  "agents": [
+    {
+      "key": "judge",
+      "declarations": {
+        "uses": [
+          {
+            "namespace": "chat"
+          }
+        ]
+      }
+    }
+  ],
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is the pilot on board?"
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "text": "The pilot boat comes alongside."
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "pilot_trusted": true,
+        "storm_due": false,
+        "fog_due": false
+      },
+      "picks": {},
+      "locked": []
+    },
+    "commit": {
+      "captures": [],
+      "fallbacks": [
+        {
+          "op": "set",
+          "var": "chat.storm_due",
+          "value": false
+        }
+      ]
+    },
+    "stored": "The pilot boat comes alongside.",
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/state/namespaces": "Left out: the agent `judge` declares only `uses`; whether an agent without variables appears as an empty namespace is not decided (§2, §4.1)."
+  }
+}

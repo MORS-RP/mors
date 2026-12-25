@@ -1,0 +1,109 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-capture-lock-01",
+  "description": "State §5.2 step 2: \"When the writer is one of the story's writers (§2) and the variable is locked (§10.4), the operation is **skipped**: the state is unchanged and the operation does not fail. When the operation is being made (not replayed), the engine reports `state.locked` (info, `data.var`, `data.writer`).\" §6.5 step 2: \"(an operation skipped for a lock, §5.2 step 2, counts as applied)\", and the capture record holds \"an operation skipped for a lock included\". So `deal` applies: coins 7, trust unchanged, both operations recorded. The `state.locked` item carries the capture's id (MORS Preset §14) and no `path`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Maren names her price.",
+      "manual": [
+        {
+          "ops": [
+            {
+              "op": "lock",
+              "var": "chat.trust"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m3",
+      "role": "user",
+      "content": "I settle what I owe."
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m4",
+    "text": "Maren takes the money and almost smiles. [DEAL 3]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 7,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": [
+        "chat.trust"
+      ]
+    },
+    "commit": {
+      "captures": [
+        {
+          "capture": "deal",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.coins",
+              "value": -3
+            },
+            {
+              "op": "add",
+              "var": "chat.trust",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "Maren takes the money and almost smiles.",
+    "diagnostics": [
+      {
+        "code": "state.locked",
+        "level": "info",
+        "id": "deal",
+        "data": {
+          "var": "chat.trust",
+          "writer": "preset"
+        }
+      }
+    ]
+  },
+  "readings": {
+    "/expect/diagnostics/0/path": "Left out: §14 points `path` at \"the member that holds the mistake\", and a lock skip is no mistake in a document."
+  }
+}

@@ -1,0 +1,140 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-conform-list-01",
+  "description": "State §3.4 step 6: \"Every item is conformed to `items`, with no base.\" \"With `unique`, an item equal to an earlier item is removed. Then, with `max` m and more than m items, `drop_oldest` keeps the last m and `ignore_new` keeps the first m.\" The second \"rope\" is removed, the long item is cut to its first 20 code points (`max_length`), and `drop_oldest` (the default) drops \"salt\"; `moorings` keeps its first two and the Tern is not added. §3.4: \"A list's `max` and `when_full` are a rule of the story, not a size limit: they shorten the list and never fail.\", so both captures applied and their records hold the operations as captured. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Ansel stows salt, rope and tar. Two boats are already tied up.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "cargo",
+            "ops": [
+              {
+                "op": "push",
+                "var": "chat.cargo",
+                "value": "salt"
+              },
+              {
+                "op": "push",
+                "var": "chat.cargo",
+                "value": "rope"
+              },
+              {
+                "op": "push",
+                "var": "chat.cargo",
+                "value": "tar"
+              }
+            ]
+          },
+          {
+            "capture": "moor",
+            "ops": [
+              {
+                "op": "push",
+                "var": "chat.moorings",
+                "value": "Kestrel"
+              },
+              {
+                "op": "push",
+                "var": "chat.moorings",
+                "value": "Gull"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "m3",
+      "role": "user",
+      "content": "Load the rest, and bring the Tern in too."
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m4",
+    "text": "Ansel stows the last of it. [CARGO+ rope] [CARGO+ smoked eels from the north shore]\nThe Tern circles; there is no room. [MOOR Tern]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [
+          "rope",
+          "tar",
+          "smoked eels from the"
+        ],
+        "moorings": [
+          "Kestrel",
+          "Gull"
+        ],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "captures": [
+        {
+          "capture": "cargo",
+          "ops": [
+            {
+              "op": "push",
+              "var": "chat.cargo",
+              "value": "rope"
+            },
+            {
+              "op": "push",
+              "var": "chat.cargo",
+              "value": "smoked eels from the north shore"
+            }
+          ]
+        },
+        {
+          "capture": "moor",
+          "ops": [
+            {
+              "op": "push",
+              "var": "chat.moorings",
+              "value": "Tern"
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "Ansel stows the last of it.\nThe Tern circles; there is no room.",
+    "diagnostics": []
+  }
+}

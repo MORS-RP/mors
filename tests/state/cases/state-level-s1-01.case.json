@@ -1,0 +1,97 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-level-s1-01",
+  "description": "State §12.2: \"An engine at S1 or S0 writes `head` only.\" §12.1: `level` is \"the level of the engine that wrote it\", `window` belongs to S2, and `owners` carry the `state_version` (§11.4). The preset requires S2, so `state.level`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S1",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Maren lets you in.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.tide",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "step": {
+    "kind": "export"
+  },
+  "expect": {
+    "export": {
+      "format": "mors.state",
+      "version": "0.1",
+      "owners": [
+        {
+          "key": "chat",
+          "kind": "preset",
+          "id": "org.mors-rp.tests.harbour-log",
+          "state_version": "1"
+        }
+      ],
+      "level": "S1",
+      "window": null,
+      "position": {
+        "messages": 3
+      },
+      "head": {
+        "chat": {
+          "clock": "Day 1 · dawn",
+          "tide": 5,
+          "weather": "calm",
+          "trust": "wary",
+          "cargo": [],
+          "moorings": [],
+          "crew": [],
+          "debts": {},
+          "coins": 10,
+          "lamp_lit": false
+        },
+        "picks": {},
+        "namespaces": {},
+        "locked": []
+      },
+      "log": null
+    },
+    "diagnostics": [
+      {
+        "code": "state.level",
+        "level": "warning"
+      }
+    ]
+  },
+  "readings": {
+    "/expect/export/head": "Reading, both derivations alike: S1 does not guarantee §8.1 after swipes, regenerations, deletions, edits or forks, but none happened on this path, so the exported head is §8.1's.",
+    "/expect/export/position/last": "Left out: `last` is optional (§12.1)."
+  }
+}

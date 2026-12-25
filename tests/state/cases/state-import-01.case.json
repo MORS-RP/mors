@@ -1,0 +1,264 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-import-01",
+  "description": "State §12.3 step 1: \"An importer at S2 uses `log` when it is present, the counts are equal and every `sha256` given for an active swipe matches. It attaches each commit and manual commit to its message and swipe (a swipe the chat does not have is left out), records `log.start` as the chat's start, and derives the state (§8.1)\". The start's seeds become the log's (05:00), and the head equals the document's. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "start": {
+    "seeds": [
+      {
+        "op": "set",
+        "var": "chat.clock",
+        "value": "Day 1 · 05:40"
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We arrive at six."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Maren waves you in."
+    }
+  ],
+  "step": {
+    "kind": "import",
+    "document": {
+      "inline": {
+        "format": "mors.state",
+        "version": "0.1",
+        "owners": [
+          {
+            "key": "chat",
+            "kind": "preset",
+            "id": "org.mors-rp.tests.harbour-log",
+            "state_version": "1"
+          }
+        ],
+        "level": "S2",
+        "position": {
+          "messages": 3,
+          "last": {
+            "id": "m2",
+            "swipe": 0,
+            "sha256": "6481dca23745336dc04e2bb4eee53c550a44db8eaf7feac4577c99aab33f7cb9"
+          }
+        },
+        "head": {
+          "chat": {
+            "clock": "Day 1 · 06:00",
+            "tide": 5,
+            "weather": "calm",
+            "trust": "wary",
+            "cargo": [],
+            "moorings": [],
+            "crew": [],
+            "debts": {},
+            "coins": 8,
+            "lamp_lit": false
+          },
+          "picks": {}
+        },
+        "log": {
+          "start": {
+            "seeds": [
+              {
+                "op": "set",
+                "var": "chat.clock",
+                "value": "Day 1 · 05:00"
+              }
+            ]
+          },
+          "messages": [
+            {
+              "id": "m0",
+              "role": "assistant",
+              "greeting": true,
+              "swipes": [
+                {
+                  "commit": {
+                    "seeds": [
+                      {
+                        "op": "set",
+                        "var": "chat.tide",
+                        "value": 3
+                      }
+                    ]
+                  },
+                  "sha256": "ef1cc7660ec849edc436be82b427c96b97d3948062fdda5d8d60327790d74571"
+                }
+              ]
+            },
+            {
+              "id": "m1",
+              "role": "user",
+              "swipes": [
+                {
+                  "commit": {
+                    "captures": [
+                      {
+                        "capture": "user_clock",
+                        "ops": [
+                          {
+                            "op": "set",
+                            "var": "chat.clock",
+                            "value": "Day 1 · 06:00"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "sha256": "6f2ae5e88f98e7ecffa370a002c2e4c9ee6509392b1cc6b3d202c6054358056d"
+                }
+              ]
+            },
+            {
+              "id": "m2",
+              "role": "assistant",
+              "swipes": [
+                {
+                  "commit": {
+                    "captures": [
+                      {
+                        "capture": "tide",
+                        "ops": [
+                          {
+                            "op": "add",
+                            "var": "chat.tide",
+                            "value": 2
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "manual": [
+                    {
+                      "ops": [
+                        {
+                          "op": "set",
+                          "var": "chat.coins",
+                          "value": 8
+                        }
+                      ]
+                    }
+                  ],
+                  "sha256": "6481dca23745336dc04e2bb4eee53c550a44db8eaf7feac4577c99aab33f7cb9"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · 06:00",
+        "tide": 5,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 8,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "start": {
+      "base": null,
+      "seeds": [
+        {
+          "op": "set",
+          "var": "chat.clock",
+          "value": "Day 1 · 05:00"
+        }
+      ],
+      "manual": []
+    },
+    "path": [
+      {
+        "id": "m0",
+        "commit": {
+          "seeds": [
+            {
+              "op": "set",
+              "var": "chat.tide",
+              "value": 3
+            }
+          ]
+        },
+        "manual": []
+      },
+      {
+        "id": "m1",
+        "commit": {
+          "captures": [
+            {
+              "capture": "user_clock",
+              "ops": [
+                {
+                  "op": "set",
+                  "var": "chat.clock",
+                  "value": "Day 1 · 06:00"
+                }
+              ]
+            }
+          ]
+        },
+        "manual": []
+      },
+      {
+        "id": "m2",
+        "commit": {
+          "captures": [
+            {
+              "capture": "tide",
+              "ops": [
+                {
+                  "op": "add",
+                  "var": "chat.tide",
+                  "value": 2
+                }
+              ]
+            }
+          ]
+        },
+        "manual": [
+          {
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.coins",
+                "value": 8
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "diagnostics": []
+  }
+}

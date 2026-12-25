@@ -1,0 +1,167 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-replay-delete-03",
+  "description": "State §10.3, for a run among the opening greetings: the fold is made \"with `T` the state before the deletion after §8.1 step 3 and `U` the state after the deletion after §8.1 step 3; it goes **first** among the chat start's manual commits; and the manual commits of the deleted greetings move, in order, to the end of the manual commits of the greeting before the run, or of the chat's start when the run begins the path.\" T has tide 6, U the default 4: the fold sets tide 6, then the start's own commit sets 5, then m0's moved commit sets coins 12. The head is unchanged. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "start": {
+    "manual": [
+      {
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.tide",
+            "value": 5
+          }
+        ]
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "name": "Maren",
+      "content": "Maren unlocks the toll hut.",
+      "commit": {
+        "seeds": [
+          {
+            "op": "set",
+            "var": "chat.tide",
+            "value": 6
+          }
+        ]
+      },
+      "manual": [
+        {
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.coins",
+              "value": 12
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m1",
+      "role": "assistant",
+      "kind": "greeting",
+      "name": "Ansel",
+      "content": "Ansel coils a rope on the quay.",
+      "commit": {
+        "seeds": [
+          {
+            "op": "set",
+            "var": "chat.weather",
+            "value": "breezy"
+          }
+        ]
+      }
+    },
+    {
+      "id": "m2",
+      "role": "user",
+      "content": "Morning."
+    },
+    {
+      "id": "m3",
+      "role": "assistant",
+      "content": "The tide is coming in.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.tide",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "step": {
+    "kind": "delete",
+    "ids": [
+      "m0"
+    ]
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 6,
+        "weather": "breezy",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 12,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "path": [
+      {
+        "id": "m1"
+      },
+      {
+        "id": "m2"
+      },
+      {
+        "id": "m3"
+      }
+    ],
+    "start": {
+      "base": null,
+      "seeds": [],
+      "manual": [
+        {
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.tide",
+              "value": 6
+            }
+          ]
+        },
+        {
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.tide",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.coins",
+              "value": 12
+            }
+          ]
+        }
+      ]
+    },
+    "diagnostics": []
+  }
+}

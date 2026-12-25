@@ -1,0 +1,250 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-import-03",
+  "description": "State §12.3 step 3: \"A difference in the count, the swipe or a hash is `state.import` (warning, `data.reason` `count`, `swipe` or `hash`), and the importer falls back to the head.\" The log is not used; the head becomes the start's base and the start's seeds are removed (step 2). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "start": {
+    "seeds": [
+      {
+        "op": "set",
+        "var": "chat.clock",
+        "value": "Day 1 · 05:40"
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We arrive at six."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Maren waves you in."
+    }
+  ],
+  "step": {
+    "kind": "import",
+    "document": {
+      "inline": {
+        "format": "mors.state",
+        "version": "0.1",
+        "owners": [
+          {
+            "key": "chat",
+            "kind": "preset",
+            "id": "org.mors-rp.tests.harbour-log",
+            "state_version": "1"
+          }
+        ],
+        "level": "S2",
+        "position": {
+          "messages": 4
+        },
+        "head": {
+          "chat": {
+            "clock": "Day 1 · 07:00",
+            "tide": 6,
+            "weather": "calm",
+            "trust": "wary",
+            "cargo": [],
+            "moorings": [],
+            "crew": [],
+            "debts": {},
+            "coins": 8,
+            "lamp_lit": false
+          },
+          "picks": {}
+        },
+        "log": {
+          "start": {
+            "seeds": [
+              {
+                "op": "set",
+                "var": "chat.clock",
+                "value": "Day 1 · 05:00"
+              }
+            ]
+          },
+          "messages": [
+            {
+              "id": "m0",
+              "role": "assistant",
+              "greeting": true,
+              "swipes": [
+                {
+                  "commit": {
+                    "seeds": [
+                      {
+                        "op": "set",
+                        "var": "chat.tide",
+                        "value": 3
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "m1",
+              "role": "user",
+              "swipes": [
+                {
+                  "commit": {
+                    "captures": [
+                      {
+                        "capture": "user_clock",
+                        "ops": [
+                          {
+                            "op": "set",
+                            "var": "chat.clock",
+                            "value": "Day 1 · 06:00"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "m2",
+              "role": "assistant",
+              "swipes": [
+                {
+                  "commit": {
+                    "captures": [
+                      {
+                        "capture": "tide",
+                        "ops": [
+                          {
+                            "op": "add",
+                            "var": "chat.tide",
+                            "value": 2
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "manual": [
+                    {
+                      "ops": [
+                        {
+                          "op": "set",
+                          "var": "chat.coins",
+                          "value": 8
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "m3",
+              "role": "user",
+              "swipes": [
+                {
+                  "commit": {
+                    "captures": [
+                      {
+                        "capture": "user_clock",
+                        "ops": [
+                          {
+                            "op": "set",
+                            "var": "chat.clock",
+                            "value": "Day 1 · 07:00"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · 07:00",
+        "tide": 6,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 8,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "start": {
+      "base": {
+        "chat": {
+          "clock": "Day 1 · 07:00",
+          "tide": 6,
+          "weather": "calm",
+          "trust": "wary",
+          "cargo": [],
+          "moorings": [],
+          "crew": [],
+          "debts": {},
+          "coins": 8,
+          "lamp_lit": false
+        },
+        "picks": {}
+      },
+      "seeds": [],
+      "manual": []
+    },
+    "path": [
+      {
+        "id": "m0",
+        "commit": {},
+        "manual": []
+      },
+      {
+        "id": "m1",
+        "commit": {},
+        "manual": []
+      },
+      {
+        "id": "m2",
+        "commit": {},
+        "manual": []
+      }
+    ],
+    "diagnostics": [
+      {
+        "code": "state.import",
+        "level": "warning",
+        "data": {
+          "reason": "count"
+        }
+      }
+    ]
+  }
+}

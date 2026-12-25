@@ -1,0 +1,140 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-layers-start-01",
+  "description": "State §8.1 steps 2–4 and §9.5: the start seeds, then the opening greeting's active swipe, then the start-state manual commits. \"So answers given before the chat (start-state manual commits) come after the seeds of every opening greeting, and switching a greeting swipe keeps them.\" After choosing swipe 1, its tide 7 applies, and the answers before the chat override its clock. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "card": {
+    "mors_state": {
+      "seeds": [
+        {
+          "var": "chat.clock",
+          "value": "Day 1 · 05:40"
+        }
+      ],
+      "greetings": {
+        "0": [
+          {
+            "var": "chat.tide",
+            "value": 2
+          }
+        ],
+        "1": [
+          {
+            "var": "chat.tide",
+            "value": 7
+          },
+          {
+            "var": "chat.clock",
+            "value": "Day 1 · 22:00"
+          }
+        ]
+      }
+    }
+  },
+  "start": {
+    "seeds": [
+      {
+        "op": "set",
+        "var": "chat.clock",
+        "value": "Day 1 · 05:40"
+      }
+    ],
+    "manual": [
+      {
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.clock",
+            "value": "Day 1 · 06:30"
+          },
+          {
+            "op": "set",
+            "var": "chat.weather",
+            "value": "breezy"
+          }
+        ]
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "active": 0,
+      "swipes": [
+        {
+          "card_greeting": 0,
+          "content": "Dawn on the quay. Maren unlocks the toll hut.",
+          "commit": {
+            "seeds": [
+              {
+                "op": "set",
+                "var": "chat.tide",
+                "value": 2
+              }
+            ]
+          }
+        },
+        {
+          "card_greeting": 1,
+          "content": "Night on the quay. Maren's lantern swings over the water.",
+          "commit": {
+            "seeds": [
+              {
+                "op": "set",
+                "var": "chat.tide",
+                "value": 7
+              },
+              {
+                "op": "set",
+                "var": "chat.clock",
+                "value": "Day 1 · 22:00"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "step": {
+    "kind": "select_swipe",
+    "target": "m0",
+    "swipe": 1
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · 06:30",
+        "tide": 7,
+        "weather": "breezy",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "path": [
+      {
+        "id": "m0",
+        "active": 1
+      }
+    ],
+    "diagnostics": []
+  }
+}

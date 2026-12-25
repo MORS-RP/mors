@@ -1,0 +1,77 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-conform-map-01",
+  "description": "State §6.2: the bracket template is \"expanded (§6.3) and trimmed\", \"the result is the key, written as a JSON string segment in the resolved operation\", and \"the resolved operation keeps the text as captured\". Typed resolution reads the type at the place, the map's `values` (number). §5.2 step 1: \"Each key segment is normalised as the map at that place normalises its keys (§3.4 step 7)\", so \"The Harbourmaster\" is lowered to the alias key and lands on `maren`, and \"Ivo\" on `ivo`; 2.4 is rounded to 2 (`integer`). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "text": "You owe the harbourmaster for the berth, and Ivo for supper. [DEBT The Harbourmaster: 3] [DEBT Ivo: 2.4]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {
+          "maren": 3,
+          "ivo": 2
+        },
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "captures": [
+        {
+          "capture": "debt",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.debts[\"The Harbourmaster\"]",
+              "value": 3
+            },
+            {
+              "op": "set",
+              "var": "chat.debts[\"Ivo\"]",
+              "value": 2.4
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "You owe the harbourmaster for the berth, and Ivo for supper.",
+    "diagnostics": []
+  }
+}

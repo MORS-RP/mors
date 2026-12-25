@@ -1,0 +1,131 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-replay-fork-01",
+  "description": "State §8.1: \"A fork's path is the source path up to the fork point, with the commits of its messages, so a fork starts from the state at the fork point.\" The new chat holds m0 to m2 with m2's manual commit; m3 and m4 are not on it. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Maren gives you the east berth.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.tide",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "manual": [
+        {
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.coins",
+              "value": 7
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m3",
+      "role": "user",
+      "content": "We will stay until nine.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "user_clock",
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.clock",
+                "value": "Day 1 · 09:00"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "m4",
+      "role": "assistant",
+      "content": "The water keeps rising.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.tide",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "step": {
+    "kind": "fork",
+    "at": "m2"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 5,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 7,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "path": [
+      {
+        "id": "m0"
+      },
+      {
+        "id": "m1"
+      },
+      {
+        "id": "m2"
+      }
+    ],
+    "diagnostics": []
+  }
+}

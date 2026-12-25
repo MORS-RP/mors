@@ -1,0 +1,117 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-default-lint-01",
+  "description": "State §3.2: \"A default that does not fit its type is a load warning (`logic.type`, as MORS Preset §9.2 has it) and the default is still used as written.\" \"A default that fits its type but not its other constraints (outside the enum, the bounds, the cap or the length) is a load warning too (`state.lint`, check `default`) and is conformed (§3.4) where it is used, which may fail like any write.\" §9.1: \"A chat variable's initial value is its `default` conformed with no base, or the default as written when that fails (§3.2).\" So `tide` keeps \"high\", `coins` becomes 0, `weather` keeps \"fog\" (conforming fails) and `berth` is cut to 12 code points. The findings carry the variable's name (MORS Preset §14) and point at its `default` (State §14: \"a JSON pointer to the member that holds the mistake in the host document\"). The user message has a capture part, empty (§7.1). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "inline": {
+      "id": "org.mors-rp.tests.harbour-defaults",
+      "name": "Harbour defaults (conformance fixture)",
+      "description": "Defaults that do not fit their declarations. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+      "variables": [
+        {
+          "name": "tide",
+          "scope": "chat",
+          "type": "number",
+          "default": "high",
+          "min": 0,
+          "max": 10
+        },
+        {
+          "name": "coins",
+          "scope": "chat",
+          "type": "number",
+          "default": -5,
+          "min": 0,
+          "integer": true
+        },
+        {
+          "name": "weather",
+          "scope": "chat",
+          "type": "text",
+          "default": "fog",
+          "enum": [
+            "calm",
+            "breezy"
+          ]
+        },
+        {
+          "name": "berth",
+          "scope": "chat",
+          "type": "text",
+          "default": "the long quay by the fish market",
+          "max_length": 12
+        }
+      ]
+    }
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    }
+  ],
+  "step": {
+    "kind": "send",
+    "id": "m1",
+    "text": "Is the harbour open?"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "tide": "high",
+        "coins": 0,
+        "weather": "fog",
+        "berth": "the long qua"
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {},
+    "stored": "Is the harbour open?",
+    "diagnostics": [
+      {
+        "code": "logic.type",
+        "level": "warning",
+        "id": "tide",
+        "path": "/variables/0/default"
+      },
+      {
+        "code": "state.lint",
+        "level": "warning",
+        "id": "coins",
+        "path": "/variables/1/default",
+        "data": {
+          "check": "default"
+        }
+      },
+      {
+        "code": "state.lint",
+        "level": "warning",
+        "id": "weather",
+        "path": "/variables/2/default",
+        "data": {
+          "check": "default"
+        }
+      },
+      {
+        "code": "state.lint",
+        "level": "warning",
+        "id": "berth",
+        "path": "/variables/3/default",
+        "data": {
+          "check": "default"
+        }
+      }
+    ]
+  }
+}

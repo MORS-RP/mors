@@ -1,0 +1,69 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-conform-round-01",
+  "description": "State §6.3 (typed resolution): \"every text that a template produced becomes a number when the type at its place is `number`\", so `$1` = \"12.5\" is recorded as the number 12.5 (operations are recorded as requested, §7.2). §3.4 step 4: \"with `integer`, it is rounded half away from zero (MORS Logic `round`)\", so `chat.coins` becomes 13 when the operation is applied. The tag is stripped and the line tidied (§6.5 step 4). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "text": "Maren counts the change into your palm. [PURSE 12.5]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 13,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "captures": [
+        {
+          "capture": "purse",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.coins",
+              "value": 12.5
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "Maren counts the change into your palm.",
+    "diagnostics": []
+  }
+}

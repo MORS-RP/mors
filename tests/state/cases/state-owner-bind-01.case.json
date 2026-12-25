@@ -1,0 +1,118 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-owner-bind-01",
+  "description": "State §4.4: \"a document bound in the middle of a chat starts from its defaults and the seeds recorded for it (§9.2), and later commits write it.\" §9.2: seeds are \"waiting in the record while no bound owner holds their namespace (§4.4)\", and the commits' operations on such a namespace \"apply again when an owner holds it again\". So `sightings` takes the start seed 2 and `tolls` m2's recorded +1 (the preset may write it: `writers: [\"preset\"]`). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset",
+      "lore"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "card": {
+    "mors_state": {
+      "seeds": [
+        {
+          "var": "chat.clock",
+          "value": "Day 1 · 05:40"
+        },
+        {
+          "var": "state.breakwater.sightings",
+          "value": 2
+        }
+      ]
+    }
+  },
+  "start": {
+    "seeds": [
+      {
+        "op": "set",
+        "var": "chat.clock",
+        "value": "Day 1 · 05:40"
+      },
+      {
+        "op": "set",
+        "var": "state.breakwater.sightings",
+        "value": 2
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "You pay the toll at the breakwater gate.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "toll",
+            "ops": [
+              {
+                "op": "add",
+                "var": "state.breakwater.tolls",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "step": {
+    "kind": "bind",
+    "books": [
+      {
+        "binding": "breakwater",
+        "kind": "chat",
+        "rank": 1,
+        "book": {
+          "path": "../documents/breakwater.book.json"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · 05:40",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {
+        "breakwater": {
+          "tolls": 1,
+          "beacon": "dark",
+          "sightings": 2
+        }
+      },
+      "locked": []
+    },
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/diagnostics": "Reading, both derivations alike: §11.4 reports a version change when a bound owner's `state_version` differs from the recorded one; for an owner bound for the first time nothing was recorded, so no `state.migrate` of kind `version` is expected."
+  }
+}

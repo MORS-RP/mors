@@ -1,0 +1,171 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-level-window-01",
+  "description": "State §8.2: \"an engine at S2 within window M meets `{ \"level\": \"S2\", \"window\": N }` when M ≥ N\", so the preset's requirement (window 3) is met by window 5; \"for a document that names plain `\"S2\"`, or a larger window, such an engine reports `state.level`\", so the book does. Choosing the last reply's swipe lies within the window. The `state.level` item leaves out `id`, which the text does not fix for a book. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "window": 5,
+    "hosts": [
+      "preset",
+      "lore"
+    ]
+  },
+  "preset": {
+    "inline": {
+      "id": "org.mors-rp.tests.harbour-window",
+      "name": "Harbour window (conformance fixture)",
+      "description": "A preset for which a window of three replies is enough. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+      "requires": {
+        "state": {
+          "level": "S2",
+          "window": 3
+        }
+      },
+      "variables": [
+        {
+          "name": "tide",
+          "scope": "chat",
+          "type": "number",
+          "default": 4,
+          "min": 0,
+          "max": 10,
+          "integer": true
+        }
+      ],
+      "captures": [
+        {
+          "id": "tide",
+          "pattern": "\\[TIDE\\s{0,4}([+-][0-9]{1,2})\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.tide",
+              "value": "$1"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "books": [
+    {
+      "binding": "lamps",
+      "kind": "chat",
+      "rank": 1,
+      "book": {
+        "inline": {
+          "book": {
+            "id": "org.mors-rp.tests.lamp-row",
+            "name": "Lamp row (conformance fixture)",
+            "state": {
+              "namespace": "lamps",
+              "level": "S2",
+              "variables": [
+                {
+                  "name": "lit",
+                  "type": "number",
+                  "default": 0,
+                  "min": 0,
+                  "integer": true
+                }
+              ]
+            }
+          },
+          "entries": []
+        }
+      }
+    }
+  ],
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "active": 0,
+      "swipes": [
+        {
+          "content": "The tide comes in fast.",
+          "commit": {
+            "captures": [
+              {
+                "capture": "tide",
+                "ops": [
+                  {
+                    "op": "add",
+                    "var": "chat.tide",
+                    "value": 3
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "content": "The tide barely moves.",
+          "commit": {
+            "captures": [
+              {
+                "capture": "tide",
+                "ops": [
+                  {
+                    "op": "add",
+                    "var": "chat.tide",
+                    "value": -1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "step": {
+    "kind": "select_swipe",
+    "target": "m2",
+    "swipe": 1
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "tide": 3
+      },
+      "picks": {},
+      "namespaces": {
+        "lamps": {
+          "lit": 0
+        }
+      },
+      "locked": []
+    },
+    "path": [
+      {
+        "id": "m0"
+      },
+      {
+        "id": "m1"
+      },
+      {
+        "id": "m2",
+        "active": 1
+      }
+    ],
+    "diagnostics": [
+      {
+        "code": "state.level",
+        "level": "warning"
+      }
+    ]
+  }
+}

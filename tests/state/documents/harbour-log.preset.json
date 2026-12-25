@@ -1,0 +1,348 @@
+{
+  "id": "org.mors-rp.tests.harbour-log",
+  "name": "Harbour Log (conformance fixture)",
+  "requires": {
+    "state": "S2"
+  },
+  "state_version": "1",
+  "uses": [
+    {
+      "namespace": "breakwater",
+      "optional": true
+    }
+  ],
+  "variables": [
+    {
+      "name": "clock",
+      "scope": "chat",
+      "type": "text",
+      "default": "Day 1 · dawn",
+      "max_length": 24,
+      "description": "The harbour clock.",
+      "instructions": "When time passes, end the reply with the new time as [CLOCK: Day N · HH:MM].",
+      "examples": [
+        "[CLOCK: Day 1 · 06:40]",
+        "[CLOCK: Day 2 · 21:15]"
+      ]
+    },
+    {
+      "name": "tide",
+      "scope": "chat",
+      "type": "number",
+      "default": 4,
+      "min": 0,
+      "max": 10,
+      "integer": true,
+      "max_step": 3,
+      "labels": [
+        {
+          "max": 3,
+          "label": "slack water"
+        },
+        {
+          "min": 4,
+          "max": 7,
+          "label": "running"
+        },
+        {
+          "min": 8,
+          "label": "spring tide"
+        }
+      ]
+    },
+    {
+      "name": "weather",
+      "scope": "chat",
+      "type": "text",
+      "default": "calm",
+      "enum": [
+        "calm",
+        "breezy",
+        "squall"
+      ],
+      "ignore_case": true,
+      "aliases": {
+        "still": "calm",
+        "gale": "squall"
+      }
+    },
+    {
+      "name": "trust",
+      "scope": "chat",
+      "type": "text",
+      "default": "wary",
+      "enum": [
+        "cold",
+        "wary",
+        "easy",
+        "warm"
+      ],
+      "ordered": true,
+      "description": "How far Maren, the harbourmaster, trusts the user."
+    },
+    {
+      "name": "cargo",
+      "scope": "chat",
+      "type": "list",
+      "default": [],
+      "items": {
+        "type": "text",
+        "max_length": 20
+      },
+      "max": 3,
+      "unique": true
+    },
+    {
+      "name": "moorings",
+      "scope": "chat",
+      "type": "list",
+      "default": [],
+      "items": {
+        "type": "text"
+      },
+      "max": 2,
+      "when_full": "ignore_new"
+    },
+    {
+      "name": "crew",
+      "scope": "chat",
+      "type": "list",
+      "default": [],
+      "key": "name",
+      "items": {
+        "type": "map",
+        "fields": {
+          "name": {
+            "type": "text"
+          },
+          "post": {
+            "type": "text"
+          }
+        }
+      },
+      "max": 4
+    },
+    {
+      "name": "debts",
+      "scope": "chat",
+      "type": "map",
+      "default": {},
+      "keys": "lower",
+      "aliases": {
+        "the harbourmaster": "maren"
+      },
+      "values": {
+        "type": "number",
+        "min": 0,
+        "integer": true
+      }
+    },
+    {
+      "name": "coins",
+      "scope": "chat",
+      "type": "number",
+      "default": 10,
+      "min": 0,
+      "integer": true
+    },
+    {
+      "name": "lamp_lit",
+      "scope": "chat",
+      "type": "bool",
+      "default": false,
+      "writers": [
+        "lore"
+      ]
+    }
+  ],
+  "captures": [
+    {
+      "id": "user_clock",
+      "source": "user",
+      "matches": "last",
+      "pattern": "\\[CLOCK=\\s{0,4}([^\\]\\n]{1,40}?)\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "set",
+          "var": "chat.clock",
+          "value": "$1"
+        }
+      ]
+    },
+    {
+      "id": "greeting_cargo",
+      "source": "greeting",
+      "pattern": "\\[CARGO\\+\\s{0,4}([^\\]\\n]{1,40}?)\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "push",
+          "var": "chat.cargo",
+          "value": "$1"
+        }
+      ]
+    },
+    {
+      "id": "clock",
+      "matches": "last",
+      "pattern": "\\[CLOCK:\\s{0,4}([^\\]\\n]{1,40}?)\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "set",
+          "var": "chat.clock",
+          "value": "$1"
+        }
+      ]
+    },
+    {
+      "id": "tide",
+      "pattern": "\\[TIDE\\s{0,4}([+-][0-9]{1,2})\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "add",
+          "var": "chat.tide",
+          "value": "$1"
+        }
+      ]
+    },
+    {
+      "id": "weather",
+      "pattern": "\\[WEATHER:\\s{0,4}([^\\]\\n]{1,16}?)\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "set",
+          "var": "chat.weather",
+          "value": "$1"
+        }
+      ]
+    },
+    {
+      "id": "trust",
+      "pattern": "\\[TRUST\\s{0,4}([+-][0-9])\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "add",
+          "var": "chat.trust",
+          "value": "$1"
+        }
+      ]
+    },
+    {
+      "id": "trust_set",
+      "pattern": "\\[TRUST=\\s{0,4}([^\\]\\n]{1,12}?)\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "set",
+          "var": "chat.trust",
+          "value": "$1"
+        }
+      ]
+    },
+    {
+      "id": "cargo",
+      "pattern": "\\[CARGO\\+\\s{0,4}([^\\]\\n]{1,40}?)\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "push",
+          "var": "chat.cargo",
+          "value": "$1"
+        }
+      ]
+    },
+    {
+      "id": "moor",
+      "pattern": "\\[MOOR\\s{1,4}([^\\]\\n]{1,20}?)\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "push",
+          "var": "chat.moorings",
+          "value": "$1"
+        }
+      ]
+    },
+    {
+      "id": "crew",
+      "pattern": "\\[CREW\\s{1,4}([^|\\]\\n]{1,20}?)\\s{0,4}\\|\\s{0,4}([^\\]\\n]{1,20}?)\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "upsert",
+          "var": "chat.crew",
+          "value": {
+            "name": "$1",
+            "post": "$2"
+          }
+        }
+      ]
+    },
+    {
+      "id": "debt",
+      "pattern": "\\[DEBT\\s{1,4}([^:\\]\\n]{1,24}?):\\s{0,4}([^\\]\\n]{1,8}?)\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "set",
+          "var": "chat.debts[$1]",
+          "value": "$2"
+        }
+      ]
+    },
+    {
+      "id": "purse",
+      "pattern": "\\[PURSE\\s{1,4}([^\\]\\n]{1,8}?)\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "set",
+          "var": "chat.coins",
+          "value": "$1"
+        }
+      ]
+    },
+    {
+      "id": "lamp",
+      "pattern": "\\[LAMP:\\s{0,4}([a-z]{1,5})\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "set",
+          "var": "chat.lamp_lit",
+          "value": "$1"
+        }
+      ]
+    },
+    {
+      "id": "stow",
+      "pattern": "\\[STOW\\s{1,4}([^\\]\\n]{1,40}?)\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "set",
+          "var": "chat.cargo",
+          "value": "$1"
+        }
+      ]
+    },
+    {
+      "id": "deal",
+      "pattern": "\\[DEAL\\s{1,4}([0-9]{1,2})\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "add",
+          "var": "chat.coins",
+          "value": "-$1"
+        },
+        {
+          "op": "add",
+          "var": "chat.trust",
+          "value": "+1"
+        }
+      ]
+    },
+    {
+      "id": "toll",
+      "pattern": "\\[TOLL\\s{0,4}(\\+?[0-9]{1,2})\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "add",
+          "var": "state.breakwater.tolls",
+          "value": "$1"
+        }
+      ]
+    }
+  ]
+}

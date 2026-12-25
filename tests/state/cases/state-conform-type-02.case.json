@@ -1,0 +1,90 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-conform-type-02",
+  "description": "The capture writer of State §5.3: \"that capture fails alone: none of its operations is applied and its matched text is not stripped, `capture.error`; the message's other captures still apply (§6.5)\". `stow` sets a list to text and fails (`not_a_list`, §3.4 step 6); `lamp` resolves \"on\" to `true` by typed resolution (§6.3: \"a boolean when that type is `bool` (one of the words of `as: \"bool\"`, else `not_bool`)\") and applies. The preset writes its own variable, so `writers: [\"lore\"]` does not limit it (§4.3). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "text": "Ansel stacks the crates by the bollard. [STOW salt and rope]\nThe lamp is lit at dusk. [LAMP: on]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": true
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "captures": [
+        {
+          "capture": "lamp",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.lamp_lit",
+              "value": true
+            }
+          ]
+        }
+      ],
+      "capture_errors": [
+        {
+          "capture": "stow",
+          "match": 0,
+          "op": 0,
+          "reason": "not_a_list"
+        }
+      ]
+    },
+    "stored": "Ansel stacks the crates by the bollard. [STOW salt and rope]\nThe lamp is lit at dusk.",
+    "diagnostics": [
+      {
+        "code": "capture.error",
+        "level": "error",
+        "id": "stow",
+        "path": "/captures/13/ops/0",
+        "data": {
+          "capture": "stow",
+          "match": 0,
+          "op": 0,
+          "reason": "not_a_list"
+        }
+      }
+    ]
+  }
+}

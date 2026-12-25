@@ -1,0 +1,106 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-conform-type-01",
+  "description": "State §5.3: \"A write whose value does not fit the declared type fails like any categorical constraint.\" For a template write, \"the write is skipped: `logic.type` at its target (MORS Logic §10), `logic.limit` (`size`), or `state.denied`\". Typed resolution belongs to captures (§6.3), so \"high\" for a number fails (`not_numeric`) and \"yes\" for a bool fails (`not_bool`), each skipped with `logic.type` carrying the block's id; \"7\" is a numeric string, which §3.4 step 4 accepts for a number. The `logic.type` items leave out `path`: MORS Preset §14 points at the block's `content`, which a State case does not have. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "writes": [
+      {
+        "block": "harbour_state",
+        "target": "chat.clock",
+        "value": "Day 1 · noon"
+      },
+      {
+        "block": "harbour_state",
+        "target": "chat.tide",
+        "value": "high"
+      },
+      {
+        "block": "harbour_state",
+        "target": "chat.lamp_lit",
+        "value": "yes"
+      },
+      {
+        "block": "harbour_state",
+        "target": "chat.coins",
+        "value": "7"
+      }
+    ],
+    "text": "The noon gun sounds from the mole."
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · noon",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 7,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "template": [
+        {
+          "op": "set",
+          "var": "chat.clock",
+          "value": "Day 1 · noon"
+        },
+        {
+          "op": "set",
+          "var": "chat.coins",
+          "value": "7"
+        }
+      ]
+    },
+    "stored": "The noon gun sounds from the mole.",
+    "diagnostics": [
+      {
+        "code": "logic.type",
+        "level": "warning",
+        "id": "harbour_state"
+      },
+      {
+        "code": "logic.type",
+        "level": "warning",
+        "id": "harbour_state"
+      }
+    ]
+  },
+  "readings": {
+    "/expect/commit/template": "Two readings, both derivations alike: a template write that fails is not staged, so the template part holds only the two writes that applied (§5.3 says only that it \"is skipped\"); and a write is recorded with the value the block computed (\"7\"), not the conformed 7: §7.2 records operations as requested, and \"constraints are applied whenever an operation is applied\".",
+    "/expect/diagnostics/0/path": "Left out: MORS Preset §14 points a run-time template problem at /blocks/<i>/content, and a State case has no blocks."
+  }
+}

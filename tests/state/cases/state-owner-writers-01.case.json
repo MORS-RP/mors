@@ -1,0 +1,111 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-owner-writers-01",
+  "description": "State §4.2: \"A path names the same variable wherever it is written: `chat.tension` in a preset and in a lorebook is one variable.\" The book writes `chat.lamp_lit` through `uses` and the declaration's `writers: [\"lore\"]` (§4.3). §15.2 item 2: effects are staged \"admitted entries in binding order (rank, then binding id), then by entry id\", so `harbour_mouth` comes before `lamp_room` whatever the order of `step.lore`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset",
+      "lore"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "books": [
+    {
+      "binding": "breakwater",
+      "kind": "chat",
+      "rank": 1,
+      "book": {
+        "path": "../documents/breakwater.book.json"
+      }
+    }
+  ],
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "lore": [
+      "breakwater/lamp_room",
+      "breakwater/harbour_mouth"
+    ],
+    "text": "The lamp room glows above the mole."
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": true
+      },
+      "picks": {},
+      "namespaces": {
+        "breakwater": {
+          "tolls": 0,
+          "beacon": "lit",
+          "sightings": 1
+        }
+      },
+      "locked": []
+    },
+    "commit": {
+      "lore": [
+        {
+          "ref": {
+            "binding": "breakwater",
+            "entry": "harbour_mouth"
+          },
+          "ops": [
+            {
+              "op": "add",
+              "var": "state.breakwater.sightings",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "ref": {
+            "binding": "breakwater",
+            "entry": "lamp_room"
+          },
+          "ops": [
+            {
+              "op": "set",
+              "var": "state.breakwater.beacon",
+              "value": "lit"
+            },
+            {
+              "op": "set",
+              "var": "chat.lamp_lit",
+              "value": true
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "The lamp room glows above the mole.",
+    "diagnostics": []
+  }
+}

@@ -1,0 +1,160 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-owner-denied-01",
+  "description": "State §4.3: \"a target whose owner does not allow the writer is `state.denied` (warning, `data.var`, `data.writer`). Both disable the item that holds the write, as `capture_var` does (§3.5): a capture whole, a lore entry's effects whole\". `chat.coins` has no `writers`, so `bribe`'s effects are disabled at bind (its own `flags` write included) and `hoist` applies. The `state.denied` item leaves out `id` and `path`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset",
+      "lore"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "books": [
+    {
+      "binding": "signal",
+      "kind": "chat",
+      "rank": 1,
+      "book": {
+        "inline": {
+          "book": {
+            "id": "org.mors-rp.tests.signal-mast",
+            "name": "Signal mast (conformance fixture)",
+            "description": "Flags on the harbour's signal mast. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+            "state": {
+              "namespace": "signal",
+              "uses": [
+                {
+                  "namespace": "chat",
+                  "variables": [
+                    "coins"
+                  ]
+                }
+              ],
+              "variables": [
+                {
+                  "name": "flags",
+                  "type": "number",
+                  "default": 0,
+                  "min": 0,
+                  "integer": true
+                }
+              ]
+            }
+          },
+          "entries": [
+            {
+              "id": "bribe",
+              "content": "The signal keeper takes coin to raise a false flag.",
+              "effects": [
+                {
+                  "op": "add",
+                  "var": "chat.coins",
+                  "value": -2
+                },
+                {
+                  "op": "add",
+                  "var": "state.signal.flags",
+                  "value": 1
+                }
+              ]
+            },
+            {
+              "id": "hoist",
+              "content": "Flags run up the mast at every arrival.",
+              "effects": [
+                {
+                  "op": "add",
+                  "var": "state.signal.flags",
+                  "value": 1
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "lore": [
+      "signal/bribe",
+      "signal/hoist"
+    ],
+    "text": "Flags go up on the signal mast."
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {
+        "signal": {
+          "flags": 1
+        }
+      },
+      "locked": []
+    },
+    "commit": {
+      "lore": [
+        {
+          "ref": {
+            "binding": "signal",
+            "entry": "hoist"
+          },
+          "ops": [
+            {
+              "op": "add",
+              "var": "state.signal.flags",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "Flags go up on the signal mast.",
+    "diagnostics": [
+      {
+        "code": "state.denied",
+        "level": "warning",
+        "data": {
+          "var": "chat.coins",
+          "writer": "lore:signal"
+        }
+      }
+    ]
+  },
+  "readings": {
+    "/expect/diagnostics/0/id": "Left out: §14 gives bind diagnostics \"the namespace key\" without saying whose (the writing book's `signal` or the target's `chat`).",
+    "/expect/diagnostics/0/path": "Left out: no text names the pointer for `state.denied` (both derivations considered /entries/0/effects/0).",
+    "/expect/commit/lore": "Reading, both derivations alike: an admitted entry whose effects are disabled at bind stages nothing, so it has no item in the lore part (rather than an item with empty `ops`)."
+  }
+}

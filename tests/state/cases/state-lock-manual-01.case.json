@@ -1,0 +1,109 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-lock-manual-01",
+  "description": "State §10.4: \"Switching a lock is a manual operation, `{\"op\": \"lock\", \"var\": …}` or `{\"op\": \"unlock\", \"var\": …}`, recorded in a manual commit attached as §10.2 says\". §10.2: it is \"attached to the active swipe of the message that was last when it was made\". The `set` conforms with no base and the variable joins `locked`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Maren lets you tie up for free.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.tide",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "step": {
+    "kind": "manual",
+    "ops": [
+      {
+        "op": "set",
+        "var": "chat.trust",
+        "value": "easy"
+      },
+      {
+        "op": "lock",
+        "var": "chat.trust"
+      }
+    ]
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 5,
+        "weather": "calm",
+        "trust": "easy",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": [
+        "chat.trust"
+      ]
+    },
+    "path": [
+      {
+        "id": "m0"
+      },
+      {
+        "id": "m1"
+      },
+      {
+        "id": "m2",
+        "manual": [
+          {
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.trust",
+                "value": "easy"
+              },
+              {
+                "op": "lock",
+                "var": "chat.trust"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "diagnostics": []
+  }
+}

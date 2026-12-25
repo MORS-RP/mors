@@ -1,0 +1,87 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-level-s0-01",
+  "description": "State §8.2, S0: \"Every read gives the variable's default\". \"Writes, picks, effects, seeds, capture operations, recorded fallbacks and manual commits (locks included) are ignored with `state.unsupported` (once per item that tried); captures still match and strip\". One item per block or capture that tried (MORS Preset §9.6), and the commit is empty (§10.1: \"At S0 the capture part is empty\"). The preset requires S2, so `state.level`, which carries no id (MORS Preset §14: a finding in `requires` carries none). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S0",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "writes": [
+      {
+        "block": "harbour_state",
+        "target": "chat.coins",
+        "value": 3
+      }
+    ],
+    "text": "The harbour sleeps. [TIDE +2] [CLOCK: Day 1 · 23:00]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": []
+    },
+    "stored": "The harbour sleeps.",
+    "diagnostics": [
+      {
+        "code": "state.level",
+        "level": "warning"
+      },
+      {
+        "code": "state.unsupported",
+        "level": "warning",
+        "id": "harbour_state"
+      },
+      {
+        "code": "state.unsupported",
+        "level": "warning",
+        "id": "tide"
+      },
+      {
+        "code": "state.unsupported",
+        "level": "warning",
+        "id": "clock"
+      }
+    ]
+  }
+}

@@ -385,6 +385,83 @@ Nine cases (`lore-static-no-id-01`, `-02`, `lore-static-reserved-01` to `-04`, `
 `lore-static-zero-weights-03`) carry their books inline; `lore-static-reserved-04` loads its control book,
 `reserved-ferry.json`, from `lore/books/`. Details: [lore/README.md](lore/README.md).
 
+## State
+
+- `state/cases/*.case.json` (`mors.state.case` 0.1, [FORMAT.md](FORMAT.md#morsstatecase-01--one-step-on-one-chat)):
+  fifty-one cases for the MORS State 0.1 draft (PR #14), each one step on one chat:
+  - declarations and conforming (§3.2, §3.4): `integer` rounding of a captured `"12.5"` (`state-conform-round-01`);
+    `max_step` against the baseline for a template write and two capture writes (`state-conform-step-01`); an enum
+    with `ignore_case` and aliases (`state-conform-enum-01`) and its control without them, which fails on its own
+    beside a capture that applies (`state-conform-enum-02`); a list with `max`, `unique`, `max_length` items and
+    `drop_oldest`, and one with `ignore_new` (`state-conform-list-01`); a keyed list with `upsert` and structured values
+    (`state-conform-keyed-01`); a map with `keys: "lower"`, an alias and a bracket target, its values resolved into
+    numbers (`state-conform-map-01`); writes of the wrong type, refused for a template (skipped with `logic.type`,
+    `state-conform-type-01`) and for a capture (that capture fails, `state-conform-type-02`); defaults that do not fit,
+    warnings only (`state-default-lint-01`);
+  - captures (§6): source `user`, with `matches: "last"` and a `{{ … }}` that stays text (`state-capture-user-01`);
+    source `greeting`, with the card's seeds for that greeting (`state-capture-greeting-01`); an applied capture whose
+    match overlaps a failed capture's and stays (`state-capture-overlap-01`); two lorebooks' captures in owner order,
+    records with `binding`, one failing on its own (`state-capture-lore-01`); a capture one of whose operations a lock
+    skips, which still applies (`state-capture-lock-01`);
+  - owners and namespaces (§4): a book writing its own namespace and the preset's `chat.*` through `writers`
+    (`state-owner-writers-01`) and an entry disabled by `state.denied` beside one that applies
+    (`state-owner-denied-01`); a namespace conflict (`state-owner-conflict-01`); a book bound mid-chat, picking up the
+    seeds and operations that waited for it (`state-owner-bind-01`);
+  - initial values and layers (§8.1, §9): start seeds, a greeting swipe's seeds and the answers before the chat, which
+    win after the greeting (`state-layers-start-01`); a group chat whose two opening greetings replay before the start's
+    manual commits, and a later greeting that replays after them (`state-layers-group-01`);
+  - replay (§7.3, §8.1, §9.4, §10): choosing a swipe (`state-replay-swipe-01`); a regenerate that keeps the user
+    message's commit (`state-replay-regenerate-01`); continues that replace the lore and capture parts
+    (`state-replay-continue-01`) and the agent part of an agent that runs again, keeping another's
+    (`state-replay-continue-02`); an edit that changes no commit (`state-replay-edit-01`); reprocess on an assistant
+    message (`state-replay-reprocess-01`) and on a user message (`state-replay-reprocess-02`); a rebuild of an imported
+    chat (`state-replay-rebuild-01`); a fork (`state-replay-fork-01`); deleting a middle message, folded into the one
+    before (`state-replay-delete-01`), deleting the last messages, rolled back (`state-replay-delete-02`), and
+    deleting an opening greeting, folded first among the start's manual commits (`state-replay-delete-03`); recorded
+    verdict fallbacks (`state-replay-fallback-01`); a capture record skipped whole on replay after a declaration
+    change (`state-replay-skip-01`);
+  - locks (§10.4): lock in a manual commit (`state-lock-manual-01`); a manual change that writes a locked variable,
+    with no base (`state-lock-manual-02`); a lore effect, a template write and a capture under locks, a key path under
+    a locked map among them (`state-lock-skip-01`); a lock that holds from its manual commit on, after a reprocess
+    (`state-lock-message-01`); unlock (`state-lock-unlock-01`); seeds that write through a lock
+    (`state-lock-seeds-01`);
+  - levels (§8.2): S0 (`state-level-s0-01`); an S1 export (`state-level-s1-01`); "S2 within window N" meeting
+    `{ "level": "S2", "window": 3 }` but not a book's plain `"S2"` (`state-level-window-01`), and a window too small
+    (`state-level-window-02`);
+  - migrations and `state_version` (§11): rename, map and drop on replay, with `state.migrate`
+    (`state-migrate-01`);
+  - the snapshot document (§12): an S2 export with a book and locks (`state-export-01`); an import with a usable log
+    (`state-import-01`); an import without one, normalised into the start's base with the start's seeds and manual
+    commits removed (`state-import-02`); a count mismatch falling back to the head (`state-import-03`);
+  - instructions (§3.7, §3.9): `state_instructions` read by a template (`state-read-instructions-01`).
+- `state/documents/`: the two documents most cases share: `harbour-log.preset.json`, the State members of a preset
+  (sixteen captures of the three sources, ten variables), and `breakwater.book.json`, a MORS Lore 0.2 fragment as State
+  §15.2 draws it (namespace `breakwater`, a capture, two entries with effects). Cases that need another document carry
+  it inline.
+
+`tools/validate.py` checks every case: its members against this format, its documents against the State schema's
+`$defs` (`HostDeclarations`, `BookState`, `Effects`, `CardSeeds`), its history commits and manual commits against
+`Commit` and `ManualCommit`, an imported document against the State schema, its step's references against its
+history and books, and that ids are unique.
+
+**How they were made.** The inputs of every case were written first. The expectations were then derived from the
+State text twice, by two derivations working independently and blind (neither saw the other, any implementation, or
+the draft's notes), each from the State spec, this format and the parts of Preset, Logic and Lore the cases rest on.
+The two derivations agreed on every state, commit, stored text and path; they differed on three diagnostic members
+(a `path` of `state.namespace_conflict` and of `state.denied`, an `id` of a book's `state.level`), and each difference
+was adjudicated against the text: where the text does not fix a member, the case leaves it out and says why in its
+`readings`. Members that both derivations chose but the text does not decide were left out the same way. Five
+expectations rest on a reading, which the case's `readings` records: a template write that fails is not recorded in the
+template part, and a recorded write keeps the value the block computed (`state-conform-type-01`); an entry disabled at
+bind leaves no lore-part item (`state-owner-denied-01`); a book bound for the first time reports no version change
+(`state-owner-bind-01`); a re-made agent part keeps its place (`state-replay-continue-02`); and an S1 engine's head on
+a path without swipes or edits is §8.1's (`state-level-s1-01`). No implementation was run or written. Each description
+cites the deciding sections and quotes their sentences.
+
+**Pins.** The cases follow the State 0.1 draft text of 2026-12-25 with group greetings (State spec sha256
+`0b81e5bf…`, State schema `cb2c66b1…`) and FORMAT.md `d37f0691…`. Of the other modules they read MORS Preset 0.1
+revision 15 §9 and §14 (spec `a5d37a6d…`, as pinned above).
+
 ## Trace
 
 Trace conformance cases are to be added. Until then, the Trace 0.3 worked examples in `examples/trace/` are
