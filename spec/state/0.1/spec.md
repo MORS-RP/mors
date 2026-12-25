@@ -3,14 +3,15 @@
 Part of **MORS — Measurable Open Roleplay Standard**.
 
 Status: **draft for review**, second pass of 2026-12-25 (the first draft of the same day, with the editors' answers
-to its questions applied). Not for implementation commitments yet. It generalises the state model of
+to its questions applied), with commits that record their capture part per capture (S-Q14, decided the same day).
+Not for implementation commitments yet. It generalises the state model of
 [MORS Preset 0.1](../../preset/0.1/spec.md) §9 (declarations, staged writes, captures, commits, state levels, edits
-and reprocessing; unchanged since revision 13) into a module of its own, and adds what the editors decided on
+and reprocessing, as of revision 15) into a module of its own, and adds what the editors decided on
 2026-12-25: namespaces per owner, constraints enforced at every write, captures on user messages and greetings and in
 lorebooks, lore conditions and lore effects, initial values in layers, migrations, locks, and a portable snapshot. A
-Preset 0.1 document stays valid and keeps its meaning, with two exceptions that its next host revision takes over: a
-write whose value does not fit the declared type is refused instead of stored with a warning (§5.3), and each capture
-succeeds or fails on its own instead of with all the captures of its reply (§6.5, §17.1).
+Preset 0.1 document stays valid and keeps its meaning, with one exception that its next host revision takes over: a
+write whose value does not fit the declared type is refused instead of stored with a warning (§5.3). Each capture
+succeeding or failing on its own, recorded per capture (§6.5, §7.1), is already MORS Preset 0.1 revision 15's rule.
 Companion documents: [MORS Logic 0.1](../../logic/0.1/spec.md) (the language of every condition),
 [MORS Preset 0.1](../../preset/0.1/spec.md) (the reference host, §15.1), [MORS Lore 0.1](../../lore/0.1/spec.md)
 (Lore 0.2 is to host State, §15.2), and the [MORS Trace 0.3](../../trace/0.3/spec.md) draft (§17.3).
@@ -627,9 +628,11 @@ order (§6.6):
    Resolve (§6.3) and apply (§5.2), with the message's base (§5.4), the operations of the applying matches, in text
    order, each match's operations in listed order, to a copy of the working copy. When every operation applies (an
    operation skipped for a lock, §5.2 step 2, counts as applied), the copy becomes the working copy and the capture
-   **applied**: its resolved operations, in that order, join the capture part (§6.6). When an operation fails, the
-   copy is discarded and the capture **fails**, at that operation. Each later capture starts from the working copy as
-   it stands, without any write of a capture that failed.
+   **applied**: its resolved operations, in that order, form its **capture record** in the commit's `captures`
+   (§7.1), an operation skipped for a lock included. A capture that applied with no operation (its `when` was false,
+   or it matched nothing, so its applying matches resolve to no operation) gets no record. When an operation fails,
+   the copy is discarded and the capture **fails**, at that operation. Each later capture starts from the working copy
+   as it stands, without any write of a capture that failed.
 3. **Errors.** For each capture that failed, in capture order, the commit lists a record in `capture_errors` (§7.1)
    and the engine reports one `capture.error`, both with `capture` (its id), `match` (the 0-based index of the failing
    match among all of that capture's matches) and `op` (the 0-based index of the operation in the capture's `ops`;
@@ -645,7 +648,7 @@ order (§6.6):
 
 Positions and ranges are counted in UTF-16 code units of the text, start inclusive, end exclusive; two ranges overlap
 when they share a code unit. Values that must change together belong in one capture: its operations apply all or
-nothing.
+nothing, when it is made and when it is replayed (§8.1).
 
 ### 6.6 Captures of several documents
 
@@ -653,8 +656,9 @@ The captures of one source are those of every bound document that holds captures
 lorebooks, §15), in owner order (§4.1), each document's in document order: the **capture order**. §6.5 runs over all
 of them at once, and the same rule holds for each capture whatever document holds it: one document's failed capture
 cancels nothing of another's, and a later document's captures start from the working copy that the earlier ones left.
-The preset's applied operations form the commit's `captures`, and each lorebook's form its item of `lore_captures`
-(§7.1); a capture's operations are applied by its document's writer (§4.3).
+The records of the captures that applied form one list, the commit's `captures`, in capture order: the preset's
+first, then each lorebook's, a lorebook's record carrying its book's binding id (MORS Lore §6.5) as `binding` (§7.1).
+A capture's operations are applied by its document's writer (§4.3).
 
 ## 7. Commits
 
@@ -666,32 +670,32 @@ type Commit = {
   lore?: LorePart[];                   // assistant: the effects of admitted lore entries (§15.2)
   template?: Op[];                     // assistant: staged template writes, one `set` per write (MORS Preset §9.3)
   picks?: { [key: string]: unknown };  // assistant: the picks it staged (MORS Preset §7.7)
-  captures?: Op[];                     // the preset's captures that applied (§6.5)
-  lore_captures?: LoreCaptures[];      // each lorebook's captures that applied (§6.6), in owner order
+  captures?: CaptureRecord[];          // the captures that applied (§6.5), in capture order (§6.6)
   capture_errors?: CaptureError[];     // the captures that failed (§6.5 step 3), in capture order
   fallbacks?: Op[];                    // greeting and assistant: recorded fallbacks of verdicts (§3.6)
   agents?: AgentPart[];                // assistant: agent parts (§15.3)
 };
 type LorePart = { ref: { binding: string; entry: string }; ops: Op[] };
-type LoreCaptures = { binding: string; ops: Op[] };
-type CaptureError = { binding?: string; capture: Id; match?: number; op?: number; reason: string; message?: string };
+type CaptureRecord = { capture: Id; binding?: string; ops: Op[] };   // `binding`: a lorebook's capture only
+type CaptureError = { capture: Id; binding?: string; match?: number; op?: number; reason: string };
 type AgentPart = { agent: Id; phase?: Id; ops: Op[] };     // `phase`: as MORS Agents names it
 type ManualCommit = { ops: Op[]; picks?: { [key: string]: unknown } };   // `picks`: a fold's only (§10.3)
 type StartCommit = { base?: State; seeds?: Op[]; manual?: ManualCommit[] };   // the chat's start (§9, §12.3)
 ```
 
-An absent member is an empty part; an absent `captures` means no capture of the preset applied, like `[]`. Together,
-`captures`, `lore_captures` and `capture_errors` are the message's **capture part**. A MORS Preset 0.1 commit
-`{template, picks, captures}` is a State commit; one whose capture step failed as a whole (`captures: null` with
-`capture_error`) is read as `captures: []` with that one record in `capture_errors`. A State host writes neither
-`null` nor `capture_error`. `message` is informative text for people.
+An absent member is an empty part: an absent `captures` is `[]`, and `capture_errors` is absent when no capture
+failed. Together, `captures` and `capture_errors` are the message's **capture part**, recorded **per capture**: one
+record for each capture that applied with operations (§6.5 step 2), holding its resolved operations in the order they
+were applied, and one item of `capture_errors` for each capture that failed. `binding` is present exactly for a
+lorebook's capture (§6.6). A MORS Preset 0.1 commit (revision 15) `{template, picks, captures, capture_errors}` is a
+State commit; there is no `null` capture part and no single `capture_error`.
 
 | Where | Parts, in replay order | Made when |
 |---|---|---|
 | the chat's start | `base` (an import only, §12.3), then the start `seeds` | the chat is created (an import: when it is imported) |
-| a greeting swipe | `seeds`, `captures`, `lore_captures`, then `fallbacks` | the swipe is created |
-| a user message | `captures`, then `lore_captures` | the host accepts the message |
-| an assistant message (one swipe) | `lore`, `template` with `picks`, `captures`, `lore_captures`, `fallbacks`, then `agents` in the order they were made | the reply is accepted; each agent part when its agent finishes |
+| a greeting swipe | `seeds`, `captures`, then `fallbacks` | the swipe is created |
+| a user message | `captures` | the host accepts the message |
+| an assistant message (one swipe) | `lore`, `template` with `picks`, `captures`, `fallbacks`, then `agents` in the order they were made | the reply is accepted; each agent part when its agent finishes |
 | any message, and the chat's start | then its manual commits, in the order made (§10.2) | when the user makes them |
 
 Other messages (a system or narrator message) have manual commits only. §8.1 places the chat's start-state manual
@@ -704,16 +708,16 @@ A host makes each part when the table says and attaches it to its message (to it
 part or a manual commit, is attached to the message and swipe it belongs to, even when another swipe or message is
 active by then. Operations are recorded resolved and **as requested**: constraints are applied whenever an operation
 is applied (§8.1), not stored, so a recorded `add` stays an `add` and replays correctly when an earlier commit
-changes. Locks are checked the same way: an operation that a lock skipped is recorded like any other, and on replay it
-is skipped exactly when its variable is locked at that point of the history. When a generation fails, is stopped, or
-is `quiet` or `impersonate`, its staged lore part, template writes and picks are discarded and nothing is committed
-(MORS Preset §9.3).
+changes. Locks are checked the same way: an operation that a lock skipped is recorded like any other (a capture's, in
+its capture record), and on replay it is skipped exactly when its variable is locked at that point of the history.
+When a generation fails, is stopped, or is `quiet` or `impersonate`, its staged lore part, template writes and picks
+are discarded and nothing is committed (MORS Preset §9.3).
 
 ### 7.3 Replacing a part
 
 A host action that makes part of a commit again says which parts it replaces; the parts still replay in the order of
-§7.1. Reprocess and rebuild replace the capture part (§10.1, §9.4). A **continue** replaces the lore part and the
-capture part, and the agent parts of the agents that run again for it: as MORS Agents (in preparation) defines, an
+§7.1. Reprocess and rebuild replace the capture part whole, `captures` and `capture_errors` together (§10.1, §9.4). A
+**continue** replaces the lore part and the capture part, and the agent parts of the agents that run again for it: as MORS Agents (in preparation) defines, an
 agent whose trigger includes `continue` (it does by default) runs again, and its new part takes the place of the
 target's part for that agent and phase; an agent whose trigger leaves `continue` out keeps its part. Everything else
 of the target's commit stays: its template part and picks, to which the continue appends its own (MORS Preset
@@ -739,21 +743,23 @@ So answers given before the chat (start-state manual commits) come after the gre
 greeting swipe keeps them. A Preset 0.1 greeting has no commit, so for Preset 0.1 chats this order is MORS Preset
 §9.6's.
 
-Every operation is applied as §5.2 says: by the writer of its part (the preset for the template part and `captures`,
-the lorebook of the binding for a lore part and for its item of `lore_captures`, the agent for an agent part, the host
-for `fallbacks`, the card for seeds, the user for manual commits), with the base of its commit (§5.4), under the
-current declarations, after the owner's migrations (§11.2).
+Every operation is applied as §5.2 says: by the writer of its part (the preset for the template part, the lorebook of
+the binding for a lore part, for a capture record the preset or, when the record has a `binding`, the lorebook of that
+binding, the agent for an agent part, the host for `fallbacks`, the card for seeds, the user for manual commits), with
+the base of its commit (§5.4), under the current declarations, after the owner's migrations (§11.2).
 A message that the host excludes from the prompt but keeps on the path keeps its commit; only messages off the path
 lose theirs. A fork's path is the source path up to the fork point, with the commits of its messages, so a fork
 starts from the state at the fork point.
 
 **Operations that no longer apply.** An operation that fails on replay (the declarations changed, the history was
 edited) is skipped and reported as `state.replay`, which carries the message's id (none for the chat's start) and a
-`path` to the operation in the host's record. Template operations, capture operations, recorded fallbacks and seeds
-are skipped one by one; the operations of one lore entry, an agent part and a manual commit are skipped whole (the
-path names the first operation that does not apply). A capture part records operations, not which capture made each
-one, so on replay its operations stand alone. An operation on a namespace that no bound owner holds is skipped
-without a diagnostic (§4.4). An operation that a migration drops is reported as `state.migrate`, not `state.replay`
+`path` to the operation in the host's record. Template operations, recorded fallbacks and seeds are skipped one by
+one; the operations of one capture record, one lore entry, an agent part and a manual commit are skipped whole (the
+path names the first operation that does not apply, such as `…/captures/<i>/ops/<j>` for operation j of capture
+record i). So each capture record replays as its capture applied, all or nothing on its own: the other records of the
+message still apply, in order, and a declaration change never splits one capture's operations. An operation that a
+lock skips (§5.2 step 2) has not failed and does not skip its record. An operation on a namespace that no bound owner
+holds is skipped without a diagnostic (§4.4) and does not skip its record either. An operation that a migration drops is reported as `state.migrate`, not `state.replay`
 (§11.2). Within one run, each state the run derives reports its own skips (MORS Preset §9.6).
 
 ### 8.2 Levels
@@ -831,8 +837,8 @@ An engine at S2 SHOULD offer a **rebuild** action for chats that already have me
 2. for each message of the path, in order, with the state derived so far: for a greeting, records its seed part again
    from the current card; then runs all the captures of the message's source (§6.5 steps 1–3) over its raw text,
    when the host kept it, else its stored text, against the message's baseline and its parts before the capture part
-   (§6.4), and replaces the capture part with the result: the operations of the captures that applied, and the
-   captures that failed in `capture_errors`.
+   (§6.4), and replaces the capture part whole with the result: the records of the captures that applied in
+   `captures`, and the captures that failed in `capture_errors`.
 
 The other parts and every manual commit are kept. Each capture that fails is reported (`capture.error`) and the
 rebuild goes on. Nothing is stripped and no text changes. Only the active swipes of the path are rebuilt. An engine
@@ -854,8 +860,8 @@ Editing a message's text **does not change its commit** (MORS Preset §9.7). An 
 the bound documents hold captures with `source` `user` or `greeting`. Reprocess runs the captures of the message's
 source (§6.5 steps 1–3) over the message's current stored text, against its baseline and its parts before the capture
 part (assistant: lore, template, picks; greeting: seeds), and replaces the whole capture part with the result: it
-recomputes every capture, so the new part holds the operations of the captures that apply now and lists in
-`capture_errors` the captures that fail now, each reported with `capture.error`. No text is stripped and the message
+recomputes every capture, so the new `captures` holds the records of the captures that apply now and the new
+`capture_errors` lists the captures that fail now (absent when none does), each reported with `capture.error`. No text is stripped and the message
 text does not change, so the text of a capture that fails stays where the user can fix it and reprocess again. At S0
 the capture part is empty.
 
@@ -1205,8 +1211,8 @@ subsection numbers, each pointing here, as MORS Preset §7 points to MORS Logic.
    assembly's templates (MORS Preset: block content) but not to lore activation in the same generation, nor to block
    `when`. They are committed with the reply as its lore part and discarded with it. The book's **captures** write as
    the writer `lore:<key>` (`lore` for a book without a namespace) and join the capture order after the preset's,
-   books in owner order (§6.6); each applies or fails on its own (§6.5), and their operations are recorded under the
-   book's binding id in `lore_captures`.
+   books in owner order (§6.6); each applies or fails on its own (§6.5), and each that applied is a capture record
+   in the commit's `captures` with the book's binding id as `binding` (§7.1).
 3. **Reads.** Three conditions, MORS Logic expressions: `activation.when` on an entry, `book.when` on the book, and
    `when` on a group, declared in a new top-level list `groups: [{name, when}]`. They may read `chat` and
    `state.<key>` (own and `uses`, §4.2), `global`, and `history.count`, `history.user_count` and
@@ -1270,7 +1276,7 @@ The conformance format `mors.state.case` 0.1 will be written with the first case
   created), `select_swipe`, `edit`, `reprocess`, `manual` (locks included), `delete`, `fork`, `rebuild`, `bind`
   (documents or versions changed), `import` (a `mors.state` document) and `export`.
 - **Expectations** per step: the commit made (for `delete`, the fold), the state (the whole head, by JSON equality),
-  the stored text, the capture records (as `mors.preset.case`), the exported document, and diagnostics, compared as
+  the stored text, the captures (as `mors.preset.case` lists them), the exported document, and diagnostics, compared as
   `tests/FORMAT.md` compares them.
 
 First cases cover: each operation with each constraint; typed resolution, bracket targets, structured values and
@@ -1281,7 +1287,8 @@ with and without a log; and, with `mors.lore.case`, lore conditions and effects.
 
 ## 17. Changes this module needs in other modules (informative)
 
-Nothing in this list is applied by this draft; each is a proposal for the editors.
+Nothing in this list is applied by this draft; each is a proposal for the editors, except the items marked as done in
+MORS Preset 0.1 revision 15 (2026-12-25), which also changed the MORS Trace 0.3 draft and `tests/FORMAT.md`.
 
 ### 17.1 MORS Preset 0.1 (a host revision)
 
@@ -1299,21 +1306,25 @@ Nothing in this list is applied by this draft; each is a proposal for the editor
    resolution (a behaviour change for captures without `as` that write `number` or `bool` variables), the operations
    `replace`, `upsert` and `delete`, and the new failure reasons. The sentence "Captures run only on completed
    assistant replies, never on user messages" becomes the table of §6.4.
-6. **§9.4 steps 2–4: each capture is all or nothing on its own** (decided 2026-12-25), and MORS Preset §9.4 changes
-   the same way in its next revision, with its `capture.error` cases: a capture that fails cancels its own operations
-   and keeps its own tags; the others apply, in order, and strip (§6.5). Staged template writes still commit, as now.
-7. §9.5: the commit parts of §7.1: `captures` is never `null`, `capture_errors` lists failed captures in place of
-   `capture_error`, and the new `lore_captures` and `fallbacks`; a fold's manual commit may hold `picks`. §9.6: the
-   replay of §8.1 with owners, writers, migrations, locks and the start-state order; capture operations skipped one by
-   one on replay; at S0 a capture whose matching fails strips nothing of its own; "S2 within window N" (§8.2);
-   deleting a message that is not the last folds its commit (§10.3). §9.7: reprocess on user and greeting messages
-   and over every capture (§10.1); locks (§10.4).
+6. **§9.4 steps 2–4: each capture is all or nothing on its own** (decided 2026-12-25). **Done in MORS Preset 0.1
+   revision 15**, with its `capture.error` cases: a capture that fails cancels its own operations and keeps its own
+   tags; the others apply, in order, and strip (§6.5). Staged template writes still commit, as before.
+7. §9.5: the commit parts of §7.1. **Done in MORS Preset 0.1 revision 15:** `captures` holds one capture record per
+   capture that applied (`{capture, ops}`), is never `null`, and `capture_errors` lists failed captures in place of
+   `capture_error`. Still to do: `binding` on the records of lorebook captures, the `fallbacks` part, and a fold's
+   manual commit holding `picks`. §9.6: the replay of §8.1 with owners, writers, migrations, locks and the
+   start-state order; at S0 a capture whose matching fails strips nothing of its own; "S2 within window N" (§8.2);
+   deleting a message that is not the last folds its commit (§10.3). **Done in revision 15:** each capture record
+   replays all or nothing, the other records still apply, and S0's per-capture stripping. §9.7: reprocess on user and
+   greeting messages (still to do) and over every capture, replacing `captures` and `capture_errors` whole (done in
+   revision 15, for assistant messages); locks (§10.4).
 8. §8.1 step 3: Lore 0.2 conditions read the snapshot; the lore part is staged after step 3 and is visible from step
    5, never at step 4. §8.2 and §9.4: the continue of §15.1 item 5.
 9. §13: the State profile means MORS State 0.1 at a declared level, with the Preset host. §14: the State codes of §14
-   here (`state.locked` among them), `capture.error` once per failed capture, and its new reasons; `preset.invalid`
-   gains State's checks.
+   here (`state.locked` among them), `capture.error` once per failed capture (done in revision 15), and its new
+   reasons; `preset.invalid` gains State's checks.
 10. `tests/FORMAT.md`, `mors.preset.case`: history commits may hold the new parts; greetings may carry commits.
+    Revision 15 reshaped every commit of the cases into capture records and `capture_errors`.
 
 ### 17.2 MORS Lore 0.2
 
@@ -1338,13 +1349,14 @@ Nothing in this list is applied by this draft; each is a proposal for the editor
 
 1. `State` gains `namespaces` (the namespaces of owners other than the preset, by key), in every role (`snapshot`,
    `staged`, `state_after`, `run.start_state`).
-2. `Commit` gains `seeds`, `lore` (`{ref, ops}` items), `lore_captures` (`{binding, ops}` items), `fallbacks` and
-   `agents` (`{agent, phase, ops}` items); `captures` is never `null`, and `capture_errors` replaces `capture_error`;
-   a manual commit may hold a fold's `picks`. `Op.op` gains `replace`, `upsert`, `delete`, `lock` and `unlock`; `Op`
+2. `Commit` gains `seeds`, `lore` (`{ref, ops}` items), `fallbacks` and `agents` (`{agent, phase, ops}` items), and
+   `binding` on the capture records of lorebook captures; a manual commit may hold a fold's `picks`. **Done with MORS
+   Preset 0.1 revision 15:** `captures` holds capture records (`{capture, ops}`) and is never `null`, and
+   `capture_errors` replaces `capture_error`. `Op.op` gains `replace`, `upsert`, `delete`, `lock` and `unlock`; `Op`
    gains `with`; `var` may start with `state.` and hold bracket segments. `State` gains `locked`.
 3. The `send` event gains the user message's `captures` and `commit`; a new `greeting` event records a greeting swipe
    made (its text, captures and commit); `reprocess` applies to user and greeting messages; new events `rebuild`
-   (each message's capture records, commits before and after) and `import` (the document's position, whether the log
+   (each message's captures, commits before and after) and `import` (the document's position, whether the log
    was used, and its diagnostics).
 4. `manual` events key `before` and `after` by path (`chat.mood`, `state.reach.crossed`) once namespaces exist.
 5. `run.start_state` is the state before the first message: the initial values (or an import's base) and the start
@@ -1358,8 +1370,9 @@ Nothing in this list is applied by this draft; each is a proposal for the editor
 8. Diagnostics: bind codes (`state.namespace_conflict`, `state.missing_dependency`, `state.denied`) go in
    `run.diagnostics`; `state.migrate` in the stage whose state it derives, as `state.replay`; `state.locked` in the
    stage that made the skipped operation.
-9. The commit stage lists a capture record for every capture of every document in capture order (a lorebook's with
-   its binding id), each with its own error; a `delete` event records each fold it made (the manual commit and the
+9. The commit stage's `captures` lists every capture of every document in capture order (a lorebook's with its
+   binding id), and the commit's `capture_errors` holds each failed capture's error (for the preset's captures, done
+   in revision 15); a `delete` event records each fold it made (the manual commit and the
    message it is attached to) and the messages rolled back.
 
 ## Annex A. Mapping from existing practice (informative)
@@ -1423,17 +1436,25 @@ For converters. Compiled from the research behind this draft (December 2026); co
   `examples` on a variable, read with `state_instructions` (§3.9).
 - ~~**S-Q13. Type mismatch now fails** (§5.3).~~ **Decided (2026-12-25): it fails**, and the Preset 0.1 host revision
   that adopts State applies it (§17.1 item 2); typed resolution keeps `"$1"` into a number working (§6.3).
-- **S-Q14. A capture's operations on replay** (§8.1). The capture part lists operations without the capture that made
-  each, so on replay they stand alone, and a declaration change can split a capture's operations. Recording the part
-  per capture (`{capture, ops}`, as lore and agent parts are recorded) would keep each capture all or nothing on
-  replay too, at the cost of changing MORS Preset's commit and the cases that hold one.
-- **S-Q15. Locks on key paths** (§10.4). A lock names a whole variable. Should it also name a key path, such as one
-  character's entry in a map, so the rest of the map keeps updating?
+- ~~**S-Q14. A capture's operations on replay** (§8.1).~~ **Decided (2026-12-25): per capture.** The capture part is
+  a list of capture records, `{capture, binding?, ops}`, one per capture that applied, in capture order, with the
+  failed captures in `capture_errors` (§7.1). On replay each record applies all or nothing, as lore entries and agent
+  parts do, so a declaration change never splits a capture's operations (§8.1). MORS Preset 0.1 revision 15 records
+  its commits the same way.
+- ~~**S-Q15. Locks on key paths** (§10.4).~~ **Decided (2026-12-25): whole variables only.** A lock names a variable,
+  never a key path, and stops writes to any key path under it; there are no key-path locks in 0.1.
 - **S-Q16. A window that a document needs** (§8.2). "S2 within window N" meets S1 only. Should a document be able to
   say that a window is enough for it, and which one?
 
 ## Changelog
 
+- **2026-12-25, per-capture records.** The capture part of a commit is recorded per capture (S-Q14): `captures` is a
+  list of capture records `{capture, binding?, ops}` in capture order, a lorebook's capture carrying its `binding`, so
+  `lore_captures` is gone; `capture_errors` lists the failed captures, without the informative `message` (§7.1). On
+  replay each record applies all or nothing and an operation that fails skips its whole record, with `state.replay`
+  at `…/captures/<i>/ops/<j>` (§8.1); reprocess and rebuild replace `captures` and `capture_errors` whole (§9.4,
+  §10.1). Locks name whole variables only (S-Q15). MORS Preset 0.1 revision 15 adopts the same commit shape and the
+  per-capture rule, so §17 marks those items as done. The schema and the Ferry Ledger example follow.
 - **2026-12-25, second pass.** The editors' answers to the first draft's questions
   ([decision 0009](../../../decisions/0009-state-module.md)). Confirmed as drafted: `chat` is the preset's namespace
   everywhere; a write of the wrong type is refused, with typed resolution for captures; answers given before the chat

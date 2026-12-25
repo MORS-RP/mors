@@ -36,8 +36,8 @@ they are not complete MORS documents.
 
 The Reach owns the namespace `reach` (`crossed`, `heron_revealed`, `tolls_paid`, `river`) and reads four of the
 preset's variables (`uses`). It keeps the river with a capture of its own: `[RIVER: slack]` sets `state.reach.river`.
-Its captures run after the preset's, each on its own, and the commit records them under its binding in
-`lore_captures` (§6.6). `first_crossing` fires once (it is `always`, while `not state.reach.crossed`) and records the
+Its captures run after the preset's, each on its own, and the commit records each one that applied as a capture
+record with the book's `binding` (§6.6, §7.1). `first_crossing` fires once (it is `always`, while `not state.reach.crossed`) and records the
 crossing as an effect. `heron_rumour` stops once the secret is told; `heron_truth` needs Odile's trust at `friendly`
 or above and tells it, setting `state.reach.heron_revealed` and the preset's `chat.heron_seen`. `toll_brann` belongs
 to the group `toll_scenes`, which is off while `chat.tension` is below 4. `night_crossing` fires at most twice, at
@@ -67,11 +67,14 @@ of a capture that failed.
      Ferrywoman"`, and lands on `odile` when it is applied. `[TOLL: +1]` writes `state.reach.tolls_paid`, which the
      lorebook lets the preset write. `fond` is not on Odile's scale, so `trust_set` fails on its own (`not_in_enum`,
      listed in `capture_errors`): its tag stays in the stored text, *… lifts a hand.* then *[TRUST Odile = fond]*,
-     while every other capture applies and strips its tag, the book's `river` included.
+     while every other capture applies and strips its tag, the book's `river` included. The commit holds one capture
+     record per capture that applied, in capture order (`fact_add`, `want_open`, `voice` with both of its matches,
+     `clock`, `tension`, `toll`, then the book's `river` with `"binding": "reach"`); on replay each record applies all
+     or nothing on its own (§8.1).
    - Then the user set Odile's trust to `friendly` in the status panel and locked it: one manual commit on swipe 1,
      with a `set` and a `lock`. While the lock holds, a `[TRUST Odile: +1]` in a later reply is skipped
      (`state.locked`) instead of moving her trust.
-4. **m3, user**: *Ask her about the heron carved on the bow.* No tags; its capture part is empty. The next reply's lore
+4. **m3, user**: *Ask her about the heron carved on the bow.* No tags; its capture part is empty (`"captures": []`). The next reply's lore
    activation admits both `heron_truth` (trust is `friendly`) and `heron_rumour`: the secret is told in that turn, and
    an effect is never visible to activation in the turn that makes it. From the turn after, only `heron_truth` can
    fire, and `first_crossing` no longer does.

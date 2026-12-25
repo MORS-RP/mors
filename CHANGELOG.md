@@ -34,6 +34,13 @@ Each module is versioned separately. Drafts change without notice until publishe
   - `@mors-rp/tools` and `@mors-rp/schemas` 0.2.0 (the schemas are unchanged; the two packages share a version).
 - Trace viewer: book settings outside Lore's ScanSettings (such as `rank`) are no longer compared, and settings that
   hold none count as absent (Trace 0.3 §6.4). Found by comparing two independent engines' traces of one run.
+- State 0.1, per-capture records (`spec/state/0.1/spec.md`, decision 0009): a commit's capture part is a list of
+  capture records `{capture, binding?, ops}`, one per capture that applied, in capture order, with a lorebook's
+  capture carrying its `binding` (the separate `lore_captures` part is gone), and the failed captures in
+  `capture_errors`. On replay each record applies all or nothing, and an operation that fails skips its record
+  (`state.replay` at `…/captures/<i>/ops/<j>`); reprocess and rebuild replace both lists whole. Locks name whole
+  variables only. Open questions S-Q14 and S-Q15 are closed. The schema and the Ferry Ledger example follow (same
+  operations, grouped by capture). MORS Preset 0.1 revision 15 adopts the same shape.
 - State 0.1, second pass (`spec/state/0.1/spec.md`, decision 0009): the editors' answers to the first draft's
   questions. Each capture is all or nothing on its own (a failed capture keeps its tags and is listed in
   `capture_errors`; the others apply); deleting a message that is not the last folds its commit into the message

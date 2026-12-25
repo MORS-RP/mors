@@ -308,14 +308,15 @@
         "ops": { "type": "array", "items": { "$ref": "#/$defs/StoryOp" } }
       }
     },
-    "LoreCaptures": {
-      "description": "The operations of one lorebook's captures that applied (spec 6.6, 7.1).",
+    "CaptureRecord": {
+      "description": "One capture that applied, with its resolved operations in the order they were applied (spec 6.5 step 2, 7.1); `binding` names a lorebook's capture and is absent for the preset's. A capture that applied with no operation has no record.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["binding", "ops"],
+      "required": ["capture", "ops"],
       "properties": {
+        "capture": { "$ref": "#/$defs/Id" },
         "binding": { "type": "string", "minLength": 1 },
-        "ops": { "type": "array", "items": { "$ref": "#/$defs/StoryOp" } }
+        "ops": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/StoryOp" } }
       }
     },
     "CaptureError": {
@@ -324,16 +325,15 @@
       "additionalProperties": false,
       "required": ["capture", "reason"],
       "properties": {
-        "binding": { "type": "string", "minLength": 1 },
         "capture": { "$ref": "#/$defs/Id" },
+        "binding": { "type": "string", "minLength": 1 },
         "match": { "type": "integer", "minimum": 0 },
         "op": { "type": "integer", "minimum": 0 },
-        "reason": { "type": "string", "minLength": 1 },
-        "message": { "type": "string" }
+        "reason": { "type": "string", "minLength": 1 }
       }
     },
     "Commit": {
-      "description": "One message's commit, in parts (spec 7.1). A MORS Preset 0.1 commit {template, picks, captures} is one; a State host reads Preset's failed capture step (`captures: null` with `capture_error`) as `captures: []` with that record in `capture_errors`, and writes neither.",
+      "description": "One message's commit, in parts (spec 7.1). The capture part is recorded per capture: `captures` holds a record for each capture that applied, in capture order, and `capture_errors` one item for each capture that failed (absent when none did). A MORS Preset 0.1 commit (revision 15) {template, picks, captures, capture_errors} is one.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -341,9 +341,8 @@
         "lore": { "type": "array", "items": { "$ref": "#/$defs/LorePart" } },
         "template": { "type": "array", "items": { "$ref": "#/$defs/StoryOp" } },
         "picks": { "type": "object" },
-        "captures": { "type": "array", "items": { "$ref": "#/$defs/StoryOp" } },
-        "lore_captures": { "type": "array", "items": { "$ref": "#/$defs/LoreCaptures" } },
-        "capture_errors": { "type": "array", "items": { "$ref": "#/$defs/CaptureError" } },
+        "captures": { "type": "array", "items": { "$ref": "#/$defs/CaptureRecord" } },
+        "capture_errors": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/CaptureError" } },
         "fallbacks": { "type": "array", "items": { "$ref": "#/$defs/StoryOp" } },
         "agents": { "type": "array", "items": { "$ref": "#/$defs/AgentPart" } }
       }

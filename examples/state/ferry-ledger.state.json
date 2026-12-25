@@ -39,7 +39,9 @@
           {
             "commit": {
               "seeds": [ { "op": "set", "var": "chat.tension", "value": 2 } ],
-              "captures": [ { "op": "push", "var": "chat.facts", "value": "The ferry is called the Wren." } ],
+              "captures": [
+                { "capture": "greeting_fact", "ops": [ { "op": "push", "var": "chat.facts", "value": "The ferry is called the Wren." } ] }
+              ],
               "fallbacks": [ { "op": "set", "var": "chat.trusts_heron", "value": false } ]
             },
             "sha256": "3bfb8dc7fda7658c819bd5215b3feb28af7bd8ca6af8e5ba533e276220dfba91"
@@ -62,7 +64,9 @@
         "id": "m1", "role": "user",
         "swipes": [
           {
-            "commit": { "captures": [ { "op": "set", "var": "chat.clock", "value": "Day 1 · 06:15" } ] },
+            "commit": {
+              "captures": [ { "capture": "clock_override", "ops": [ { "op": "set", "var": "chat.clock", "value": "Day 1 · 06:15" } ] } ]
+            },
             "sha256": "f6937d195be5933a4d835018a2f1f6158361134627e24f6d439c0ab2f04c862b"
           }
         ]
@@ -76,8 +80,8 @@
               "template": [],
               "picks": {},
               "captures": [
-                { "op": "set", "var": "chat.wants[\"Brann\"]", "value": "the toll in silver" },
-                { "op": "add", "var": "chat.tension", "value": 3 }
+                { "capture": "want_open", "ops": [ { "op": "set", "var": "chat.wants[\"Brann\"]", "value": "the toll in silver" } ] },
+                { "capture": "tension", "ops": [ { "op": "add", "var": "chat.tension", "value": 3 } ] }
               ],
               "fallbacks": [ { "op": "set", "var": "chat.trusts_heron", "value": false } ]
             },
@@ -89,15 +93,17 @@
               "template": [],
               "picks": {},
               "captures": [
-                { "op": "push", "var": "chat.facts", "value": "Brann the toll-keeper takes silver only." },
-                { "op": "set", "var": "chat.wants[\"The Ferrywoman\"]", "value": "to see the open sea" },
-                { "op": "merge", "var": "chat.voices", "value": { "Odile": "#6b8f71" } },
-                { "op": "merge", "var": "chat.voices", "value": { "Brann": "#8a5a2b" } },
-                { "op": "set", "var": "chat.clock", "value": "Day 1 · 06:40" },
-                { "op": "add", "var": "chat.tension", "value": 1 },
-                { "op": "add", "var": "state.reach.tolls_paid", "value": 1 }
+                { "capture": "fact_add", "ops": [ { "op": "push", "var": "chat.facts", "value": "Brann the toll-keeper takes silver only." } ] },
+                { "capture": "want_open", "ops": [ { "op": "set", "var": "chat.wants[\"The Ferrywoman\"]", "value": "to see the open sea" } ] },
+                { "capture": "voice", "ops": [
+                  { "op": "merge", "var": "chat.voices", "value": { "Odile": "#6b8f71" } },
+                  { "op": "merge", "var": "chat.voices", "value": { "Brann": "#8a5a2b" } }
+                ] },
+                { "capture": "clock", "ops": [ { "op": "set", "var": "chat.clock", "value": "Day 1 · 06:40" } ] },
+                { "capture": "tension", "ops": [ { "op": "add", "var": "chat.tension", "value": 1 } ] },
+                { "capture": "toll", "ops": [ { "op": "add", "var": "state.reach.tolls_paid", "value": 1 } ] },
+                { "capture": "river", "binding": "reach", "ops": [ { "op": "set", "var": "state.reach.river", "value": "slack" } ] }
               ],
-              "lore_captures": [ { "binding": "reach", "ops": [ { "op": "set", "var": "state.reach.river", "value": "slack" } ] } ],
               "capture_errors": [ { "capture": "trust_set", "match": 0, "op": 0, "reason": "not_in_enum" } ],
               "fallbacks": [ { "op": "set", "var": "chat.trusts_heron", "value": false } ]
             },
