@@ -3,6 +3,11 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- State 0.1, first draft for review (`spec/state/0.1/spec.md`, decision 0009): story state as a module of its own,
+  with MORS Preset 0.1 as the reference host and Lore 0.2 to follow; the schema `schemas/state/0.1/schema.json`
+  (declarations as reusable `$defs`, and the `mors.state` snapshot document); the Ferry Ledger example in
+  `examples/state/`; `tools/validate.py` checks the new schema and examples. Nothing in Preset, Lore or Trace changes
+  yet: the spec's section 17 lists what they would need. On the website, State 0.1 is in the sidebar with a draft badge.
 - Converter, SillyTavern -> MORS: Character Card V3 decorators (leading `@@` lines) are read as SillyTavern 1.20.1
   reads them: the lines are taken out of the entry's text (they used to reach the model), `@@activate` makes the entry
   always active and `@@dont_activate` writes it disabled (it wins over constant, as in SillyTavern); every decorator

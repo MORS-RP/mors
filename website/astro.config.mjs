@@ -58,6 +58,7 @@ export default defineConfig({
             { label: 'Lore', items: [{ label: '0.1', slug: 'spec/lore/0.1' }] },
             { label: 'Preset', items: [{ label: '0.1', slug: 'spec/preset/0.1' }] },
             { label: 'Logic', items: [{ label: '0.1', slug: 'spec/logic/0.1' }] },
+            { label: 'State', items: [{ label: '0.1', slug: 'spec/state/0.1', badge: { text: 'draft', variant: 'note' } }] },
             {
               label: 'Trace',
               items: [
