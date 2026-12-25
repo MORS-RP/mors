@@ -118,9 +118,14 @@
         "picks": {},
         "captures": [
           {
-            "op": "set",
-            "var": "chat.knots",
-            "value": 6
+            "capture": "knots",
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.knots",
+                "value": 6
+              }
+            ]
           }
         ]
       }
@@ -216,14 +221,19 @@
       "picks": {},
       "captures": [
         {
-          "op": "set",
-          "var": "chat.knots",
-          "value": 6
-        },
-        {
-          "op": "set",
-          "var": "chat.knots",
-          "value": 4
+          "capture": "knots",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.knots",
+              "value": 6
+            },
+            {
+              "op": "set",
+              "var": "chat.knots",
+              "value": 4
+            }
+          ]
         }
       ]
     },

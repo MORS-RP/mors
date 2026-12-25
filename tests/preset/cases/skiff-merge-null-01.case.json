@@ -202,9 +202,14 @@
       "picks": {},
       "captures": [
         {
-          "op": "merge",
-          "var": "chat.chart",
-          "value": null
+          "capture": "chart",
+          "ops": [
+            {
+              "op": "merge",
+              "var": "chat.chart",
+              "value": null
+            }
+          ]
         }
       ]
     },

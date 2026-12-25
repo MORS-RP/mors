@@ -70,9 +70,14 @@
         "picks": {},
         "captures": [
           {
-            "op": "set",
-            "var": "chat.sky",
-            "value": "grey"
+            "capture": "sky",
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.sky",
+                "value": "grey"
+              }
+            ]
           }
         ]
       }
@@ -174,9 +179,14 @@
       "picks": {},
       "captures": [
         {
-          "op": "set",
-          "var": "chat.sky",
-          "value": "red"
+          "capture": "sky",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.sky",
+              "value": "red"
+            }
+          ]
         }
       ]
     },

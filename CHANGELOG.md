@@ -170,6 +170,43 @@ Each module is versioned separately. Drafts change without notice until publishe
   0.3 review). Preset §8.3 says the same. The seven budget cases that remove history list it that way; their outcomes
   are the same.
 
+## Preset 0.1 revision 15 — 2026-12-25 (each capture on its own, per-capture records)
+- Each capture is all or nothing on its own (§9.4, an editors' decision of 2026-12-25): a capture whose operation
+  fails, or whose matching runs over its time budget or cannot run, applies none of its operations and keeps its
+  matched text, so its tags stay visible. The reply's other captures still apply, in document order, each starting
+  from the working copy that the captures before it left, and strip their text; a range of an applied capture that
+  overlaps a failed capture's match is not stripped. Every `when` is read before any capture applies. One
+  `capture.error` per failed capture (§14). Values that must change together belong in one capture.
+- The commit records its capture part per capture (§9.5): `captures` is a list of capture records `{capture, ops}`,
+  one per capture that applied with operations, in document order (`[]` when none), and `capture_errors` lists the
+  failed captures with `capture`, `match`, `op` and `reason` (absent when none). `captures: null` and the single
+  `capture_error` with its prose `message` are gone.
+- Replay (§9.6): template operations are skipped one by one; a capture record that no longer applies is skipped
+  whole, reported once with `state.replay` at `…/captures/<i>/ops/<j>`, and the other records still apply. At S0 a
+  capture whose matching fails strips nothing and is listed in `capture_errors`, while the others still strip.
+- Reprocess (§9.7) recomputes every capture and replaces `captures` and `capture_errors` whole; the old commit no
+  longer stays when a capture fails, and the failed capture's tags stay in the text to fix and reprocess again.
+- Trace 0.3 (draft), changed in place: `Commit` holds `captures: CommitCapture[]` (Preset's capture records) and
+  `capture_errors`, with schema types `CommitCapture` and `CaptureError`; §2.6 (a failed capture's `ops` is `[]`, the
+  others keep theirs; `stripped` leaves out failed captures and ranges that overlap them), §2.7 (a reprocess always
+  replaces the capture part), §3.7 and §6 (no `capture_error.message`; recorded timeouts come from
+  `capture_errors`; the commit compares as a whole), §7 (`commit_mismatch` and `stripped_mismatch` for records). The
+  Lantern trace examples are reshaped, with the same operations.
+- Tests: `tests/FORMAT.md` gives the commit shape, compares `capture_errors` item by item on the listed members, and
+  writes the `state.replay` path as `/history/3/commit/captures/1/ops/0`. Every commit in the cases is reshaped into
+  records with the same operations, grouped by the capture that made them: the expected commits of eighteen cases and
+  the history commits of thirteen (`ledger-resume-01`'s history commit is put in document order, which changes no
+  state). The eight cases with `capture.error` were derived again by hand from the revision 15 text and quote it:
+  `beacon-bool-fail-01` and `-02`, `ledger-state-01` and `lock-capture-fail-01` now apply and strip the reply's other
+  captures (`ledger-state-01` keeps `[COINS -3]`, whose range overlaps the failed `trade` match), and
+  `pier-capture-reasons-01` to `-04` list their one failed capture in `capture_errors` beside `captures: []`. New:
+  `pier-capture-split-01` (two independent captures, the second fails, the first applies and strips) and
+  `pier-capture-split-02` (an applied capture's tag that overlaps a failed capture's match stays; its other tag is
+  stripped), 123 preset cases. `tests/README.md` updates the count and the pins.
+- Checker: the trace viewer names each committed operation by its capture and gives one sentence per failed capture;
+  the comparison takes recorded timeouts from `capture_errors`; the website's trace page follows. A test covers the
+  new shape, the shapes it replaces, and a reprocess that lists a failed capture.
+
 ## Preset 0.1 revision 14 — 2026-12-25 (the card's own prompts in templates)
 - The `card` root gains `system_prompt` and `post_history`: the card's `system_prompt` and
   `post_history_instructions`, name-substituted, `""` when the card has none (§7.3). They are the fields an override

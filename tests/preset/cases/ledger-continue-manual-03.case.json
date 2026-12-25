@@ -287,14 +287,24 @@
       },
       "captures": [
         {
-          "op": "add",
-          "var": "chat.coins",
-          "value": -3
+          "capture": "coins",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.coins",
+              "value": -3
+            }
+          ]
         },
         {
-          "op": "push",
-          "var": "chat.bag",
-          "value": "lamp"
+          "capture": "trade",
+          "ops": [
+            {
+              "op": "push",
+              "var": "chat.bag",
+              "value": "lamp"
+            }
+          ]
         }
       ]
     },

@@ -316,9 +316,9 @@ import sky from '../assets/merge-15-sky.svg';
         : muted('This preset keeps no chat variables.');
       const commit = s.commit ? h('details', { class: 'mt-more' }, h('summary', {}, 'The commit attached to the reply'),
         s.commit.committed ? h('div', {},
-          s.commit.error ? h('p', { class: 'mt-bad' }, sentence(s.commit.error)) : null,
+          ...s.commit.errors.map((e: any) => h('p', { class: 'mt-bad' }, sentence(e))),
           h('p', { class: 'mt-label' }, 'From the preset’s templates'), list(s.commit.template, sentence, 'nothing'),
-          h('p', { class: 'mt-label' }, 'From the reply’s captures'), s.commit.captures === null ? muted('nothing: the captures failed') : list(s.commit.captures, sentence, 'nothing'),
+          h('p', { class: 'mt-label' }, 'From the reply’s captures'), list(s.commit.captures, sentence, 'nothing'),
           h('p', { class: 'mt-label' }, 'Picks'), list(s.commit.picks, (p: any) => h('span', {}, h('code', {}, p.key), ' = ', h('code', {}, p.value)), 'none'))
           : sentence(s.commit.sentence, 'p')) : null;
       return h('div', {},

@@ -186,29 +186,44 @@
       "picks": {},
       "captures": [
         {
-          "op": "set",
-          "var": "chat.lit",
-          "value": true
+          "capture": "lamp",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.lit",
+              "value": true
+            }
+          ]
         },
         {
-          "op": "push",
-          "var": "chat.signals",
-          "value": true
+          "capture": "signal",
+          "ops": [
+            {
+              "op": "push",
+              "var": "chat.signals",
+              "value": true
+            },
+            {
+              "op": "push",
+              "var": "chat.signals",
+              "value": false
+            },
+            {
+              "op": "push",
+              "var": "chat.signals",
+              "value": true
+            }
+          ]
         },
         {
-          "op": "push",
-          "var": "chat.signals",
-          "value": false
-        },
-        {
-          "op": "push",
-          "var": "chat.signals",
-          "value": true
-        },
-        {
-          "op": "remove",
-          "var": "chat.signals",
-          "value": false
+          "capture": "drop",
+          "ops": [
+            {
+              "op": "remove",
+              "var": "chat.signals",
+              "value": false
+            }
+          ]
         }
       ]
     },

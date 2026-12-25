@@ -1,7 +1,8 @@
 # MORS Preset 0.1 — draft
 
 `format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision
-14, 2026-12-25: templates can read the card's system prompt and post-history instructions (7.3). Revision 13 gave the
+15, 2026-12-25: each capture is all or nothing on its own, and a commit records its capture part per capture (9.4–9.7,
+14). Revision 14 let templates read the card's system prompt and post-history instructions (7.3), revision 13 gave the
 host sentences of MORS Logic revision 2, revision 12 those of revision 1, revision 10 moved MORS Logic to its own
 module; see the changelog.
 Companion documents: [MORS Logic 0.1](../../logic/0.1/spec.md) (§7: this specification is its reference host),
@@ -765,26 +766,41 @@ reply's raw text: captures run on it, the stored message is made from it, and a 
 A host that shows the prefill as part of the message still runs captures on the reply text only, and prepends a
 prefill that does not start the reply for display only.
 
+**Each capture is all or nothing on its own.** One capture's failure cancels that capture only: none of its operations
+is applied and its matched text is not stripped, so its tags stay visible. The reply's other captures still apply, in
+document order, and strip their text.
+
 1. For every capture whose `when` is truthy, in document order, find all non-overlapping matches in the reply text
-   (ECMAScript global matching: after an empty match, advance one code point with `u`, one code unit without). All
-   captures read the same reply text: one rule's `strip` can never hide text from another rule. A capture whose `when`
-   is false finds nothing and strips nothing.
-2. Apply the operations: captures in document order, their matches in text order, each match's `ops` in listed
-   order, on a working copy of chat state (baseline plus staged writes).
-3. If any operation fails, or a capture's matching exceeds its time budget (each capture's matching has its own,
-   10.4) or cannot run, **no capture operation of this reply is applied and no text is stripped**: the tags stay
-   visible, so the user sees that something went wrong and can fix the text and reprocess (9.7). Staged template
-   writes still commit. The engine reports `capture.error` (never `transform.timeout`) on that reply with `data`:
-   `capture` (its id), `match` and `op` (0-based indexes; absent for a matching failure) and `reason`, one of
-   `not_a_list`, `not_numeric`, `not_a_map`, `not_text`, `not_bool`, `json`, `patch`, `path` (a non-map in the way of
-   a key path), `timeout`, `regex_error`.
-4. Otherwise, remove the matched text of every capture with `strip: true` (the union of the match ranges) from the reply
-   text. If anything was removed, tidy: trailing spaces and tabs removed on the lines that held a removed range (a range
-   that spans a line break joins the lines, and the joined line counts), runs of three or more line breaks reduced to
-   two, leading and trailing whitespace trimmed.
+   (ECMAScript global matching: after an empty match, advance one code point with `u`, one code unit without). Every
+   `when` reads the baseline plus staged writes, before any capture operation of the reply is applied. All captures
+   read the same reply text: one rule's `strip` can never hide text from another rule. A capture whose `when` is false
+   finds nothing, applies nothing and strips nothing. A capture whose matching exceeds its time budget (each capture's
+   matching has its own, 10.4) or cannot run **fails** (`timeout`, `regex_error`).
+2. Apply, one capture at a time. Start a working copy of chat state (baseline plus staged writes). For each capture in
+   document order that has not failed, apply the operations of its matches, in text order, each match's `ops` in
+   listed order, to a copy of the working copy. When every operation applies, that copy becomes the working copy and
+   the capture **applied**: its resolved operations, in that order, are its record in the commit (9.5). When an
+   operation fails, the copy is discarded and the capture **fails**, at that operation. Each later capture starts from
+   the working copy as it stands: it sees the writes of the captures that applied before it, and none of a capture
+   that failed.
+3. For each capture that failed, in document order, the engine reports one `capture.error` (never
+   `transform.timeout`) on that reply, and the commit lists it in `capture_errors` (9.5), both with `capture` (its
+   id), `match` (the 0-based index of the failing match among the capture's matches) and `op` (the 0-based index of
+   the operation in its `ops`; both absent for a matching failure), and `reason`, one of `not_a_list`, `not_numeric`,
+   `not_a_map`, `not_text`, `not_bool`, `json`, `patch`, `path` (a non-map in the way of a key path), `timeout`,
+   `regex_error`. The user sees the failed capture's tags, can fix the text and reprocess (9.7). Staged template writes
+   still commit.
+4. Remove from the reply text the matched text of every match of every capture that applied and has `strip: true`
+   (the union of their match ranges), except any such range that overlaps a match range of a capture that failed: a
+   failed capture's matched text stays whole, even where an applied capture's range overlaps it. If anything was
+   removed, tidy: trailing spaces and tabs removed on the lines that held a removed range (a range that spans a line
+   break joins the lines, and the joined line counts), runs of three or more line breaks reduced to two, leading and
+   trailing whitespace trimmed.
 5. Run `stored` transforms (§10) on the result. That is the stored message.
 
-Positions and ranges are counted in UTF-16 code units of the reply text, start inclusive, end exclusive.
+Positions and ranges are counted in UTF-16 code units of the reply text, start inclusive, end exclusive; two ranges
+overlap when they share a code unit. **Values that must change together belong in one capture**: its operations apply
+all or nothing, when the reply is committed and when the commit is replayed (9.6).
 
 **Start of the reply.** Most prefills steer the reply and are not part of it, such as an acknowledgement of the
 instructions; that is the default, and the reply text is `R`. A prefill block with `starts_reply: true` writes the
@@ -804,14 +820,15 @@ rendering, or display. A capture that ran and matched nothing is recorded in the
 **Continue.** A `continue` keeps the target's template part and picks (8.2). Its own staged writes are appended to the
 template part, and picks it stages itself join the target's picks; captures re-run over the target's **raw** reply
 followed by the raw continuation, from the target's baseline plus that template part, and their result replaces the
-target's capture part. The target keeps its manual commits; they replay after the new commit (9.6), so a manual change
-keeps the last word for that message, also over the continue's own writes. The snapshot (8.2) leaves out the target's
-capture part on purpose: the captures re-run over the whole reply and template writes are stored as values (9.5), so a
-template that read the captured values would apply them twice. A manual commit that does not apply to the snapshot is
-skipped there (`state.replay`) and may still apply after the new commit. The template part is carried as it is: an
-operation in it that no longer applies (9.6) is skipped whenever the commit is applied. The stored message is steps
-4–5 run over the raw original followed by the raw continuation. Nothing is applied twice, and names or values already
-written in the text don't change. Hosts keep the raw text of a reply as long as it can be continued.
+target's capture part whole (`captures` and `capture_errors`, 9.5). The target keeps its manual commits; they replay
+after the new commit (9.6), so a manual change keeps the last word for that message, also over the continue's own
+writes. The snapshot (8.2) leaves out the target's capture part on purpose: the captures re-run over the whole reply
+and template writes are stored as values (9.5), so a template that read the captured values would apply them twice. A
+manual commit that does not apply to the snapshot is skipped there (`state.replay`) and may still apply after the new
+commit. The template part is carried as it is: an operation in it that no longer applies (9.6) is skipped whenever the
+commit is applied. The stored message is steps 4–5 run over the raw original followed by the raw continuation.
+Nothing is applied twice, and names or values already written in the text don't change. Hosts keep the raw text of a
+reply as long as it can be continued.
 
 ### 9.5 Commit
 
@@ -821,14 +838,23 @@ When a reply is accepted, its **commit** is attached to that reply (to that swip
 type Commit = {
   template: Op[];                 // the staged template writes, one `set` per write, in evaluation order
   picks: { [key: string]: unknown };   // the picks it staged (7.7)
-  captures: Op[] | null;          // the capture operations, or null when step 3 failed
-  capture_error?: { capture: Id; match?: number; op?: number; reason: string; message: string };
+  captures: CaptureRecord[];      // the captures that applied, in document order; [] when none
+  capture_errors?: CaptureError[];   // the captures that failed (9.4 step 3), in document order; absent when none
 };
+type CaptureRecord = { capture: Id; ops: Op[] };
+type CaptureError = { capture: Id; match?: number; op?: number; reason: string };
 ```
+
+`captures` and `capture_errors` are the commit's **capture part**, recorded **per capture**: one record for each
+capture that applied with at least one operation, holding its resolved operations in the order they were applied (its
+matches in text order, each match's `ops` in listed order), and one item of `capture_errors` for each capture that
+failed. A capture that applied with no operation (its `when` was false, or it matched nothing) gets no record. MORS
+State names a lorebook's capture in its records with `binding`; a preset's commit never holds it. (Before revision
+15, the capture part was one list of operations, `null` with a single `capture_error` when any capture failed.)
 
 Operations are stored **resolved**: capture templates expanded, `as` applied, `merge` and `patch` values parsed,
 `add` holding a number. A resolved operation has no `as`: its `value` is the converted value. Replaying a commit never
-reads text again. `capture_error.reason` is one of the reasons of 9.4 step 3.
+reads text again. A `capture_errors` item's `reason` is one of the reasons of 9.4 step 3.
 
 ### 9.6 State levels
 
@@ -838,15 +864,20 @@ path order, its commit (the active swipe's, for messages with swipes; a `continu
 9.7), then its manual commits (9.7). A message that the host excludes from the prompt but keeps on the path keeps its
 commit; only messages off the path lose theirs. A commit operation that can no longer be applied on replay (the preset
 changed, or the history was edited by hand) is skipped and reported as `state.replay`, which carries the history
-message's id and a path to the operation in the host's record (for a capture part or manual commit skipped whole, its
-first operation that does not apply); a capture part or manual commit that doesn't apply is skipped whole. Within
-one run, each state the run derives reports its own skips: the snapshot for the history it replays, and the state
-after the new commit only for what it adds to the baseline (for a continue, also the target's manual commits).
+message's id and a path to the operation in the host's record. A commit replays its template operations, then its
+picks, then its capture records in order. Template operations are skipped one by one. A capture record or a manual
+commit that doesn't apply is skipped whole, reported once with the path of its first operation that does not apply
+(`…/captures/<i>/ops/<j>` for operation j of capture record i); the other records of the commit still apply, so each
+capture record replays as its capture applied, all or nothing on its own (9.4). Within one run, each state the run
+derives reports its own skips: the snapshot for the history it replays, and the state after the new commit only for
+what it adds to the baseline (for a continue, also the target's manual commits).
 
 - **S0, no state.** `chat` reads return declared defaults, also inside the assembly (staged writes are not
-  visible); writes, picks and captures are ignored with `state.unsupported` (once per block or capture that tried;
-  captured tags are still stripped, unless a capture's matching fails or exceeds its budget: then nothing is stripped
-  and `capture.error` is reported, 9.4 step 3); `pick` draws on every call.
+  visible); writes, picks and captures are ignored with `state.unsupported` (once per block or capture that tried);
+  `pick` draws on every call. Captured tags are still stripped, except by a capture whose matching fails or exceeds
+  its budget: that capture fails (9.4 step 3), strips nothing, is reported with `capture.error` and is listed in
+  `capture_errors`, while the other captures still strip. The commit is `{template: [], picks: {}, captures: []}`,
+  with `capture_errors` when a capture failed.
 - **S1, chat state.** State persists across turns, but the engine does not guarantee the definition above after
   swipes, regenerations, deletions or forks: writes from discarded replies may remain. Engines at S1 MUST say so.
 - **S2, history-correct state.** For every history the user can reach (choosing a swipe, regenerating, deleting
@@ -866,12 +897,13 @@ read were usually stripped from the stored text, so recomputing on every edit wo
 
 An S2 engine MUST offer an explicit **reprocess** action on an assistant message: it runs the captures (9.4 steps
 1–3) over the message's current stored text, as edited, against that message's baseline plus the message's own
-template part (its picks kept), and **replaces the capture part** of the message's commit with the result, clearing a
-previous `capture_error`. The template part is kept. No text is stripped by reprocessing; the message text is not
-changed. If a capture fails or times out, the old commit stays and `capture.error` is reported. At S0 the capture part
-is empty. A user who wants an edit to change state writes the tag into the text (for
-example `[MOOD: cheerful]`) and reprocesses. Because state is defined by replaying commits (9.6), every later
-message sees the new value on the next generation.
+template part (its picks kept), and **replaces the capture part** of the message's commit whole with the result: it
+recomputes every capture, so the new `captures` holds the records of the captures that apply now and the new
+`capture_errors` lists the captures that fail now (absent when none does), each reported with `capture.error`. The
+template part is kept. No text is stripped by reprocessing and the message text is not changed, so the tags of a
+capture that fails stay where the user can fix them and reprocess again. At S0 `captures` is `[]`. A user who wants
+an edit to change state writes the tag into the text (for example `[MOOD: cheerful]`) and reprocesses. Because state
+is defined by replaying commits (9.6), every later message sees the new value on the next generation.
 
 Hosts MAY let users change chat variables directly. Such a change is recorded as a **manual commit** (`{ops: Op[]}`,
 resolved, all or nothing, declared chat variables only) attached to the message (the active swipe) that was last when it
@@ -1136,8 +1168,8 @@ the preset uses, Core and the profiles a used profile builds on included, so `["
 | `assembly.prefill_unsupported` | warning | 8.1 |
 | `budget.overflow` | warning | 8.3 |
 | `state.unsupported`, `state.level` | warning | 9.6 |
-| `state.replay` | warning | 9.6: a commit operation that no longer applies |
-| `capture.error` | error | 9.4 step 3 |
+| `state.replay` | warning | 9.6: a commit operation that no longer applies; once for a capture record or a manual commit skipped whole, at its first operation that does not apply (`…/captures/<i>/ops/<j>`) |
+| `capture.error` | error | 9.4 step 3: once per capture that failed |
 | `transform.timeout` | warning | 10.4 |
 | `transform.error` | warning | 10.3: a transform could not run on a message and was skipped for it |
 | `transform.not_portable` | info, warning or error | 10.4: declared `native` but portable (info); not portable (warning, or error from an engine that refuses it) |

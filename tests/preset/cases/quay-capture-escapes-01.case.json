@@ -178,9 +178,14 @@
       "picks": {},
       "captures": [
         {
-          "op": "set",
-          "var": "chat.name",
-          "value": "Ilsa"
+          "capture": "name_u",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.name",
+              "value": "Ilsa"
+            }
+          ]
         }
       ]
     },

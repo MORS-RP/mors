@@ -1370,34 +1370,44 @@
           },
           "captures": [
             {
-              "op": "set",
-              "var": "chat.mood",
-              "value": {
-                "$redacted": {
-                  "length": 6,
-                  "digest": "hmac-sha256:85bfe7e81a66cc385f82edabcd00d82ab2ebd4653aa551da0537ca1725c5233d"
+              "capture": "mood",
+              "ops": [
+                {
+                  "op": "set",
+                  "var": "chat.mood",
+                  "value": {
+                    "$redacted": {
+                      "length": 6,
+                      "digest": "hmac-sha256:85bfe7e81a66cc385f82edabcd00d82ab2ebd4653aa551da0537ca1725c5233d"
+                    }
+                  }
                 }
-              }
+              ]
             },
             {
-              "op": "remove",
-              "var": "chat.rumours",
-              "value": {
-                "$redacted": {
-                  "length": 41,
-                  "digest": "hmac-sha256:c1582cfaec91f0d9c6d8d64cadc1763f32182abe344e47fc13648d611d84fd8f"
+              "capture": "rumour",
+              "ops": [
+                {
+                  "op": "remove",
+                  "var": "chat.rumours",
+                  "value": {
+                    "$redacted": {
+                      "length": 41,
+                      "digest": "hmac-sha256:c1582cfaec91f0d9c6d8d64cadc1763f32182abe344e47fc13648d611d84fd8f"
+                    }
+                  }
+                },
+                {
+                  "op": "push",
+                  "var": "chat.rumours",
+                  "value": {
+                    "$redacted": {
+                      "length": 41,
+                      "digest": "hmac-sha256:c1582cfaec91f0d9c6d8d64cadc1763f32182abe344e47fc13648d611d84fd8f"
+                    }
+                  }
                 }
-              }
-            },
-            {
-              "op": "push",
-              "var": "chat.rumours",
-              "value": {
-                "$redacted": {
-                  "length": 41,
-                  "digest": "hmac-sha256:c1582cfaec91f0d9c6d8d64cadc1763f32182abe344e47fc13648d611d84fd8f"
-                }
-              }
+              ]
             }
           ]
         },

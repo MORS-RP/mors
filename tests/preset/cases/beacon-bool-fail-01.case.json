@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "beacon-bool-fail-01",
-  "description": "`as: \"bool\"` on `maybe`, which is not in the §9.4 list: the operation fails, so the whole capture set fails (§9.4 step 3): no capture operation applies, nothing is stripped, the staged template write commits.",
+  "description": "Preset revision 15 (§9.4): `as: \"bool\"` on `maybe`, which is not in the §9.4 list, fails the `signal` capture at its second match (`not_bool`). \"Each capture is all or nothing on its own. One capture's failure cancels that capture only: none of its operations is applied and its matched text is not stripped, so its tags stay visible.\" So `signal` pushes nothing, not even the `no` of its first match, and both of its tags stay; \"The reply's other captures still apply, in document order, and strip their text.\" `lamp` sets `lit` to true (its record) and strips its tag. The commit lists `signal` in `capture_errors`, and the staged template write commits.",
   "preset": {
     "path": "../presets/beacon.json"
   },
@@ -99,23 +99,36 @@
         }
       ],
       "picks": {},
-      "captures": null,
-      "capture_error": {
-        "capture": "signal",
-        "match": 1,
-        "op": 0,
-        "reason": "not_bool"
-      }
+      "captures": [
+        {
+          "capture": "lamp",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.lit",
+              "value": true
+            }
+          ]
+        }
+      ],
+      "capture_errors": [
+        {
+          "capture": "signal",
+          "match": 1,
+          "op": 0,
+          "reason": "not_bool"
+        }
+      ]
     },
     "state_after": {
       "chat": {
-        "lit": false,
+        "lit": true,
         "signals": [],
         "nights": 1
       },
       "picks": {}
     },
-    "stored": "Fog again. [LAMP: yes] [SIGNAL: no] [SIGNAL: maybe]",
+    "stored": "Fog again.  [SIGNAL: no] [SIGNAL: maybe]",
     "diagnostics": [
       {
         "code": "capture.error",
