@@ -61,7 +61,8 @@ history in their places, messages inserted at a depth. On top of that:
   instead of "switch on exactly one of these blocks". See [Declare your choices](/guides/preset-options/).
 - **MORS Logic**: a small template language for conditions and values. It always finishes, gives the same result
   for the same input, and can't run code or reach anything outside the preset. It has its own specification,
-  [MORS Logic](/spec/logic/0.1/), so that other modules can use the same language.
+  [MORS Logic](/spec/logic/0.1/), so that other modules can use the same language. See
+  [Conditions and values](/guides/logic/).
 - **Chat state**: values a preset remembers during a chat, filled from the model's replies (captures) or by the
   preset itself, kept right across swipes and branches. See [Presets that remember](/guides/chat-state/).
 - **Transforms**: find-and-replace rules for what the reader sees, what the model sees, or what is stored, like the

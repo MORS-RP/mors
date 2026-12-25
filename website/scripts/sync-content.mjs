@@ -91,7 +91,7 @@ for (const name of skills) {
 const NOTE = {
   lore: 'New to MORS? Read [A lorebook that works everywhere](/guides/lorebooks/) first; this page is for engine developers.',
   preset: 'New to MORS? Read [Declare your choices](/guides/preset-options/) first; this page is for engine developers.',
-  logic: 'MORS Logic is the small template language inside presets: `{{#if}}`, values, simple functions. New to MORS? Read [Declare your choices](/guides/preset-options/) first; this page is for engine developers.',
+  logic: 'MORS Logic is the small template language inside presets: `{{#if}}`, values, simple functions. New to MORS? Read [Conditions and values](/guides/logic/) first; this page is for engine developers.',
   trace: 'Traces explain how a turn was built: which lore, blocks and state reached the model, and why. This page is for engine developers.',
 };
 let specs = 0;
@@ -122,7 +122,7 @@ for (const module of readdirSync(join(repo, 'spec'))) {
   const SITE = (process.env.SITE_URL || 'https://docs.mors-rp.org').replace(/\/$/, '');
   const specFiles = readdirSync(join(repo, 'spec')).flatMap((m) => readdirSync(join(repo, 'spec', m)).map((v) => ({ m, v })));
   const guideFiles = walk(join(repo, 'docs')).filter((f) => f.endsWith('.md')).map((f) => relative(repo, f).split('\\').join('/'));
-  const ORDER = ['docs/guides/start-here.md', 'docs/guides/what-is-mors.md', 'docs/guides/lorebooks.md', 'docs/guides/preset-options.md', 'docs/guides/chat-state.md', 'docs/guides/traces.md'];
+  const ORDER = ['docs/guides/start-here.md', 'docs/guides/what-is-mors.md', 'docs/guides/lorebooks.md', 'docs/guides/preset-options.md', 'docs/guides/chat-state.md', 'docs/guides/logic.md', 'docs/guides/traces.md'];
   const rank = (p) => (ORDER.includes(p) ? ORDER.indexOf(p) : p.startsWith('docs/reference/') ? 10 : 20);
   guideFiles.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   const titleOf = (text) => (text.match(/^title:\s*(.+)$/m)?.[1] ?? text.match(/^# (.+)$/m)?.[1] ?? '').replace(/^"|"$/g, '');

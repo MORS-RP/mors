@@ -3,6 +3,10 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- Guides: "Conditions and values: MORS Logic in brief" (`docs/guides/logic.md`): what the template language can do,
+  what it deliberately can't (it always finishes, reaches nothing outside the preset, runs no foreign code), why the
+  same seed gives the same prompt, how mistakes are handled, four rules that surprise people, and a table from
+  SillyTavern macros. Linked from the sidebar, "What is MORS", the glossary and the Logic specification page.
 - Checker, round 5: a regex trigger whose flags fail the schema is still checked for its pattern (no repeat check,
   no `empty_match`); a lorebook that is not bound gets one book-level `reserved_name` and no entry findings, not even
   the entries' schema items; a preset or lorebook of another version is still checked for reserved names; the trace

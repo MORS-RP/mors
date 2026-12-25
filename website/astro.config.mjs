@@ -40,7 +40,7 @@ export default defineConfig({
         { label: 'Start here', items: [{ slug: 'guides/start-here' }, { slug: 'guides/what-is-mors' }, { label: 'Check a file', link: '/check/' }, { label: 'View a trace', link: '/trace/' }] },
         {
           label: 'Guides for creators',
-          items: [{ slug: 'guides/lorebooks' }, { slug: 'guides/preset-options' }, { slug: 'guides/chat-state' }, { slug: 'guides/traces' }],
+          items: [{ slug: 'guides/lorebooks' }, { slug: 'guides/preset-options' }, { slug: 'guides/chat-state' }, { slug: 'guides/logic' }, { slug: 'guides/traces' }],
         },
         {
           label: 'For agents',
