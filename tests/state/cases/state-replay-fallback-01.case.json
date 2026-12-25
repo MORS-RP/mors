@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-replay-fallback-01",
-  "description": "State §3.6: \"When a host makes the commit of an assistant message (a reply, or a greeting swipe), it records in the commit's `fallbacks` part (§7.1) one `set` of each verdict of a bound owner that no enabled agent may write at that moment (§4.3) to its `fallback`\". The enabled agent `judge` may write `pilot_trusted` and `fog_due`; nobody enabled may write `storm_due`, so only its fallback is recorded and the others keep their defaults. The expected `state` leaves out `namespaces`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §3.6: \"When a host makes the commit of an assistant message (a reply, or a greeting swipe), it records in the commit's `fallbacks` part (§7.1) one `set` of each verdict of a bound owner that no enabled agent may write at that moment (§4.3) to its `fallback`\". The enabled agent `judge` may write `pilot_trusted` and `fog_due`; nobody enabled may write `storm_due`, so only its fallback is recorded and the others keep their defaults. `judge` declares only `uses`, so it \"is not an owner and has no namespace\" (§4.1). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
   "engine": {
     "level": "S2",
     "hosts": [
@@ -87,7 +87,8 @@
         "fog_due": false
       },
       "picks": {},
-      "locked": []
+      "locked": [],
+      "namespaces": {}
     },
     "commit": {
       "captures": [],
@@ -101,8 +102,5 @@
     },
     "stored": "The pilot boat comes alongside.",
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/state/namespaces": "Left out: the agent `judge` declares only `uses`; whether an agent without variables appears as an empty namespace is not decided (§2, §4.1)."
   }
 }

@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-import-02",
-  "description": "State §12.3 step 2 (the second pass's import fix): without `log` the importer \"normalises it (§11.3) and records it as the chat start's `base`\". \"The base already holds the effect of the chat's start and of the imported messages, so the importer removes the start's seeds and manual commits and any commits and manual commits those messages had.\" §11.3 step 2: tide 12 is conformed to 10; \"if that fails (a wrong type, a value outside the enum), the variable takes its initial value\", so `weather` becomes \"calm\"; the lock is kept. The head is not changed by the removed seeds and commits, which are not applied a second time. The expected `start` leaves out `base`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §12.3 step 2 (the second pass's import fix): without `log` the importer \"records `head`, as it came, as the chat start's `base`\", \"undeclared values and their locks included\", and normalises the base each time it derives a state from it, so `bell_rung` stays in the base and tide 12 and weather \"fog\" stay as they came. \"The base already holds the effect of the chat's start and of the imported messages, so the importer removes the start's seeds and manual commits and any commits and manual commits those messages had.\" §11.3 step 2: tide 12 is conformed to 10; \"if that fails (a wrong type, a value outside the enum), the variable takes its initial value\", so `weather` becomes \"calm\"; the lock is kept. The head is not changed by the removed seeds and commits, which are not applied a second time. Each `state.migrate` carries the owner's key and no `path` (§14). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
   "engine": {
     "level": "S2",
     "hosts": [
@@ -144,6 +144,29 @@
       ]
     },
     "start": {
+      "base": {
+        "chat": {
+          "clock": "Day 3 · 11:00",
+          "tide": 12,
+          "weather": "fog",
+          "trust": "easy",
+          "cargo": [
+            "salt"
+          ],
+          "moorings": [],
+          "crew": [],
+          "debts": {
+            "maren": 2
+          },
+          "coins": 4,
+          "lamp_lit": true,
+          "bell_rung": true
+        },
+        "picks": {},
+        "locked": [
+          "chat.coins"
+        ]
+      },
       "seeds": [],
       "manual": []
     },
@@ -168,6 +191,8 @@
       {
         "code": "state.migrate",
         "level": "info",
+        "id": "chat",
+        "path": null,
         "data": {
           "namespace": "chat",
           "kind": "normalise",
@@ -177,6 +202,8 @@
       {
         "code": "state.migrate",
         "level": "info",
+        "id": "chat",
+        "path": null,
         "data": {
           "namespace": "chat",
           "kind": "default",
@@ -184,8 +211,5 @@
         }
       }
     ]
-  },
-  "readings": {
-    "/expect/start/base": "Left out: §11.3 step 3 keeps undeclared values (`bell_rung`) \"with the chat\", but the text does not say whether they sit in the recorded base or beside it."
   }
 }

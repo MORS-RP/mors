@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-replay-continue-02",
-  "description": "State §7.3: \"an agent whose trigger includes `continue` (it does by default) runs again, and its new part takes the place of the target's part for that agent and phase; an agent whose trigger leaves `continue` out keeps its part.\" The recorded fallbacks stay (§7.3), and the captures re-run over the whole reply. The expected `state` leaves out `namespaces`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §7.3: \"an agent whose trigger includes `continue` (it does by default) runs again, and its new part takes the place of the target's part for that agent and phase, at that part's position in `agents` (§7.1); an agent whose trigger leaves `continue` out keeps its part.\" The recorded fallbacks stay (§7.3), and the captures re-run over the whole reply. The agents declare only `uses`, so each \"is not an owner and has no namespace\" (§4.1) and `namespaces` is empty. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
   "engine": {
     "level": "S2",
     "hosts": [
@@ -199,7 +199,8 @@
         "storm_coming": false
       },
       "picks": {},
-      "locked": []
+      "locked": [],
+      "namespaces": {}
     },
     "commit": {
       "captures": [
@@ -253,9 +254,5 @@
     },
     "stored": "A sail shows past the outer mole.\nA second sail follows it in.",
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/commit/agents": "Reading, both derivations alike: the new part of `lookout` keeps the old part's place (§7.1: it \"takes the place of the part it replaces\"), so the list stays [lookout, purser] rather than putting the newest part last.",
-    "/expect/state/namespaces": "Left out: the agents declare only `uses` and no variables; §2 calls an owner a document that declares chat variables, while §4.1 says an agent that declares state owns its key. Whether they appear as empty namespaces is not decided."
   }
 }

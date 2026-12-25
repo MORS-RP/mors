@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-conform-type-01",
-  "description": "State §5.3: \"A write whose value does not fit the declared type fails like any categorical constraint.\" For a template write, \"the write is skipped: `logic.type` at its target (MORS Logic §10), `logic.limit` (`size`), or `state.denied`\". Typed resolution belongs to captures (§6.3), so \"high\" for a number fails (`not_numeric`) and \"yes\" for a bool fails (`not_bool`), each skipped with `logic.type` carrying the block's id; \"7\" is a numeric string, which §3.4 step 4 accepts for a number. The `logic.type` items leave out `path`: MORS Preset §14 points at the block's `content`, which a State case does not have. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §5.3: \"A write whose value does not fit the declared type fails like any categorical constraint.\" For a template write, \"the write is skipped, and is not recorded in the template part (§7.1)\", with \"`logic.type` at its target\". §7.2: \"A template write is recorded as one `set` of the value the block computed, never of the value conformed to the declaration\", so `coins` is recorded as \"7\". Typed resolution belongs to captures (§6.3), so \"high\" for a number fails (`not_numeric`) and \"yes\" for a bool fails (`not_bool`), each skipped with `logic.type` carrying the block's id; \"7\" is a numeric string, which §3.4 step 4 accepts for a number. The `logic.type` items leave out `path`: MORS Preset §14 points at the block's `content`, which a State case does not have. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
   "engine": {
     "level": "S2",
     "hosts": [
@@ -100,7 +100,6 @@
     ]
   },
   "readings": {
-    "/expect/commit/template": "Two readings, both derivations alike: a template write that fails is not staged, so the template part holds only the two writes that applied (§5.3 says only that it \"is skipped\"); and a write is recorded with the value the block computed (\"7\"), not the conformed 7: §7.2 records operations as requested, and \"constraints are applied whenever an operation is applied\".",
     "/expect/diagnostics/0/path": "Left out: MORS Preset §14 points a run-time template problem at /blocks/<i>/content, and a State case has no blocks."
   }
 }

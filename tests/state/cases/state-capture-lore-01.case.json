@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-capture-lore-01",
-  "description": "State §4.1: owner order is \"the preset, then lorebooks in binding order (MORS Lore §6.5: rank, then binding id)\", so `quay` (rank 1) comes before `breakwater` (rank 2) whatever their order in `books`. §6.6: \"The records of the captures that applied form one list, the commit's `captures`, in capture order: the preset's first, then each lorebook's, a lorebook's record carrying its book's binding id (MORS Lore §6.5) as `binding` (§7.1).\" `beacon` fails alone (\"bright\" is not on its enum) and its `capture_errors` item and `capture.error` carry `binding`; per §15.2 item 6, \"`capture.error` the book's binding id\". The `capture.error` item leaves out `path`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §4.1: owner order is \"the preset, then lorebooks in binding order (MORS Lore §6.5: rank, then binding id)\", so `quay` (rank 1) comes before `breakwater` (rank 2) whatever their order in `books`. §6.6: \"The records of the captures that applied form one list, the commit's `captures`, in capture order: the preset's first, then each lorebook's, a lorebook's record carrying its book's binding id (MORS Lore §6.5) as `binding` (§7.1).\" `beacon` fails alone (\"bright\" is not on its enum) and its `capture_errors` item and `capture.error` carry `binding`; per §14, it carries \"the book's binding id, which `data.binding` repeats\", and its `path` is \"the pointer MORS Preset §14 gives a preset capture's, inside `book.state`\". Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
   "engine": {
     "level": "S2",
     "hosts": [
@@ -149,6 +149,7 @@
         "code": "capture.error",
         "level": "error",
         "id": "breakwater",
+        "path": "/book/state/captures/0/ops/0",
         "data": {
           "capture": "beacon",
           "match": 0,
@@ -158,8 +159,5 @@
         }
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics/0/path": "Left out: MORS Preset §14 fixes /captures/<i>/ops/<j> for a preset's capture; no text names the pointer for a book's capture (both derivations read /book/state/captures/0/ops/0 by analogy)."
   }
 }

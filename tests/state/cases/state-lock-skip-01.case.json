@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-lock-skip-01",
-  "description": "State §10.4: \"Their operations on the variable, or on any key path under it, are skipped (§5.2 step 2), with `state.locked` when they are made.\" §7.2: \"an operation that a lock skipped is recorded like any other (a capture's, in its capture record)\". The lore effect on `chat.lamp_lit`, the template write to it and the capture's write to `chat.debts[\"Maren\"]` are skipped and recorded, each with `state.locked`; `beacon` is written. The lore item leaves out `id` and the capture item `data.var`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §10.4: \"Their operations on the variable, or on any key path under it, are skipped (§5.2 step 2), with `state.locked` when they are made.\" §7.2: \"an operation that a lock skipped is recorded like any other (a capture's, in its capture record)\". The lore effect on `chat.lamp_lit`, the template write to it and the capture's write to `chat.debts[\"Maren\"]` are skipped and recorded, each with `state.locked`; `beacon` is written. Per §14 the lore effect's item carries the entry's ref, and the capture's `data.var` is \"the path of the skipped operation with its key segments normalised\", `chat.debts[\"maren\"]` under `keys: \"lower\"`; none has a `path`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
   "engine": {
     "level": "S2",
     "hosts": [
@@ -159,6 +159,8 @@
       {
         "code": "state.locked",
         "level": "info",
+        "id": "breakwater/lamp_room",
+        "path": null,
         "data": {
           "var": "chat.lamp_lit",
           "writer": "lore:breakwater"
@@ -168,6 +170,7 @@
         "code": "state.locked",
         "level": "info",
         "id": "harbour_state",
+        "path": null,
         "data": {
           "var": "chat.lamp_lit",
           "writer": "preset"
@@ -177,14 +180,12 @@
         "code": "state.locked",
         "level": "info",
         "id": "debt",
+        "path": null,
         "data": {
-          "writer": "preset"
+          "writer": "preset",
+          "var": "chat.debts[\"maren\"]"
         }
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics/0/id": "Left out: the id a Lore 0.2 host gives a lore effect's `state.locked` is not fixed (§15.2 item 6 names the entry's ref for `state.effect_error` only).",
-    "/expect/diagnostics/2/data/var": "Left out: for a write to a key path under a locked variable, the text does not say whether `var` is the path as recorded (chat.debts[\"Maren\"]), the normalised path, or the locked variable."
   }
 }

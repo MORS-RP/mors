@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-level-window-01",
-  "description": "State §8.2: \"an engine at S2 within window M meets `{ \"level\": \"S2\", \"window\": N }` when M ≥ N\", so the preset's requirement (window 3) is met by window 5; \"for a document that names plain `\"S2\"`, or a larger window, such an engine reports `state.level`\", so the book does. Choosing the last reply's swipe lies within the window. The `state.level` item leaves out `id`, which the text does not fix for a book. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §8.2: \"an engine at S2 within window M meets `{ \"level\": \"S2\", \"window\": N }` when M ≥ N\", so the preset's requirement (window 3) is met by window 5; \"for a document that names plain `\"S2\"`, or a larger window, such an engine reports `state.level`\", so the book does. Choosing the last reply's swipe lies within the window. The `state.level` item carries the book's binding id (§14: \"`state.level` carries a lorebook's binding id\"). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. No `state.level` or `state.unsupported` has a `path` (§14). Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
   "engine": {
     "level": "S2",
     "window": 5,
@@ -164,7 +164,9 @@
     "diagnostics": [
       {
         "code": "state.level",
-        "level": "warning"
+        "level": "warning",
+        "id": "lamps",
+        "path": null
       }
     ]
   }

@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-owner-conflict-01",
-  "description": "State §4.1: \"When two owners of a chat claim one key, the earlier in owner order keeps it. The later is refused at bind with `state.namespace_conflict` (error): its declarations are not used\". `tidewater` (rank 1) keeps `harbour`; `anchorage` (rank 2) is refused, so neither its `gulls` default nor `boats` appears. The item carries the namespace key (§14: \"the namespace key for bind diagnostics\") and leaves out `path`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §4.1: \"When two owners of a chat claim one key, the earlier in owner order keeps it. The later is refused at bind with `state.namespace_conflict` (error): its declarations are not used\". `tidewater` (rank 1) keeps `harbour`; `anchorage` (rank 2) is refused, so neither its `gulls` default nor `boats` appears. The item carries \"the contested key\" and points at \"the member of the refused document that claims the key\" (§14), in `anchorage`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
   "engine": {
     "level": "S2",
     "hosts": [
@@ -116,13 +116,11 @@
         "code": "state.namespace_conflict",
         "level": "error",
         "id": "harbour",
+        "path": "/book/state/namespace",
         "data": {
           "namespace": "harbour"
         }
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics/0/path": "Left out: no text names the pointer for `state.namespace_conflict` (one derivation read /book/state/namespace in the refused book)."
   }
 }

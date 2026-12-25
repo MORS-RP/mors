@@ -634,7 +634,7 @@ sets. The members:
   expected item lists: `id`, `role` and each `sha256` exactly, `greeting` and `active` by value (absent equal to
   `false` and `0`), and `swipes` item by item, the two lists of the same length, an expected `null` matching only
   `null`, each swipe on the members it lists: `commit` as `commit` compares (an absent commit equal to `{}`) and
-  `manual` as in a `path` item.
+  `manual` as in a `path` item (an absent `manual` equal to `[]`).
 - **`diagnostics`**: a multiset, as in `mors.preset.case`: no extra diagnostic is allowed, and each item compares
   `code`, `level`, `id`, `path` and the normative `data` members of State §14 (and of MORS Preset §14 for the codes it
   defines), each only where the item lists it. The diagnostics compared are: the load diagnostics of the documents

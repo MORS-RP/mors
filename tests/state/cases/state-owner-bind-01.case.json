@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-owner-bind-01",
-  "description": "State §4.4: \"a document bound in the middle of a chat starts from its defaults and the seeds recorded for it (§9.2), and later commits write it.\" §9.2: seeds are \"waiting in the record while no bound owner holds their namespace (§4.4)\", and the commits' operations on such a namespace \"apply again when an owner holds it again\". So `sightings` takes the start seed 2 and `tolls` m2's recorded +1 (the preset may write it: `writers: [\"preset\"]`). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §4.4: \"a document bound in the middle of a chat starts from its defaults and the seeds recorded for it (§9.2), and later commits write it.\" §9.2: seeds are \"waiting in the record while no bound owner holds their namespace (§4.4)\", and the commits' operations on such a namespace \"apply again when an owner holds it again\". So `sightings` takes the start seed 2 and `tolls` m2's recorded +1 (the preset may write it: `writers: [\"preset\"]`). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. §11.4: \"An owner with no recorded version (bound to the chat for the first time) reports no version change\", so no `state.migrate`.",
   "engine": {
     "level": "S2",
     "hosts": [
@@ -111,8 +111,5 @@
       "locked": []
     },
     "diagnostics": []
-  },
-  "readings": {
-    "/expect/diagnostics": "Reading, both derivations alike: §11.4 reports a version change when a bound owner's `state_version` differs from the recorded one; for an owner bound for the first time nothing was recorded, so no `state.migrate` of kind `version` is expected."
   }
 }

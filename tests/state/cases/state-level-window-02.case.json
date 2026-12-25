@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-level-window-02",
-  "description": "Control for `state-level-window-01`: State §8.2, \"for a document that names plain `\"S2\"`, or a larger window, such an engine reports `state.level`\"; window 2 is smaller than the 3 the preset needs. The engine still runs the preset (§8.2: \"an engine below it runs the document and reports `state.level`\"). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "Control for `state-level-window-01`: State §8.2, \"for a document that names plain `\"S2\"`, or a larger window, such an engine reports `state.level`\"; window 2 is smaller than the 3 the preset needs. The engine still runs the preset (§8.2: \"an engine below it runs the document and reports `state.level`\"). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. No `state.level` or `state.unsupported` has a `path` (§14). Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
   "engine": {
     "level": "S2",
     "window": 2,
@@ -93,7 +93,9 @@
     "diagnostics": [
       {
         "code": "state.level",
-        "level": "warning"
+        "level": "warning",
+        "id": null,
+        "path": null
       }
     ]
   }

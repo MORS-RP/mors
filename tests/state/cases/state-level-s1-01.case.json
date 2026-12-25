@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-level-s1-01",
-  "description": "State §12.2: \"An engine at S1 or S0 writes `head` only.\" §12.1: `level` is \"the level of the engine that wrote it\", `window` belongs to S2, and `owners` carry the `state_version` (§11.4). The preset requires S2, so `state.level`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §12.2: \"An engine at S1 or S0 writes `head` only.\" §12.1: `level` is \"the level of the engine that wrote it\", `window` belongs to S2, and `owners` carry the `state_version` (§11.4). The preset requires S2, so `state.level`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. No `state.level` or `state.unsupported` has a `path` (§14). Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
   "engine": {
     "level": "S1",
     "hosts": [
@@ -86,7 +86,9 @@
     "diagnostics": [
       {
         "code": "state.level",
-        "level": "warning"
+        "level": "warning",
+        "id": null,
+        "path": null
       }
     ]
   },

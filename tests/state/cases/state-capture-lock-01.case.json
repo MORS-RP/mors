@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-capture-lock-01",
-  "description": "State §5.2 step 2: \"When the writer is one of the story's writers (§2) and the variable is locked (§10.4), the operation is **skipped**: the state is unchanged and the operation does not fail. When the operation is being made (not replayed), the engine reports `state.locked` (info, `data.var`, `data.writer`).\" §6.5 step 2: \"(an operation skipped for a lock, §5.2 step 2, counts as applied)\", and the capture record holds \"an operation skipped for a lock included\". So `deal` applies: coins 7, trust unchanged, both operations recorded. The `state.locked` item carries the capture's id (MORS Preset §14) and no `path`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §5.2 step 2: \"When the writer is one of the story's writers (§2) and the variable is locked (§10.4), the operation is **skipped**: the state is unchanged and the operation does not fail. When the operation is being made (not replayed), the engine reports `state.locked` (info, `data.var`, `data.writer`).\" §6.5 step 2: \"(an operation skipped for a lock, §5.2 step 2, counts as applied)\", and the capture record holds \"an operation skipped for a lock included\". So `deal` applies: coins 7, trust unchanged, both operations recorded. The `state.locked` item carries the capture's id and no `path` (§14: \"A diagnostic that points at no mistake in a document has no `path`\"). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
   "engine": {
     "level": "S2",
     "hosts": [
@@ -96,14 +96,12 @@
         "code": "state.locked",
         "level": "info",
         "id": "deal",
+        "path": null,
         "data": {
           "var": "chat.trust",
           "writer": "preset"
         }
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics/0/path": "Left out: §14 points `path` at \"the member that holds the mistake\", and a lock skip is no mistake in a document."
   }
 }

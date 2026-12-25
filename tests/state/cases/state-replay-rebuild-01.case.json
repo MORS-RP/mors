@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-replay-rebuild-01",
-  "description": "State §9.4: rebuilding \"removes the chat start's `base` (an import's, §12.3) and records the start seeds again from the current card\", and for each message \"for a greeting, records its seed part again from the current card; then runs all the captures of the message's source (§6.5 steps 1–3) over its raw text, when the host kept it, else its stored text\". \"The other parts and every manual commit are kept.\" \"Nothing is stripped and no text changes.\" m1 has no raw text, so its stored text is read. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §9.4: rebuilding \"removes the chat start's `base` (an import's, §12.3) and records the start seeds again from the current card\", and for each message \"for a greeting, records its seed part again from the current card (of its member, in a group chat); then runs all the captures of the message's source (§6.5 steps 1–3) over its raw text, when the host kept it, else its stored text\". \"The other parts and every manual commit are kept.\" \"Nothing is stripped and no text changes.\" m1 has no raw text, so its stored text is read. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
   "engine": {
     "level": "S2",
     "hosts": [

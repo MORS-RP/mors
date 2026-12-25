@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-lock-seeds-01",
-  "description": "State §10.4: \"Manual commits (folds included) still write a locked variable, and so do seeds\". The lock comes from the start-state manual commit; m2's +2 is skipped on replay; Ivo's greeting seed (a greeting after a message that is not one, §8.1 step 5) sets 9 through the lock. The reply's -2 is skipped with `state.locked` and recorded. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §10.4: \"Manual commits (folds included) still write a locked variable, and so do seeds\". The lock comes from the start-state manual commit; m2's +2 is skipped on replay; Ivo's greeting seed (a greeting after a message that is not one, §8.1 step 5) sets 9 through the lock. The reply's -2 is skipped with `state.locked` and recorded. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. The `state.locked` item has no `path` (§14). Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
   "engine": {
     "level": "S2",
     "hosts": [
@@ -118,6 +118,7 @@
         "code": "state.locked",
         "level": "info",
         "id": "tide",
+        "path": null,
         "data": {
           "var": "chat.tide",
           "writer": "preset"

@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-migrate-01",
-  "description": "State §11.2: \"`rename`: an operation on variable `var` is moved to variable `to`, its key segments kept\"; \"`drop`: an operation on variable `var` is removed\"; `map` changes a `set` value that is a key of `values`. \"Each operation that a migration moves, removes or changes is reported as `state.migrate` (info, `data.namespace`, `data.kind`, `data.var`), once per migration and derived state.\" The gossip push is dropped, \"reported as `state.migrate`, not `state.replay`\" (§8.1). The version change is reported too (§11.4). The items leave out `id`, and the rename item leaves out `data.var`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §11.2: \"`rename`: an operation on variable `var` is moved to variable `to`, its key segments kept\"; \"`drop`: an operation on variable `var` is removed\"; `map` changes a `set` value that is a key of `values`. \"Each operation that a migration moves, removes or changes is reported as `state.migrate` (info, `data.namespace`, `data.kind`, `data.var`, and for a `rename` `data.to`, §14), once per migration and derived state.\" The gossip push is dropped, \"reported as `state.migrate`, not `state.replay`\" (§8.1). The version change is reported too (§11.4). Per §14 each item carries the owner's key and no `path`, and the rename names \"the old variable, with the new one in `to`\". Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
   "engine": {
     "level": "S2",
     "hosts": [
@@ -288,6 +288,8 @@
       {
         "code": "state.migrate",
         "level": "info",
+        "id": "chat",
+        "path": null,
         "data": {
           "namespace": "chat",
           "kind": "version",
@@ -298,14 +300,20 @@
       {
         "code": "state.migrate",
         "level": "info",
+        "id": "chat",
+        "path": null,
         "data": {
           "namespace": "chat",
-          "kind": "rename"
+          "kind": "rename",
+          "var": "chat.harbour_time",
+          "to": "chat.clock"
         }
       },
       {
         "code": "state.migrate",
         "level": "info",
+        "id": "chat",
+        "path": null,
         "data": {
           "namespace": "chat",
           "kind": "map",
@@ -315,6 +323,8 @@
       {
         "code": "state.migrate",
         "level": "info",
+        "id": "chat",
+        "path": null,
         "data": {
           "namespace": "chat",
           "kind": "drop",
@@ -322,8 +332,5 @@
         }
       }
     ]
-  },
-  "readings": {
-    "/expect/diagnostics/1/data/var": "Left out: for a `rename`, the text does not say whether `var` names the old variable (chat.harbour_time) or the new one (chat.clock)."
   }
 }

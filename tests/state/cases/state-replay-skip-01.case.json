@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-replay-skip-01",
-  "description": "State §8.1: \"the operations of one capture record, one lore entry, an agent part and a manual commit are skipped whole (the path names the first operation that does not apply, such as `…/captures/<i>/ops/<j>` for operation j of capture record i)\". Under version 2, Ivo's post \"galley\" is off the new enum, so the `crew` record is skipped whole, Ansel's upsert included, while the `clock` record applies. §11.4: \"When a bound owner's `state_version` differs from the recorded one, the engine reports `state.migrate` with `data.kind` `version`\". The `state.migrate` item leaves out `id`, which the text does not fix. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §8.1: \"the operations of one capture record, one lore entry, an agent part and a manual commit are skipped whole (the path names the first operation that does not apply, such as `…/captures/<i>/ops/<j>` for operation j of capture record i)\". Under version 2, Ivo's post \"galley\" is off the new enum, so the `crew` record is skipped whole, Ansel's upsert included, while the `clock` record applies. §11.4: \"When a bound owner's `state_version` differs from the recorded one, the engine reports `state.migrate` with `data.kind` `version`\". The `state.migrate` item carries the owner's key and no `path` (§14). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
   "engine": {
     "level": "S2",
     "hosts": [
@@ -211,6 +211,8 @@
       {
         "code": "state.migrate",
         "level": "info",
+        "id": "chat",
+        "path": null,
         "data": {
           "namespace": "chat",
           "kind": "version",

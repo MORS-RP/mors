@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-level-s0-01",
-  "description": "State §8.2, S0: \"Every read gives the variable's default\". \"Writes, picks, effects, seeds, capture operations, recorded fallbacks and manual commits (locks included) are ignored with `state.unsupported` (once per item that tried); captures still match and strip\". One item per block or capture that tried (MORS Preset §9.6), and the commit is empty (§10.1: \"At S0 the capture part is empty\"). The preset requires S2, so `state.level`, which carries no id (MORS Preset §14: a finding in `requires` carries none). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §8.2, S0: \"Every read gives the variable's default\". \"Writes, picks, effects, seeds, capture operations, recorded fallbacks and manual commits (locks included) are ignored with `state.unsupported`, once per item that tried: per block and per capture, as MORS Preset §9.6 counts them\", and \"A message's commit is MORS Preset §9.6's empty commit\". The preset requires S2, so `state.level`, which carries no id (MORS Preset §14: a finding in `requires` carries none). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. No `state.level` or `state.unsupported` has a `path` (§14). Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
   "engine": {
     "level": "S0",
     "hosts": [
@@ -65,22 +65,27 @@
     "diagnostics": [
       {
         "code": "state.level",
-        "level": "warning"
+        "level": "warning",
+        "id": null,
+        "path": null
       },
       {
         "code": "state.unsupported",
         "level": "warning",
-        "id": "harbour_state"
+        "id": "harbour_state",
+        "path": null
       },
       {
         "code": "state.unsupported",
         "level": "warning",
-        "id": "tide"
+        "id": "tide",
+        "path": null
       },
       {
         "code": "state.unsupported",
         "level": "warning",
-        "id": "clock"
+        "id": "clock",
+        "path": null
       }
     ]
   }
