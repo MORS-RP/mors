@@ -313,6 +313,6 @@
     "diagnostics": []
   },
   "readings": {
-    "/history/2/hidden": "tests/FORMAT.md (Inputs, History) defines no member that marks a history message as excluded from the prompt; only `removed` mentions hidden messages. This case reads `\"hidden\": true` as \"the host excludes it from the prompt\" (Preset §6.2), the member name of MORS Trace 0.3's `hide` event (§2.7). A runner that ignores the member lays `m3` out and expects `count` 5."
+    "/history/2/hidden": "tests/FORMAT.md (Inputs, History) defines no member that marks a history message as excluded from the prompt; only `removed` mentions hidden messages. This case reads `\"hidden\": true` as a message \"the host excludes from the prompt (hidden)\" (Preset §6.2), the member name of MORS Trace 0.3's `hide` event (§2.7). A runner that ignores the member lays `m3` out and expects `count` 5."
   }
 }

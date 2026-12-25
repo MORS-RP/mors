@@ -113,8 +113,10 @@ only; flags `g` on `(`: `schema` and `regex_pattern`, `regex_errors` `["("]`, no
 `lore-static-reserved-04` (an unbound book with an unknown top-level member and `password` inside an entry's
 `extensions`: `schema` and `reserved_name` on the book, no entry finding, its entries in `no_decision`, beside the
 control book `reserved-ferry.json`). They carry no reading; each lists `budget_used` and the `cost` of every decision
-that reached admission, and lists as `null` the members Trace §2 says a decision does not carry where it tests them
-(`via`, `pass` and `matched_keys` on the `invalid` stops, `index` on the book-level findings).
+that reached admission, and lists as `null` the members a decision or finding must not carry where it tests them
+(`via`, `pass` and `matched_keys` on the `invalid` stops (Trace §2), `regex_errors` on `carillon/quarter` (Trace §2:
+present only when the entry failed the `regex_pattern` check), and `index` on the book-level findings (FORMAT: "a
+book-level item has no `index`")).
 
 Two rules hold for the whole suite:
 
