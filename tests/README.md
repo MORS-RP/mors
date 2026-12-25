@@ -201,13 +201,14 @@ in `trim_order` has no unit left"), so the readings are gone and the four overfl
 The fourteen cases added for revision 9 were made the same way: inputs first, two blind derivations from the text,
 adjudication item by item, and an implementation run on them afterwards changed no expectation.
 `hawser-budget-hidden-01` carries a top-level `readings` entry because FORMAT defines no history member for a message
-the host excludes from the prompt: it reads `"hidden": true`, the member name of Trace 0.3's `hide` event. Five more
-carry a `readings` entry where the text is silent, each explained in its description: the position of a load error
-on a root a block `when` may not read (`gate-source-03`), the trailing space of a name prefix left alone
-(`hawser-names-emptied-01`), a literal `{{user}}` in a stored greeting read as text from a hand edit
+the host excludes from the prompt: it reads `"hidden": true`, the member name of Trace 0.3's `hide` event. Four more
+carry a `readings` entry where the text is silent, each explained in its description: the trailing space of a name
+prefix left alone (`hawser-names-emptied-01`), a literal `{{user}}` in a stored greeting read as text from a hand edit
 (`hawser-greeting-01`), and `display`, which the two continue cases with a prefill block leave out
 (`prefill-continue-01`, `prefill-start-continue-01`). Where the text does not decide a member, the case leaves it out
 and its description says why.
+`gate-source-03` was written with a reading on the position of its `logic.parse` item (a root a block `when` may
+not read); MORS Logic revision 2 states it in §10 ("at the name"), so the reading is gone.
 
 Where the text does not decide a point, the expectation rests on a reading, and the fixture says so: `reading` on an
 expected item or a Logic row, or the case's top-level `readings` map. These are annotations and are never compared.
