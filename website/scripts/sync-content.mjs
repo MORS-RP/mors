@@ -93,7 +93,7 @@ const NOTE = {
   preset: 'New to MORS? Read [Declare your choices](/guides/preset-options/) first; this page is for engine developers.',
   logic: 'MORS Logic is the small template language inside presets: `{{#if}}`, values, simple functions. New to MORS? Read [Conditions and values](/guides/logic/) first; this page is for engine developers.',
   trace: 'Traces explain how a turn was built: which lore, blocks and state reached the model, and why. This page is for engine developers.',
-  chat: 'MORS Chat is one file for a whole roleplay chat: swipes, branches, state and lore records travel with it between apps. This is a first draft for review. The [checker](/check/) converts SillyTavern chat files to it and back; this page is for app developers.',
+  chat: 'MORS Chat is one file for a whole roleplay chat: swipes, branches, state and lore records travel with it between apps. This is a draft for review (second pass). The [checker](/check/) converts SillyTavern chat files to it and back; this page is for app developers.',
 };
 let specs = 0;
 for (const module of readdirSync(join(repo, 'spec'))) {

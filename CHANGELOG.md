@@ -3,6 +3,21 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- Chat 0.1, second pass (`spec/chat/0.1/spec.md`, decision 0010): the editors' answers to the first draft's
+  questions. Every greeting that opens a chat replays before the start-state manual commits (the State 0.1 draft says
+  so in its §8.1). A swipe may name its own `speaker`, for a group regenerate that picked another member. An imported
+  branch may lack `fork.message` and names its source in `fork.source_name`. A host may leave a message out of the
+  prompt of a member it is hidden from, until MORS Agents defines it. Annex A.4: a MORS chat exported to SillyTavern
+  carries what SillyTavern has no field for in `mors` members, so it comes back whole. Importers mark imported
+  alternatives `origin: "imported"`. SillyTavern's tool replies before 1.20 fold into the reply after them
+  (`import.tools_folded`). The working file names stay; several users, an ordered list of parts, edit history, lore
+  settings as Lore 0.2 inputs and the trace pool move to "Planned or deferred"; an id for character cards stays open.
+  The schema (swipe `speaker`, the import-only fork) and the group example (a swipe that a regenerate gave to another
+  member) follow.
+- Checker: the SillyTavern chat converter follows the second pass: `mors` records on the way to SillyTavern and back
+  (MORS -> SillyTavern -> MORS gives back every example unchanged; SillyTavern -> MORS -> SillyTavern still gives back
+  every line), swipe speakers, `fork.source_name`, `origin: "imported"`, and folded tool replies. `mors-check` checks
+  swipe speakers and accepts a fork without a fork point.
 - Chat 0.1, first draft for review (`spec/chat/0.1/spec.md`, decision 0010): one portable file for a roleplay chat.
   The file is JSON Lines (line 1 the header, then one message per line), with a JSON equivalent for embedding; one
   document holds one path, and a branch is its own document that copies the shared beginning with the same message
