@@ -1,8 +1,8 @@
 # MORS Preset 0.1 — draft
 
 `format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision
-11, 2026-12-25: corrects the informative Annex A after a check against other engines' code (revision 10 moved MORS
-Logic to its own module; see the changelog).
+12, 2026-12-25: host sentences for MORS Logic revision 1 (revision 11 corrected the informative Annex A, revision 10
+moved MORS Logic to its own module; see the changelog).
 Companion documents: [MORS Logic 0.1](../../logic/0.1/spec.md) (§7: this specification is its reference host),
 [MORS Lore 0.1](../../lore/0.1/spec.md), [MORS Trace 0.2](../../trace/0.2/spec.md), and the
 [MORS Trace 0.3](../../trace/0.3/spec.md) draft (§15).
@@ -456,7 +456,8 @@ Tags, tag syntax, targets, loops and whitespace: MORS Logic §2.
 **Targets.** The writable roots are `turn` and `chat` (7.3), so a `target` is `turn.<name>` or `chat.<name>`,
 optionally followed by `.<key>` segments (MORS Logic §2), the same grammar as capture `var` keys (9.4); a key that is
 not a name, such as `0`, is read back with `chat.m['0']`. Key segments are allowed only into variables declared `map`
-or `any`; validators warn otherwise (`logic.type`).
+or `any`; validators warn otherwise (`logic.type`), at load, at the target of each such `#set`, also one that does not
+run.
 
 Together with 5.2, the whitespace rules of MORS Logic §2 make `{{trim}}`-style macros unnecessary.
 
@@ -498,8 +499,8 @@ The functions of MORS Logic §6 (`matches`: MORS Logic §7), and two host functi
 
 | Function | Result |
 |---|---|
-| `choice_label(option_id, value)` | label of a choice; `option_id` is a string literal naming a choice option |
-| `choice_text(option_id)` | the `text` of the selected choices, joined by the option's `separator`; selected choices without `text` are skipped; `""` when nothing is selected or the option is inactive |
+| `choice_label(option_id, value)` | label of the choice whose value equals `value` (MORS Logic §5: `choice_label('n', 1)` finds the choice `"1"`); a value that is no choice's gives `null` with `logic.type`; `option_id` is a string literal naming a choice option |
+| `choice_text(option_id)` | the `text` of the selected choices, in the option's declaration order, joined by the option's `separator`; selected choices without `text` are skipped; `""` when nothing is selected or the option is inactive |
 
 `pick(list, key)` gives an element stable for the whole chat under `key` (7.7); State profile only (§13).
 
@@ -538,7 +539,7 @@ reject such a preset (MORS Logic §10).
 |---|---|
 | block `content` | every root; `source` only in a wrapper |
 | block `when` | every root except `turn` and `source` |
-| option `when` | `opt`, as `opt.<id>` only (4.3) |
+| option `when` | `opt`, as `opt.<id>` only (4.3): `opt` followed by `.` and a member name (whitespace allowed); members and indexes may follow (`opt.muses[0]`); anything else after `opt` is an error at that token, or by the end-of-input rule (MORS Logic §10) |
 | capture `when`, transform `when` | `opt`, `chat` |
 | transform tags in `find` / `replace` | `opt`, `chat`, `global`, `char`, `user` |
 

@@ -132,10 +132,13 @@ then compared with that implementation and with an earlier sketch), and released
 
 ### Status
 
-The fixtures follow the spec revision 11 text of 2026-12-25 (Preset spec sha256 `aca30e0b…`, Preset schema
-`3930157e…`, with the strict root; with MORS Logic spec `ab874e83…` (first draft), Lore spec `ec20f667…` (revision
+The fixtures follow the spec revision 12 text of 2026-12-25 (Preset spec sha256 `8ab44422…`, Preset schema
+`3930157e…`, with the strict root; with MORS Logic spec `f3281013…` (revision 1), Lore spec `ec20f667…` (revision
 9) and schema `cb00fa94…`, Trace 0.2 spec `a0c16f19…` (revision 6) and schema `f81debe6…`, and FORMAT.md
-`8e9fea95…`). Preset revision 11 and Lore revision 9 correct the informative mappings of other engines, and Lore revision 9
+`2d9c1cb1…`). Preset revision 12 adds the host sentences MORS Logic revision 1 asks for (the key-segment lint at load,
+`choice_label` matching by MORS Logic §5 equality, `choice_text` in declaration order, the form of an option `when`)
+and changes no case expectation; MORS Logic revision 1 changes no row's expectation and adds 75 rows (see
+[Logic](#logic)). Preset revision 11 and Lore revision 9 correct the informative mappings of other engines, and Lore revision 9
 applies its section 7 converter rule to decorators that restrict activation; no expectation changes. Preset
 revision 10 moves MORS Logic to its own module, and Lore revision 8 points to it; neither
 changes a meaning or an expectation, and the Logic table moved to `logic/` with its rows unchanged byte for byte.
@@ -180,14 +183,42 @@ means").
 
 ## Logic
 
-- `logic/logic-cases.json` (`mors.logic.cases` 0.1): 646 MORS Logic rows, run against MORS Preset 0.1 as the
-  reference host ([MORS Logic §12](../spec/logic/0.1/spec.md#12-conformance)). Preset revision 4 added the product
-  rule of `matches()` for nested braced quantifiers (then Preset §7.5, now MORS Logic §7) and end-of-expression
-  positions with trailing whitespace (then Preset §14, now MORS Logic §10). Until 2026-12-25 the table was
-  `preset/logic-cases.json`, format `mors.preset.logic-cases` 0.1, with the same rows.
+- `logic/logic-cases.json` (`mors.logic.cases` 0.1): 721 MORS Logic rows, run against the fixture of the reference
+  host, MORS Preset 0.1, that [FORMAT.md](FORMAT.md) describes
+  ([MORS Logic §12](../spec/logic/0.1/spec.md#12-conformance)).
+  Preset revision 4 added the product rule of `matches()` for nested braced quantifiers (then Preset §7.5, now MORS
+  Logic §7) and end-of-expression positions with trailing whitespace (then Preset §14, now MORS Logic §10). Until
+  2026-12-25 the table was `preset/logic-cases.json`, format `mors.preset.logic-cases` 0.1, with the same rows.
 
 The rows were written with the Preset cases (above) and follow the same conventions: readings, the revision history
 and the hash pins in [Status](#status) apply to them too.
+
+MORS Logic revision 1 (2026-12-25) appends 75 rows, the last 75 of the table, for the text of that revision. They come
+from the editors' triage of the notes of an independent implementation written from MORS Logic, Preset §7 and the
+table alone, with their inputs probed on more than one engine:
+
+- 52 rows pin readings the text now states, or cases it already decided that no row covered; the engines probed
+  agree with them;
+- 6 rows follow text that an engine does not follow yet: `fn.round_extreme_digits` (MORS Logic §6),
+  `set.lint_key_into_scalar_untaken` and `set.lint_key_into_scalar` (the key-segment lint at load, Preset §7.1),
+  `cond.transform_control_tag` and `cond.transform_tilde_trims_nothing` (Preset §10.3: in `replace`, `~` trims
+  nothing), and `reads.choice_lookup_not_a_read` (MORS Trace 0.3 §2.5);
+- 17 rows pin the editors' decisions of revision 1: target segments (`parse.set_key_too_long`,
+  `parse.set_name_too_long`), a `.` after a number (`parse.dot_after_number_*`), a malformed `#each` header
+  (`parse.each_bad_form_body`, `parse.each_name_not_a_name`), one warning per cause in arithmetic
+  (`arith.chain_through_parens`, `arith.chain_through_negation`, `arith.failed_call_then_arith`), integer values
+  (`root.index_list_integral_fraction_string`), non-finite `weighted` totals and `randint` widths
+  (`rand.weighted_total_not_finite`, `rand.randint_width_not_finite`), the depth of built data
+  (`limit.depth_built_value`), stored values and `size` (`limit.size_stored_value`), `choice_label` matching
+  (`fn.choice_label_numeric_value`), and the fixture's unsupplied roots and limited `expr` rows
+  (`root.unsupplied_is_empty_map`, `cond.limit_value_false`).
+
+No existing row changes; the table's `description` now points to the FORMAT fixture and comparison rules, and says
+that the notes of the new rows name the document of each section they cite. FORMAT now states that a row without
+`diagnostics` expects none, warnings included; every existing row already passes under that rule in the engines
+probed. `fn.min_max` keeps its `reading`, which MORS Logic §6 now states (rows are not edited in this revision). An
+engine run on the new rows afterwards fails 20 of them, the decided and text-decided rows it does not follow yet; no
+expectation was changed for it.
 
 ## Lore
 

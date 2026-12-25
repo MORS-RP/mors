@@ -119,6 +119,52 @@ Each module is versioned separately. Drafts change without notice until publishe
   0.3 review). Preset §8.3 says the same. The seven budget cases that remove history list it that way; their outcomes
   are the same.
 
+## Logic 0.1 revision 1, Preset 0.1 revision 12 — 2026-12-25 (an independent implementation's notes)
+- MORS Logic revision 1 answers the notes of an independent implementation written from MORS Logic, Preset §7 and
+  the Logic table alone. It passed all 646 rows and listed the choices the text had left open; the editors probed
+  each one on more than one engine. Where the implementation's reading was sound and the text silent, the text now
+  states it: standalone lines, blank lines and the last line, and `~` stopping at a removed tag (§2); a nested loop
+  reusing an outer name (§2); targets without whitespace and with reserved words (§2); whitespace between tokens and
+  where names, directives and `in` end (§3); `x not in y` as `not (x in y)` (§5); argument types, the candidates and
+  result of `min` / `max`, the edges of `split` / `join`, `remove`, `slice` and an evaluated `get` default (§6);
+  left-to-right evaluation order and held picks compared by §5 equality, `null` included (§9); recovery after
+  misplaced or malformed tags, errors collected up to the first syntax error, a warning per evaluation, and where
+  access, `#each` and write diagnostics point (§10); depth counted during evaluation, a block `#set` bounded before
+  trimming, the first limit reached, and work units for scalars and unevaluated arguments (§10); empty groups and
+  literal patterns (§7).
+- Logic, text fixes: `{{#raw}}` ends at a closing `/raw` tag in any tag form, and nothing inside is a string literal
+  (§2); `random()` is a degenerate call, not an arity error, and `random` with one argument draws from that
+  argument unless it is a list (§6, §9); an invalid escape is reported at its backslash (§10); `trim` uses the
+  whitespace of §2, `lower` / `upper` are the full Unicode default case conversions of ECMAScript (§6), and map
+  output escapes strings as `JSON.stringify` does (§8).
+- Logic, decided: a target `<name>` has at most 64 characters, and an invalid target is one error at its first
+  character (§2); a `.` after a number literal is an error at the `.`, and only a final `1.` uses the end-of-input
+  rule (§3); a malformed `#each` header is one error just after `#each`, its block is kept and its first word bound
+  (§10); one cause gives one warning: the `null` of a construct that has just warned passes through arithmetic
+  silently, also through parentheses and prefix `-`, but not into calls or comparisons (§5); an integer is a number
+  or numeric string with an integer value wherever one is taken, so `'1.0'` indexes a list (§4, §6); a `weighted`
+  total or `randint` width that is not finite is a degenerate call (§9); a built list or map nested more than 64
+  levels exceeds `depth`, and a variable is bounded by `size` after each write (§10); property escapes use the
+  engine's Unicode data, conformance tests use only data stable since ES2018, and an engine MUST NOT refuse an
+  allowed `matches()` pattern because of its own matcher's resource limits (§7).
+- Logic, standing alone: §7 states the `matches()` time budget itself (at least 50 ms SHOULD, not needed for a
+  linear-time matcher) instead of pointing to Preset §10.4; §12 says the table runs against the fixture that
+  `tests/FORMAT.md` describes, with no other part of MORS Preset needed.
+- Preset revision 12, host sentences for Logic revision 1: the key-segment lint of §7.1 is given at load, also for a
+  `#set` that does not run; `choice_label` finds the choice whose value equals `value` by MORS Logic §5 equality and
+  gives `null` with `logic.type` for a value no choice has, and `choice_text` follows the option's declaration order
+  (§7.5); an option `when` is `opt` followed by `.` and a member name, whitespace allowed, with members and indexes
+  after it (§7.8). §10.3 is unchanged: `~` in a transform `replace` is accepted and trims nothing.
+- Tests: `tests/FORMAT.md` gives `mors.logic.cases` its own section: the rows, the reference-host fixture (scope and
+  item, roots, unsupplied roots as empty maps and `source` as `null`, declarations, choice options, the pick store,
+  what a limit undoes, an `expr` row over a limit valued `false`, and the six kinds with the roots, tags and random
+  functions each allows, the `transform` kind following the `replace` rules of Preset §10.3 without a match), and
+  its own comparison rules: a row without `diagnostics` expects none, `output_length` counts UTF-8 bytes, and every
+  `expect` member is defined (`draws`, `run_draws`, `writes`, `picks`, `reads`, `x`, `u`, …). The unused
+  `check.part` is gone, and `inputs.picks` is listed. The Logic table appends 75 rows (721 in all): 52 for readings
+  the engines probed agree on, 6 for text an engine does not follow yet, 17 for the decisions above. No existing row
+  changes; only the table's `description` is updated. `tests/README.md` updates the count and the pins.
+
 ## Lore 0.1 revision 9, Preset 0.1 revision 11 — 2026-12-25 (mappings checked against code)
 - The informative mappings of other engines were checked against their code and official documentation (SillyTavern
   1.20.1, RisuAI 2026.12.242, Marinara Engine 2.5.4, Lumiverse 1.2.5, Agnai `dev`, JanitorAI, Wyvern and Tavo help

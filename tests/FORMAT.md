@@ -4,8 +4,9 @@ Four formats, all drafts. The first independent implementation built them while 
 drafts. MORS adopted the Preset case format and the MORS Logic table on 2026-12-23
 ([decision 0007](../decisions/0007-conformance-formats.md)), and the two Lore formats with Lore 0.1 revision 2 the
 same day. The MORS Logic table, first named `mors.preset.logic-cases`, became `mors.logic.cases` when MORS Logic
-became its own module ([decision 0008](../decisions/0008-logic-module.md)); its rows did not change. Changes go
-through this repository like any spec change.
+became its own module ([decision 0008](../decisions/0008-logic-module.md)); its rows did not change. With MORS Logic
+revision 1 its section became self-contained: the table's own fixture and comparison rules. Changes go through this
+repository like any spec change.
 
 ## `mors.preset.case` 0.1 — one generation
 
@@ -183,29 +184,121 @@ Open: whether extra `info` diagnostics should be allowed.
 ## `mors.logic.cases` 0.1 — MORS Logic table
 
 `tests/logic/logic-cases.json`: `{format, version, description, defaults, rows}`, with `format: "mors.logic.cases"`
-and `version: "0.1"` (until 2026-12-25 `mors.preset.logic-cases` 0.1 in `tests/preset/`, with the same rows). The
-rows run against MORS Preset 0.1 as the reference host ([MORS Logic §12](../spec/logic/0.1/spec.md#12-conformance)):
-the roots, `choice_label` / `choice_text`, the pick map and the `check` kinds below are Preset's, and the section
-numbers in notes are the Preset's §7 numbers. `defaults` gives the seed and roots every row starts from. Each row has an `id`, then either a `template` or a `kind` (`expr`: a condition;
-`rng`: a raw SplitMix64 draw with `seed` and `k`), optional `inputs` and `seed`, optional annotations `note` and
-`reading` (never compared), and an `expect` with any of: `output`, `value`, `diagnostics`, `draws`, `writes`,
-`reads`, `turn_after`, `chat_after`, `picks`, `picks_after`, `limit`, `run_draws`, `output_length`, `x`, `u`.
-Positions are `pos` objects as in `mors.preset.case` (1-based `line` and `col`, 0-based `offset`, in UTF-16 code
-units); the rows list `line` and `col`.
+and `version: "0.1"` (until 2026-12-25 `mors.preset.logic-cases` 0.1 in `tests/preset/`, with the same rows).
+`defaults` gives the seed (`seed`) and the roots (`roots`) every row starts from; `description` is an annotation.
+This section and MORS Logic are all a runner needs: the fixture below stands for the reference host, MORS Preset 0.1
+([MORS Logic §12](../spec/logic/0.1/spec.md#12-conformance)), and no other part of MORS Preset is needed. Rows that
+list `reads` also use the read records of MORS Trace 0.3 §2.5.
 
-- **Inputs**: roots (`opt`, `chat`, `turn`, `global`, …), plus `draws_before` and `loops_before` (draws and loop
-  iterations already used in the assembly), `choices` (choice options for `choice_label` / `choice_text`), and
-  `chatTypes` / `turnTypes` (declared variable types).
+### Rows
+
+Each row has a unique `id`; `template`, its source (a template, or with `kind: "expr"` an expression); optional
+`kind`, `"expr"` or `"rng"` (an `rng` row has `seed` and `k` instead of `template`: a raw SplitMix64 draw, MORS
+Logic §9); optional `seed` (default `defaults.seed`; a decimal string up to 2^64−1, or `0x` with up to 16 hex
+digits), `inputs` and `check`; optional annotations `note` and `reading`, never compared; and `expect`.
+
+- **Inputs**: roots (`opt`, `turn`, `chat`, `global`, `char`, `user`, `card`, `persona`, `gen`, `model`, `history`,
+  `time`, `group`, `source`); `draws_before` and `loops_before` (draws and loop iterations already used in the
+  evaluation scope); `picks` (the pick store before the row); `choices` (choice options for `choice_label` /
+  `choice_text`); `chatTypes` / `turnTypes` (declared variable types). The fixture below says what each means.
 - **Expanders**: anywhere inside `inputs`, `{"$range": n}` stands for the list `[0, 1, …, n−1]` and
   `{"$repeat": [s, n]}` for the string `s` repeated `n` times; runners expand them before the row runs, so that
   rows near the limits stay small on disk.
-- **`check`** gives the load-time context a row's text is checked in, as Preset §7.8 distinguishes them: `kind` is
-  `template`, `condition` (a block `when`), `option_when`, `capture_when`, `transform_when` or `transform` (tags in
-  `find` / `replace`); `transform` takes `part`: `find` or `replace` (default `replace`). A template may add
-  `wrapper` (whether `source` may be read), `chatVars` (declared chat variables) or `choiceOptions` (choice options
-  for `choice_label` / `choice_text`). Without it a row is a block template.
-- **Diagnostics** compare as in `mors.preset.case`. The `data.check` names of `logic.parse` in the table are the
-  table's own (informative; MORS Logic §10 makes only `data.limit` of `logic.limit` normative).
+- **`check`** gives the load-time context the row's text is checked in: `kind`, one of the kinds of the fixture
+  (default `template`, and `condition` for an `expr` row). A `template` row may add `wrapper` (whether `source` may
+  be read; default `false`), `chatVars` (declared chat variables) or `choiceOptions` (the choice options a literal
+  may name).
+
+### The reference-host fixture
+
+The rows run against one fixture of the reference host. These are its answers to what MORS Logic §11 asks a host to
+define:
+
+- **Scope and item.** Each row is one item in one evaluation scope, seeded with the row's `seed`.
+  `inputs.draws_before` draws and `inputs.loops_before` loop iterations are already used in the scope (default 0):
+  the row's draws are numbered from `draws_before` on, and the limits count the earlier ones too. Diagnostics carry
+  no item id.
+- **Roots.** `opt`, `turn`, `chat`, `global`, `char`, `user`, `card`, `persona`, `gen`, `model`, `history`, `time`,
+  `group` and `source`. A root in `inputs` replaces the default. `defaults.roots` gives `char` and `user`. Every other
+  root, except `source`, is an empty map; `source` is `null`. No other default is applied: `gen.group` reads `null`
+  unless the row supplies it. `turn` and `chat` are writable, and must be maps; the other roots are read-only. A write
+  is visible to later reads in the row at once; a `chat` write is staged (`staged: true` in `writes`).
+- **Declarations.** `inputs.chatTypes` and `inputs.turnTypes` map variable names to declared types (`text`, `number`,
+  `bool`, `list`, `map`, `any`, the types of MORS Preset §9.2; `null` fits each). A write whose value does not fit
+  its variable's type warns (`logic.type`) at its target and is stored anyway. A `#set` with key segments into a
+  variable declared other than `map` or `any` warns at load (`logic.type`), at its target, also when it does not run.
+  `check.chatVars` lists the declared `chat` names: a write to another name is a load error at its target. Without
+  `chatVars`, writes to `chat` are not checked against declarations.
+- **Choice options.** `inputs.choices` maps an option id to `{choices: [{value, label, text?}], separator?}`
+  (`separator` default `"\n\n"`). `opt.<id>` holds the selection as stored: a value, a list, or `null` for nothing
+  selected. A choice is selected when its value equals (MORS Logic §5) the selection, or an item of it.
+  `choice_label(id, v)` gives the label of the choice whose value equals `v` (MORS Logic §5), or `null` with
+  `logic.type` when no choice has that value. `choice_text(id)` joins, with `separator`, the `text` of the selected
+  choices that have one, in declaration order; a selection that is no choice's is skipped, and nothing selected gives
+  `""`. The option id is a string literal; anything else is a load error at the argument. `check.choiceOptions` lists
+  the ids a literal may name; without it, any string literal names a choice option. A row that evaluates a call of
+  `choice_label` or `choice_text` supplies its option in `inputs.choices`.
+- **Pick store.** `inputs.picks` is the pick store before the row (default empty): a map from key to held value. It
+  is not visible as `chat`. An element that a `pick` draw chooses is stored there.
+- **Limits.** A row that exceeds a limit:
+  - outputs `""` (an `expr` row has the value `false`, as a `when` of MORS Preset does);
+  - has its writes and picks undone: `writes` and `picks` are empty, and `turn_after`, `chat_after` and `picks_after`
+    show the state before the row;
+  - keeps the draws and loop iterations it consumed (`run_draws`), its warnings and its reads.
+- **Kinds** (`check.kind`):
+
+  | Kind | Preset context | May read | Tags | Random functions |
+  |---|---|---|---|---|
+  | `template` | block `content` | every root; `source` only with `check.wrapper: true` | all | allowed |
+  | `condition` | block `when` | every root except `turn` and `source` | (an expression) | load error |
+  | `option_when` | option `when` | `opt`, as `opt.<id>` only (below) | (an expression) | load error |
+  | `capture_when`, `transform_when` | capture or transform `when` | `opt`, `chat` | (an expression) | load error |
+  | `transform` | tags in a transform's `replace` | `opt`, `chat`, `global`, `char`, `user` | output and comment tags only (below) | load error |
+
+  A read of another root, and a random function where the table says "load error", is a load error at the name (MORS
+  Logic §10). In `option_when`, `opt` is followed by `.` and a member name (whitespace allowed); members and indexes
+  may follow (`opt.muses[0]`); anything else after `opt` is an error at that token, or by the end-of-input rule. In
+  `transform`, the `replace` rules of MORS Preset §10.3 apply: control tags, empty tags and an unterminated `{{` are
+  load errors, one per tag at its `{{` (MORS Logic §10); a `~` is accepted and trims nothing, so whitespace around a
+  tag stays (`a  {{~ chat.x ~}}  b` gives `a  X  b` when `chat.x` is `"X"`). `{{match}}`, the name tokens and `$`
+  sequences of §10.3 need a match and are outside the table: no row uses them.
+
+### What "passes" means
+
+A runner compares the members `expect` lists, and only those, except `diagnostics`: a row without `diagnostics`
+expects none at all, warnings included. Lists of records (`draws` given as a list, `writes`, `picks`, `reads`)
+compare item by item, in order, on the fields each expected item lists, and must have the same length. Everything
+else compares by JSON equality: numbers by value (`4` equals `4.0`), maps with the same key set. A row that breaks a
+rule of this format is a case error: a runner reports it with the rule it breaks and counts it neither as passed nor
+as failed.
+
+- `output` (template rows): the output, exactly. A row that exceeds a limit outputs `""`.
+- `output_length`: the length of the output in UTF-8 bytes (the unit of the `output` limit).
+- `value` (`expr` rows): the value of the expression, not its truthiness. A row that exceeds a limit has the value
+  `false`.
+- `diagnostics`: a multiset; no extra diagnostic is allowed. An item compares `code`, the members of `pos` it lists
+  (`line`, `col`, `offset`: 1-based line and column and 0-based offset in UTF-16 code units of the row's `template`,
+  as MORS Logic §10 defines them; the rows list `line` and `col`), and `data.limit`. Other members (`level`,
+  `data.check`, `data.reason`, `message`) are annotations; the `data` names are the table's own, and MORS Logic §10
+  makes them informative.
+- `limit`: the `data.limit` of the row's `logic.limit` diagnostic, which `diagnostics` lists too.
+- `draws`: a number, how many draws the row consumed; or a list of draw records `{index, fn, u, result}`, one per
+  draw, in order. `index` counts within the evaluation scope, so the first draw of a row with `draws_before: n` has
+  index `n`. `roll` gives one record per die, whose `result` is that die, before the modifier. A degenerate call
+  draws nothing and gives no record (MORS Logic §9).
+- `run_draws`: the scope's draw count after the row (`draws_before` plus the row's draws), also when a limit undid
+  the row.
+- `writes`: one record `{target, value, staged}` per `#set` that took effect, in order. `target` is as written, key
+  segments included; `value` is the value written; `staged` is true for `chat`. A write that a type problem skips
+  (MORS Logic §2) is not listed.
+- `picks`: one record `{key, value}` per element a `pick` draw stored, in order. `picks_after`: the whole pick store
+  after the row.
+- `turn_after`, `chat_after`: the whole `turn` or `chat` root after the row.
+- `reads`: the read records of MORS Trace 0.3 §2.5, in its order: `path` (for a pick that the pick store answers,
+  `pick`, its key, instead), `value` and `count`. A runner that does not record reads reports such rows as skipped,
+  and must not count them as passed.
+- `x`, `u` (`rng` rows): `x` is the k-th SplitMix64 output, before the shift, written `0x` and 16 lower-case hex
+  digits and compared as an integer; `u` is draw `k` (MORS Logic §9), compared by equality.
 
 ## `mors.lore.case` 0.1 — one lore activation
 

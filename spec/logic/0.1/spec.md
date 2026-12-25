@@ -2,11 +2,15 @@
 
 Part of **MORS — Measurable Open Roleplay Standard**.
 
-Status: **draft**, first draft 2026-12-25. Extracted from [MORS Preset 0.1](../../preset/0.1/spec.md) revision 9 §7
-without change of meaning; earlier history is in the Preset changelog ([`CHANGELOG.md`](../../../CHANGELOG.md)).
+Status: **draft**, revision 1 of 2026-12-25. First draft 2026-12-25, extracted from
+[MORS Preset 0.1](../../preset/0.1/spec.md) revision 9 §7 without change of meaning; earlier history is in the Preset
+changelog ([`CHANGELOG.md`](../../../CHANGELOG.md)). Revision 1 (2026-12-25) answers the notes of an independent
+implementation written from this text alone: it states the readings that implementation had to choose, and makes
+the conformance table runnable without MORS Preset (see the changelog).
 Companion documents: [MORS Preset 0.1](../../preset/0.1/spec.md), the reference host (§11), and
 [MORS Lore 0.1](../../lore/0.1/spec.md), whose regex triggers follow §7.
-Conformance tests: [`tests/logic/logic-cases.json`](../../../tests/logic/logic-cases.json) (§12).
+Conformance tests: [`tests/logic/logic-cases.json`](../../../tests/logic/logic-cases.json) and the fixture that
+[`tests/FORMAT.md`](../../../tests/FORMAT.md) describes for it (§12).
 Decision records: [`decisions/`](../../../decisions/) (0002, 0005, 0008).
 
 ## 1. Scope and guarantees
@@ -40,27 +44,36 @@ Logic in the documents of a host module (a frontend, an agent harness, a test ru
 and `{{~// c ~}}` are tags; a `~` must touch the braces (`{{ x ~ }}` is a parse error). `{{#else x}}`, `{{/if x}}`,
 `{{#raw x}}` and unknown `{{#name}}` are parse errors. In a run of three or more `{`, the leftmost `{{` starts the
 tag. A tag ends at the first `}}` that is not inside a string literal; a comment ends at the first `}}` even inside
-quotes (`{{// '}}' }}` leaves `' }}` as text); `{{#raw}}` ends at the first `{{/raw}}`. A literal `{{` outside `#raw`
-is written `{{ '{{' }}`.
+quotes (`{{// '}}' }}` leaves `' }}` as text); `{{#raw}}` ends at the first closing `/raw` tag, in any form the tag
+syntax allows (`{{/raw}}`, `{{~ /raw ~}}`); `{{/raw x}}` is not one and stays raw text. Inside `#raw`, nothing is a
+tag or a string literal: `{{#raw}}{{ '{{/raw}}' }}{{/raw}}` ends inside the quotes. A literal `{{` outside `#raw` is
+written `{{ '{{' }}`.
 
-**Targets.** `target` is `<root>.<name>`, where `<root>` is a writable root that the host defines (§11; MORS Preset:
-`turn` or `chat`), optionally followed by `.<key>` segments; a key is 1 to 64 characters of `[A-Za-z0-9_]` (a key
+**Targets.** `target` is written without whitespace: `<root>.<name>`, where `<root>` is a writable root that the host
+defines (§11; MORS Preset: `turn` or `chat`) and `<name>` is a name (§3) of at most 64 characters, a reserved word
+allowed (`turn.in`), optionally followed by `.<key>` segments; a key is 1 to 64 characters of `[A-Za-z0-9_]` (a key
 that is not a name, such as `0`, is read back with an index: `chat.m['0']`). Missing or `null` intermediate maps are
 created; a non-map in the way skips the write with `logic.type`. A whole root, a read-only root, a loop variable or
-an unknown root as target is a load error.
+an unknown root as target is a load error, and so is a name or key that breaks these rules. An invalid target is one
+load error, at its first character.
 
 **Loops.** `#each` over a list iterates its items; over a map, its values in the order of `keys(map)` (§6); over
 anything else, nothing, with `logic.type`. Inside, `loop.index` (0-based), `loop.first`, `loop.last` and
 `loop.length` are available. The loop name must not be a root, a reserved word or `loop`; a nested `#each` shadows
-`loop`.
+`loop`. A nested `#each` may reuse the name of an enclosing loop: its list is evaluated before the new name is bound,
+and the outer binding is back after `{{/each}}`.
 
 **Whitespace.** Line breaks are LF, CRLF and CR. Whitespace means what ECMAScript `String.prototype.trim` removes
-(U+00A0, U+2028 and U+3000 included). A line that contains only whitespace and tags that produce no output (`#if`,
-`#elif`, `#else`, `/if`, `#each`, `/each`, `#set` in both forms, `/set`, comments) is removed entirely, including its
-line break (the "standalone line" rule). `#raw` tags make a line non-standalone. Then a `~` touching the braces trims
-whitespace, line breaks included, on that side, up to the next non-whitespace character or the neighbouring tag; raw
-content is never trimmed. Because the standalone rule comes first, a `~` on a standalone tag can still take the
-previous line break: `A\n{{~#if true}}\nB{{/if}}` gives `AB`, and `A\n{{#if true~}}\n\nB{{/if}}` gives `A\nB`.
+(U+00A0, U+2028 and U+3000 included). A line that holds at least one tag that produces no output (`#if`, `#elif`,
+`#else`, `/if`, `#each`, `/each`, `#set` in both forms, `/set`, comments) and otherwise only whitespace is removed
+entirely, including its line break (the "standalone line" rule); a line without such a tag, a blank line included,
+stays. A tag that contains line breaks joins the lines it touches into one line for this rule. The last line, without
+a line break, follows the same rule; the line break before it belongs to the line before. `#raw` tags make a line
+non-standalone. Then a `~` touching the braces trims whitespace, line breaks included, on that side, up to the next
+non-whitespace character or the neighbouring tag, a tag on a removed line included
+(`a  \n{{#set turn.x = 1}}\n  {{~ 'y' }}` gives `a  \ny`); raw content is never trimmed. Because the standalone rule
+comes first, a `~` on a standalone tag can still take the previous line break: `A\n{{~#if true}}\nB{{/if}}` gives
+`AB`, and `A\n{{#if true~}}\n\nB{{/if}}` gives `A\nB`.
 
 ## 3. Expression grammar
 
@@ -85,13 +98,20 @@ number   = digit { digit } [ "." digit { digit } ] ;
 name     = letter { letter | digit | "_" } ;               (* ASCII; case-sensitive *)
 ```
 
+Tokens may be separated by whitespace (§2; U+0085 and U+200B are not whitespace). A name or reserved word runs to
+the first character that cannot continue a name (`notnull` is a name). In a tag head, the directive and the `in` of
+`#each` likewise end at the first character that cannot continue a name: `{{#if(x)}}` and `{{#each x in[1]}}` are
+valid. A `~` that touches `}}` is the trim marker, never the `~` operator (`{{ 'a' ~}}`).
+
 Comparison operators do not chain (`a < b < c` is a parse error). `and`, `or`, `not`, `in`, `true`, `false`, `null`
 are reserved words; after `.` a reserved word is a member name (`opt.in`). Postfix applies to names, calls, lists
 and parenthesised expressions, not to literals: `1.x`, `'abc'[0]` and `null.x` are parse errors; `[1, 2][0]` and
 `('abc')[0]` are not. There is no unary `+`; `-` and `not` are the only prefix operators. Number literals are ASCII
-digits; `1.` and `.5` are parse errors; a literal too large for a double is a load error. In strings, `\u{…}` takes
-1–6 hex digits naming a code point in 0–10FFFF that is not a surrogate; `\uXXXX` without braces and any other escape
-are load errors; raw line breaks inside strings are allowed.
+digits; `1.` and `.5` are parse errors; a literal too large for a double is a load error. A `.` right after a number
+literal is an error at the `.` (postfix does not apply to literals: `{{ 1. + 2 }}` and `{{ [1.] }}` point at it),
+unless only whitespace follows it: then the number is unfinished and the end-of-input rule of §10 applies
+(`{{ 1. }}`). In strings, `\u{…}` takes 1–6 hex digits naming a code point in 0–10FFFF that is not a surrogate;
+`\uXXXX` without braces and any other escape are load errors; raw line breaks inside strings are allowed.
 
 ## 4. Names and roots
 
@@ -99,10 +119,11 @@ Every name in an expression starts at a root that the host defines (§11). An un
 
 A missing member of an existing root reads as `null`. Members are own data only: `global.m['constructor']` is
 `null`. `.x` on a string, number, boolean or list gives `null` with `logic.type`; `.x` and `[i]` on `null` give
-`null` silently. Indexing: `list[i]` with an integer or integer numeric string (negative counts from the end; out of
-range `null`), `map[k]` with a string; anything else `null` with `logic.type`. Text that the host supplies (MORS
-Preset: text coming from `history`, `card`, `persona` and option text) is a value like any other: it is output as is
-and never parsed (MORS Preset §11). Which roots each kind of expression may read is the host's (§11).
+`null` silently. Indexing: `list[i]` with an integer (a number or numeric string whose value is an integer: `1`,
+`'1'`, `'+1'`, `'1.0'`; negative counts from the end; out of range `null`), `map[k]` with a string; anything else
+`null` with `logic.type`. Text that the host supplies (MORS Preset: text coming from `history`, `card`, `persona` and
+option text) is a value like any other: it is output as is and never parsed (MORS Preset §11). Which roots each kind
+of expression may read is the host's (§11).
 
 ## 5. Values, truthiness and comparison
 
@@ -127,13 +148,19 @@ and `logic.type` is reported.
 **Membership** (`in`, `not in`): `x in list` is element equality; `x in map` tests a key, with a string `x`, or a
 number by its output text; `x in string` tests a substring, with a string `x`, or a number by its output text
 (`5 in 'a5'`); `null in` a map or string is false. Any other combination is false with `logic.type` (for `not in`
-too).
+too). Otherwise `x not in y` is `not (x in y)`: `null not in 'x'` is true.
 
 **Logic**: `and` and `or` return `true` or `false` (`0 or 'f'` is `true`); use `default()` for a fallback value.
 
 **Arithmetic** works on numbers and numeric strings; anything else yields `null` with `logic.type`. `%` is the
 remainder of truncating division, as in ECMAScript (`-7 % 3` is `-1`). Division or remainder by zero, and any
-non-finite result (overflow), yield `null` with `logic.type`. `~` converts both sides to output text (§8) and
+non-finite result (overflow), yield `null` with `logic.type`. One cause gives one warning: an operand that is the
+`null` of a construct that has just reported `logic.type` (arithmetic, a member or index access, a function call),
+directly or in parentheses, gives `null` in arithmetic (`+`, `-`, `*`, `/`, `%`, prefix `-`) without a further
+warning, so `'a' + 1 + 2`, `(1 / 0) * 2`, `-('a' + 1)` and `abs('a') + 1` warn once. Outside arithmetic such a
+`null` is an ordinary `null`: passed to a function or ordered, it warns as any `null` would (`abs('a' + 1)` and
+`('a' + 1) < 3` warn twice). A `null` that came without a warning, read from data or returned by `number`, warns in
+arithmetic like any other (`number('x') + 1` warns at the `+`). `~` converts both sides to output text (§8) and
 concatenates.
 
 ## 6. Functions
@@ -145,26 +172,36 @@ All functions are pure, except the random ones, which consume draws (§9).
 | `len(x)` | length of a string (code points), list or map; `0` for `null`; a number or boolean: `null` + `logic.type` |
 | `has(x)` | `x` is truthy (alias for readability) |
 | `default(x, d)` | `x` if `x` is not `null` and not `""`, else `d` (lazy) |
-| `lower(s)`, `upper(s)`, `trim(s)` | string case and whitespace |
+| `lower(s)`, `upper(s)`, `trim(s)` | string case and whitespace (below) |
 | `contains(s, t)`, `starts_with(s, t)`, `ends_with(s, t)` | string tests |
 | `replace(s, a, b)` | replace every literal occurrence of `a` |
 | `matches(s, pattern)` | regex test (§7) |
-| `split(s, sep)`, `join(list, sep)` | `split(s, '')` gives code points |
+| `split(s, sep)`, `join(list, sep)` | `split(s, sep)` splits at every occurrence of `sep` and keeps empty parts (`split('', ',')` is `['']`); `split(s, '')` gives the code points of `s` (none for `''`); `join(list, sep)` joins the output text (§8) of each item |
 | `number(x)` | number from a number or numeric string, else `null` (no diagnostic: `number` is how a template tests a value) |
 | `text(x)` | output text of `x` (§8) |
-| `round(n, digits = 0)`, `min(…)`, `max(…)`, `abs(n)` | `round` rounds half away from zero on the exact binary value (`round(2.5)` = 3, `round(2.675, 2)` = 2.67); negative `digits` allowed; `min(a, b, …)` or `min(list)` (likewise `max`); an empty list gives `null`; `min()` is a load error |
-| `push(list, x)`, `remove(list, x)`, `slice(list, start, end?)`, `keys(map)`, `get(map, key, d?)` | new values; nothing is mutated; `slice` adds the length to negative indices, then clamps (`slice([1,2,3], -5, 2)` = `[1, 2]`); `keys` is sorted by UTF-16 code units (as RFC 8785); `get` returns `d` only when the key is absent; a first argument that is not a map (a list included) gives `null` + `logic.type`, and `d` is not used |
-| `random(a, b, …)` or `random(list)` | one element, uniform |
+| `round(n, digits = 0)`, `min(…)`, `max(…)`, `abs(n)` | `round` rounds half away from zero on the exact binary value (`round(2.5)` = 3, `round(2.675, 2)` = 2.67); negative `digits` allowed; `min(a, b, …)` or `min(list)` (likewise `max`): with one argument that is a list, its items are the candidates; otherwise the arguments are (`min(5)` is 5). The candidates must be numbers or numeric strings, and the result is a number (`max('010', 9)` is `10`); an empty list gives `null`; `min()` is a load error |
+| `push(list, x)`, `remove(list, x)`, `slice(list, start, end?)`, `keys(map)`, `get(map, key, d?)` | new values; nothing is mutated; `remove` drops every element equal to `x` (§5); `slice` adds the length to negative indices, then clamps (`slice([1,2,3], -5, 2)` = `[1, 2]`); its `end` is exclusive, and `null` means omitted; a range whose end comes before its start is empty; `keys` is sorted by UTF-16 code units (as RFC 8785); `get`'s `d` is evaluated like any argument (only `default` is lazy) and is returned only when the key is absent; a first argument of `get` that is not a map (a list included) gives `null` + `logic.type` |
+| `random(a, b, …)` or `random(list)` | one element, uniform: with exactly one argument that is a list, one of its items; otherwise one of the arguments (`random('only')` and `random(null)` draw from one element) |
 | `weighted(list, weights)` | one element, weights are non-negative numbers |
 | `randint(lo, hi)` | integer in `[lo, hi]` |
 | `roll(dice)` | total of dice notation `NdS`, `dS`, `NdS+M`, `NdS-M` (§9) |
 | `pick(list, key)` | an element kept under `key` in a pick store the host provides (§9; MORS Preset: the pick map in chat state, stable for the whole chat); a host without one makes `pick` draw on every call |
 
-Unknown functions and calls with the wrong number of arguments are load-time errors. An argument of the wrong type
-gives `null` with `logic.type` (so `trim(null)` warns). `lower` and `upper` are locale-independent;
+Unknown functions and calls with the wrong number of arguments are load-time errors (`random()` is not: it is a
+degenerate call, §9). An argument of the wrong type gives `null` with `logic.type` (so `trim(null)` warns).
+`trim` removes whitespace as §2 defines it. `lower` and `upper` are the full Unicode default case conversions,
+without locale, as ECMAScript `toLowerCase` and `toUpperCase` (`lower('İ')` is `i̇`; a final `Σ` becomes `ς`).
 `replace(s, '', b)` returns `s`. A host may define host functions of its own (§11; MORS Preset: `choice_label`,
 `choice_text`). Engines MUST NOT add unprefixed functions; experimental ones are named `x_<vendor>_<name>` and make
 the document non-portable.
+
+**Argument types.** A parameter that takes a number (`abs`, `round`'s `n`, the candidates of `min` and `max`,
+weights) accepts a number or a numeric string (§5). One that takes an integer (`round`'s `digits`, `slice`'s indices,
+`randint`'s bounds, a list index, §4) accepts a number or numeric string whose value is an integer (`1`, `'+1'`,
+`1.0`, `'1.0'`). A parameter that takes a string (`lower`, `upper`, `trim`, `contains`, `starts_with`, `ends_with`,
+`replace`, `matches`, `split`, `join`'s separator, the keys of `get` and `pick`, `roll`'s notation) accepts only a
+string; one that takes a list or a map accepts only that. `has`, `default`, `number`, `text`, the element of `push`
+and `remove`, and `random`'s arguments accept any value; `len` takes what its entry says.
 
 ## 7. Patterns
 
@@ -182,8 +219,8 @@ depends on `u` (only `\p`, `\P` and `\u{…}`) unless its own flags include `u`,
    groups are transparent, so `(.)*`, `(?:[\s\S])+` and `((.))*` are broad wildcards, while a group with quantified
    content, such as `(.{2})*` or `(.?)*`, is not, and neither is an alternation such as `(.|\s)*`. `\s`, `\w` and `\d`
    count on purpose: the strictest validator a major engine ships counts them too. Narrow classes such as `[^<>]*` or
-   `[ \t]*` don't count. Two broad wildcards are adjacent when only group delimiters and quantifiers stand between
-   them (`(.*)(.*)` fails); `|` and zero-width assertions separate them;
+   `[ \t]*` don't count. Two broad wildcards are adjacent when only group delimiters (empty groups included) and
+   quantifiers stand between them (`(.*)(.*)` and `(.*)()(.*)` fail); `|` and zero-width assertions separate them;
 4. every number in a braced quantifier is at most 1,000,000.
 
 The profile is a **lint, not a performance bound**: some portable patterns still backtrack badly. Other modules use
@@ -195,43 +232,59 @@ chain of nested braced quantifiers (one inside the operand of another; groups, c
 the chain through, and the quantifiers `*`, `+` and `?` between two braced quantifiers neither count nor break it), a
 product of counts of at most 1,000 (the count of `{n}` and `{n,}` is `n`, of `{m,n}` it is `n`; a count of 0 counts
 as 1), so an automaton-based matcher runs it in linear time. `(?:a{10}){100}` is allowed; `(?:a{100}){11}` and
-`(?:(?:a{100})?){11}` are not. A literal pattern is checked at load (invalid or not allowed: one `logic.parse` at the
-pattern literal, however many rules it breaks); a computed one at run time (invalid or not allowed: `false` +
-`logic.type`). An engine whose matcher backtracks MUST run each call under a time budget (as MORS Preset §10.4); a
-call that runs over it gives `false` + `logic.type`, and conformance tests never rely on one.
+`(?:(?:a{100})?){11}` are not. A literal pattern, a string literal written directly as the second argument, is
+checked at load (invalid or not allowed: one `logic.parse` at the pattern literal, however many rules it breaks); any
+other pattern, a parenthesised literal included, is computed and checked at run time (invalid or not allowed:
+`false` + `logic.type`).
+
+An engine whose matcher backtracks MUST run each `matches()` call under a time budget. It SHOULD allow at least 50 ms
+per call. A call that runs over the budget gives `false` + `logic.type`, even if it would complete later. A timeout
+makes results machine-dependent, so conformance tests never rely on one. An engine whose matcher runs in linear time
+(the `matches()` rules above allow one) needs no budget. An engine MUST NOT refuse a pattern these rules allow
+because of its own matcher's resource limits.
+
+Property names and values in `\p{…}` and `\P{…}` are those ECMAScript defines, case-sensitive (`\p{Greek}`, not
+`\p{greek}`), with the Unicode data of the engine; this document sets no minimum Unicode version. Conformance tests
+use only properties and characters whose values have not changed since ES2018.
 
 ## 8. Output
 
 `{{ expr }}` outputs: strings as they are; numbers as ECMAScript `Number::toString` (which agrees with RFC 8785:
 `3`, `0.5`, `1e+21`, `1e-7`, `-0` as `0`); `true` / `false`; `null` as nothing; lists as their items' output joined by
-`", "`; maps as JSON in RFC 8785 canonical form. **Output is never parsed again**: a value that contains `{{ … }}` is
-output literally.
+`", "`; maps as JSON in RFC 8785 canonical form (strings escaped as ECMAScript `JSON.stringify` does: `\u0001`, but
+U+007F and U+2028 as they are). **Output is never parsed again**: a value that contains `{{ … }}` is output
+literally.
 
 ## 9. Randomness
 
 The host supplies a 64-bit **seed** for each evaluation scope it defines (§11; MORS Preset: one generation). Random
 functions consume **draws** numbered 0, 1, 2… in evaluation order within that scope; branches that are not evaluated
 consume nothing, and neither does anything else the host does not evaluate (MORS Preset: blocks that do not run).
+Evaluation order is left to right: operands, list items, arguments, and an index after the value it indexes, each
+completely before the next; a branch or operand that is not evaluated draws nothing.
 
 Draw `k` is `u = (x_k >> 11) / 2^53`, a number in `[0, 1)`, where `x_k` is the k-th output (0-based) of SplitMix64
 (Steele, Lea, Flood 2014) seeded with `seed`: state `seed + (k + 1) * 0x9E3779B97F4A7C15` (wrapping, 64-bit) passed
 through the SplitMix64 mixing function `mix64`: `z ← (z ⊕ (z >> 30)) × 0xBF58476D1CE4E5B9`;
 `z ← (z ⊕ (z >> 27)) × 0x94D049BB133111EB`; the result is `z ⊕ (z >> 31)`, all modulo 2^64 (`>>` is a logical
 shift). `random` picks index `floor(u * n)`; `randint(lo, hi)` returns `lo + floor(u * (hi - lo + 1))`; `weighted`
-returns the first element whose cumulative weight exceeds `u * total`; `roll` consumes one draw per die, a die being
-`1 + floor(u * S)`. Dice notation is `^([0-9]+)?d([0-9]+)([+-][0-9]+)?$` (no spaces, a lowercase `d`) with
-`1 ≤ N ≤ 100` (an empty `N` is 1), `1 ≤ S ≤ 1000` and `0 ≤ M ≤ 1000`.
+returns the first element whose cumulative weight exceeds `u * total`, where the total is the sum of the weights in
+order (if, through rounding, no cumulative weight exceeds it, the last element with a positive weight is returned);
+`roll` consumes one draw per die, a die being `1 + floor(u * S)`. Dice notation is
+`^([0-9]+)?d([0-9]+)([+-][0-9]+)?$` (no spaces, a lowercase `d`) with `1 ≤ N ≤ 100` (an empty `N` is 1),
+`1 ≤ S ≤ 1000` and `0 ≤ M ≤ 1000`.
 
 **Degenerate calls** return `null` with `logic.type` and consume no draw: `random()`, `random([])`, `pick([], k)`,
-`weighted` with empty or mismatched lists, a negative weight or a zero total, `randint` with non-integers or
-`lo > hi`, `roll` with bad notation.
+`weighted` with empty or mismatched lists, a negative weight, a zero total or a total that is not finite, `randint`
+with non-integers, `lo > hi` or a `hi - lo + 1` that is not finite, `roll` with bad notation.
 
 Seeds are carried as decimal strings (up to 2^64−1) or `0x` strings with up to 16 hex digits wherever JSON is used,
 because JSON numbers lose precision above 2^53.
 
 `pick(list, key)` reads the value that the host's **pick store** holds for `key` (§11; MORS Preset: the pick map,
-its §7.7). If it holds a value that is still an element of `list`, that value is returned without a draw, and the
-call stores nothing. Otherwise one draw chooses an element, which the host stores under `key`. Keys are strings.
+its §7.7). If it holds a value equal (§5) to an element of `list`, that held value is returned as it is held, without
+a draw, and the call stores nothing; a key that holds `null` holds a value, and is not absent. Otherwise one draw
+chooses an element, which the host stores under `key`. Keys are strings.
 Where the host provides no pick store, nothing is stored: `pick` draws on every call.
 
 ## 10. Errors, diagnostics and limits
@@ -243,27 +296,49 @@ root the expression may not read, and calls to random functions where the host d
 load errors the host adds for its own roots and functions (§11). Validators MUST reject a document that holds a load
 error; they report every error they find (conformance compares each error's code, the position it points at, and
 the normative `data` members, below). A load error points at the first character of the token that cannot be
-accepted; when there is none, the end-of-input rule (below) applies. Each tag is checked on its own: a control tag
-where none is allowed, an empty tag and an unterminated `{{` are one error each, at the tag's `{{` (an unterminated
-`{{` is not an end-of-input error).
+accepted; when there is none, the end-of-input rule (below) applies. An invalid escape points at its backslash, an
+invalid target at its first character (§2), and a load error that no single token causes (an unknown root or
+function, wrong arity, a read or call the item may not make) at the name. Each tag is checked on its own: a control
+tag where none is allowed, an empty tag and an unterminated `{{` are one error each, at the tag's `{{` (an
+unterminated `{{` is not an end-of-input error). Within one expression, each unknown root or function, wrong arity,
+and read or call the item may not make is an error, up to the first syntax error, which is an error too; the rest of
+that expression is not checked (`{{ y = z }}` gives two errors, at `y` and at `=`). Checking resumes at the next tag.
+
+**Recovery.** A closing tag that has an argument, or that does not match the innermost open block, is one error at
+its `{{` and closes nothing; a block that is never closed is one error at its opening `{{`. A `#set` whose target is
+followed by a token other than `=` is a block `#set`, with one error at that token (`{{#set turn.x == 1}}` points at
+`==`). A `#each` header that does not begin with a word of the form of a name (§3; a reserved word included)
+followed by `in` is one error, just after `#each` (`{{#each x of [1]}}` and `{{#each 1 in [1]}}` point at the space
+before `x` or `1`); the block is kept, and the first word, if it is a valid loop name, is bound inside it, so
+`{{#each x of [1]}}{{ x }}{{/each}}` gives that one error. A loop name that is a root, a reserved word or `loop` is
+an error at the name; a list expression missing after `in` follows the end-of-input rule.
 
 **Runtime problems** (type mismatches, division by zero, degenerate random calls) produce `null` or `false` as
 defined above and a `logic.type` warning with the item id (§11) and source position. They never abort the host's
-evaluation (MORS Preset: assembly). A run-time diagnostic raised by a function call points at the start of the call;
-one raised by an operator points at the operator (at its first character: the `not` of `not in`).
+evaluation (MORS Preset: assembly). Each evaluation that has a problem warns: a loop that repeats it warns each time.
+A run-time diagnostic raised by a function call points at the start of the call; one raised by an operator points at
+the operator (at its first character: the `not` of `not in`); one raised by a member or index access at its `.` or
+`[`; one raised by `#each` at the tag's `{{`; one raised by a write (a non-map in the way, a declared-type warning)
+at the first character of the target.
 
 **Limits** per evaluation scope (§11; MORS Preset: per assembly), each with the name `logic.limit` reports in
 `data.limit`: 10,000 loop iterations in total (`loops`), 10,000 random draws (`draws`), nesting depth 64 (`depth`,
 below), 1 MiB (1,048,576 UTF-8 bytes) of output per template (MORS Preset: per block) (`output`) and for any value a
-template builds, measured as the UTF-8 length of its output form (§8) (`size`), and a **work bound** of 64 Mi units
-(`work`): every function call counts the size of its evaluated arguments (a string its length in UTF-16 code units,
-a list or map the total of its keys and values) and every `~` the length it builds. Results near the work bound may
-differ between engines; conformance tests stay far from it.
+template builds or stores in a variable (a variable is bounded after each write to it, as a whole, also for a write
+into a key path), measured as the UTF-8 length of its output form (§8) (`size`), and a **work bound** of 64 Mi units
+(`work`): every function call counts the size of its evaluated arguments (a string its length in UTF-16 code units;
+a number, a boolean or `null` 1; a list or map the total of its keys and values; an argument that is not evaluated,
+such as an unused second argument of `default`, nothing) and every `~` the length it builds. Results near the work
+bound may differ between engines; conformance tests stay far from it. The text of a block `#set` is bounded before it
+is trimmed. When several limits are exceeded, the one reached first in evaluation order is reported.
 
 Nesting depth is counted separately for block tags and for expression nesting. In an expression, each of these is one
 level deeper than the expression that holds it: a parenthesised expression, a list, an index `[…]`, the arguments of
 a call, a branch of `? :`, and the operand of a prefix `-` or `not`. Binary operators open no level, so
-`1 + 1 + … + 1` is flat however long.
+`1 + 1 + … + 1` is flat however long. Depth is counted during evaluation: a level counts when evaluation enters it,
+so nesting in a branch that is not taken never exceeds the limit (its syntax is still checked at load). A list or
+map that a template builds nested more than 64 levels deep exceeds `depth` too (`[]` is one level, `[[]]` two), also
+when it grows one level at a time (`{{#set turn.l = [turn.l]}}` in a loop).
 
 An evaluation that exceeds a limit reports `logic.limit`; the host says what is then skipped and undone (§11).
 
@@ -282,7 +357,7 @@ are informative.
 **Positions.** A diagnostic inside a string points at a position in that string: 1-based line and column in UTF-16
 code units, and the 0-based UTF-16 offset; lines end at LF, CRLF or CR. An error at the end of an expression points
 just after its last character that is not whitespace (the **end-of-input rule**); any other load error points at the
-first character of the token that cannot be accepted.
+first character of the token that cannot be accepted, or where this section and §§2–3 say otherwise.
 
 ## 11. Hosts
 
@@ -307,10 +382,12 @@ MORS Preset 0.1 §7 is the reference host.
 ## 12. Conformance
 
 The conformance table is [`tests/logic/logic-cases.json`](../../../tests/logic/logic-cases.json), format
-`mors.logic.cases` 0.1 ([`tests/FORMAT.md`](../../../tests/FORMAT.md)). Its rows run against the root set of the
-reference host, MORS Preset 0.1 (its §7.3, with the host functions of its §7.5 and the pick map of its §7.7), as the
-table's `description` declares; a row's `check` names the kind of template or expression in the terms of MORS Preset
-§7.8.
+`mors.logic.cases` 0.1 ([`tests/FORMAT.md`](../../../tests/FORMAT.md)). The table runs against the fixture that
+FORMAT describes for it: the roots of the reference host, MORS Preset 0.1, with its host functions and pick store, and
+six kinds of template or expression, each with the roots it may read and the tags and functions it may hold. A row's
+`check` names one of those kinds. FORMAT also gives the table's own comparison rules. The fixture is complete: no
+other part of MORS Preset is needed to run the table (rows that list `reads` also use the read records of MORS Trace
+0.3 §2.5).
 
 ## Changelog
 
@@ -318,10 +395,29 @@ table's `description` declares; a row's `check` names the kind of template or ex
   pattern from its §10.4 and the `logic.*` diagnostics and position rules from its §14, without change of meaning.
   Where the Preset text named its own roots, blocks or assembly, this text names what a host defines (§11) and gives
   the Preset case in parentheses. Later changes are listed in [`CHANGELOG.md`](../../../CHANGELOG.md).
+- **2026-12-25, revision 1.** Answers the notes of an independent implementation written from this text, MORS Preset
+  §7 and the table alone, which passed every row and listed the choices the text left open. Where that
+  implementation's reading was sound and the text silent, the text now states it: standalone lines and `~` (§2), a
+  reused loop name (§2), targets without whitespace and with reserved words (§2), tokens and tag heads (§3), `not in`
+  (§5), argument types, `min` and `max`, `split` and `join`, `remove`, `slice` and `get` (§6), evaluation order and
+  held picks (§9), recovery, collected errors, repeated warnings and diagnostic positions, depth counted at run time,
+  block `#set` bounded before trimming, the first limit reached, and work units (§10), empty groups and literal
+  patterns (§7). It fixes text that contradicted the table or itself: the closing `/raw` tag (§2), `random()` (§6,
+  §9), an escape error at its backslash (§10), `trim`, `lower` and `upper` (§6) and JSON string escaping (§8).
+  Decisions: a target `<name>` has at most 64 characters, and an invalid target is one error at its first character
+  (§2); a `.` after a number literal is an error at the `.`, except a final `1.` (§3); a malformed `#each` header is
+  one error just after `#each`, and its block keeps its first word bound (§10); one cause gives one warning in
+  arithmetic (§5); an integer is a number or numeric string with an integer value, everywhere (§4, §6); a non-finite
+  `weighted` total or `randint` width is a degenerate call (§9); a built list or map deeper than 64 levels exceeds
+  `depth`, and a variable is bounded by `size` after each write (§10); property escapes use the engine's Unicode
+  data, and an engine may not refuse an allowed pattern for its own resource limits (§7). The time budget for
+  `matches()` is stated here instead of by reference to MORS Preset (§7), and the table's fixture and comparison rules
+  move into `tests/FORMAT.md` (§12). No existing row changes; the table gains rows for these rules.
 
 ## Open questions
 
 - **L-Q1. Portable regex limits** (was MORS Preset open question Q5). Calibrated on one 685-pattern pack (MORS
   Preset §10.4). Needs the engine's own validator source and more packs, and a decision on the 20% of patterns in
-  typical unported packs that fail, mostly nested repetition (keep them as `native`, or relax). The profile is a
+  typical unported packs that fail, mostly nested repetition (keep them as `native`, or relax), and on property
+  names added after ES2018 (`\p{Extended_Pictographic}`): whether they count as newer syntax. The profile is a
   lint; known slow portable shapes (`(a|aa)*c`, `[^<]*[^<]*!`) are left to the time budget.
