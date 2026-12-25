@@ -3,6 +3,10 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- State 0.1, group greetings (`spec/state/0.1/spec.md`, decision 0009): every greeting that opens the chat, one per
+  member that greets in a group chat, replays before the start-state manual commits, not only the first message
+  (§8.1 step 3, §9.3, §9.5). Deleting greetings that a kept greeting follows folds them before the start's manual
+  commits (§10.3). Decided with the MORS Chat 0.1 draft (C-Q1).
 - Converter and creator tools, from an agent following the creator skill on a public CC0 preset with the published
   tools. Its twelve findings were reproduced and traced to the code:
   - SillyTavern's `{{charPrompt}}` and `{{charInstruction}}` (old name `{{charJailbreak}}`) become

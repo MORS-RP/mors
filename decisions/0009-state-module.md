@@ -1,7 +1,8 @@
 # 0009. MORS State is its own module
 
 Status: accepted, 2026-12-25 (the draft of the module is for review; its second pass, the same day, applies the
-editors' answers to its questions, and a third change the same day records the capture part per capture).
+editors' answers to its questions, a third change the same day records the capture part per capture, and a fourth
+replays every opening greeting of a group chat before the start-state manual commits).
 
 **Context.** Chat state was defined in MORS Preset 0.1 §9 ([decision 0003](./0003-state-defined-by-behaviour.md)):
 declared variables, writes staged during assembly, captures from model replies, one commit per reply and swipe, the
@@ -56,6 +57,11 @@ in `capture_errors`. On replay each record applies all or nothing, as lore entri
 stays whole when the declarations change, and the record says which capture made each operation. MORS Preset 0.1
 revision 15 adopts the same shape and the per-capture rule, with the Trace 0.3 draft and the conformance cases. A lock
 names a whole variable only; key-path locks are not part of 0.1.
+
+**Group greetings (2026-12-25).** With the MORS Chat 0.1 draft (its question C-Q1), the editors decided that every
+greeting that opens a chat, one per member that greets in a group chat, replays before the start-state manual
+commits, not only the first message: each carries its own seeds, and answers given before the chat should come after
+all of them. Deleting such a greeting while a later one stays folds it before the start's manual commits.
 
 **Consequences.** Presets, lorebooks and agents share one state model and one snapshot format, and a chat's state can
 move between engines. Preset 0.1 implementations of revision 15 keep passing their cases, except where a case stores a

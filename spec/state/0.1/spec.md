@@ -699,7 +699,7 @@ State commit; there is no `null` capture part and no single `capture_error`.
 | any message, and the chat's start | then its manual commits, in the order made (§10.2) | when the user makes them |
 
 Other messages (a system or narrator message) have manual commits only. §8.1 places the chat's start-state manual
-commits after the greeting's commit. An agent part made again for the same agent and phase, by a continue or a
+commits after the commits of the greetings that open the chat. An agent part made again for the same agent and phase, by a continue or a
 re-run (MORS Agents, in preparation), takes the place of the part it replaces.
 
 ### 7.2 Making a commit
@@ -733,15 +733,18 @@ The state for a history `H = m1 … mn`, with the documents bound now, is:
    one (§12.3), the chat start's `base`, normalised against the current declarations (§11.3); and an empty pick map
    and no locks (the base's picks and locks, with a base);
 2. the chat's start `seeds`;
-3. when `m1` is a greeting, the commit of its active swipe, in the part order of §7.1;
+3. the commits of the **opening greetings**, the greetings `m1 … mk` that start the path, up to its first message
+   that is not a greeting (one greeting in a solo chat, one per member that greets in a group chat; none when `m1` is
+   not a greeting): for each in path order, the commit of its active swipe, in the part order of §7.1;
 4. the chat's start-state manual commits, in the order made;
-5. when `m1` is a greeting, its manual commits; then, for every following message in path order (every message when
-   `m1` is not a greeting), its commit (the active swipe's, for messages with swipes), in the part order of §7.1,
-   then its manual commits, in the order made.
+5. the opening greetings' manual commits, in path order; then, for every following message in path order, its commit
+   (the active swipe's, for messages with swipes), in the part order of §7.1, then its manual commits, in the order
+   made.
 
-So answers given before the chat (start-state manual commits) come after the greeting's seeds, and switching the
-greeting swipe keeps them. A Preset 0.1 greeting has no commit, so for Preset 0.1 chats this order is MORS Preset
-§9.6's.
+So answers given before the chat (start-state manual commits) come after the seeds of every opening greeting, and
+switching a greeting swipe keeps them. A greeting later in the path, after a message that is not one, replays in
+step 5 like any other message. A Preset 0.1 greeting has no commit, so for Preset 0.1 chats this order is MORS
+Preset §9.6's.
 
 Every operation is applied as §5.2 says: by the writer of its part (the preset for the template part, the lorebook of
 the binding for a lore part, for a capture record the preset or, when the record has a `binding`, the lorebook of that
@@ -830,7 +833,8 @@ Editing the card later does not change the seeds a chat recorded; a rebuild reco
 
 Each greeting swipe has its own commit: its seed part, then its capture part, made by the captures with `source:
 "greeting"` over its text (§6.4), then its recorded fallbacks (§3.6). Switching the greeting swipe switches the
-commit (§8.1). A chat whose first message is not a greeting has no greeting commit.
+commit (§8.1). A chat that does not open with a greeting has no greeting commit; a group chat that opens with one
+greeting per member that greets has one greeting commit for each, replayed in path order (§8.1 step 3).
 
 ### 9.4 Rebuild from history
 
@@ -851,8 +855,9 @@ captures ran on, so that a rebuild sees the tags.
 
 ### 9.5 The layers, in order
 
-The initial values (or an import's base) → the card's seeds → the greeting commit of the active greeting swipe →
-answers given before the chat (start-state manual commits) → the greeting's own manual commits → the story.
+The initial values (or an import's base) → the card's seeds → the greeting commits of the opening greetings' active
+swipes, in path order → answers given before the chat (start-state manual commits) → the opening greetings' own
+manual commits → the story.
 
 ## 10. Edits and reprocessing
 
@@ -896,6 +901,12 @@ state. Precisely, for each run of consecutive deleted messages `mi … mj` that 
    whose lock differs, in the order that `locked` uses (§12.1); then, as recorded and in replay order, the operations
    of the deleted messages' active swipes on namespaces that no bound owner holds (§4.4), which keep waiting for
    their owner. Its `picks` are the entries of `T`'s pick map that `U`'s lacks or holds with another value.
+
+A run that a kept greeting follows lies among the opening greetings (§8.1 step 3), whose commits all replay before
+the chat start's manual commits. Its fold is made the same way from the deleted greetings' commits alone, with `T`
+the state before the deletion after §8.1 step 3 and `U` the state after the deletion after §8.1 step 3; it goes
+**first** among the chat start's manual commits; and the manual commits of the deleted greetings move, in order, to the end of the manual commits of the
+greeting before the run, or of the chat's start when the run begins the path.
 
 Applied to `U`, the fold gives `T` for every bound owner: its values already conform, conforming is idempotent
 (§3.4), a manual commit is applied with no base and is not stopped by locks (§10.4), and a fold's `picks` join the
@@ -1014,7 +1025,7 @@ type State = {
   locked?: Path[];                  // the locked variables (§10.4); absent: none
 };
 type Position = {
-  messages: number;                 // messages on the path, the greeting and hidden messages included
+  messages: number;                 // messages on the path, the greetings and hidden messages included
   last?: { id?: string; swipe?: number; sha256?: string };   // the last message of the path
 };
 type Log = { start?: StartCommit; messages: LogMessage[] };
@@ -1422,7 +1433,7 @@ MORS Preset 0.1 revision 15 (2026-12-25), which also changed the MORS Trace 0.3 
 4. `manual` events key `before` and `after` by path (`chat.mood`, `state.reach.crossed`) once namespaces exist.
 5. `run.start_state` is the state before the first message: the initial values (or an import's base) and the start
    seeds. Start-state manual commits are listed as `manual` events with `message_id: null`, which §3.6 replays after
-   the greeting's commit (§8.1). The S2 check of Trace §3.6 follows §8.1.
+   the commits of the opening greetings (§8.1). The S2 check of Trace §3.6 follows §8.1.
 6. The lore part: decisions gain the reason `state_condition` (stage eligibility); a turn records the reads of lore
    conditions and the effects of admitted entries (the lore part of the commit).
 7. `run.owners` lists the bound owners (key, kind, id, `state_version`); `producer.implements` gains `state`: the
@@ -1487,7 +1498,9 @@ For converters. Compiled from the research behind this draft (December 2026); co
   preparation) defines: an agent whose trigger includes `continue` runs again and its new part takes the place of
   the old one for that phase; the others keep theirs (§7.3).
 - ~~**S-Q9. Start-state manual commits after the greeting** (§8.1, decision S8).~~ **Decided (2026-12-25): after
-  the greeting's commit**, as §8.1 has it; Trace 0.3 changes `run.start_state` as §17.3 item 5 says.
+  the greeting's commit**, as §8.1 has it; Trace 0.3 changes `run.start_state` as §17.3 item 5 says. In a group
+  chat, after the commits of every opening greeting, one per member that greets (decided 2026-12-25 with the MORS
+  Chat 0.1 draft, its question C-Q1).
 - ~~**S-Q10. Verdict fallback at read time** (§3.6).~~ **Decided (2026-12-25): recorded in the commit** (`fallbacks`),
   so turning judges on later does not change old messages.
 - ~~**S-Q11. Size limits** (R8).~~ **Decided (2026-12-25): no number in the specification** beyond the 1 MiB limit on
@@ -1510,6 +1523,10 @@ For converters. Compiled from the research behind this draft (December 2026); co
 
 ## Changelog
 
+- **2026-12-25, group greetings.** Every greeting that opens the chat replays before the start-state manual commits,
+  not only the first message: a group chat opens with one greeting per member that greets, each with its own seeds
+  (§8.1 step 3, §9.3, §9.5; decided with the MORS Chat 0.1 draft, C-Q1). Deleting greetings that a kept greeting
+  follows folds them before the start's manual commits (§10.3), so the state of the kept messages stays the same.
 - **2026-12-25, per-capture records.** The capture part of a commit is recorded per capture (S-Q14): `captures` is a
   list of capture records `{capture, binding?, ops}` in capture order, a lorebook's capture carrying its `binding`, so
   `lore_captures` is gone; `capture_errors` lists the failed captures, without the informative `message` (§7.1). On
