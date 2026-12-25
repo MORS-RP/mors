@@ -469,7 +469,11 @@ export function stChatToMors(input, { filename, source } = {}) {
 
   // what the mapping cannot regenerate is restored verbatim on the way back
   const back = exportLines(doc);
-  const headRestore = restoreFor(plain[0], back.lines[0]);
+  // a chat whose file had no integrity id keeps the id it got here: the way back writes it as `integrity`, as
+  // SillyTavern itself does on its next save, so the chat keeps its id when its file is renamed (Annex A)
+  const original = isObj(plain[0]?.chat_metadata) && typeof plain[0].chat_metadata.integrity !== 'string'
+    ? { ...plain[0], chat_metadata: { ...plain[0].chat_metadata, integrity: doc.id } } : plain[0];
+  const headRestore = restoreFor(original, back.lines[0]);
   if (headRestore) doc.native[ST_NATIVE].restore = headRestore;
   doc.messages.forEach((m, i) => {
     const r = restoreFor(plain[lineOf[i]], back.lines[back.own[i]]);

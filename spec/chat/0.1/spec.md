@@ -819,7 +819,7 @@ rest stays in native.
 
 | SillyTavern | MORS | Notes |
 |---|---|---|
-| `chat_metadata.integrity` | `id` | a UUID per file (branches get a new one); without it the importer makes an id from the file name (`import.ids_generated`) |
+| `chat_metadata.integrity` | `id` | a UUID per file (branches get a new one); without it the importer makes an id from the file name (`import.ids_generated`), and the way back writes that id as `integrity`, as SillyTavern itself does on its next save, so the chat keeps its id when its file is renamed |
 | `chat_metadata.main_chat` | `fork.source_name`; with the source chat, also `fork.chat`, `fork.message`, `fork.swipe` | a file name, not an id (`import.fork_by_name`). The fork point is not in the branch file: with the source chat at hand, the importer finds the message whose `extra.branches` (or `extra.bookmark_link`) names the branch, else the last message the two files share, and writes `fork` with the source's id; without it, `fork` holds only `source_name` (§14.2) |
 | `note_prompt`, `note_depth`, `note_position`, `note_role`, `note_interval` | `settings.author_note`: `text`, `depth`, `position` (0 `after_character`, 1 `at_depth`, 2 `prompt_top`), `role` (0 `system`, 1 `user`, 2 `assistant`), `interval` | `note_interval: 0` turns the note off: `author_note: null`, and the `note_*` members stay in native |
 | `world_info` | a lorebook reference `{binding: "chat", scope: "chat", name}` | the chat lorebook's name; its content is not in the file (`import.ref_unresolved`) |

@@ -415,3 +415,19 @@ test('mors-convert: a branch with --fork-source, and back with --to sillytavern'
     rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('a SillyTavern chat without an integrity id keeps the id it got when its file is renamed', () => {
+  const [header, ...rest] = lines(read(`${here}st-chat.jsonl`));
+  const meta = { ...header.chat_metadata };
+  delete meta.integrity;
+  const source = jsonl([{ ...header, chat_metadata: meta }, ...rest]);
+  const first = convertToMors(source, { filename: 'Harbour talk.jsonl' });
+  assert.ok(codes(first.notes).includes('import.ids_generated'));
+  const back = convertToSillyTavern(first.text);
+  const [backHeader, ...backRest] = lines(back.output?.text ?? back.text);
+  assert.equal(backHeader.chat_metadata.integrity, first.output.id ?? equivalent(first.text).id);
+  assert.deepEqual(backRest, rest);
+  // SillyTavern renames files it imports: the id survives, the title follows the file name as it does there
+  const again = convertToMors(jsonl([backHeader, ...backRest]), { filename: 'Mara - 2026-12-25 imported.jsonl' });
+  assert.equal(equivalent(again.text).id, equivalent(first.text).id);
+});
