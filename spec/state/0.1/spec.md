@@ -2,13 +2,15 @@
 
 Part of **MORS — Measurable Open Roleplay Standard**.
 
-Status: **draft for review**, first draft of 2026-12-25. Not for implementation commitments yet. It generalises the
-state model of [MORS Preset 0.1](../../preset/0.1/spec.md) revision 13 §9 (declarations, staged writes, captures,
-commits, state levels, edits and reprocessing) into a module of its own, and adds what the editors decided on
-2026-12-25: namespaces per owner, constraints enforced at every write, captures on user messages and greetings, lore
-conditions and lore effects, initial values in layers, migrations, and a portable snapshot. A Preset 0.1 document
-stays valid and keeps its meaning, with one exception: a write whose value does not fit the declared type is refused
-instead of stored with a warning (§5.3, §17.1).
+Status: **draft for review**, second pass of 2026-12-25 (the first draft of the same day, with the editors' answers
+to its questions applied). Not for implementation commitments yet. It generalises the state model of
+[MORS Preset 0.1](../../preset/0.1/spec.md) §9 (declarations, staged writes, captures, commits, state levels, edits
+and reprocessing; unchanged since revision 13) into a module of its own, and adds what the editors decided on
+2026-12-25: namespaces per owner, constraints enforced at every write, captures on user messages and greetings and in
+lorebooks, lore conditions and lore effects, initial values in layers, migrations, locks, and a portable snapshot. A
+Preset 0.1 document stays valid and keeps its meaning, with two exceptions that its next host revision takes over: a
+write whose value does not fit the declared type is refused instead of stored with a warning (§5.3), and each capture
+succeeds or fails on its own instead of with all the captures of its reply (§6.5, §17.1).
 Companion documents: [MORS Logic 0.1](../../logic/0.1/spec.md) (the language of every condition),
 [MORS Preset 0.1](../../preset/0.1/spec.md) (the reference host, §15.1), [MORS Lore 0.1](../../lore/0.1/spec.md)
 (Lore 0.2 is to host State, §15.2), and the [MORS Trace 0.3](../../trace/0.3/spec.md) draft (§17.3).
@@ -43,8 +45,8 @@ guarantees:
    logic.
 
 MORS State does not define where templates write during assembly (MORS Preset), which lore entries activate (MORS
-Lore), how agents ask models (MORS Agents, planned), what a status panel looks like (a Display module, planned), or
-how an engine stores anything.
+Lore), how agents ask models (MORS Agents, in preparation), what a status panel looks like (a Display module,
+planned), or how an engine stores anything.
 
 ## 2. Terms
 
@@ -55,14 +57,18 @@ how an engine stores anything.
 - **Namespace**: the chat variables of one owner, named by the owner's **key**. The preset's key is `chat`.
 - **Path**: where an operation writes: a namespace, a variable and the key segments after it (§5.1).
 - **Operation**: one change of one variable, in resolved form (§5).
-- **Writer**: what makes operations: the preset (its templates and captures), a lorebook (its entries' effects), an
-  agent, a card (its seeds), or the user through the host (manual commits).
+- **Writer**: what makes operations: the preset (its templates and captures), a lorebook (its entries' effects and
+  its captures), an agent, a card (its seeds), the host (the recorded fallbacks of verdicts, §3.6), or the user
+  through the host (manual commits). The writers other than the card and the user are the **story's writers**.
 - **Commit**: the operations attached to one message (to one swipe of it) or to the chat's start, in **parts** by
   writer (§7).
+- **Lock**: a switch on a chat variable that the user turns on and off; while it is on, the story's writers do not
+  change the variable (§10.4).
 - **History**: the messages from the start of the chat to a given message, one swipe each, in order. Its messages
   are the **path**.
-- **State**: for one history, the value of every chat variable of every bound owner, and the pick map (MORS Preset
-  §7.7). A **snapshot** is the state an evaluation reads; the **head** is the state for the whole current path.
+- **State**: for one history, the value of every chat variable of every bound owner, the pick map (MORS Preset
+  §7.7) and the set of locked variables (§10.4). A **snapshot** is the state an evaluation reads; the **head** is the
+  state for the whole current path.
 - **Baseline** of a message: the state for the history that ends just before it.
 - **Bind**: the moment an engine knows which documents a chat uses (its preset, lorebooks, agents and card) and
   resolves owners, dependencies and writers (§4.5). An engine binds again whenever that set or one of its documents
@@ -80,7 +86,9 @@ type Variable = ValueType & {
   name: Id;                           // unique in its namespace
   scope?: "chat" | "turn" | "global"; // default "chat"; "turn" and "global" belong to a host (MORS Preset §9.1)
   writers?: Writer[];                 // other writers allowed to write it (§4.3)
-  fallback?: unknown;                 // read in place of the value while no agent may write it (§3.6)
+  fallback?: unknown;                 // recorded in commits while no agent may write it (§3.6)
+  instructions?: string;              // how the model should report the value (§3.9)
+  examples?: string[];                // examples of a report (§3.9)
 };
 
 type ValueType = {
@@ -112,8 +120,8 @@ type Label = { label: string; value?: string; min?: number; max?: number };
 A **chat variable** (scope `chat`) is persisted with the chat and follows its history (§8). A host may admit other
 scopes in its documents (MORS Preset: `turn`, which lives for one assembly, and `global`, the host's read-only store);
 a scope the host does not define is a static error (check `scope`, §3.5). Constraints, `writers` and `fallback` apply
-to chat variables only: on any other scope they are a static error (check `scope`). `type`, `default`, `description`
-and `display` are allowed on every variable.
+to chat variables only: on any other scope they are a static error (check `scope`). `type`, `default`, `description`,
+`instructions`, `examples` and `display` are allowed on every variable.
 
 A MORS Preset 0.1 variable `{name, scope, type, default, description}` is a State variable.
 
@@ -137,7 +145,10 @@ any constraint on `any` or on a variable without `type`) fails `constraint_type`
 - `min` ≤ `max` on a number; `max_step` > 0; with `integer`, `min`, `max` and `max_step` are integers;
 - `enum` is not empty and has no value twice (with `ignore_case`, no two values equal after `lower()`); `ordered` and
   `ignore_case` need `enum`; on a text, `aliases` need `enum`, and every alias target is an `enum` value;
-- `max_length` is an integer ≥ 0; a list's `max` is an integer ≥ 0; `when_full` needs `max`;
+- `max_length` is an integer ≥ 0, and is not given with `enum` (an enum value is never cut); a list's `max` is an
+  integer ≥ 0; `when_full` needs `max`;
+- on a map, with `keys: "lower"` every alias target equals its `lower()` (MORS Logic §6), and no alias target
+  equals a key of `aliases` (compared after the map's key normalisation, §3.4 step 7);
 - `key` is 1 to 64 characters of `[A-Za-z0-9_]`, and the list's `items` is absent or of type `map`; `unique` and
   `key` are not both given (a keyed list is unique by its key);
 - every key of `fields` is 1 to 64 characters of `[A-Za-z0-9_]`;
@@ -193,9 +204,17 @@ recursively, in this order:
 The result must be at most 1 MiB (1,048,576 bytes) in its RFC 8785 form, UTF-8 encoded, else the write fails
 (`size`). A failure stops conforming; the write fails with that reason.
 
+**Host limits.** The 1 MiB limit on every value is the floor that every engine applies. Beyond it, this
+specification sets no number: a host MAY limit how large a chat's state grows (the keys of a map, the items of a list
+without `max`, the size of a variable, of a namespace or of the whole state), and SHOULD let its users or developers
+configure those limits. A write whose result would exceed one fails with `size`, reported as every failure of its
+writer is (§5.3). A conformance run sets no host limits. A list's `max` and `when_full` are a rule of the story, not a
+size limit: they shorten the list and never fail.
+
 Conforming is a pure function of the type, the value and the base. **Normalising** constraints (bounds, rounding,
 `max_step`, length, caps, uniqueness, key normalisation, aliases) change the value and never fail. **Categorical**
-constraints (the type, the enum, keys and fields) fail the write.
+constraints (the type, the enum, keys and fields) fail the write. Conforming is **idempotent**: conforming a result
+again, with no base, gives the same result (the rules of §3.2 make it so). Folds (§10.3) rely on it.
 
 ### 3.5 Static checks
 
@@ -230,18 +249,22 @@ to an enum value) and `migration_value` (§11.1).
 ### 3.6 Verdicts and `fallback`
 
 A chat variable with `fallback` is a **verdict**: a value that an agent decides, such as "does she trust the user
-yet?" (MORS Agents). Its owner is an agent, or its `writers` name an agent (`agents` or `agent:<key>`); otherwise the
-declaration fails `fallback`. `fallback` must fit the declaration (`fallback`).
+yet?" (MORS Agents, in preparation). Its owner is an agent, or its `writers` name an agent (`agents` or
+`agent:<key>`); otherwise the declaration fails `fallback`. `fallback` must fit the declaration (`fallback`).
 
-While no enabled agent may write a verdict (§4.3), every read of it gives `fallback` instead of its value:
-expressions, `state_label`, panels. Its value, the commits, snapshots and exports are not changed, so a judge that is
-turned back on finds its earlier verdicts. An engine without MORS Agents reads every verdict as its `fallback`.
-Conditions therefore read verdicts deterministically, and replaying state never calls a model (§15.3).
+**The fallback is recorded.** When a host makes the commit of an assistant message (a reply, or a greeting swipe),
+it records in the commit's `fallbacks` part (§7.1) one `set` of each verdict of a bound owner that no enabled agent
+may write at that moment (§4.3) to its `fallback`, verdicts in owner order, then declaration order. Reads give the
+stored value, as for every variable. So conditions read verdicts deterministically, replaying state never calls a
+model (§15.3), and turning judges on or off changes only the commits made afterwards: old messages keep the values
+they recorded. An engine without MORS Agents records every verdict's fallback this way. Until the first commit that
+records it, a verdict holds its initial value (§9). Recorded fallbacks are not limited by `writers`; a lock stops
+them (§10.4).
 
 ### 3.7 Host functions
 
-Every host whose expressions read state (§15) provides two functions to MORS Logic (MORS Logic §6, §11). Their first
-argument is a string literal naming a **declaration path**: `chat.<name>` or `state.<key>.<name>`, followed by
+Every host whose expressions read state (§15) provides three functions to MORS Logic (MORS Logic §6, §11). Their
+first argument is a string literal naming a **declaration path**: `chat.<name>` or `state.<key>.<name>`, followed by
 `.<field>` for a key of `fields` and `[]` for the items of a list or the values of a map:
 `'chat.cast[].mood'`.
 
@@ -249,12 +272,13 @@ argument is a string literal naming a **declaration path**: `chat.<name>` or `st
 |---|---|
 | `state_label(path, value)` | the label of `value` under the labels of the type at `path` (§3.3), or `null` when it has none |
 | `state_rank(path, value)` | the 0-based position of `value` in the `enum` of the type at `path`, which must be `ordered`; `value` is matched as conforming matches it (§3.4 step 3); `null` when it is not on the scale |
+| `state_instructions(path)` | a map with two members: `instructions`, the variable's `instructions` (`""` without them), and `examples`, its `examples` (`[]` without them) (§3.9) |
 
 A first argument that is not a string literal, or that names no declared path the expression may read (§4.2), is a
-load error (`logic.parse`); for `state_rank`, so is a path whose type is not an ordered enum. A `null` value gives
-`null`; a `value` of another type than the path's (a number for a text) gives `null` with `logic.type`. These
-functions look up declarations, not state: the read is the `value` argument, as for `choice_label` (MORS Preset
-§7.5). With a verdict, pass the variable as `value` and its fallback is what both functions see.
+load error (`logic.parse`); for `state_rank`, so is a path whose type is not an ordered enum, and for
+`state_instructions`, a path with `.<field>` or `[]` segments (it names a variable). A `null` value gives `null`; a
+`value` of another type than the path's (a number for a text) gives `null` with `logic.type`. These functions look up
+declarations, not state: the read is the `value` argument, as for `choice_label` (MORS Preset §7.5).
 
 ```
 {{ state_label('chat.tension', chat.tension) }}                        → "uneasy" when chat.tension is 5
@@ -267,6 +291,25 @@ A declaring document may name the version of its declarations with `state_versio
 without one has version `""`. Authors SHOULD change it whenever they change declarations in a way that affects chats
 already in progress (a rename, a new type, a narrower constraint), and add a migration where one applies (§11). The
 version is recorded with a chat's state (§11.4, §12).
+
+### 3.9 Instructions for the model
+
+`instructions` is text that tells the model how to report a variable, and `examples` lists sample reports, each a
+text. A preset reads them with `state_instructions` (§3.7) to build its tracker's instructions from the declarations
+they describe, so the two stay together. They reach the model only where a document puts them; a host MAY also show
+them to people (in an editor, or as help on a panel).
+
+```json
+{ "name": "clock", "scope": "chat", "type": "text", "max_length": 40,
+  "instructions": "When time passes, end the reply with the new time as [CLOCK: Day N · HH:MM].",
+  "examples": ["[CLOCK: Day 1 · 06:40]", "[CLOCK: Day 2 · 21:15]"] }
+```
+
+```
+{{ state_instructions('chat.clock').instructions }}
+{{#each ex in state_instructions('chat.clock').examples}}Example: {{ ex }}
+{{/each}}
+```
 
 ## 4. Owners, namespaces and access
 
@@ -321,7 +364,8 @@ expression stays valid.
 optional or not. Reads of a namespace that no bound owner holds, or of a variable its owner does not declare, give
 `null`.
 
-Reads give the stored value, except that a verdict gives its `fallback` while no agent may write it (§3.6).
+Reads give the stored value; a verdict's fallback is a recorded write, not a read (§3.6). A lock does not change
+reads (§10.4).
 
 ### 4.3 Writing
 
@@ -333,10 +377,10 @@ document's writer in `writers`:
 type Writer = "preset" | "lore" | `lore:${Id}` | "agents" | `agent:${Id}`;
 ```
 
-`preset` is the preset's templates and captures (all capture sources, §6.4). `lore` is the effects of every bound
-lorebook, and `lore:<key>` those of the lorebook whose namespace is `<key>`. `agents` and `agent:<key>` are the
-agent parts of every agent, or of the agent with that key. Card seeds (§9.2) and manual commits (§10.2) are not
-limited by `writers`.
+`preset` is the preset's templates and captures (all capture sources, §6.4). `lore` is the effects and captures of
+every bound lorebook, and `lore:<key>` those of the lorebook whose namespace is `<key>`. `agents` and `agent:<key>`
+are the agent parts of every agent, or of the agent with that key. Card seeds (§9.2), recorded fallbacks (§3.6) and
+manual commits (§10.2) are not limited by `writers`.
 
 ```json
 { "name": "heron_seen", "type": "bool", "default": false, "writers": ["lore"] }
@@ -380,14 +424,15 @@ type Op =
   | { op: "upsert"; var: Path; value: { [member: string]: unknown } }
   | { op: "delete"; var: Path; value: string }
   | { op: "merge"; var: Path; value: unknown; key?: string }
-  | { op: "patch"; var: Path; value: JsonPatchOperation[] };   // RFC 6902
+  | { op: "patch"; var: Path; value: JsonPatchOperation[] }    // RFC 6902
+  | { op: "lock" | "unlock"; var: Path };                      // manual commits only (§10.4)
 ```
 
 A **path** is `chat.<name>` or `state.<key>.<name>`, followed by key segments. A segment is `.<key>`, 1 to 64
 characters of `[A-Za-z0-9_]`, or `[<string>]`, where `<string>` is a non-empty JSON string in its RFC 8785 form:
 `chat.cast["Aqua"].outfit`. Two paths are equal when their namespaces, names and key lists are equal; `.k` and
-`["k"]` name the same key. These are the resolved operations of MORS Preset §9.5, with three more operations
-(`replace`, `upsert`, `delete`), the member `with`, the `state` root and bracket segments.
+`["k"]` name the same key. These are the resolved operations of MORS Preset §9.5, with five more operations
+(`replace`, `upsert`, `delete`, `lock`, `unlock`), the member `with`, the `state` root and bracket segments.
 
 ### 5.2 Applying an operation
 
@@ -398,11 +443,16 @@ An operation is applied to a state by a writer, with a base (§5.4):
    normalised as the map at that place normalises its keys (§3.4 step 7), so `chat.cast["AQUA"]` writes `aqua` under
    `keys: "lower"`. A value in the way that is neither a map nor `null` fails (`path`); a `null` or absent value in the
    way becomes `{}`.
-2. **Effect.** The new value at the path is computed as the table below says. `null` at the path counts as `0` for
+2. **Lock.** When the writer is one of the story's writers (§2) and the variable is locked (§10.4), the operation is
+   **skipped**: the state is unchanged and the operation does not fail. When the operation is being made (not
+   replayed), the engine reports `state.locked` (info, `data.var`, `data.writer`).
+3. **Effect.** The new value at the path is computed as the table below says. `null` at the path counts as `0` for
    `add`, `""` for `append`, `[]` for the list operations and `{}` for `merge`.
-3. **Conform** the variable's whole new value to its declaration (§3.4), with the base.
+4. **Conform** the variable's whole new value to its declaration (§3.4), with the base.
 
-If step 1, 2 or 3 fails, the operation fails with that reason and the state is unchanged.
+If step 1, 3 or 4 fails, the operation fails with that reason and the state is unchanged. `lock` and `unlock` change
+the set of locked variables only: they skip steps 2 and 4, and fail with `denied` when their writer is not the user,
+and with `path` when their path has key segments.
 
 | Op | Effect | Fails with |
 |---|---|---|
@@ -418,10 +468,11 @@ If step 1, 2 or 3 fails, the operation fails with that reason and the state is u
 | `delete` | on a map: removes the key `value`, normalised as in step 1; on a list whose type has `key` k: removes every item whose k equals `value`; on `null`: nothing | `not_keyed` |
 | `merge` | JSON deep merge, as MORS Preset §9.4 defines it | `not_a_map` |
 | `patch` | JSON Patch, all or nothing, as MORS Preset §9.4 defines it | `patch` |
+| `lock`, `unlock` | adds the variable to the set of locked variables, or removes it; one already in (or not in) the set stays so | `denied`, `path` |
 
 The **type at a path** is the variable's type, then for each key segment k (normalised): `fields[k]` when the type is
 a map that names k, else its `values`, else `any`. The type at a path of a value that is not a map is not defined:
-writing there fails at step 1 (`path`) or step 3.
+writing there fails at step 1 (`path`) or step 4.
 
 ```json
 { "op": "replace", "var": "chat.facts", "value": "The toll is two coins.", "with": "The toll is one silver." }
@@ -433,13 +484,16 @@ writing there fails at step 1 (`path`) or step 3.
 
 | Writer | When one of its operations fails at the time it is made |
 |---|---|
-| capture | the message's whole capture part fails: nothing is applied, nothing is stripped, `capture.error` (§6.5) |
-| template (MORS Preset `#set`) | the write is skipped: `logic.type` at its target (MORS Logic §10), or `state.denied` |
+| capture | that capture fails alone: none of its operations is applied and its matched text is not stripped, `capture.error`; the message's other captures still apply (§6.5) |
+| template (MORS Preset `#set`) | the write is skipped: `logic.type` at its target (MORS Logic §10), `logic.limit` (`size`), or `state.denied` |
 | lore effect | the entry's effects are skipped whole, `state.effect_error` (§15.2) |
-| agent | the agent's part is skipped whole (MORS Agents) |
+| agent | the agent's part is skipped whole (MORS Agents, in preparation) |
+| recorded fallback | the `set` is skipped with `state.replay`, as on replay (a fallback fits its declaration, so only a host limit can refuse it) |
 | manual commit | the whole manual commit is refused, `state.manual_refused` (§10.2) |
 
-An operation that fails when a recorded commit is replayed is `state.replay` (§8.1).
+An operation that fails when a recorded commit is replayed is `state.replay` (§8.1). An operation skipped because its
+variable is locked (§5.2 step 2) has not failed: the other operations of its capture, its lore entry or its agent
+part still apply.
 
 A write whose value does not fit the declared type fails like any categorical constraint. MORS Preset 0.1 §9.2 stored
 such a value with a `logic.type` warning; a host of State refuses it (§17.1).
@@ -450,11 +504,12 @@ The **base** of a variable for a commit is its value in the baseline of the comm
 its initial value). For a key path, it is the value at the same path in the baseline; where that is not a number, no
 step limit applies.
 
-`max_step` limits the automatic parts of one message's commit taken together: the lore, template, capture and agent
-parts of an assistant message, and the capture part of a user message. Each of their writes is conformed with the
-base, so after any number of writes in those parts the variable is within `max_step` of its baseline value. Seeds,
-greeting commits, manual commits, migrations and imports conform with no base. During an assembly, a host conforms
-staged writes with the same base, which is the snapshot's value (MORS Preset §9.3).
+`max_step` limits the automatic parts of one message's commit taken together: the lore, template, capture,
+fallback and agent parts of an assistant message, and the capture part of a user message. Each of their writes is
+conformed with the base, so after any number of writes in those parts the variable is within `max_step` of its
+baseline value. Seeds, greeting commits, manual commits (folds included, §10.3), migrations and imports conform with
+no base. During an assembly, a host conforms staged writes with the same base, which is the snapshot's value (MORS
+Preset §9.3).
 
 ## 6. Captures
 
@@ -551,39 +606,55 @@ Captures never run on stopped or failed generations, quiet generations, history 
 A user capture does only what its author declared, on declared variables, through a pattern its author wrote: the
 user's text is matched, never executed. A capture with `source: "user"` and the user's `[CLOCK= Day 4 · 09:00]`
 sets the clock; a `{{ … }}` in the user's text stays text. Regenerating or swiping the reply keeps the user message's
-commit; deleting the user message removes it (§8.1).
+commit; deleting the user message rolls its commit back when it is the last message, and otherwise folds it into the
+message before (§10.3).
 
 ### 6.5 Algorithm
 
-For one message, with the captures of its source (§6.6):
+**Each capture is all or nothing on its own.** One capture's failure cancels that capture only: none of its
+operations is applied and its matched text is not stripped, so its tags stay visible. The message's other captures
+still apply, in order, and strip their text (step 4). For one message, with the captures of its source in capture
+order (§6.6):
 
-1. For every capture whose `when` is truthy, find all non-overlapping matches in the text, with ECMAScript global
-   matching (after an empty match, advance one code point with `u`, one code unit without). All captures read the
-   same text: one capture's `strip` never hides text from another. A capture whose `when` is false finds nothing and
-   strips nothing.
-2. For each capture, in order, take its **applying matches**: all of them (`matches: "all"`), the first, or the last.
-   Resolve (§6.3) and apply (§5.2) the operations of the applying matches, in text order, each match's operations in
-   listed order, on a working copy of the state that §6.4 names, with the message's base (§5.4).
-3. If any operation fails, or a capture's matching exceeds its time budget (MORS Preset §10.4) or cannot run: **no
-   operation of this message's capture part is applied and no text is stripped**. The capture part is `null`, the
-   commit records `capture_error`, and the engine reports `capture.error` with `data`: `capture` (its id), `match`
-   (the 0-based index of the match among all of that capture's matches) and `op` (0-based; both absent for a matching
-   failure), and `reason`: one of the failure reasons of §3.4 and §5.2 (`not_text`, `not_numeric`, `not_bool`,
+1. **Match.** For every capture whose `when` is truthy, find all non-overlapping matches in the text, with ECMAScript
+   global matching (after an empty match, advance one code point with `u`, one code unit without). Every `when` reads
+   the state that §6.4 names, before any capture of the message applies. All captures read the same text: one
+   capture's `strip` never hides text from another. A capture whose `when` is false finds nothing, applies nothing
+   and strips nothing. A capture whose matching exceeds its time budget (MORS Preset §10.4) or cannot run **fails**
+   (`timeout`, `regex_error`).
+2. **Apply, one capture at a time.** Start a working copy of the state that §6.4 names. For each capture in capture
+   order that has not failed, take its **applying matches**: all of them (`matches: "all"`), the first, or the last.
+   Resolve (§6.3) and apply (§5.2), with the message's base (§5.4), the operations of the applying matches, in text
+   order, each match's operations in listed order, to a copy of the working copy. When every operation applies (an
+   operation skipped for a lock, §5.2 step 2, counts as applied), the copy becomes the working copy and the capture
+   **applied**: its resolved operations, in that order, join the capture part (§6.6). When an operation fails, the
+   copy is discarded and the capture **fails**, at that operation. Each later capture starts from the working copy as
+   it stands, without any write of a capture that failed.
+3. **Errors.** For each capture that failed, in capture order, the commit lists a record in `capture_errors` (§7.1)
+   and the engine reports one `capture.error`, both with `capture` (its id), `match` (the 0-based index of the failing
+   match among all of that capture's matches) and `op` (the 0-based index of the operation in the capture's `ops`;
+   both absent for a matching failure), `reason`, and for a lorebook's capture `binding` (its book's binding id, MORS
+   Lore §6.5). `reason` is one of the failure reasons of §3.4 and §5.2 (`not_text`, `not_numeric`, `not_bool`,
    `not_a_list`, `not_a_map`, `not_in_enum`, `not_keyed`, `unknown_key`, `key_collision`, `size`, `path`), or
-   `json`, `patch`, `timeout`, `regex_error`. The tags stay visible, so the user sees that something went wrong and
-   can fix the text and reprocess (§10.1).
-4. Otherwise the resolved operations of the applying matches, in that order, are the capture part. Remove the
-   matched text of every match, applying or not, of every capture with `strip: true` (the union of their ranges) and
-   tidy as MORS Preset §9.4 step 4 says.
+   `json`, `patch`, `timeout`, `regex_error`. The user sees the failed capture's tags, can fix the text and reprocess
+   (§10.1).
+4. **Strip.** Remove from the text the matched text of every match, applying or not, of every capture that applied
+   and has `strip: true` (the union of their ranges), except any such range that overlaps the range of a match of a
+   capture that failed: a failed capture's matched text stays whole. Then tidy as MORS Preset §9.4 step 4 says.
 5. The host stores the result (MORS Preset: `stored` transforms, its §9.4 step 5).
 
-Positions and ranges are counted in UTF-16 code units of the text, start inclusive, end exclusive.
+Positions and ranges are counted in UTF-16 code units of the text, start inclusive, end exclusive; two ranges overlap
+when they share a code unit. Values that must change together belong in one capture: its operations apply all or
+nothing.
 
 ### 6.6 Captures of several documents
 
-The captures of one source are those of every bound document that holds captures of that source (§15), in owner
-order, each document's in document order. Together they form one capture part, and step 3 is all or nothing across
-all of them. In this draft only presets hold captures (§15.2, open question S-Q4).
+The captures of one source are those of every bound document that holds captures of that source (the preset and
+lorebooks, §15), in owner order (§4.1), each document's in document order: the **capture order**. §6.5 runs over all
+of them at once, and the same rule holds for each capture whatever document holds it: one document's failed capture
+cancels nothing of another's, and a later document's captures start from the working copy that the earlier ones left.
+The preset's applied operations form the commit's `captures`, and each lorebook's form its item of `lore_captures`
+(§7.1); a capture's operations are applied by its document's writer (§4.3).
 
 ## 7. Commits
 
@@ -595,29 +666,37 @@ type Commit = {
   lore?: LorePart[];                   // assistant: the effects of admitted lore entries (§15.2)
   template?: Op[];                     // assistant: staged template writes, one `set` per write (MORS Preset §9.3)
   picks?: { [key: string]: unknown };  // assistant: the picks it staged (MORS Preset §7.7)
-  captures?: Op[] | null;              // the capture part; null when §6.5 step 3 failed
-  capture_error?: { capture: Id; match?: number; op?: number; reason: string; message?: string };
+  captures?: Op[];                     // the preset's captures that applied (§6.5)
+  lore_captures?: LoreCaptures[];      // each lorebook's captures that applied (§6.6), in owner order
+  capture_errors?: CaptureError[];     // the captures that failed (§6.5 step 3), in capture order
+  fallbacks?: Op[];                    // greeting and assistant: recorded fallbacks of verdicts (§3.6)
   agents?: AgentPart[];                // assistant: agent parts (§15.3)
 };
 type LorePart = { ref: { binding: string; entry: string }; ops: Op[] };
-type AgentPart = { agent: Id; ops: Op[] };
-type ManualCommit = { ops: Op[] };
+type LoreCaptures = { binding: string; ops: Op[] };
+type CaptureError = { binding?: string; capture: Id; match?: number; op?: number; reason: string; message?: string };
+type AgentPart = { agent: Id; phase?: Id; ops: Op[] };     // `phase`: as MORS Agents names it
+type ManualCommit = { ops: Op[]; picks?: { [key: string]: unknown } };   // `picks`: a fold's only (§10.3)
 type StartCommit = { base?: State; seeds?: Op[]; manual?: ManualCommit[] };   // the chat's start (§9, §12.3)
 ```
 
-An absent member is an empty part; an absent `captures` means no capture ran, like `[]`. A MORS Preset 0.1 commit
-`{template, picks, captures}` is a State commit.
+An absent member is an empty part; an absent `captures` means no capture of the preset applied, like `[]`. Together,
+`captures`, `lore_captures` and `capture_errors` are the message's **capture part**. A MORS Preset 0.1 commit
+`{template, picks, captures}` is a State commit; one whose capture step failed as a whole (`captures: null` with
+`capture_error`) is read as `captures: []` with that one record in `capture_errors`. A State host writes neither
+`null` nor `capture_error`. `message` is informative text for people.
 
 | Where | Parts, in replay order | Made when |
 |---|---|---|
 | the chat's start | `base` (an import only, §12.3), then the start `seeds` | the chat is created (an import: when it is imported) |
-| a greeting swipe | `seeds`, then `captures` | the swipe is created |
-| a user message | `captures` | the host accepts the message |
-| an assistant message (one swipe) | `lore`, `template` with `picks`, `captures`, then `agents` in the order they were made | the reply is accepted; each agent part when its agent finishes |
+| a greeting swipe | `seeds`, `captures`, `lore_captures`, then `fallbacks` | the swipe is created |
+| a user message | `captures`, then `lore_captures` | the host accepts the message |
+| an assistant message (one swipe) | `lore`, `template` with `picks`, `captures`, `lore_captures`, `fallbacks`, then `agents` in the order they were made | the reply is accepted; each agent part when its agent finishes |
 | any message, and the chat's start | then its manual commits, in the order made (§10.2) | when the user makes them |
 
 Other messages (a system or narrator message) have manual commits only. §8.1 places the chat's start-state manual
-commits after the greeting's commit.
+commits after the greeting's commit. An agent part made again for the same agent and phase, by a continue or a
+re-run (MORS Agents, in preparation), takes the place of the part it replaces.
 
 ### 7.2 Making a commit
 
@@ -625,14 +704,20 @@ A host makes each part when the table says and attaches it to its message (to it
 part or a manual commit, is attached to the message and swipe it belongs to, even when another swipe or message is
 active by then. Operations are recorded resolved and **as requested**: constraints are applied whenever an operation
 is applied (§8.1), not stored, so a recorded `add` stays an `add` and replays correctly when an earlier commit
-changes. When a generation fails, is stopped, or is `quiet` or `impersonate`, its staged lore part, template writes
-and picks are discarded and nothing is committed (MORS Preset §9.3).
+changes. Locks are checked the same way: an operation that a lock skipped is recorded like any other, and on replay it
+is skipped exactly when its variable is locked at that point of the history. When a generation fails, is stopped, or
+is `quiet` or `impersonate`, its staged lore part, template writes and picks are discarded and nothing is committed
+(MORS Preset §9.3).
 
 ### 7.3 Replacing a part
 
 A host action that makes part of a commit again says which parts it replaces; the parts still replay in the order of
-§7.1. Reprocess and rebuild replace the capture part (§10.1, §9.4). A continue replaces the lore and capture parts and
-appends to the template part (MORS Preset §9.4, §15.1).
+§7.1. Reprocess and rebuild replace the capture part (§10.1, §9.4). A **continue** replaces the lore part and the
+capture part, and the agent parts of the agents that run again for it: as MORS Agents (in preparation) defines, an
+agent whose trigger includes `continue` (it does by default) runs again, and its new part takes the place of the
+target's part for that agent and phase; an agent whose trigger leaves `continue` out keeps its part. Everything else
+of the target's commit stays: its template part and picks, to which the continue appends its own (MORS Preset
+§9.4), its recorded fallbacks, the other agent parts and its manual commits (§15.1).
 
 ## 8. History and levels
 
@@ -642,9 +727,9 @@ The state for a history `H = m1 … mn`, with the documents bound now, is:
 
 1. the **initial values**: for every bound owner, each chat variable's default (§9.1); or, where an import recorded
    one (§12.3), the chat start's `base`, normalised against the current declarations (§11.3); and an empty pick map
-   (the base's picks, with a base);
+   and no locks (the base's picks and locks, with a base);
 2. the chat's start `seeds`;
-3. when `m1` is a greeting, the commit of its active swipe: its `seeds`, then its `captures`;
+3. when `m1` is a greeting, the commit of its active swipe, in the part order of §7.1;
 4. the chat's start-state manual commits, in the order made;
 5. when `m1` is a greeting, its manual commits; then, for every following message in path order (every message when
    `m1` is not a greeting), its commit (the active swipe's, for messages with swipes), in the part order of §7.1,
@@ -654,40 +739,50 @@ So answers given before the chat (start-state manual commits) come after the gre
 greeting swipe keeps them. A Preset 0.1 greeting has no commit, so for Preset 0.1 chats this order is MORS Preset
 §9.6's.
 
-Every operation is applied as §5.2 says: by the writer of its part (the preset for template and capture parts, the
-entry's lorebook for a lore part, the agent for an agent part, the card for seeds, the user for manual commits), with
-the base of its commit (§5.4), under the current declarations, after the owner's migrations (§11.2).
+Every operation is applied as §5.2 says: by the writer of its part (the preset for the template part and `captures`,
+the lorebook of the binding for a lore part and for its item of `lore_captures`, the agent for an agent part, the host
+for `fallbacks`, the card for seeds, the user for manual commits), with the base of its commit (§5.4), under the
+current declarations, after the owner's migrations (§11.2).
 A message that the host excludes from the prompt but keeps on the path keeps its commit; only messages off the path
 lose theirs. A fork's path is the source path up to the fork point, with the commits of its messages, so a fork
 starts from the state at the fork point.
 
 **Operations that no longer apply.** An operation that fails on replay (the declarations changed, the history was
 edited) is skipped and reported as `state.replay`, which carries the message's id (none for the chat's start) and a
-`path` to the operation in the host's record. Template operations and seeds are skipped one by one; a capture part,
-the operations of one lore entry, an agent part and a manual commit are skipped whole (the path names the first
-operation that does not apply). An operation on a namespace that no bound owner holds is skipped without a
-diagnostic (§4.4). An operation that a migration drops is reported as `state.migrate`, not `state.replay` (§11.2).
-Within one run, each state the run derives reports its own skips (MORS Preset §9.6).
+`path` to the operation in the host's record. Template operations, capture operations, recorded fallbacks and seeds
+are skipped one by one; the operations of one lore entry, an agent part and a manual commit are skipped whole (the
+path names the first operation that does not apply). A capture part records operations, not which capture made each
+one, so on replay its operations stand alone. An operation on a namespace that no bound owner holds is skipped
+without a diagnostic (§4.4). An operation that a migration drops is reported as `state.migrate`, not `state.replay`
+(§11.2). Within one run, each state the run derives reports its own skips (MORS Preset §9.6).
 
 ### 8.2 Levels
 
 - **S0, no state.** Every read gives the variable's default, conformed with no base (as written, when that fails),
-  also inside an assembly. Writes, picks, effects, seeds, capture operations and manual commits are ignored with
-  `state.unsupported` (once per item that tried); captures still match and strip (MORS Preset §9.6); `pick` draws on
-  every call.
+  also inside an assembly. Writes, picks, effects, seeds, capture operations, recorded fallbacks and manual commits
+  (locks included) are ignored with `state.unsupported` (once per item that tried); captures still match and strip,
+  except a capture whose matching fails (`timeout`, `regex_error`), which strips nothing and reports `capture.error`
+  (MORS Preset §9.6); `pick` draws on every call.
 - **S1, chat state.** State persists across turns, but the engine does not guarantee §8.1 after swipes,
   regenerations, deletions, edits or forks: writes from discarded replies may remain. An engine at S1 MUST say so.
 - **S2, history-correct state.** For every history the user can reach (choosing a swipe, regenerating, deleting,
   forking, continuing, reprocessing, rebuilding, changing a document), the snapshot used next equals §8.1. How is up
   to the engine: checkpoints per message, replaying commits, or recomputing.
+- **S2 within window N**, for an engine that keeps §8.1 only near the end of the path (N an integer ≥ 1). Let `w`
+  be the N-th assistant message from the end of the current path, greetings not counted (the path's first message
+  when it holds fewer). For every history that keeps the path before `w` as it is and that the user reaches by acting
+  on `w` and the messages after it (choosing a swipe, regenerating, continuing, reprocessing, editing, deleting,
+  making manual commits), the snapshot used next equals §8.1. For other changes (a message before `w`, a fork before
+  `w`, a rebuild, a document changed) it guarantees only what S1 does. An engine at this level MUST name N.
 
 A level covers every namespace of a chat. A host says how a document names the lowest level it supports (MORS
 Preset `requires.state`; MORS Lore 0.2 `book.state.level`); an engine below it runs the document and reports
+`state.level`. S2 within window N meets S1 and not S2: for a document that needs S2, such an engine reports
 `state.level`. A library that is history-correct for whatever history it is given, but not yet wired into a
 product's chats, may say "S2, library only" (MORS Preset §9.6).
 
 An engine claims "MORS State 0.1" with its level and the host parts it implements, for example "MORS State 0.1:
-S2; Preset host; Lore 0.2 host (conditions, effects)".
+S2; Preset host; Lore 0.2 host (conditions, effects)" or "MORS State 0.1: S2 within window 20; Preset host".
 
 ## 9. Initial values
 
@@ -725,8 +820,8 @@ Editing the card later does not change the seeds a chat recorded; a rebuild reco
 ### 9.3 The greeting commit
 
 Each greeting swipe has its own commit: its seed part, then its capture part, made by the captures with `source:
-"greeting"` over its text (§6.4). Switching the greeting swipe switches the commit (§8.1). A chat whose first message
-is not a greeting has no greeting commit.
+"greeting"` over its text (§6.4), then its recorded fallbacks (§3.6). Switching the greeting swipe switches the
+commit (§8.1). A chat whose first message is not a greeting has no greeting commit.
 
 ### 9.4 Rebuild from history
 
@@ -734,15 +829,16 @@ An engine at S2 SHOULD offer a **rebuild** action for chats that already have me
 
 1. removes the chat start's `base` (an import's, §12.3) and records the start seeds again from the current card;
 2. for each message of the path, in order, with the state derived so far: for a greeting, records its seed part again
-   from the current card; then runs the captures of the message's source (§6.5 steps 1–3) over its raw text, when the
-   host kept it, else its stored text, against the message's baseline and its parts before the capture part (§6.4),
-   and replaces the capture part with the result, clearing `capture_error`.
+   from the current card; then runs all the captures of the message's source (§6.5 steps 1–3) over its raw text,
+   when the host kept it, else its stored text, against the message's baseline and its parts before the capture part
+   (§6.4), and replaces the capture part with the result: the operations of the captures that applied, and the
+   captures that failed in `capture_errors`.
 
-The other parts and every manual commit are kept. A message whose captures fail keeps its capture part, the engine
-reports `capture.error`, and the rebuild goes on. Nothing is stripped and no text changes. Only the active swipes of
-the path are rebuilt. An engine SHOULD offer a rebuild when a document that holds captures is attached to a chat that
-has messages, and when an owner's `state_version` changes (§11.4). A trace records it (§17.3). Hosts SHOULD keep the
-raw text of messages that captures ran on, so that a rebuild sees the tags.
+The other parts and every manual commit are kept. Each capture that fails is reported (`capture.error`) and the
+rebuild goes on. Nothing is stripped and no text changes. Only the active swipes of the path are rebuilt. An engine
+SHOULD offer a rebuild when a document that holds captures is attached to a chat that has messages, and when an
+owner's `state_version` changes (§11.4). A trace records it (§17.3). Hosts SHOULD keep the raw text of messages that
+captures ran on, so that a rebuild sees the tags.
 
 ### 9.5 The layers, in order
 
@@ -757,9 +853,11 @@ Editing a message's text **does not change its commit** (MORS Preset §9.7). An 
 **reprocess** action on every assistant message (MORS Preset §9.7), and on every user message and greeting swipe when
 the bound documents hold captures with `source` `user` or `greeting`. Reprocess runs the captures of the message's
 source (§6.5 steps 1–3) over the message's current stored text, against its baseline and its parts before the capture
-part (assistant: lore, template, picks; greeting: seeds), and replaces the capture part with the result, clearing
-`capture_error`. No text is stripped and the message text does not change. If the captures fail, the old commit
-stays and the engine reports `capture.error`. At S0 the capture part is empty.
+part (assistant: lore, template, picks; greeting: seeds), and replaces the whole capture part with the result: it
+recomputes every capture, so the new part holds the operations of the captures that apply now and lists in
+`capture_errors` the captures that fail now, each reported with `capture.error`. No text is stripped and the message
+text does not change, so the text of a capture that fails stays where the user can fix it and reprocess again. At S0
+the capture part is empty.
 
 ### 10.2 Manual commits
 
@@ -769,13 +867,56 @@ base. When one fails, the whole manual commit is refused with `state.manual_refu
 `data.reason`). A manual commit is attached to the active swipe of the message that was last when it was made,
 whatever its role; with an empty history, to the chat's start. A host MAY attach a manual commit made before the
 user's first message to the chat's start instead, for answers to questions asked before the chat, so that a change of
-greeting swipe keeps it (§8.1). A host SHOULD NOT offer direct changes of a variable whose `display.editable` is
-`false`.
+greeting swipe keeps it (§8.1). Switching a lock on or off is a manual commit too (§10.4). A host SHOULD NOT offer
+direct changes or a lock for a variable whose `display.editable` is `false`.
 
 ### 10.3 Deleting messages
 
-Deleting messages removes them from the path, and their commits with them (§8.1): deleting the last messages rewinds
-the story. Whether deleting older messages to save context should keep their effects is open question S-Q1.
+Deleting the last messages of the path **rolls their state back**: they leave the path with their commits (§8.1).
+Deleting a message that is not the last **folds** its commit into the message before it, so the story keeps its
+state. Precisely, for each run of consecutive deleted messages `mi … mj` that a kept message `mj+1` follows:
+
+1. Let `T` be the state, before the deletion, for the history that ends with `mj` (its manual commits included): the
+   baseline of `mj+1`.
+2. Let `U` be the state, after the deletion, for the history that ends with `mi-1`, or for the empty history (§8.1
+   steps 1, 2 and 4) when `mi` is the first message.
+3. The **fold** is one manual commit appended to the manual commits of the active swipe of `mi-1`, or to the chat
+   start's manual commits when `mi` is the first message. Its `ops` are: for each chat variable of a bound owner, in
+   owner order and then declaration order, whose stored value in `T` differs from its value in `U` (JSON equality),
+   one `set` to its value in `T` (an `unset` when that is `null`); then a `lock` or an `unlock` for each variable
+   whose lock differs, in the order that `locked` uses (§12.1); then, as recorded and in replay order, the operations
+   of the deleted messages' active swipes on namespaces that no bound owner holds (§4.4), which keep waiting for
+   their owner. Its `picks` are the entries of `T`'s pick map that `U`'s lacks or holds with another value.
+
+Applied to `U`, the fold gives `T` for every bound owner: its values already conform, conforming is idempotent
+(§3.4), a manual commit is applied with no base and is not stopped by locks (§10.4), and a fold's `picks` join the
+pick map, replacing entries of the same key. So the state of every kept message after the run, and the head, are the
+same as before the deletion. Only the active swipe of a deleted message is folded; its other swipes are deleted with
+it. A fold belongs to the swipe of `mi-1` it is attached to, so choosing another swipe there leaves it behind, as
+any manual commit. When the deleted messages include the last one, the run that ends the path rolls back and every
+earlier run folds.
+
+### 10.4 Locks
+
+A **lock** is a property of a chat variable that the user switches on and off, so that the story does not undo a
+correction: while a variable is locked, the story's writers (§2: templates, captures of every document, lore effects,
+agent parts and recorded fallbacks) leave it alone. Their operations on the variable, or on any key path under it, are
+skipped (§5.2 step 2), with `state.locked` when they are made. A skipped operation is not a failure: the rest of its
+capture, lore entry or agent part applies. Manual commits (folds included) still write a locked variable, and so do
+seeds, which set the chat up from the card (§9.2) and replay before the chat's manual commits (§8.1).
+
+Switching a lock is a manual operation, `{"op": "lock", "var": …}` or `{"op": "unlock", "var": …}`, recorded in a
+manual commit attached as §10.2 says, so locks follow swipes, branches and edits like every other change. Its `var`
+names a variable, never a key path. A state carries the set of locked variables (`locked`, §12.1). A lock switched on
+a message holds from its manual commit on: the message's own parts replay before its manual commits (§7.1), also
+after a continue or a reprocess, so a correction meant to win on that message is made as a manual change of the value.
+Migrations move or change operations and keep their writers (§11.2), so a lock stops a migrated operation as it would
+have stopped the original; normalising a snapshot (§11.3) is not a write, and a lock does not stop it.
+
+```json
+{ "ops": [ { "op": "set", "var": "chat.odile_trust", "value": "friendly" },
+           { "op": "lock", "var": "chat.odile_trust" } ] }
+```
 
 ## 11. Versions and migrations
 
@@ -808,9 +949,10 @@ When an operation on a namespace is applied (§8.1), it first passes through the
   equal to a key of `values` becomes the mapped value; in a list `value`, so does every such string item.
 
 Each operation that a migration moves, removes or changes is reported as `state.migrate` (info, `data.namespace`,
-`data.kind`, `data.var`), once per migration and derived state. The recorded commit itself never changes. A current
-writer cannot write an undeclared variable, so `rename` and `drop` only meet operations recorded under an earlier
-version.
+`data.kind`, `data.var`), once per migration and derived state. The recorded commit itself never changes. A migrated
+operation keeps the writer of its part, and a lock applies to it as to any operation of that writer (§10.4); a
+`lock` or `unlock` is moved by `rename` and removed by `drop` like the others. A current writer cannot write an
+undeclared variable, so `rename` and `drop` only meet operations recorded under an earlier version.
 
 ### 11.3 Normalising a snapshot
 
@@ -822,7 +964,8 @@ one at S1) is **normalised** against the current declarations, owner by owner:
 2. every declared chat variable with a value is conformed with no base; if that fails (a wrong type, a value outside
    the enum), the variable takes its initial value; a variable without a value takes its initial value;
 3. values of variables that are not declared are kept with the chat, unreadable, and come back if a later version
-   declares them again.
+   declares them again. Locks follow their variables through step 1 (`rename` moves a lock, `drop` removes it), and
+   locks of variables that are not declared are kept the same way.
 
 Existing values that fit are kept, so new variables get their defaults while the old ones keep their values. Each
 variable that step 1 or 2 changed is reported as `state.migrate`, with `data.kind` `rename`, `drop`, `map`,
@@ -846,6 +989,7 @@ type StateDocument = {
   version: "0.1";
   owners: Owner[];                  // in owner order (§4.1)
   level: "S0" | "S1" | "S2";        // the level of the engine that wrote it
+  window?: number;                  // with level S2: the N of "S2 within window N" (§8.2)
   position: Position;               // the history the head belongs to
   head: State;                      // REQUIRED: the state for that history
   log?: Log;                        // OPTIONAL: the commits that produce it
@@ -858,6 +1002,7 @@ type State = {
   chat: { [name: string]: unknown };                         // the preset's namespace; {} without a preset
   picks: { [key: string]: unknown };                         // the pick map (MORS Preset §7.7)
   namespaces?: { [key: string]: { [name: string]: unknown } };   // every other owner's namespace, by key
+  locked?: Path[];                  // the locked variables (§10.4); absent: none
 };
 type Position = {
   messages: number;                 // messages on the path, the greeting and hidden messages included
@@ -876,9 +1021,10 @@ type LogMessage = {
 - `owners` lists every owner whose namespace the document holds. `head.chat` belongs to the owner with key `chat`
   (`{}` when there is none); `head.namespaces` has one member for each other owner, by key, and no other. An `id` is
   the document's own identifier: the preset's `id`, the book's `book.id` (else its name), the agent's key.
-- `head` holds the stored value of every declared chat variable of every listed owner: a verdict's value, not its
-  fallback (§3.6). Variables hidden from panels are included (§13). Global values are never in a `mors.state`
-  document.
+- `head` holds the stored value of every declared chat variable of every listed owner, verdicts included (§3.6).
+  Variables hidden from panels are included (§13). Global values are never in a `mors.state` document.
+- `locked` lists the path of each locked variable (§5.1, without key segments) once, in ascending order of UTF-16
+  code units, as RFC 8785 orders member names; it is absent or empty when nothing is locked.
 - With `log`, `log.messages` lists every message of the exported path, in order, and their number equals
   `position.messages`. A message without swipes has one entry in `swipes`. An entry `null` is a swipe whose commit is
   not exported; the active swipe's entry is never `null`. `head` equals the state that §8.1 derives from the log
@@ -908,8 +1054,9 @@ A trimmed example, the head of the chat in [`examples/state/`](../../../examples
 
 ### 12.2 Writing
 
-An engine at S2 writes `head` and SHOULD write `log`. An engine at S1 or S0 writes `head` only. A chat export that
-carries state carries a `mors.state` document, never global values.
+An engine at S2 writes `head` and SHOULD write `log`. An engine at S2 within window N writes `level` `S2` with
+`window` N, and writes `log` only when it holds every commit of the exported path. An engine at S1 or S0 writes
+`head` only. A chat export that carries state carries a `mors.state` document, never global values.
 
 ### 12.3 Reading
 
@@ -922,9 +1069,10 @@ last message's active swipe (`position.last.swipe`), and every `sha256` it can c
    (§11.2).
 2. **Head.** Otherwise, or without `log`, it takes `head`: it normalises it (§11.3) and records it as the chat
    start's `base` (§7.1), so every history of the imported chat starts from it; the changes made inside the imported
-   history are not known. The base already holds the effect of the imported messages, so the importer removes any
-   commits and manual commits those messages had. Values of owners the chat does not bind are kept in the base and
-   become readable when the owner is bound (§4.4). An engine at S1 loads the normalised head as its state.
+   history are not known. The base already holds the effect of the chat's start and of the imported messages, so the
+   importer removes the start's seeds and manual commits and any commits and manual commits those messages had.
+   Values of owners the chat does not bind are kept in the base and become readable when the owner is bound (§4.4).
+   An engine at S1 loads the normalised head as its state.
 3. A difference in the count, the swipe or a hash is `state.import` (warning, `data.reason` `count`, `swipe` or
    `hash`), and the importer falls back to the head. A document that fails the schema, or whose `head` does not match
    its `owners`, is not imported (`state.import`, `data.reason` `format` or `owners`).
@@ -948,7 +1096,7 @@ type Display = {
   widget?: "meter" | "number" | "text" | "badge" | "flag" | "list" | "table" | "clock";
   unit?: string;           // shown after a number
   color?: string;          // "#rgb" or "#rrggbb"
-  editable?: boolean;      // default true: whether the host offers direct changes (§10.2)
+  editable?: boolean;      // default true: whether the host offers direct changes and a lock (§10.2, §10.4)
 };
 ```
 
@@ -966,11 +1114,12 @@ expressions read it, and a preset may put it in a prompt. Full panel layouts bel
 |---|---|---|---|
 | host invalid code (`preset.invalid`, `lore.invalid`) | error | a static check (§3.5) | `check` |
 | `state.lint` | warning | a load-time finding that leaves the declaration valid (§3.5) | `check`: `default`, `unbounded`, `enum_alias`, `migration_value` |
-| `logic.parse` | error | a read of a namespace the document may not read (§4.2); a bad first argument of `state_label` or `state_rank` (§3.7) | (MORS Logic §10) |
+| `logic.parse` | error | a read of a namespace the document may not read (§4.2); a bad first argument of `state_label`, `state_rank` or `state_instructions` (§3.7) | (MORS Logic §10) |
 | `logic.type` | warning | a template write that fails (§5.3); a default that does not fit its type (§3.2) | (MORS Logic §10) |
-| `capture.error` | error | §6.5 step 3 | `capture`, `match`, `op`, `reason` |
+| `capture.error` | error | a capture failed (§6.5 step 3); one per capture that failed | `capture`, `match`, `op`, `reason`; `binding` (a lorebook's capture) |
+| `state.locked` | info | a write of the story's writers skipped because its variable is locked (§5.2, §10.4), when it is made | `var`, `writer` |
 | `state.unsupported` | warning | an item that tried to write at S0 (§8.2) | — |
-| `state.level` | warning | a document needs a higher level than the engine's (§8.2) | — |
+| `state.level` | warning | a document needs a higher level than the engine's; S2 within window N counts as S1 (§8.2) | — |
 | `state.replay` | warning | an operation that no longer applies (§8.1) | — |
 | `state.migrate` | info | a migration or a normalisation changed something (§11.2–§11.4) | `namespace`, `kind`; `var` (except `version`); `from`, `to` (`version` only) |
 | `state.namespace_conflict` | error | two owners claim one key (§4.1) | `namespace` |
@@ -982,7 +1131,9 @@ expressions read it, and a preset may put it in a prompt. Full panel layouts bel
 
 `kind` of `state.migrate` is one of `rename`, `drop`, `map`, `normalise`, `default`, `version`. `reason` of
 `state.effect_error` and `state.manual_refused` is a failure reason of §3.4 or §5.2 (`undeclared` and `denied`
-included). `var` is a path (§5.1) or, for a dependency, a variable name.
+included; `size` also for a host limit, §3.4). `var` is a path (§5.1) or, for a dependency, a variable name.
+`writer` of `state.locked` names the writer as §4.3 does (`preset`, `lore:<key>`, `lore` for a book without a
+namespace, `agent:<key>`), or is `fallback` for a recorded fallback.
 
 Diagnostics carry the id the host gives them (MORS Preset §14; MORS Lore §6.8, an entry's ref for
 `state.effect_error`), the message id for `state.replay`, and the namespace key for bind diagnostics. Their `path` is
@@ -1027,10 +1178,11 @@ A host module embeds MORS State as a host of MORS Logic embeds the language (MOR
 5. **Messages.** A greeting is a history message of kind greeting (the card's first message or one of its alternate
    greetings). A regenerate or a swipe makes a new swipe with its own commit. A **continue** keeps the target's
    template part and picks and appends its own (MORS Preset §9.4), replaces the target's lore part with its own (as
-   MORS Lore §6.4 replaces the activation history), re-runs the captures and replaces the capture part, and keeps the
-   target's agent parts (open question S-Q8). Its lore conditions read MORS Preset §8.2's snapshot; its block content
-   reads, in this order, the target's baseline, the continue's lore part, the target's template part and picks, the
-   target's manual commits and then its own staged writes, which is the replay order of §7.1 and §8.1.
+   MORS Lore §6.4 replaces the activation history), re-runs the captures and replaces the capture part, keeps the
+   target's recorded fallbacks, and replaces the agent parts of the agents that run again for it (§7.3). Its lore
+   conditions read MORS Preset §8.2's snapshot; its block content reads, in this order, the target's baseline, the
+   continue's lore part, the target's template part and picks, the target's manual commits and then its own staged
+   writes, which is the replay order of §7.1 and §8.1.
 6. **Diagnostics.** Static checks are `preset.invalid` with State's check names; ids as MORS Preset §14 gives them.
 
 What stays in MORS Preset §9: the `turn` and `global` scopes (§9.1); staging, picks, generation types and stopped
@@ -1042,16 +1194,18 @@ subsection numbers, each pointing here, as MORS Preset §7 points to MORS Logic.
 ### 15.2 MORS Lore 0.2
 
 1. **Declarations.** A lorebook declares state in `book.state`: `namespace` (required when it declares variables),
-   `level` (the lowest state level it supports), `state_version`, `variables`, `uses`, `migrations`. Lore 0.2 holds no
-   captures (open question S-Q4).
-2. **Writers.** An entry's `effects` is a list of operations in resolved form (§5.1), with JSON values as written, on
-   the book's namespace or on variables that allow the book (§4.3). When an entry is **admitted** (MORS Lore §6 step
-   8; an entry later dropped at placement included, the same set as the activation history of MORS Lore §6.4), its
-   effects are staged into the generation's **lore part**: admitted entries in binding order (rank, then binding id),
-   then by entry id; each entry's effects in listed order, conformed with the message's base (§5.4); all or nothing
-   per entry (`state.effect_error` when one fails). Staged effects are visible to the assembly's templates (MORS
-   Preset: block content) but not to lore activation in the same generation, nor to block `when`. They are committed
-   with the reply as its lore part and discarded with it.
+   `level` (the lowest state level it supports), `state_version`, `variables`, `captures`, `uses`, `migrations`.
+2. **Writers.** An entry's `effects` is a list of operations in resolved form (§5.1; never `lock` or `unlock`), with
+   JSON values as written, on the book's namespace or on variables that allow the book (§4.3). When an entry is
+   **admitted** (MORS Lore §6 step 8; an entry later dropped at placement included, the same set as the activation
+   history of MORS Lore §6.4), its effects are staged into the generation's **lore part**: admitted entries in binding
+   order (rank, then binding id), then by entry id; each entry's effects in listed order, conformed with the message's
+   base (§5.4); all or nothing per entry (`state.effect_error` when one fails). Staged effects are visible to the
+   assembly's templates (MORS Preset: block content) but not to lore activation in the same generation, nor to block
+   `when`. They are committed with the reply as its lore part and discarded with it. The book's **captures** write as
+   the writer `lore:<key>` (`lore` for a book without a namespace) and join the capture order after the preset's,
+   books in owner order (§6.6); each applies or fails on its own (§6.5), and their operations are recorded under the
+   book's binding id in `lore_captures`.
 3. **Reads.** Three conditions, MORS Logic expressions: `activation.when` on an entry, `book.when` on the book, and
    `when` on a group, declared in a new top-level list `groups: [{name, when}]`. They may read `chat` and
    `state.<key>` (own and `uses`, §4.2), `global`, and `history.count`, `history.user_count` and
@@ -1059,7 +1213,8 @@ subsection numbers, each pointing here, as MORS Preset §7 points to MORS Logic.
    call the host function `activations(entry)`: the number of generations on the path whose activation history (MORS
    Lore §6.4) contains `entry`, a string literal naming an entry of the same book. No random functions, no `turn`, no
    message text. Each condition is evaluated at most once per run, on the snapshot the assembly starts from (MORS
-   Preset §8.1 step 2; §8.2 for a continue), before any write of the turn.
+   Preset §8.1 step 2; §8.2 for a continue), before any write of the turn. A capture's `when` may read the same
+   roots, `activations()` excepted, on the state that §6.4 names.
    **Eligibility.** An entry whose book's `when`, own `activation.when`, or a group's `when` is falsy stops at
    eligibility with the new reason `state_condition`, on every route: triggered, `always`, sticky, evidence and
    requests. A group's condition counts for every member of the group in its scope (MORS Lore §6.6); when several
@@ -1067,13 +1222,16 @@ subsection numbers, each pointing here, as MORS Preset §7 points to MORS Logic.
    comes after `unsupported_condition` and before `manual_not_requested`.
    **Without State.** An engine that does not implement State treats a condition as one it does not implement (MORS
    Lore §4.2): the entry is suppressed (`unsupported_condition`, `lore.unsupported` with feature `when`). It does not
-   follow effects and reports `lore.unsupported` with feature `effects` without suppressing the entry. A book whose
-   namespace is refused (§4.1) runs the same way.
-4. **Capture sources.** None.
+   follow effects and reports `lore.unsupported` with feature `effects` without suppressing the entry, and it does
+   not run the book's captures (`lore.unsupported` with feature `captures`). A book whose namespace is refused (§4.1)
+   runs the same way.
+4. **Capture sources.** `reply`, `user` and `greeting`, on the messages and texts that the host of replies gives
+   them (§6.4, §15.1 item 4).
 5. **Messages.** Lore runs once per generation. A continue replaces the target's lore part (§15.1).
 6. **Diagnostics.** Static checks are `lore.invalid` with State's check names; a condition with a load error is
-   `logic.parse` and makes its entry invalid (`book.when` and a group's `when`: every entry they cover);
-   `state.effect_error` carries the entry's ref.
+   `logic.parse` and makes its entry invalid (`book.when` and a group's `when`: every entry they cover); a capture
+   that fails a static check is disabled (§3.5); `state.effect_error` carries the entry's ref, and `capture.error` the
+   book's binding id.
 
 ```json
 { "id": "heron_truth", "content": "The heron on the bow is carved from the door of the old toll house.",
@@ -1083,17 +1241,19 @@ subsection numbers, each pointing here, as MORS Preset §7 points to MORS Logic.
 ```
 
 Counting activations needs no stored state: an entry that may fire at most N times has
-`when: "activations('<its id>') < N"` (open question S-Q7 asks for a Lore field that needs no State).
+`when: "activations('<its id>') < N"`. Lore 0.2 also adds `timing.max_activations`, the same limit as a field that an
+engine without State can honour (§17.2).
 
 ### 15.3 Agents (reserved for MORS Agents)
 
-MORS Agents will define: namespaces owned by agents (the agent's key); the **agent part**: resolved operations an
-agent makes after reading a message, attached to that message and swipe even when they arrive later, replayed after
-the capture part and before manual commits, all or nothing per agent; when an assembly waits for pending agent parts;
-and **verdicts** (§3.6): a judge's answer is written to an ordinary typed variable (a `bool`, an `enum`, or a
+MORS Agents (in preparation) will define: namespaces owned by agents (the agent's key); the **agent part**: resolved
+operations an agent makes for a message, attached to that message and swipe even when they arrive later, one per
+agent and phase (`phase`), replayed after the capture part and the recorded fallbacks and before manual commits, all
+or nothing per agent part; which agents run again for a continue (§7.3); when an assembly waits for pending agent
+parts; and **verdicts** (§3.6): a judge's answer is written to an ordinary typed variable (a `bool`, an `enum`, or a
 `number` from 0 to 1 that conditions compare with a threshold), so conditions read it deterministically and replay
-never calls a model, with `fallback` while judges are off. An agent's output enters state only through declared
-operations (decision 0002).
+never calls a model, with the `fallback` recorded in the commit while judges are off. An agent's output enters state
+only through declared operations (decision 0002), and a lock stops it like any writer of the story (§10.4).
 
 ## 16. Conformance
 
@@ -1106,16 +1266,17 @@ The conformance format `mors.state.case` 0.1 will be written with the first case
   text, commits and manual commits.
 - **Steps**, applied in order: `send` (a user message's text), `reply` (an assistant reply's text, with the template
   writes and admitted lore entries the assembly staged, since assembly is MORS Preset's), `greeting` (a greeting swipe
-  created), `select_swipe`, `edit`, `reprocess`, `manual`, `delete`, `fork`, `rebuild`, `bind` (documents or versions
-  changed), `import` (a `mors.state` document) and `export`.
-- **Expectations** per step: the commit made, the state (the whole head, by JSON equality), the stored text, the
-  capture records (as `mors.preset.case`), the exported document, and diagnostics, compared as `tests/FORMAT.md`
-  compares them.
+  created), `select_swipe`, `edit`, `reprocess`, `manual` (locks included), `delete`, `fork`, `rebuild`, `bind`
+  (documents or versions changed), `import` (a `mors.state` document) and `export`.
+- **Expectations** per step: the commit made (for `delete`, the fold), the state (the whole head, by JSON equality),
+  the stored text, the capture records (as `mors.preset.case`), the exported document, and diagnostics, compared as
+  `tests/FORMAT.md` compares them.
 
 First cases cover: each operation with each constraint; typed resolution, bracket targets, structured values and
-`matches`; the three capture sources; replay over swipes, regenerations, deletions, forks and edits; the layers of
-§9; migrations and normalisation; namespaces, dependencies, writers and conflicts; export and import with and without
-a log; and, with `mors.lore.case`, lore conditions and effects.
+`matches`; the three capture sources, captures in lorebooks, and captures that fail on their own beside captures that
+apply; replay over swipes, regenerations, deletions (rollback and fold), forks and edits; locks; recorded fallbacks;
+the layers of §9; migrations and normalisation; namespaces, dependencies, writers and conflicts; export and import
+with and without a log; and, with `mors.lore.case`, lore conditions and effects.
 
 ## 17. Changes this module needs in other modules (informative)
 
@@ -1123,36 +1284,48 @@ Nothing in this list is applied by this draft; each is a proposal for the editor
 
 ### 17.1 MORS Preset 0.1 (a host revision)
 
-1. §9.1–§9.7 point to State, keeping their numbers (§15.1); §2 and §11.3 name the new writers (lore effects, agent
-   parts, seeds, manual commits) next to `#set` and captures.
-2. §9.2: variables are State variables (§3.1), with constraints, `writers`, `fallback` and `display`; `scope` stays
-   required. **Behaviour change:** a write whose value does not fit the declared type is refused (§5.3): a template
-   write is skipped with `logic.type`, a capture operation fails. A default that does not fit still only warns.
+1. §9.1–§9.7 point to State, keeping their numbers (§15.1); §2 and §11.3 name the new writers (lore effects and
+   captures, agent parts, recorded fallbacks, seeds, manual commits) next to `#set` and captures.
+2. §9.2: variables are State variables (§3.1), with constraints, `writers`, `fallback`, `instructions`, `examples`
+   and `display`; `scope` stays required. **Behaviour change** (decided 2026-12-25: made in the host revision that
+   adopts State): a write whose value does not fit the declared type is refused (§5.3): a template write is skipped
+   with `logic.type`, a capture operation fails. A default that does not fit still only warns.
 3. §3: top-level `state_version`, `uses` and `migrations`; the schema reuses the State `$defs` for `variables`,
    `captures`, `uses` and `migrations`, and widens the capture `var` pattern (the `state` root and bracket segments).
 4. §7.3: a `state` root (reads by `uses`; writable and staged where §4.3 allows); §7.5: the host functions
-   `state_label` and `state_rank`; §7.8: `state` wherever `chat` may be read.
+   `state_label`, `state_rank` and `state_instructions`; §7.8: `state` wherever `chat` may be read.
 5. §9.4: capture `source` (`reply`, `user`, `greeting`), `matches`, bracket targets, structured values, typed
    resolution (a behaviour change for captures without `as` that write `number` or `bool` variables), the operations
    `replace`, `upsert` and `delete`, and the new failure reasons. The sentence "Captures run only on completed
    assistant replies, never on user messages" becomes the table of §6.4.
-6. §9.5: the commit parts of §7.1. §9.6: the replay of §8.1 with owners, writers, migrations and the start-state
-   order. §9.7: reprocess on user and greeting messages (§10.1).
-7. §8.1 step 3: Lore 0.2 conditions read the snapshot; the lore part is staged after step 3 and is visible from step
+6. **§9.4 steps 2–4: each capture is all or nothing on its own** (decided 2026-12-25), and MORS Preset §9.4 changes
+   the same way in its next revision, with its `capture.error` cases: a capture that fails cancels its own operations
+   and keeps its own tags; the others apply, in order, and strip (§6.5). Staged template writes still commit, as now.
+7. §9.5: the commit parts of §7.1: `captures` is never `null`, `capture_errors` lists failed captures in place of
+   `capture_error`, and the new `lore_captures` and `fallbacks`; a fold's manual commit may hold `picks`. §9.6: the
+   replay of §8.1 with owners, writers, migrations, locks and the start-state order; capture operations skipped one by
+   one on replay; at S0 a capture whose matching fails strips nothing of its own; "S2 within window N" (§8.2);
+   deleting a message that is not the last folds its commit (§10.3). §9.7: reprocess on user and greeting messages
+   and over every capture (§10.1); locks (§10.4).
+8. §8.1 step 3: Lore 0.2 conditions read the snapshot; the lore part is staged after step 3 and is visible from step
    5, never at step 4. §8.2 and §9.4: the continue of §15.1 item 5.
-8. §13: the State profile means MORS State 0.1 at a declared level, with the Preset host. §14: the State codes of §14
-   here and the new `capture.error` reasons; `preset.invalid` gains State's checks.
-9. `tests/FORMAT.md`, `mors.preset.case`: history commits may hold the new parts; greetings may carry commits.
+9. §13: the State profile means MORS State 0.1 at a declared level, with the Preset host. §14: the State codes of §14
+   here (`state.locked` among them), `capture.error` once per failed capture, and its new reasons; `preset.invalid`
+   gains State's checks.
+10. `tests/FORMAT.md`, `mors.preset.case`: history commits may hold the new parts; greetings may carry commits.
 
 ### 17.2 MORS Lore 0.2
 
-1. `version: "0.2"`; `book.state` (§15.2) replaces the reserved member; `book.when`, `activation.when` and a top-level
-   `groups` list with `name` and `when`; entry `effects`.
+1. `version: "0.2"`; `book.state` (§15.2) replaces the reserved member, with `captures` among its members (decided
+   2026-12-25); `book.when`, `activation.when` and a top-level `groups` list with `name` and `when`; entry `effects`.
 2. §6 step 3 and §6.9: the eligibility stop `state_condition` on every route (§15.2).
-3. §4.2: `when` and `effects` as features for `lore.unsupported`; an entry with `when` is suppressed by an engine
-   without State, effects are only not followed.
+3. §4.2: `when`, `effects` and `captures` as features for `lore.unsupported`; an entry with `when` is suppressed by an
+   engine without State, effects are only not followed, and a book's captures do not run.
 4. §4.1: conditions and effects belong to no Lore profile; a claim names them ("Keyword + State").
-5. A Lore host function `activations(entry)` and the `history` counts for conditions (§15.2).
+5. A Lore host function `activations(entry)` and the `history` counts for conditions (§15.2), and **an entry field
+   `timing.max_activations`** (decided 2026-12-25): an entry stops at eligibility once its activation history on the
+   path (MORS Lore §6.4) holds it that many times, which an engine without State can honour, as Marinara Engine's
+   "Ephemeral" count needs.
 6. §3.1: static checks for conditions (load errors make the entry invalid) and State's checks inside `book.state`;
    §3.2: no reserved-name check inside `book.state`, condition strings or effect values.
 7. §7 and §7.1: mappings, such as Marinara Engine's activation conditions to `activation.when` and its "Ephemeral"
@@ -1164,8 +1337,10 @@ Nothing in this list is applied by this draft; each is a proposal for the editor
 
 1. `State` gains `namespaces` (the namespaces of owners other than the preset, by key), in every role (`snapshot`,
    `staged`, `state_after`, `run.start_state`).
-2. `Commit` gains `seeds`, `lore` (`{ref, ops}` items) and `agents` (`{agent, ops}` items); `Op.op` gains `replace`,
-   `upsert` and `delete`; `Op` gains `with`; `var` may start with `state.` and hold bracket segments.
+2. `Commit` gains `seeds`, `lore` (`{ref, ops}` items), `lore_captures` (`{binding, ops}` items), `fallbacks` and
+   `agents` (`{agent, phase, ops}` items); `captures` is never `null`, and `capture_errors` replaces `capture_error`;
+   a manual commit may hold a fold's `picks`. `Op.op` gains `replace`, `upsert`, `delete`, `lock` and `unlock`; `Op`
+   gains `with`; `var` may start with `state.` and hold bracket segments. `State` gains `locked`.
 3. The `send` event gains the user message's `captures` and `commit`; a new `greeting` event records a greeting swipe
    made (its text, captures and commit); `reprocess` applies to user and greeting messages; new events `rebuild`
    (each message's capture records, commits before and after) and `import` (the document's position, whether the log
@@ -1177,9 +1352,14 @@ Nothing in this list is applied by this draft; each is a proposal for the editor
 6. The lore part: decisions gain the reason `state_condition` (stage eligibility); a turn records the reads of lore
    conditions and the effects of admitted entries (the lore part of the commit).
 7. `run.owners` lists the bound owners (key, kind, id, `state_version`); `producer.implements` gains `state`: the
-   level, "library only" and the host parts; whether agents were enabled is an input (verdicts, §3.6).
+   level (with its window, §8.2), "library only" and the host parts; whether agents were enabled is an input (recorded
+   fallbacks, §3.6).
 8. Diagnostics: bind codes (`state.namespace_conflict`, `state.missing_dependency`, `state.denied`) go in
-   `run.diagnostics`; `state.migrate` in the stage whose state it derives, as `state.replay`.
+   `run.diagnostics`; `state.migrate` in the stage whose state it derives, as `state.replay`; `state.locked` in the
+   stage that made the skipped operation.
+9. The commit stage lists a capture record for every capture of every document in capture order (a lorebook's with
+   its binding id), each with its own error; a `delete` event records each fold it made (the manual commit and the
+   message it is attached to) and the messages rolled back.
 
 ## Annex A. Mapping from existing practice (informative)
 
@@ -1196,49 +1376,77 @@ For converters. Compiled from the research behind this draft (December 2026); co
 | Starting values on the card (RisuAI `defaultVariables`, Molfar Vertep "Soul", Marinara Engine persona bars) | card seeds (§9.2) |
 | Starting scenarios matched to starting messages by position (Saucepan) | card seeds keyed by greeting index |
 | Lore activation conditions as field, operator and value (Marinara Engine `activationConditions`, Talemate pin conditions) | `activation.when` as an expression (`chat.location == 'docks' and chat.hour >= 18`) |
-| Lore activation limited to N activations (Marinara Engine "Ephemeral") | `when: "activations('id') < N"` |
+| Lore activation limited to N activations (Marinara Engine "Ephemeral") | `when: "activations('id') < N"`, or Lore 0.2 `timing.max_activations` (§17.2) |
 | Bounded numbers with clamping and a step limit (Molfar Vertep `clamp {min, max, maxStep}`, Talemate `minimum`, `maximum`) | `min`, `max`, `max_step` |
 | Capped lists that drop the oldest or refuse new items (Megumin Suite threads and notebook) | list `max` with `when_full` |
 | A number range with names ("0-10 strangers, 11-50 friends", Saucepan) | `labels` |
 | A variable hidden from the status line but seen by rules and the model (Saucepan) | `display.hidden` |
 | A model-judged condition whose answer gates content (Saucepan LLM conditionals, Marinara Engine Decision activation) | an agent writes a verdict variable with `fallback`; conditions read it (§3.6) |
 
+## Planned for 0.2 (informative)
+
+1. **Scoped captures and re-parsing on edit** (S-Q5, MG-6, MG-8), first: a capture that runs inside each match of
+   another (`within`), so one block of a reply can hold a record per character; and reprocessing on edit for captures
+   with `strip: false`, whose tags stay in the text, so that editing such a tag updates the state without an explicit
+   reprocess.
+
 ## Open questions
 
-- **S-Q1. Deleting older messages** (MG-7). §8.1 removes a deleted message's commit with it, which undoes its
-  changes. Readers who delete old messages to save context may expect the story to stay. Option: deleting a message
-  that is not the last folds its commit into the previous message's manual commits; deleting the last messages
-  rewinds.
-- **S-Q2. Manual changes that stick** (MG-9, R14). A manual commit follows its swipe (§10.2). Some hosts treat a
-  user's correction as a lock that later automatic writes do not undo. Option: a lock member on manual commits, or a
-  per-variable `locked` set in the chat's start.
-- **S-Q3. A bounded history window** (MG-10). Should a claim "S2, window N" (history-correct for changes within the
-  last N assistant messages) be defined?
-- **S-Q4. Captures in lorebooks.** This draft lets only presets hold captures. A lorebook that keeps its own clock
-  needs captures too; they would join the one all-or-nothing capture part (§6.6).
-- **S-Q5. Scoped captures and edits** (MG-6, MG-8). A capture inside each match of another (`within`), and
-  `on_edit` reprocessing for captures with `strip: false`.
-- **S-Q6. Rounding and matching.** `integer` rounds (a normalising constraint, §3.4) rather than failing; enum
-  matching folds case only with `ignore_case` and otherwise relies on `aliases`; look-alike letters are not
-  normalised. Are these the right defaults?
-- **S-Q7. Activation counts without State.** `activations()` needs a State-capable engine, since conditions do.
-  Should Lore 0.2 also add a `timing.max_activations` field that a Keyword or Extended engine can honour without
-  State?
-- **S-Q8. A continue and agent parts.** §15.1 keeps the target's agent parts on a continue until MORS Agents decides
-  whether agents read the extended reply again.
-- **S-Q9. Start-state manual commits after the greeting** (§8.1, decision S8). This changes what Trace 0.3 calls
-  `run.start_state` (§17.3 item 5). Acceptable, or should answers before the chat stay before the greeting?
-- **S-Q10. Verdict fallback at read time** (§3.6). A fallback is read while no agent may write the verdict, not
-  written into the commit. The alternative records the fallback as the agent part when the judge is off, so that
-  turning judges on never changes old messages.
-- **S-Q11. Size limits** (R8). Values are bounded at 1 MiB each (§3.4); lists without `max` draw a lint. Should a
-  namespace have a cap on variables or total size, and maps a `max` on keys?
-- **S-Q12. Instructions for the model** (R20). Should a declaration carry the text and examples that tell the model
-  how to report a value (beyond `description`), so a preset can generate its tracker instructions?
-- **S-Q13. Type mismatch now fails** (§5.3). This changes MORS Preset 0.1 behaviour. Apply it in a Preset 0.1 host
-  revision (both are drafts), or keep Preset 0.1's warning until Preset 0.2?
+- ~~**S-Q1. Deleting older messages** (MG-7).~~ **Decided (2026-12-25): fold.** Deleting a message that is not the
+  last folds its commit into the manual commits of the message before it (or of the chat's start), so the story keeps
+  its state; deleting the last messages rolls their state back (§10.3).
+- ~~**S-Q2. Manual changes that stick** (MG-9, R14).~~ **Decided (2026-12-25): a lock is a property of a variable**
+  that the user switches on and off, recorded as a `lock` or `unlock` operation in a manual commit, so it follows
+  swipes and branches; while it holds, the story's writers skip the variable with `state.locked` (§10.4). Manual
+  changes are ordinary changes.
+- ~~**S-Q3. A bounded history window** (MG-10).~~ **Decided (2026-12-25): yes**, as the level "S2 within window N"
+  (§8.2).
+- ~~**S-Q4. Captures in lorebooks.**~~ **Decided (2026-12-25): yes.** A lorebook's captures join the capture order by
+  owner order, each on its own (§6.6, §15.2).
+- ~~**S-Q5. Scoped captures and edits** (MG-6, MG-8).~~ **Decided (2026-12-25): in 0.2**, first in "Planned for 0.2".
+- ~~**S-Q6. Rounding and matching.**~~ **Decided (2026-12-25): as drafted.** `integer` rounds; enum matching folds
+  case only with `ignore_case` and otherwise relies on `aliases`; look-alike letters are not normalised (§3.4).
+- ~~**S-Q7. Activation counts without State.**~~ **Decided (2026-12-25): yes**, Lore 0.2 adds
+  `timing.max_activations` (§17.2).
+- ~~**S-Q8. A continue and agent parts.**~~ **Decided (2026-12-25): a continue runs agents again** as MORS Agents (in
+  preparation) defines: an agent whose trigger includes `continue` runs again and its new part takes the place of
+  the old one for that phase; the others keep theirs (§7.3).
+- ~~**S-Q9. Start-state manual commits after the greeting** (§8.1, decision S8).~~ **Decided (2026-12-25): after
+  the greeting's commit**, as §8.1 has it; Trace 0.3 changes `run.start_state` as §17.3 item 5 says.
+- ~~**S-Q10. Verdict fallback at read time** (§3.6).~~ **Decided (2026-12-25): recorded in the commit** (`fallbacks`),
+  so turning judges on later does not change old messages.
+- ~~**S-Q11. Size limits** (R8).~~ **Decided (2026-12-25): no number in the specification** beyond the 1 MiB limit on
+  a value: the host sets size limits, which its users or developers configure, and a write that would exceed one
+  fails with `size` (§3.4). A list's `max` stays, as a rule of the story.
+- ~~**S-Q12. Instructions for the model** (R20).~~ **Decided (2026-12-25): yes, minimal:** `instructions` and
+  `examples` on a variable, read with `state_instructions` (§3.9).
+- ~~**S-Q13. Type mismatch now fails** (§5.3).~~ **Decided (2026-12-25): it fails**, and the Preset 0.1 host revision
+  that adopts State applies it (§17.1 item 2); typed resolution keeps `"$1"` into a number working (§6.3).
+- **S-Q14. A capture's operations on replay** (§8.1). The capture part lists operations without the capture that made
+  each, so on replay they stand alone, and a declaration change can split a capture's operations. Recording the part
+  per capture (`{capture, ops}`, as lore and agent parts are recorded) would keep each capture all or nothing on
+  replay too, at the cost of changing MORS Preset's commit and the cases that hold one.
+- **S-Q15. Locks on key paths** (§10.4). A lock names a whole variable. Should it also name a key path, such as one
+  character's entry in a map, so the rest of the map keeps updating?
+- **S-Q16. A window that a document needs** (§8.2). "S2 within window N" meets S1 only. Should a document be able to
+  say that a window is enough for it, and which one?
 
 ## Changelog
+
+- **2026-12-25, second pass.** The editors' answers to the first draft's questions
+  ([decision 0009](../../../decisions/0009-state-module.md)). Confirmed as drafted: `chat` is the preset's namespace
+  everywhere; a write of the wrong type is refused, with typed resolution for captures; answers given before the chat
+  apply after the greeting's commit; migrations apply to operations on replay. Changed: **each capture is all or
+  nothing on its own** (§6.5), with failed captures listed in `capture_errors` and one `capture.error` each, and
+  reprocess and rebuild recomputing every capture (§9.4, §10.1); deleting a message that is not the last **folds**
+  its commit into the message before (§10.3), with conforming made idempotent by three new static rules (§3.2);
+  **locks** as `lock` and `unlock` manual operations and a `locked` set in the state, with `state.locked` (§10.4);
+  the level "S2 within window N" (§8.2, `window` in a `mors.state` document); **captures in lorebooks**, recorded in
+  `lore_captures` (§6.6, §15.2); a continue runs agents again as MORS Agents defines, so agent parts carry a
+  `phase` (§7.3); a verdict's fallback is **recorded** in a `fallbacks` part instead of read live (§3.6); host size
+  limits with no number in the specification (§3.4); `instructions`, `examples` and `state_instructions` (§3.9). An
+  import without a log also clears the start's seeds and manual commits, which its base already holds (§12.3). S-Q5
+  moves to "Planned for 0.2"; S-Q14 to S-Q16 are new.
 
 - **2026-12-25, first draft.** Generalised from MORS Preset 0.1 revision 13 §9 after the editors' decisions S1–S12
   of 2026-12-25 ([decision 0009](../../../decisions/0009-state-module.md)): a module of its own with Preset as the

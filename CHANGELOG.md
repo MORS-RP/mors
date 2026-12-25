@@ -34,6 +34,14 @@ Each module is versioned separately. Drafts change without notice until publishe
   - `@mors-rp/tools` and `@mors-rp/schemas` 0.2.0 (the schemas are unchanged; the two packages share a version).
 - Trace viewer: book settings outside Lore's ScanSettings (such as `rank`) are no longer compared, and settings that
   hold none count as absent (Trace 0.3 §6.4). Found by comparing two independent engines' traces of one run.
+- State 0.1, second pass (`spec/state/0.1/spec.md`, decision 0009): the editors' answers to the first draft's
+  questions. Each capture is all or nothing on its own (a failed capture keeps its tags and is listed in
+  `capture_errors`; the others apply); deleting a message that is not the last folds its commit into the message
+  before; locks, as `lock` and `unlock` manual operations; the level "S2 within window N"; captures in lorebooks; a
+  continue runs agents again; a verdict's fallback is recorded in the commit; size limits are the host's; variables
+  may carry `instructions` and `examples`, read with `state_instructions`. The schema and the Ferry Ledger example
+  follow. Preset, Lore and Trace are still unchanged: section 17 lists what they need, Preset's per-capture rule
+  among them.
 - State 0.1, first draft for review (`spec/state/0.1/spec.md`, decision 0009): story state as a module of its own,
   with MORS Preset 0.1 as the reference host and Lore 0.2 to follow; the schema `schemas/state/0.1/schema.json`
   (declarations as reusable `$defs`, and the `mors.state` snapshot document); the Ferry Ledger example in
