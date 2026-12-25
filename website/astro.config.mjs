@@ -53,12 +53,18 @@ export default defineConfig({
         { label: 'Reference', items: [{ slug: 'reference/glossary' }, { slug: 'reference/checker-findings' }] },
         {
           label: 'Specifications',
+          // one group per module, its versions inside
           items: [
-            { label: 'Lore 0.1', slug: 'spec/lore/0.1' },
-            { label: 'Preset 0.1', slug: 'spec/preset/0.1' },
-            { label: 'Logic 0.1', slug: 'spec/logic/0.1' },
-            { label: 'Trace 0.3', slug: 'spec/trace/0.3' },
-            { label: 'Trace 0.2', slug: 'spec/trace/0.2' },
+            { label: 'Lore', items: [{ label: '0.1', slug: 'spec/lore/0.1' }] },
+            { label: 'Preset', items: [{ label: '0.1', slug: 'spec/preset/0.1' }] },
+            { label: 'Logic', items: [{ label: '0.1', slug: 'spec/logic/0.1' }] },
+            {
+              label: 'Trace',
+              items: [
+                { label: '0.2', slug: 'spec/trace/0.2', badge: { text: 'superseded', variant: 'caution' } },
+                { label: '0.3', slug: 'spec/trace/0.3' },
+              ],
+            },
           ],
         },
       ],
