@@ -3,6 +3,8 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- Trace viewer: book settings outside Lore's ScanSettings (such as `rank`) are no longer compared, and settings that
+  hold none count as absent (Trace 0.3 §6.4). Found by comparing two independent engines' traces of one run.
 - Converter, SillyTavern -> MORS: Character Card V3 decorators (leading `@@` lines) are read as SillyTavern 1.20.1
   reads them: the lines are taken out of the entry's text (they used to reach the model), `@@activate` makes the entry
   always active and `@@dont_activate` writes it disabled (it wins over constant, as in SillyTavern); every decorator

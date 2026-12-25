@@ -293,10 +293,17 @@ function present(diff, cls, roots) {
  * The run inputs of §6.1 as `[path parts, first, second]`, one per member. `run.settings` and `run.inputs` count member
  * by member, so a setting or a digest that only one trace records is coverage, not a difference (§6.2 step 1).
  */
+/** Only MORS Lore's ScanSettings are compared (§6.4): other members, such as `rank`, and an empty result count as none. */
+function scanSettingsOf(settings) {
+  if (!isObj(settings)) return undefined;
+  const picked = Object.fromEntries(SCAN_SETTINGS.filter((k) => k in settings).map((k) => [k, settings[k]]));
+  return Object.keys(picked).length ? picked : undefined;
+}
+
 function runInputs(a, b, compared, opts) {
   const pickBooks = (doc) => (Array.isArray(doc?.run?.books) ? doc.run.books.map((bk) => (isObj(bk) ? {
     binding: bk.binding, scope: bk.scope, digest: bk.digest, entries: bk.entries, shadowed_by: bk.shadowed_by,
-    settings: isObj(bk.settings) ? Object.fromEntries(SCAN_SETTINGS.filter((k) => k in bk.settings).map((k) => [k, bk.settings[k]])) : undefined,
+    settings: scanSettingsOf(bk.settings),
   } : bk)) : undefined);
   // two traces that claim only lore compare the lore settings, books and filter (§6.4)
   const loreOnly = compared.length > 0 && compared.every((k) => k === 'lore');
