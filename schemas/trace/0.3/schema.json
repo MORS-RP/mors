@@ -3275,7 +3275,7 @@
           "items": {
             "$ref": "#/$defs/Op"
           },
-          "description": "The resolved operations of its matches, in text order (Preset §9.5); [] when it has no match, at S0, or when Preset §9.4 step 3 failed, because no operation was applied (spec §2.6)."
+          "description": "The resolved operations of its matches, in text order (Preset §9.5), as its record in the commit's `captures` holds them; [] when it has no match, at S0, or when the capture failed (Preset §9.4 step 3), because none of its operations was applied (spec §2.6)."
         },
         "info": {
           "$ref": "#/$defs/Info"
@@ -3290,7 +3290,7 @@
         "captures"
       ],
       "additionalProperties": false,
-      "description": "A commit (Preset §9.5).",
+      "description": "A commit (Preset §9.5): the capture part is recorded per capture, one record in `captures` for each capture that applied and one item of `capture_errors` for each capture that failed.",
       "properties": {
         "template": {
           "type": "array",
@@ -3302,78 +3302,78 @@
           "type": "object"
         },
         "captures": {
-          "oneOf": [
-            {
-              "type": "array",
-              "items": {
-                "$ref": "#/$defs/Op"
-              }
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CommitCapture"
+          },
+          "description": "The captures that applied, in document order; [] when none (Preset §9.5)."
         },
-        "capture_error": {
-          "type": "object",
-          "required": [
-            "capture",
-            "reason",
-            "message"
-          ],
-          "additionalProperties": false,
-          "properties": {
-            "capture": {
-              "$ref": "#/$defs/Id"
-            },
-            "match": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "op": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "reason": {
-              "enum": [
-                "not_a_list",
-                "not_numeric",
-                "not_a_map",
-                "not_text",
-                "not_bool",
-                "json",
-                "patch",
-                "path",
-                "timeout",
-                "regex_error"
-              ]
-            },
-            "message": {
-              "$ref": "#/$defs/Text",
-              "description": "Prose. Informative."
-            }
-          }
+        "capture_errors": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/CaptureError"
+          },
+          "description": "The captures that failed, in document order; absent when none (Preset §9.4 step 3, §9.5)."
         },
         "info": {
           "$ref": "#/$defs/Info"
         }
-      },
-      "if": {
-        "properties": {
-          "captures": {
-            "type": "null"
+      }
+    },
+    "CommitCapture": {
+      "type": "object",
+      "required": [
+        "capture",
+        "ops"
+      ],
+      "additionalProperties": false,
+      "description": "One capture that applied, with its resolved operations in the order they were applied (Preset §9.5 `CaptureRecord`). A capture that applied with no operation has no record.",
+      "properties": {
+        "capture": {
+          "$ref": "#/$defs/Id"
+        },
+        "ops": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Op"
           }
         }
-      },
-      "then": {
-        "required": [
-          "capture_error"
-        ]
-      },
-      "else": {
-        "not": {
-          "required": [
-            "capture_error"
+      }
+    },
+    "CaptureError": {
+      "type": "object",
+      "required": [
+        "capture",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "description": "A capture that failed (Preset §9.4 step 3, §9.5): `match` and `op` are absent for a matching failure.",
+      "properties": {
+        "capture": {
+          "$ref": "#/$defs/Id"
+        },
+        "match": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "op": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reason": {
+          "enum": [
+            "not_a_list",
+            "not_numeric",
+            "not_a_map",
+            "not_text",
+            "not_bool",
+            "json",
+            "patch",
+            "path",
+            "timeout",
+            "regex_error"
           ]
         }
       }

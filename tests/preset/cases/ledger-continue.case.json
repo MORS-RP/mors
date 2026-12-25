@@ -80,9 +80,14 @@
         },
         "captures": [
           {
-            "op": "add",
-            "var": "chat.coins",
-            "value": -2
+            "capture": "coins",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.coins",
+                "value": -2
+              }
+            ]
           }
         ]
       }
@@ -361,68 +366,98 @@
       },
       "captures": [
         {
-          "op": "set",
-          "var": "chat.mood",
-          "value": "glad"
-        },
-        {
-          "op": "add",
-          "var": "chat.coins",
-          "value": -2
-        },
-        {
-          "op": "add",
-          "var": "chat.coins",
-          "value": -3
-        },
-        {
-          "op": "push",
-          "var": "chat.bag",
-          "value": "lamp"
-        },
-        {
-          "op": "merge",
-          "var": "chat.inv",
-          "value": {
-            "items": [
-              {
-                "id": "lamp",
-                "n": 1
-              },
-              {
-                "id": "rope",
-                "n": 0
-              }
-            ],
-            "cart": "big"
-          },
-          "key": "id"
-        },
-        {
-          "op": "patch",
-          "var": "chat.quest",
-          "value": [
+          "capture": "mood",
+          "ops": [
             {
-              "op": "add",
-              "path": "/log/-",
-              "value": "lamp bought"
-            },
-            {
-              "op": "test",
-              "path": "/stage",
-              "value": 1
-            },
-            {
-              "op": "replace",
-              "path": "/stage",
-              "value": 2
+              "op": "set",
+              "var": "chat.mood",
+              "value": "glad"
             }
           ]
         },
         {
-          "op": "set",
-          "var": "chat.ledger.debts.bram",
-          "value": 4
+          "capture": "coins",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.coins",
+              "value": -2
+            },
+            {
+              "op": "add",
+              "var": "chat.coins",
+              "value": -3
+            }
+          ]
+        },
+        {
+          "capture": "trade",
+          "ops": [
+            {
+              "op": "push",
+              "var": "chat.bag",
+              "value": "lamp"
+            }
+          ]
+        },
+        {
+          "capture": "stock",
+          "ops": [
+            {
+              "op": "merge",
+              "var": "chat.inv",
+              "value": {
+                "items": [
+                  {
+                    "id": "lamp",
+                    "n": 1
+                  },
+                  {
+                    "id": "rope",
+                    "n": 0
+                  }
+                ],
+                "cart": "big"
+              },
+              "key": "id"
+            }
+          ]
+        },
+        {
+          "capture": "quest",
+          "ops": [
+            {
+              "op": "patch",
+              "var": "chat.quest",
+              "value": [
+                {
+                  "op": "add",
+                  "path": "/log/-",
+                  "value": "lamp bought"
+                },
+                {
+                  "op": "test",
+                  "path": "/stage",
+                  "value": 1
+                },
+                {
+                  "op": "replace",
+                  "path": "/stage",
+                  "value": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "capture": "debt",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.ledger.debts.bram",
+              "value": 4
+            }
+          ]
         }
       ]
     },

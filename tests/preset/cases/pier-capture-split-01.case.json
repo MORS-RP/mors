@@ -1,0 +1,203 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "pier-capture-split-01",
+  "description": "Preset revision 15 (§9.4): \"Each capture is all or nothing on its own. One capture's failure cancels that capture only: none of its operations is applied and its matched text is not stripped, so its tags stay visible. The reply's other captures still apply, in document order, and strip their text.\" Two independent captures match: `raw` (earlier in document order) parses `{\"dock\":\"east\"}` as JSON and sets `chat.note`; `check` runs a JSON Patch `test` of `/a` (the number 1) against the string \"north\", which fails (`patch`). `raw` applies (one capture record in the commit) and strips its tag, and tidying removes the trailing space it leaves on the first line (step 4); `check` writes nothing, keeps its tag, and is listed in `capture_errors` with one `capture.error`. Expectations derived by hand from the spec text.",
+  "preset": {
+    "path": "../presets/pier.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Osric",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Gulls wheel over the pier."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is there room for us?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Osric",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "A note is pinned up. [RAW {\"dock\":\"east\"}]\nThe ledger is checked. [CHECK north]",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "Berths free: 2."
+      },
+      {
+        "role": "assistant",
+        "content": "Gulls wheel over the pier."
+      },
+      {
+        "role": "user",
+        "content": "Is there room for us?"
+      }
+    ],
+    "captures": [
+      {
+        "id": "merge_berths",
+        "ran": true,
+        "no_match": true,
+        "matches": [],
+        "ranges": [],
+        "ops": []
+      },
+      {
+        "id": "deep",
+        "ran": true,
+        "no_match": true,
+        "matches": [],
+        "ranges": [],
+        "ops": []
+      },
+      {
+        "id": "raw",
+        "ran": true,
+        "no_match": false,
+        "matches": [
+          "[RAW {\"dock\":\"east\"}]"
+        ],
+        "ranges": [
+          [
+            21,
+            42
+          ]
+        ],
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.note",
+            "value": {
+              "dock": "east"
+            }
+          }
+        ]
+      },
+      {
+        "id": "check",
+        "ran": true,
+        "no_match": false,
+        "matches": [
+          "[CHECK north]"
+        ],
+        "ranges": [
+          [
+            66,
+            79
+          ]
+        ],
+        "ops": []
+      }
+    ],
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": [
+        {
+          "capture": "raw",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.note",
+              "value": {
+                "dock": "east"
+              }
+            }
+          ]
+        }
+      ],
+      "capture_errors": [
+        {
+          "capture": "check",
+          "match": 0,
+          "op": 0,
+          "reason": "patch"
+        }
+      ]
+    },
+    "state_after": {
+      "chat": {
+        "berths": 2,
+        "cfg": {
+          "a": 1
+        },
+        "note": {
+          "dock": "east"
+        }
+      },
+      "picks": {}
+    },
+    "stored": "A note is pinned up.\nThe ledger is checked. [CHECK north]",
+    "display": "A note is pinned up.\nThe ledger is checked. [CHECK north]",
+    "diagnostics": [
+      {
+        "code": "capture.error",
+        "level": "error",
+        "id": "check",
+        "data": {
+          "capture": "check",
+          "match": 0,
+          "op": 0,
+          "reason": "patch"
+        }
+      }
+    ]
+  }
+}

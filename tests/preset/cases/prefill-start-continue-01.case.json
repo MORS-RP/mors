@@ -60,9 +60,14 @@
         "picks": {},
         "captures": [
           {
-            "op": "set",
-            "var": "chat.sea",
-            "value": "flat"
+            "capture": "sea",
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.sea",
+                "value": "flat"
+              }
+            ]
           }
         ]
       }
@@ -159,14 +164,24 @@
       "picks": {},
       "captures": [
         {
-          "op": "set",
-          "var": "chat.sea",
-          "value": "flat"
+          "capture": "sea",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.sea",
+              "value": "flat"
+            }
+          ]
         },
         {
-          "op": "set",
-          "var": "chat.mood",
-          "value": "glad"
+          "capture": "mood",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.mood",
+              "value": "glad"
+            }
+          ]
         }
       ]
     },

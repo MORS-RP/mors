@@ -4,7 +4,7 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
 
 ## Preset
 
-- `preset/cases/*.case.json`: one hundred and twenty-one generation cases:
+- `preset/cases/*.case.json`: one hundred and twenty-three generation cases:
   - Lantern (a normal generation);
   - options (`ferry-options-01`);
   - layout (`lighthouse-layout-01`, wrappers over empty sources);
@@ -13,7 +13,7 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
     continue (`ledger-continue-01`);
   - Logic in assembly (`tinker-logic-01`, standalone block `{{#set}}` / `{{/set}}` lines);
   - capture operations on `null` chat variables (`kettle-null-ops-01`);
-  - a failed capture set that strips nothing (`lock-capture-fail-01`);
+  - a capture that fails on its own, keeping its tag, beside one that applies and strips (`lock-capture-fail-01`);
   - a stopped reply the host keeps (`lock-stopped-01`);
   - whitespace-only sources and `keep_empty` (`quay-empty-sources-01`);
   - depth insertions without a history block, from the card and lore (`toll-no-history-01`) and from depth
@@ -25,7 +25,7 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
       don't see, without a commit of its own, one that applies only after the new commit, and one that never
       applies (`ledger-continue-manual-01` to `-05`);
     - capture conversion `as: "bool"` (§9.4): accepted words, trimming and ASCII case (`beacon-bool-01`), and
-      values outside the list that fail the capture set (`beacon-bool-fail-01`, `-02`);
+      values outside the list that fail their capture (`beacon-bool-fail-01`, `-02`);
     - the capture failure reasons `not_a_map`, `path`, `json` and `patch` (§9.4 step 3) (`pier-capture-reasons-01`
       to `-04`);
     - the portable checks of §10.4 on transforms: `\p` / `\P` / `\u{…}` without `u`, group-wrapped broad
@@ -154,6 +154,11 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
   - added for the spec revision 14 text (2026-12-25):
     - the card's own prompts read in templates, `{{original}}` left as written, with overrides allowed and turned
       off (§7.3, §5.3) (`pulley-card-fields-01`, `-02`).
+  - added for the spec revision 15 text (2026-12-25):
+    - two independent captures, the second failing on its own while the first applies and strips (§9.4)
+      (`pier-capture-split-01`);
+    - an applied capture whose tag overlaps a failed capture's match: that tag stays, its other tag is stripped
+      (§9.4 step 4) (`pier-capture-split-02`, with its preset inline).
 - `preset/presets/`: the presets they use (Lantern lives in `examples/preset/`); a preset with load errors is written
   inline in its case instead, so that every file here loads without load errors (some give warnings, such as
   `transform.not_portable` in `buoy.json`). The cases added for revisions 6, 7, 8 and 14 carry their presets inline;
@@ -166,10 +171,21 @@ then compared with that implementation and with an earlier sketch), and released
 
 ### Status
 
-The fixtures follow the spec revision 14 text of 2026-12-25 (Preset spec sha256 `c8725e72…`, Preset schema
+The fixtures follow the spec revision 15 text of 2026-12-25 (Preset spec sha256 `a5d37a6d…`, Preset schema
 `3930157e…`, with the strict root; with MORS Logic spec `5b91c622…` (revision 2) and the Logic table `5b566884…`,
 Lore spec `ec20f667…` (revision 9) and schema `cb00fa94…`, Trace 0.2 spec `a0c16f19…` (revision 6) and schema
-`f81debe6…`, Trace 0.3 spec `aa7e77fa…` (draft) and schema `f7fe9a64…`, and FORMAT.md `737e87d7…`). Preset revision 14 lets templates read the card's system prompt and post-history instructions
+`f81debe6…`, Trace 0.3 spec `97f61834…` (draft) and schema `93069ae3…`, and FORMAT.md
+`4e9825dd…`). Preset revision 15 makes each capture all or nothing on its own and records a commit's capture part
+per capture: `captures` holds one capture record `{capture, ops}` per capture that applied, and `capture_errors` the
+captures that failed. Every commit in the cases is reshaped into records, with the same operations grouped by the
+capture that made them, in document order: the expected commits of eighteen cases and the history commits of
+thirteen (`ledger-resume-01`'s history commit listed `coins` before `mood` and is now in document order, which
+changes no state). The eight cases with `capture.error` were derived again by hand from the revision 15 text
+(`beacon-bool-fail-01`, `-02`, `ledger-state-01`, `lock-capture-fail-01`, `pier-capture-reasons-01` to `-04`): in
+the first four the reply's other captures now apply and strip, and in the pier cases the one failing capture is now
+listed in `capture_errors` beside an empty `captures`; each description quotes the sentence that decides it. Two
+cases are new (`pier-capture-split-01`, `-02`), derived the same way. An implementation run on them afterwards
+changed no expectation. Preset revision 14 lets templates read the card's system prompt and post-history instructions
 (`card.system_prompt`, `card.post_history`); two cases test them (`pulley-card-fields-01`, `-02`, derived by hand from
 the text) and no expectation changes. Preset revision 13 adds the host sentences MORS Logic revision 2 asks for (the key-segment lint in an
 item that has load errors, `choice_label` and `choice_text` with equal-valued choices, declared types and key-path

@@ -43,7 +43,7 @@ One JSON file holds every input of one generation and, optionally, what the run 
     { "id": "m1", "role": "user", "content": "…" },
     { "id": "m2", "role": "assistant", "content": "…", "raw": "… [TAG] …",
       "commit": { "template": [{ "op": "set", "var": "chat.visits", "value": 1 }], "picks": { "clerk": "Sef" },
-                  "captures": [{ "op": "add", "var": "chat.coins", "value": -2 }] },
+                  "captures": [{ "capture": "coins", "ops": [{ "op": "add", "var": "chat.coins", "value": -2 }] }] },
       "manual": [{ "ops": [{ "op": "set", "var": "chat.bag", "value": "empty" }] }] },
     { "id": "m3", "role": "assistant", "swipes": [{ "content": "…", "commit": {} }, { "content": "…" }], "active": 1 }
   ],
@@ -70,8 +70,10 @@ One JSON file holds every input of one generation and, optionally, what the run 
   It exists for cases whose start state can't be derived from their history. A partial `state.chat` is completed
   from the preset's declared defaults.
 - **History commits**: a commit that no longer applies (§9.6) is replayed with `state.replay`, as an engine would; a
-  malformed commit (not the shape of §9.5) makes the case invalid. In a case the host's record is the case file: the
-  `path` of `state.replay` is a JSON pointer into it (`/history/3/commit/captures/1`, `/history/2/manual/0/ops/0`).
+  malformed commit (not the shape of §9.5, such as a capture part written as one list of operations, or `null`) makes
+  the case invalid. A capture record or a manual commit that no longer applies is skipped whole and reported at its
+  first operation that does not apply. In a case the host's record is the case file: the `path` of `state.replay` is
+  a JSON pointer into it (`/history/3/commit/captures/1/ops/0`, `/history/2/manual/0/ops/0`).
 - **History ids** are required. `gen.target` names the message being replaced or extended; without it, the last
   message if it is an assistant message.
 - **Seed**: a decimal string up to 2^64−1, or `0x` with up to 16 hex digits (JSON numbers lose precision above
@@ -152,8 +154,13 @@ One JSON file holds every input of one generation and, optionally, what the run 
   wholes, by JSON equality.
 - `captures` has one record per capture of the preset, in document order, invalid ones included. A capture that did
   not run (its `when` false, or skipped as invalid) has `ran: false` and empty `matches`, `ranges` and `ops`.
-  `no_match` is `true` exactly when the capture has no match, whether it ran or not, and `false` otherwise.
-- `commit` compares by JSON equality, except `capture_error`, which compares on the members the expected item lists.
+  `no_match` is `true` exactly when the capture has no match, whether it ran or not, and `false` otherwise. A capture
+  that failed (Preset §9.4 step 3) lists the matches it found with `ops: []`; the others keep their `ops`, since each
+  capture is all or nothing on its own.
+- `commit` compares by JSON equality, except `capture_errors`. Its `captures` (Preset §9.5) are the capture records of
+  the captures that applied, compared in order, each with its `capture` and its `ops`; `[]` when none applied.
+  `capture_errors` compares item by item, in order, on the members each expected item lists, and the two lists must
+  have the same length; an expected commit without `capture_errors` asserts that no capture failed.
 - `diagnostics` compares as a multiset of the listed fields; no extra diagnostic is allowed. Each item compares
   `code`, `level`, `id`, `path`, `pos` and the normative `data` members of Preset §14, each only when the expected
   item lists it. A listed informative `data` member is an annotation and is not compared.

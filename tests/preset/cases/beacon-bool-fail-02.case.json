@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "beacon-bool-fail-02",
-  "description": "`as: \"bool\"` on `yeſ` (U+017F) in a remove: Unicode case mapping would turn it into YES, ASCII case-insensitive matching does not (§9.4), so the remove fails and with it the capture set.",
+  "description": "Preset revision 15 (§9.4): `as: \"bool\"` on `yeſ` (U+017F) in a remove: Unicode case mapping would turn it into YES, ASCII case-insensitive matching does not (§9.4), so the remove fails and the `drop` capture fails (`not_bool`). \"Each capture is all or nothing on its own. One capture's failure cancels that capture only: none of its operations is applied and its matched text is not stripped, so its tags stay visible.\" \"The reply's other captures still apply, in document order, and strip their text.\" `signal` pushes `true` (its record) and strips its tag, while `drop`'s tag stays and `drop` is listed in `capture_errors`.",
   "preset": {
     "path": "../presets/beacon.json"
   },
@@ -99,23 +99,38 @@
         }
       ],
       "picks": {},
-      "captures": null,
-      "capture_error": {
-        "capture": "drop",
-        "match": 0,
-        "op": 0,
-        "reason": "not_bool"
-      }
+      "captures": [
+        {
+          "capture": "signal",
+          "ops": [
+            {
+              "op": "push",
+              "var": "chat.signals",
+              "value": true
+            }
+          ]
+        }
+      ],
+      "capture_errors": [
+        {
+          "capture": "drop",
+          "match": 0,
+          "op": 0,
+          "reason": "not_bool"
+        }
+      ]
     },
     "state_after": {
       "chat": {
         "lit": false,
-        "signals": [],
+        "signals": [
+          true
+        ],
         "nights": 1
       },
       "picks": {}
     },
-    "stored": "The fog lifts. [SIGNAL: on] [DROP: yeſ]",
+    "stored": "The fog lifts.  [DROP: yeſ]",
     "diagnostics": [
       {
         "code": "capture.error",

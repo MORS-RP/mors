@@ -183,7 +183,6 @@ function turnDecisions(turn, compared, measured) {
   if (has('commit') && isObj(turn.commit)) {
     const c = turn.commit;
     const commit = isObj(c.commit) ? noInfo(c.commit) : c.commit;
-    if (isObj(commit) && isObj(commit.capture_error)) commit.capture_error = drop(commit.capture_error, 'message');
     out.commit = {
       captures: items(c.captures), stripped: c.stripped, commit, state_after: c.state_after, stored: c.stored, display: c.display,
       reasoning: isObj(c.reasoning) ? { stored: c.reasoning.stored, display: c.reasoning.display } : c.reasoning,
@@ -226,8 +225,7 @@ function timeoutsOf(turn) {
   for (const [stage, list] of [['assembly', turn.assembly?.transforms], ['commit', turn.commit?.transforms]]) {
     for (const t of arr(list)) if (t?.reason === 'timeout') out.push({ stage, transform: t.transform, effect: t.effect, on: t.on });
   }
-  const ce = turn.commit?.commit?.capture_error;
-  if (isObj(ce) && ce.reason === 'timeout') out.push({ capture: ce.capture, reason: 'timeout' });
+  for (const ce of arr(turn.commit?.commit?.capture_errors)) if (isObj(ce) && ce.reason === 'timeout') out.push({ capture: ce.capture, reason: 'timeout' });
   for (const d of arr(turn.diagnostics)) if (d?.code === 'lore.regex_timeout') out.push({ ref: d.ref, trigger: d.data?.trigger });
   return new Multiset(out);
 }

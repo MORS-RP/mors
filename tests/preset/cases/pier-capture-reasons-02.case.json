@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "pier-capture-reasons-02",
-  "description": "A capture operation that fails (§9.4 'Operations' and step 3): `set` on `chat.cfg.a.b`, where `chat.cfg.a` holds the number 1: a non-map in the way of a key path, so the operation fails with reason `path`. No capture operation applies, nothing is stripped (the tag stays in the stored text), and the reply still gets a commit with an empty template part.",
+  "description": "A capture operation that fails (§9.4 'Operations' and step 3): `set` on `chat.cfg.a.b`, where `chat.cfg.a` holds the number 1: a non-map in the way of a key path, so the operation fails with reason `path`. Preset revision 15 (§9.4): \"Each capture is all or nothing on its own. One capture's failure cancels that capture only: none of its operations is applied and its matched text is not stripped, so its tags stay visible.\" It is the reply's only capture that matched, so the commit has no capture record (`captures: []`) and lists it in `capture_errors`, its tag stays in the stored text, and the reply still gets a commit with an empty template part.",
   "preset": {
     "path": "../presets/pier.json"
   },
@@ -93,13 +93,15 @@
     "commit": {
       "template": [],
       "picks": {},
-      "captures": null,
-      "capture_error": {
-        "capture": "deep",
-        "match": 0,
-        "op": 0,
-        "reason": "path"
-      }
+      "captures": [],
+      "capture_errors": [
+        {
+          "capture": "deep",
+          "match": 0,
+          "op": 0,
+          "reason": "path"
+        }
+      ]
     },
     "state_after": {
       "chat": {

@@ -80,13 +80,18 @@
         },
         "captures": [
           {
-            "op": "patch",
-            "var": "chat.quest",
-            "value": [
+            "capture": "quest",
+            "ops": [
               {
-                "op": "replace",
-                "path": "/stage",
-                "value": 2
+                "op": "patch",
+                "var": "chat.quest",
+                "value": [
+                  {
+                    "op": "replace",
+                    "path": "/stage",
+                    "value": 2
+                  }
+                ]
               }
             ]
           }
@@ -291,13 +296,18 @@
       },
       "captures": [
         {
-          "op": "patch",
-          "var": "chat.quest",
-          "value": [
+          "capture": "quest",
+          "ops": [
             {
-              "op": "replace",
-              "path": "/stage",
-              "value": 2
+              "op": "patch",
+              "var": "chat.quest",
+              "value": [
+                {
+                  "op": "replace",
+                  "path": "/stage",
+                  "value": 2
+                }
+              ]
             }
           ]
         }

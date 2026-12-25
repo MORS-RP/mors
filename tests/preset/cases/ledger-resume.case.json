@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "ledger-resume-01",
-  "description": "A case `state` with commits in the history (FORMAT, IN1): `state` is the chat state before the first history message, and the history's commits replay on top of it (§9.6). The state gives coins 20, mood wary, visits 4 and both stable picks; message m2's commit sets visits to 5 (template part), then adds -2 coins and sets mood glad (capture part). The snapshot is therefore coins 18, mood glad, visits 5, and the counter makes it visit 6; the stored picks are read without a draw. Assembly only (no reply). Expectations derived by hand from the spec text.",
+  "description": "A case `state` with commits in the history (FORMAT, IN1): `state` is the chat state before the first history message, and the history's commits replay on top of it (§9.6). The state gives coins 20, mood wary, visits 4 and both stable picks; message m2's commit sets visits to 5 (template part), then its capture records set mood glad and add -2 coins (capture part, one record per capture in document order, Preset revision 15 §9.5). The snapshot is therefore coins 18, mood glad, visits 5, and the counter makes it visit 6; the stored picks are read without a draw. Assembly only (no reply). Expectations derived by hand from the spec text.",
   "preset": {
     "path": "../presets/ledger.json"
   },
@@ -93,14 +93,24 @@
         "picks": {},
         "captures": [
           {
-            "op": "add",
-            "var": "chat.coins",
-            "value": -2
+            "capture": "mood",
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.mood",
+                "value": "glad"
+              }
+            ]
           },
           {
-            "op": "set",
-            "var": "chat.mood",
-            "value": "glad"
+            "capture": "coins",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.coins",
+                "value": -2
+              }
+            ]
           }
         ]
       }

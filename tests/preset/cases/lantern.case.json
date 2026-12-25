@@ -420,19 +420,29 @@
       },
       "captures": [
         {
-          "op": "set",
-          "var": "chat.mood",
-          "value": "uneasy"
+          "capture": "mood",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.mood",
+              "value": "uneasy"
+            }
+          ]
         },
         {
-          "op": "remove",
-          "var": "chat.rumours",
-          "value": "the harbourmaster sold the lighthouse oil"
-        },
-        {
-          "op": "push",
-          "var": "chat.rumours",
-          "value": "the harbourmaster sold the lighthouse oil"
+          "capture": "rumour",
+          "ops": [
+            {
+              "op": "remove",
+              "var": "chat.rumours",
+              "value": "the harbourmaster sold the lighthouse oil"
+            },
+            {
+              "op": "push",
+              "var": "chat.rumours",
+              "value": "the harbourmaster sold the lighthouse oil"
+            }
+          ]
         }
       ]
     },

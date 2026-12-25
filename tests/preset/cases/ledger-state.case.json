@@ -24,7 +24,7 @@
     "zone": "Asia/Nicosia"
   },
   "id": "ledger-state-01",
-  "description": "Chat state derived by replay (S2, no pinned state): a message with two swipes (the active one carries a pick and a merge), a commit with a JSON Patch, and a manual commit that leaves `bag` holding text. The reply feeds six captures: two overlap (`coins` and `trade` share \"-3]\"); `debt` never matches (no_match). `trade` pushes onto the text in `bag`, so the whole capture set fails (§9.4 step 3: capture.error, captures null): no capture operation is applied and no text is stripped, so every tag, the trailing spaces and the run of line breaks stay in the stored text, while the template write `visits` and the new pick still commit. The stored pick `clerk` is read without a draw and not staged again. Expectations derived by hand from the spec text. Expectations that rest on a reading of the spec text have an entry in the top-level \"readings\" map (keyed by JSON pointer from the case root).",
+  "description": "Chat state derived by replay (S2, no pinned state): a message with two swipes (the active one carries a pick and a merge), a commit with a JSON Patch, and a manual commit that leaves `bag` holding text. The reply feeds six captures: two overlap (`coins` and `trade` share \"-3]\"); `debt` never matches (no_match). Preset revision 15 (§9.4): `trade` pushes onto the text in `bag` and fails (`not_a_list`); \"Each capture is all or nothing on its own. One capture's failure cancels that capture only: none of its operations is applied and its matched text is not stripped, so its tags stay visible.\" \"The reply's other captures still apply, in document order, and strip their text.\" `mood`, `coins`, `stock` and `quest` apply, one record each, and the commit lists `trade` in `capture_errors`. Step 4 strips the tags of `mood`, `stock` and `quest` but keeps `[COINS -3]`, whose range overlaps the failed `trade` match \"-3] for a lamp\": \"a failed capture's matched text stays whole, even where an applied capture's range overlaps it\". Tidying removes the trailing space of the `[MOOD: tense]` line and reduces both runs of three line breaks to two; the first line keeps its trailing spaces, since nothing was removed on it. The template write `visits` and the new pick still commit. The stored pick `clerk` is read without a draw and not staged again. Expectations derived by hand from the spec text.",
   "preset": {
     "path": "../presets/ledger.json"
   },
@@ -81,9 +81,14 @@
             },
             "captures": [
               {
-                "op": "set",
-                "var": "chat.mood",
-                "value": "wary"
+                "capture": "mood",
+                "ops": [
+                  {
+                    "op": "set",
+                    "var": "chat.mood",
+                    "value": "wary"
+                  }
+                ]
               }
             ]
           }
@@ -103,31 +108,46 @@
             },
             "captures": [
               {
-                "op": "set",
-                "var": "chat.mood",
-                "value": "glad"
+                "capture": "mood",
+                "ops": [
+                  {
+                    "op": "set",
+                    "var": "chat.mood",
+                    "value": "glad"
+                  }
+                ]
               },
               {
-                "op": "add",
-                "var": "chat.coins",
-                "value": 5
+                "capture": "coins",
+                "ops": [
+                  {
+                    "op": "add",
+                    "var": "chat.coins",
+                    "value": 5
+                  }
+                ]
               },
               {
-                "op": "merge",
-                "var": "chat.inv",
-                "value": {
-                  "items": [
-                    {
-                      "id": "rope",
-                      "n": 3
+                "capture": "stock",
+                "ops": [
+                  {
+                    "op": "merge",
+                    "var": "chat.inv",
+                    "value": {
+                      "items": [
+                        {
+                          "id": "rope",
+                          "n": 3
+                        },
+                        {
+                          "id": "lamp",
+                          "n": 1
+                        }
+                      ]
                     },
-                    {
-                      "id": "lamp",
-                      "n": 1
-                    }
-                  ]
-                },
-                "key": "id"
+                    "key": "id"
+                  }
+                ]
               }
             ]
           }
@@ -155,18 +175,23 @@
         "picks": {},
         "captures": [
           {
-            "op": "patch",
-            "var": "chat.quest",
-            "value": [
+            "capture": "quest",
+            "ops": [
               {
-                "op": "replace",
-                "path": "/stage",
-                "value": 2
-              },
-              {
-                "op": "add",
-                "path": "/log/-",
-                "value": "lamps shown"
+                "op": "patch",
+                "var": "chat.quest",
+                "value": [
+                  {
+                    "op": "replace",
+                    "path": "/stage",
+                    "value": 2
+                  },
+                  {
+                    "op": "add",
+                    "path": "/log/-",
+                    "value": "lamps shown"
+                  }
+                ]
               }
             ]
           }
@@ -337,19 +362,76 @@
       "picks": {
         "weather": "wind"
       },
-      "captures": null,
-      "capture_error": {
-        "capture": "trade",
-        "match": 0,
-        "op": 0,
-        "reason": "not_a_list"
-      }
+      "captures": [
+        {
+          "capture": "mood",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.mood",
+              "value": "tense"
+            }
+          ]
+        },
+        {
+          "capture": "coins",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.coins",
+              "value": -3
+            }
+          ]
+        },
+        {
+          "capture": "stock",
+          "ops": [
+            {
+              "op": "merge",
+              "var": "chat.inv",
+              "value": {
+                "items": [
+                  {
+                    "id": "lamp",
+                    "n": 0
+                  }
+                ]
+              },
+              "key": "id"
+            }
+          ]
+        },
+        {
+          "capture": "quest",
+          "ops": [
+            {
+              "op": "patch",
+              "var": "chat.quest",
+              "value": [
+                {
+                  "op": "replace",
+                  "path": "/stage",
+                  "value": 3
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "capture_errors": [
+        {
+          "capture": "trade",
+          "match": 0,
+          "op": 0,
+          "reason": "not_a_list"
+        }
+      ]
     },
     "state_after": {
       "chat": {
         "visits": 3,
-        "coins": 15,
-        "mood": "glad",
+        "coins": 12,
+        "mood": "tense",
         "bag": "sold everything",
         "inv": {
           "cart": "small",
@@ -360,7 +442,7 @@
             },
             {
               "id": "lamp",
-              "n": 1
+              "n": 0
             }
           ]
         },
@@ -368,7 +450,7 @@
           "log": [
             "lamps shown"
           ],
-          "stage": 2
+          "stage": 3
         },
         "ledger": {}
       },
@@ -445,7 +527,7 @@
         "no_match": true
       }
     ],
-    "stored": "Tamsin wraps the lamp in cloth.  \n\n\nShe takes the coins. [COINS -3] for a lamp\n<stock>{\"items\":[{\"id\":\"lamp\",\"n\":0}]}</stock>\n<quest>[{\"op\":\"replace\",\"path\":\"/stage\",\"value\":3}]</quest>\n\"Mind the wick,\" [MOOD: tense] she adds. \nShe counts twice.",
+    "stored": "Tamsin wraps the lamp in cloth.  \n\nShe takes the coins. [COINS -3] for a lamp\n\n\"Mind the wick,\"  she adds.\nShe counts twice.",
     "diagnostics": [
       {
         "code": "capture.error",

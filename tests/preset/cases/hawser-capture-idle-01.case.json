@@ -256,9 +256,14 @@
       "picks": {},
       "captures": [
         {
-          "op": "add",
-          "var": "chat.coils",
-          "value": 3
+          "capture": "coil",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.coils",
+              "value": 3
+            }
+          ]
         }
       ]
     },

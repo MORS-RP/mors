@@ -581,13 +581,15 @@ function stateView(ctx) {
   if (c && c.commit !== undefined) {
     if (c.commit === null) commit = { committed: false, sentence: say('Nothing was committed on this turn.') };
     else {
-      const err = c.commit.capture_error;
+      // Preset §9.5 (revision 15): one capture record per capture that applied, and one item of `capture_errors` per
+      // capture that failed
+      const recordSentences = (rec) => arr(rec?.ops).map((op) => say('capture ', { code: String(rec.capture) }, ': ', opSentence(op, { hidden: hiddenVar(varOf(op?.var)) }).parts));
       commit = {
         committed: true,
         template: arr(c.commit.template).map((op) => opSentence(op, { hidden: hiddenVar(varOf(op?.var)) })),
-        captures: c.commit.captures === null ? null : arr(c.commit.captures).map((op) => opSentence(op, { hidden: hiddenVar(varOf(op?.var)) })),
+        captures: arr(c.commit.captures).filter(isObj).flatMap(recordSentences),
         picks: isObj(c.commit.picks) ? Object.entries(c.commit.picks).map(([k, v]) => ({ key: k, value: valueText(v, 120) })) : [],
-        error: isObj(err) ? captureErrorSentence(err) : null,
+        errors: captureErrorsOf(c.commit).map(captureErrorSentence),
       };
     }
   }
@@ -611,9 +613,14 @@ function stateView(ctx) {
 
 const CAPTURE_ERROR = { not_numeric: 'isn’t a number', timeout: 'took too long to match', no_match: 'didn’t match' };
 
+/** The failed captures of a commit (Preset §9.5 `capture_errors`), in document order. */
+function captureErrorsOf(commit) {
+  return arr(commit?.capture_errors).filter(isObj);
+}
+
 function captureErrorSentence(err) {
   const why = CAPTURE_ERROR[err.reason] ?? `failed (${err.reason})`;
-  return say('capture ', { code: String(err.capture) }, err.match !== undefined ? ` (match ${err.match + 1})` : '', ` ${why}, so nothing from this reply was applied and the tags stay visible: fix the text and reprocess`);
+  return say('capture ', { code: String(err.capture) }, err.match !== undefined ? ` (match ${err.match + 1})` : '', ` ${why}, so none of its operations was applied and its tags stay visible (the other captures are not affected): fix the text and reprocess`);
 }
 
 // --- Reply --------------------------------------------------------------------------------------------------------
@@ -659,7 +666,7 @@ export function replySegments(R, captures, stripped) {
 
 function captureSentence(ctx, cap, c) {
   const reads = whenReads(ctx, c.reads, (r) => r.capture === cap.id);
-  const err = isObj(c.commit?.capture_error) && c.commit.capture_error.capture === cap.id ? c.commit.capture_error : null;
+  const err = captureErrorsOf(c.commit).find((e) => e.capture === cap.id) ?? null;
   if (err) return captureErrorSentence(err);
   if (cap.ran === false) {
     const cond = ctx.captures.get(cap.id)?.when;
