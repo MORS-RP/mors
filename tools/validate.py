@@ -23,7 +23,8 @@ problems = []
 
 def author_data(pointer, key):
     """Keys a creator chooses are not checked: Preset §12 (placement-switch cases, inside a variable's default) and
-    Lore §3.2 (inside `book.state` and an entry's `activation.when`)."""
+    Lore §3.2 (inside `book.state` and an entry's `activation.when`); State §17.2 adds entry `effects` values, and a
+    `mors.state` document holds only chat values (§12)."""
     parts = pointer.split("/")[1:]
     if len(parts) >= 2 and parts[-2] == "cases" and "placement" in parts:
         return True
@@ -31,7 +32,11 @@ def author_data(pointer, key):
         return True
     if len(parts) > 4 and parts[0] == "entries" and parts[2] == "activation" and parts[3] == "when":
         return True
-    return len(parts) >= 3 and parts[0] == "variables" and parts[2] == "default" and len(parts) > 3
+    if len(parts) > 3 and parts[0] == "entries" and parts[2] == "effects":
+        return True
+    if len(parts) > 1 and parts[0] in ("head", "log"):
+        return True
+    return len(parts) >= 3 and parts[0] == "variables" and parts[2] in ("default", "fallback") and len(parts) > 3
 
 
 def fail(msg):
@@ -88,6 +93,8 @@ def validate_doc(validator, path, doc):
 def check_documents(validators):
     targets = []
     for path in glob.glob(os.path.join(ROOT, "examples", "**", "*.json"), recursive=True):
+        if os.path.basename(path).endswith(STATE_FRAGMENTS):
+            continue  # State fragments have no `format`; check_state_fragments checks them
         targets.append(path)
     for path in glob.glob(os.path.join(ROOT, "tests", "*", "presets", "*.json")):
         targets.append(path)
@@ -99,7 +106,7 @@ def check_documents(validators):
         if not isinstance(doc, dict):
             continue
         fmt, version = doc.get("format"), doc.get("version")
-        module = {"mors.preset": "preset", "mors.lore": "lore", "mors.trace": "trace"}.get(fmt)
+        module = {"mors.preset": "preset", "mors.lore": "lore", "mors.trace": "trace", "mors.state": "state"}.get(fmt)
         if module is None:
             fail(f"{rel(path)}: unknown format {fmt!r}")
             continue
@@ -120,6 +127,54 @@ def check_documents(validators):
         m = re.search(r"## 10\. Example\n\n```json\n(.*?)\n```", open(spec, encoding="utf-8").read(), re.S)
         if m and ("lore", "0.1") in validators:
             validate_doc(validators[("lore", "0.1")], spec + " (section 10)", json.loads(m.group(1)))
+
+
+# State examples that are fragments of host documents (examples/state/README.md), by file-name suffix
+STATE_FRAGMENTS = (".preset-state.json", ".lore-fragment.json", ".card-seeds.json")
+
+
+def state_def(validators, name):
+    """A validator for one of the State schema's $defs (the refs inside it are local)."""
+    v = validators.get(("state", "0.1"))
+    if v is None:
+        return None
+    return Draft202012Validator({"$defs": v.schema["$defs"], "$ref": f"#/$defs/{name}"})
+
+
+def check_state_fragments(validators):
+    """MORS State 0.1 examples: the State members of a preset, a Lore 0.2 fragment and card seeds (State §15, §9.2)."""
+    paths = [p for p in glob.glob(os.path.join(ROOT, "examples", "**", "*.json"), recursive=True)
+             if os.path.basename(p).endswith(STATE_FRAGMENTS)]
+    for path in sorted(paths):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        name = os.path.basename(path)
+        if name.endswith(".preset-state.json"):
+            v = state_def(validators, "HostDeclarations")
+            if v:
+                validate_doc(v, path, doc)
+        elif name.endswith(".card-seeds.json"):
+            v = state_def(validators, "CardSeeds")
+            if v:
+                validate_doc(v, path, doc)
+        else:  # a Lore 0.2 fragment: book.state, conditions and effects (State §15.2); the rest is Lore 0.1's shape
+            book = doc.get("book", {})
+            v = state_def(validators, "BookState")
+            if v and "state" in book:
+                validate_doc(v, path + " (book.state)", book["state"])
+            conditions = [book.get("when")] + [g.get("when") for g in doc.get("groups", [])]
+            effects = state_def(validators, "Effects")
+            for i, entry in enumerate(doc.get("entries", [])):
+                conditions.append(entry.get("activation", {}).get("when"))
+                if effects and "effects" in entry:
+                    validate_doc(effects, f"{path} (entries/{i}/effects)", entry["effects"])
+            for c in conditions:
+                if c is not None and not (isinstance(c, str) and c):
+                    fail(f"{rel(path)}: a condition must be a non-empty string, got {c!r}")
+        for p, key in walk_keys(doc):
+            if key in CONNECTION_NAMES and not author_data(p, key):
+                fail(f"{rel(path)}: {p}: reserved connection field name {key!r} (Preset §12)")
 
 
 def check_fixtures():
@@ -183,6 +238,7 @@ def check_links():
 def main():
     validators = check_schemas()
     check_documents(validators)
+    check_state_fragments(validators)
     check_fixtures()
     check_links()
     if problems:

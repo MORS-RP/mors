@@ -1,0 +1,433 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mors-rp.org/schemas/state/0.1/schema.json",
+  "title": "MORS State 0.1 (draft)",
+  "description": "Draft schema. The root validates a `mors.state` document (spec section 12). `$defs` hold the declarations that host schemas reuse (MORS Preset, MORS Lore 0.2): variables, captures, dependencies, migrations, operations, commits and card seeds. See spec/state/0.1/spec.md for semantics; the schema checks shape only.",
+  "type": "object",
+  "required": ["format", "version", "owners", "level", "position", "head"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "The URL of the schema this document follows, for editors and validators; engines ignore it."
+    },
+    "format": { "const": "mors.state" },
+    "version": { "const": "0.1" },
+    "owners": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/Owner" },
+      "description": "Every owner whose namespace the document holds, in owner order (spec 4.1)."
+    },
+    "level": { "enum": ["S0", "S1", "S2"], "description": "The state level of the engine that wrote the document (spec 8.2)." },
+    "position": { "$ref": "#/$defs/Position" },
+    "head": { "$ref": "#/$defs/State", "description": "The state for the history that `position` names (spec 12.1)." },
+    "log": { "$ref": "#/$defs/Log" },
+    "producer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": { "name": { "type": "string", "minLength": 1 }, "version": { "type": "string" } }
+    },
+    "created": { "type": "string", "format": "date-time", "description": "RFC 3339 date-time with an offset." },
+    "extensions": {
+      "type": "object",
+      "propertyNames": { "pattern": "^[a-z0-9_-]+\\.[a-z0-9_.-]+$" },
+      "description": "Anything else, keyed \"<vendor>.<name>\"; preserved on re-export."
+    }
+  },
+  "$defs": {
+    "Id": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,63}$" },
+    "Expr": { "type": "string", "minLength": 1, "description": "A MORS Logic expression." },
+    "Key": { "type": "string", "pattern": "^[A-Za-z0-9_]{1,64}$" },
+    "Path": {
+      "type": "string",
+      "pattern": "^(chat|state\\.[a-z][a-z0-9_]{0,63})\\.[a-z][a-z0-9_]{0,63}(\\.[A-Za-z0-9_]{1,64}|\\[\"([^\"\\\\]|\\\\.)+\"\\])*$",
+      "description": "A resolved path (spec 5.1): chat.<name> or state.<key>.<name>, then .<key> segments or [\"<any key>\"] segments holding a JSON string."
+    },
+    "CaptureTarget": {
+      "type": "string",
+      "pattern": "^(chat|state\\.[a-z][a-z0-9_]{0,63})\\.[a-z][a-z0-9_]{0,63}(\\.[A-Za-z0-9_]{1,64}|\\[[^\\[\\]]+\\])*$",
+      "description": "A capture target (spec 6.2): a path whose key segments may also be [<capture template>]."
+    },
+    "Writer": {
+      "type": "string",
+      "pattern": "^(preset|lore|agents|lore:[a-z][a-z0-9_]{0,63}|agent:[a-z][a-z0-9_]{0,63})$",
+      "description": "A writer that may write another owner's variable (spec 4.3)."
+    },
+    "Label": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label"],
+      "properties": {
+        "label": { "type": "string", "minLength": 1 },
+        "value": { "type": "string" },
+        "min": { "type": "number" },
+        "max": { "type": "number" }
+      }
+    },
+    "Display": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Advisory hints for a status panel (spec 13). Plain text only.",
+      "properties": {
+        "label": { "type": "string" },
+        "hidden": { "type": "boolean" },
+        "order": { "type": "number" },
+        "group": { "type": "string" },
+        "widget": { "enum": ["meter", "number", "text", "badge", "flag", "list", "table", "clock"] },
+        "unit": { "type": "string" },
+        "color": { "type": "string", "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$" },
+        "editable": { "type": "boolean" }
+      }
+    },
+    "TypeMembers": {
+      "description": "The members of a value type (spec 3.1). Not closed by itself: ValueType and Variable close it.",
+      "type": "object",
+      "properties": {
+        "type": { "enum": ["text", "number", "bool", "list", "map", "any"] },
+        "default": true,
+        "description": { "type": "string" },
+        "min": { "type": "number" },
+        "max": { "type": "number", "description": "A number's upper bound, or a list's largest item count (spec 3.2)." },
+        "integer": { "type": "boolean" },
+        "max_step": { "type": "number", "exclusiveMinimum": 0 },
+        "enum": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } },
+        "ordered": { "type": "boolean" },
+        "ignore_case": { "type": "boolean" },
+        "max_length": { "type": "integer", "minimum": 0 },
+        "labels": { "type": "array", "items": { "$ref": "#/$defs/Label" } },
+        "items": { "$ref": "#/$defs/ValueType" },
+        "when_full": { "enum": ["drop_oldest", "ignore_new"] },
+        "unique": { "type": "boolean" },
+        "key": { "$ref": "#/$defs/Key" },
+        "keys": { "enum": ["exact", "lower"] },
+        "aliases": { "type": "object", "additionalProperties": { "type": "string" } },
+        "fields": {
+          "type": "object",
+          "propertyNames": { "pattern": "^[A-Za-z0-9_]{1,64}$" },
+          "additionalProperties": { "$ref": "#/$defs/ValueType" }
+        },
+        "values": { "$ref": "#/$defs/ValueType" },
+        "display": { "$ref": "#/$defs/Display" }
+      }
+    },
+    "ValueType": {
+      "$ref": "#/$defs/TypeMembers",
+      "unevaluatedProperties": false
+    },
+    "Variable": {
+      "description": "A State variable (spec 3.1). A MORS Preset 0.1 variable is one; the Preset schema keeps `scope` required.",
+      "$ref": "#/$defs/TypeMembers",
+      "required": ["name"],
+      "properties": {
+        "name": { "$ref": "#/$defs/Id" },
+        "scope": { "enum": ["chat", "turn", "global"] },
+        "writers": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Writer" } },
+        "fallback": true
+      },
+      "unevaluatedProperties": false
+    },
+    "Dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["namespace"],
+      "properties": {
+        "namespace": { "$ref": "#/$defs/Id" },
+        "variables": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } },
+        "optional": { "type": "boolean" }
+      }
+    },
+    "Migration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "op", "var"],
+      "properties": {
+        "version": { "type": "string" },
+        "op": { "enum": ["rename", "drop", "map"] },
+        "var": { "$ref": "#/$defs/Id" },
+        "to": { "$ref": "#/$defs/Id" },
+        "values": { "type": "object", "minProperties": 1 }
+      },
+      "allOf": [
+        { "if": { "properties": { "op": { "const": "rename" } } }, "then": { "required": ["to"], "not": { "required": ["values"] } } },
+        { "if": { "properties": { "op": { "const": "map" } } }, "then": { "required": ["values"], "not": { "required": ["to"] } } },
+        { "if": { "properties": { "op": { "const": "drop" } } }, "then": { "allOf": [ { "not": { "required": ["to"] } }, { "not": { "required": ["values"] } } ] } }
+      ]
+    },
+    "OpName": {
+      "enum": ["set", "unset", "add", "append", "push", "remove", "pop", "shift", "replace", "upsert", "delete", "merge", "patch"]
+    },
+    "OpRules": {
+      "description": "Which members each operation takes (spec 5.1, 6.1).",
+      "allOf": [
+        {
+          "if": { "properties": { "op": { "enum": ["unset", "pop", "shift"] } } },
+          "then": { "not": { "anyOf": [ { "required": ["value"] }, { "required": ["with"] } ] } },
+          "else": { "required": ["value"] }
+        },
+        {
+          "if": { "properties": { "op": { "const": "replace" } } },
+          "then": { "required": ["with"] },
+          "else": { "not": { "required": ["with"] } }
+        },
+        {
+          "if": { "properties": { "op": { "not": { "const": "merge" } } } },
+          "then": { "not": { "required": ["key"] } }
+        }
+      ]
+    },
+    "CaptureOp": {
+      "type": "object",
+      "required": ["op", "var"],
+      "properties": {
+        "op": { "$ref": "#/$defs/OpName" },
+        "var": { "$ref": "#/$defs/CaptureTarget" },
+        "value": true,
+        "with": true,
+        "as": { "enum": ["text", "number", "bool", "json"] },
+        "key": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        { "$ref": "#/$defs/OpRules" },
+        {
+          "if": { "properties": { "op": { "not": { "enum": ["set", "push", "remove", "replace", "upsert"] } } } },
+          "then": { "not": { "required": ["as"] } }
+        },
+        {
+          "if": { "required": ["as"] },
+          "then": { "properties": { "value": { "type": "string" } } }
+        }
+      ]
+    },
+    "Capture": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "pattern", "ops"],
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "source": { "enum": ["reply", "user", "greeting"] },
+        "pattern": { "type": "string", "minLength": 1 },
+        "flags": { "type": "string", "pattern": "^[imsu]*$", "description": "Each flag at most once (spec 6.1)." },
+        "when": { "$ref": "#/$defs/Expr" },
+        "matches": { "enum": ["all", "first", "last"] },
+        "ops": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/CaptureOp" } },
+        "strip": { "type": "boolean" }
+      }
+    },
+    "Op": {
+      "description": "A resolved operation (spec 5.1).",
+      "type": "object",
+      "required": ["op", "var"],
+      "properties": {
+        "op": { "$ref": "#/$defs/OpName" },
+        "var": { "$ref": "#/$defs/Path" },
+        "value": true,
+        "with": true,
+        "key": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        { "$ref": "#/$defs/OpRules" },
+        { "if": { "properties": { "op": { "const": "add" } } }, "then": { "properties": { "value": { "type": "number" } } } },
+        { "if": { "properties": { "op": { "enum": ["append", "delete"] } } }, "then": { "properties": { "value": { "type": "string" } } } },
+        { "if": { "properties": { "op": { "const": "upsert" } } }, "then": { "properties": { "value": { "type": "object" } } } },
+        { "if": { "properties": { "op": { "const": "patch" } } }, "then": { "properties": { "value": { "type": "array" } } } }
+      ]
+    },
+    "Effects": {
+      "description": "A lore entry's effects (spec 15.2): resolved operations with JSON values as written.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/Op" }
+    },
+    "HostDeclarations": {
+      "description": "The State members of a declaring document (spec 15). MORS Preset carries them at its top level; this object is the same set on its own, for fragments and tools.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "state_version": { "type": "string" },
+        "variables": { "type": "array", "items": { "$ref": "#/$defs/Variable" } },
+        "captures": { "type": "array", "items": { "$ref": "#/$defs/Capture" } },
+        "uses": { "type": "array", "items": { "$ref": "#/$defs/Dependency" } },
+        "migrations": { "type": "array", "items": { "$ref": "#/$defs/Migration" } }
+      }
+    },
+    "BookState": {
+      "description": "MORS Lore 0.2 `book.state` (spec 15.2): a lorebook's declarations. Lore 0.2 holds no captures.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "namespace": { "$ref": "#/$defs/Id" },
+        "level": { "enum": ["S0", "S1", "S2"] },
+        "state_version": { "type": "string" },
+        "variables": { "type": "array", "items": { "$ref": "#/$defs/Variable" } },
+        "uses": { "type": "array", "items": { "$ref": "#/$defs/Dependency" } },
+        "migrations": { "type": "array", "items": { "$ref": "#/$defs/Migration" } }
+      },
+      "if": { "properties": { "variables": { "minItems": 1 } }, "required": ["variables"] },
+      "then": { "required": ["namespace"] }
+    },
+    "LorePart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ref", "ops"],
+      "properties": {
+        "ref": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["binding", "entry"],
+          "properties": { "binding": { "type": "string", "minLength": 1 }, "entry": { "type": "string", "minLength": 1 } }
+        },
+        "ops": { "type": "array", "items": { "$ref": "#/$defs/Op" } }
+      }
+    },
+    "AgentPart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["agent", "ops"],
+      "properties": {
+        "agent": { "$ref": "#/$defs/Id" },
+        "ops": { "type": "array", "items": { "$ref": "#/$defs/Op" } }
+      }
+    },
+    "CaptureError": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["capture", "reason"],
+      "properties": {
+        "capture": { "$ref": "#/$defs/Id" },
+        "match": { "type": "integer", "minimum": 0 },
+        "op": { "type": "integer", "minimum": 0 },
+        "reason": { "type": "string", "minLength": 1 },
+        "message": { "type": "string" }
+      }
+    },
+    "Commit": {
+      "description": "One message's commit, in parts (spec 7.1). A MORS Preset 0.1 commit {template, picks, captures} is one.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "seeds": { "type": "array", "items": { "$ref": "#/$defs/Op" } },
+        "lore": { "type": "array", "items": { "$ref": "#/$defs/LorePart" } },
+        "template": { "type": "array", "items": { "$ref": "#/$defs/Op" } },
+        "picks": { "type": "object" },
+        "captures": { "oneOf": [ { "type": "array", "items": { "$ref": "#/$defs/Op" } }, { "type": "null" } ] },
+        "capture_error": { "$ref": "#/$defs/CaptureError" },
+        "agents": { "type": "array", "items": { "$ref": "#/$defs/AgentPart" } }
+      }
+    },
+    "ManualCommit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ops"],
+      "properties": { "ops": { "type": "array", "items": { "$ref": "#/$defs/Op" } } }
+    },
+    "StartCommit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "base": { "$ref": "#/$defs/State" },
+        "seeds": { "type": "array", "items": { "$ref": "#/$defs/Op" } },
+        "manual": { "type": "array", "items": { "$ref": "#/$defs/ManualCommit" } }
+      }
+    },
+    "State": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chat", "picks"],
+      "properties": {
+        "chat": { "type": "object", "description": "The preset's namespace, by variable name." },
+        "picks": { "type": "object", "description": "The pick map (MORS Preset 7.7)." },
+        "namespaces": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/Id" },
+          "additionalProperties": { "type": "object" },
+          "description": "Every other owner's namespace, by key."
+        }
+      }
+    },
+    "Owner": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "kind", "id"],
+      "properties": {
+        "key": { "$ref": "#/$defs/Id" },
+        "kind": { "enum": ["preset", "lore", "agent"] },
+        "id": { "type": "string", "minLength": 1 },
+        "name": { "type": "string" },
+        "state_version": { "type": "string" }
+      }
+    },
+    "Sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "Position": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["messages"],
+      "properties": {
+        "messages": { "type": "integer", "minimum": 0 },
+        "last": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": { "type": "string", "minLength": 1 },
+            "swipe": { "type": "integer", "minimum": 0 },
+            "sha256": { "$ref": "#/$defs/Sha256" }
+          }
+        }
+      }
+    },
+    "LogSwipe": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "commit": { "$ref": "#/$defs/Commit" },
+        "manual": { "type": "array", "items": { "$ref": "#/$defs/ManualCommit" } },
+        "sha256": { "$ref": "#/$defs/Sha256" }
+      }
+    },
+    "LogMessage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["role", "swipes"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "role": { "enum": ["user", "assistant", "system"] },
+        "greeting": { "type": "boolean" },
+        "active": { "type": "integer", "minimum": 0 },
+        "swipes": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "oneOf": [ { "$ref": "#/$defs/LogSwipe" }, { "type": "null" } ] }
+        }
+      }
+    },
+    "Log": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["messages"],
+      "properties": {
+        "start": { "$ref": "#/$defs/StartCommit" },
+        "messages": { "type": "array", "items": { "$ref": "#/$defs/LogMessage" } }
+      }
+    },
+    "Seed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["var", "value"],
+      "properties": { "var": { "$ref": "#/$defs/Path" }, "value": true }
+    },
+    "CardSeeds": {
+      "description": "Seeds a character card carries as its extension `mors_state` (spec 9.2).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "seeds": { "type": "array", "items": { "$ref": "#/$defs/Seed" } },
+        "greetings": {
+          "type": "object",
+          "propertyNames": { "pattern": "^(0|[1-9][0-9]*)$" },
+          "additionalProperties": { "type": "array", "items": { "$ref": "#/$defs/Seed" } }
+        }
+      }
+    }
+  }
+}
