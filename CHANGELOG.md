@@ -3,6 +3,24 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- State 0.1 conformance cases, second round (`tests/state/`, `tests/FORMAT.md`, `tools/validate.py`): nineteen new
+  cases, seventy in all. They cover two captures failing in one message, `state.missing_dependency`,
+  `state.effect_error`, `state.manual_refused`, manual commits skipped on replay, the operations `replace`, `remove`,
+  `pop`, `shift`, `merge`, `patch`, `delete` and `add` on an ordered enum, capture `when` and `as`, a stopped and a
+  failed generation, imports with a hash or swipe mismatch and imports refused for their format or owners, agent
+  parts refused by `writers`, a normalisation migration, and the group seeds rule. The first cases follow the
+  editors' answers: the readings those answers settle are gone, and the members they fix (an export's log, an
+  import's base, and the ids, paths and `data.var` of State's diagnostics) are now expected, derived from the new
+  text twice, blind. FORMAT gains `cards` for a group chat, compares an exported `log` by its parts, and says what a
+  stopped or failed generation keeps.
+- State 0.1, answers to the conformance cases' questions (`spec/state/0.1/spec.md`): a template write that fails is
+  not recorded, and one that applies keeps the value the block computed; the lore part lists only entries that
+  staged an operation; a re-made agent part keeps its position; a first bind reports no version change; an agent
+  that declares only `uses` is not an owner; an import without a usable log keeps its head as it came and normalises
+  it on each use; an engine at S2 MUST write `log`; a message accepted with nothing to record has the empty commit.
+  §14 gives every State diagnostic its id, `path` and `data.var`. New and provisional: in a group chat the start
+  seeds are every member card's seeds in member order, the first member's seed kept where two cards seed the same
+  path (S-Q17 asks for a better rule).
 - State 0.1 conformance cases (`tests/state/`, `tests/FORMAT.md`): the `mors.state.case` 0.1 format, one step on one
   chat (documents, the engine's claim, the chat's start and path, and one action: a reply, a send, a greeting, a
   swipe, an edit, a reprocess, a manual commit, a deletion, a fork, a rebuild, a bind, an import, an export or a read),
