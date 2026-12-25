@@ -257,6 +257,17 @@ test('compare: a changed input says "inputs differ" and compares no decision of 
   assert.equal(rr.items[0].status, 'inputs differ');
 });
 
+test('compare: book settings outside ScanSettings are not compared (§6.4)', () => {
+  const a = JSON.parse(harbor());
+  const b = structuredClone(a);
+  const bk = (d) => d.run.books[0];
+  bk(a).settings = { rank: 0 };
+  delete bk(b).settings;
+  assert.equal(compareTraces(a, b).verdict, 'equal');
+  bk(b).settings = { depth: 7 };
+  assert.notEqual(compareTraces(a, b).verdict, 'equal');
+});
+
 test('compare: measured values, informative values, redaction and the target rule', () => {
   // informative values are never compared
   const info = JSON.parse(lantern());

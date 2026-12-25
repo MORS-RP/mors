@@ -3,6 +3,8 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- Trace viewer: book settings outside Lore's ScanSettings (such as `rank`) are no longer compared, and settings that
+  hold none count as absent (Trace 0.3 §6.4). Found by comparing two independent engines' traces of one run.
 - State 0.1, first draft for review (`spec/state/0.1/spec.md`, decision 0009): story state as a module of its own,
   with MORS Preset 0.1 as the reference host and Lore 0.2 to follow; the schema `schemas/state/0.1/schema.json`
   (declarations as reusable `$defs`, and the `mors.state` snapshot document); the Ferry Ledger example in
