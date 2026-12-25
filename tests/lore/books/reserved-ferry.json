@@ -1,0 +1,22 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "River ferry",
+    "description": "A valid book bound beside the book of lore-static-reserved-04.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "scan": {
+    "max_recursion": 0
+  },
+  "entries": [
+    {
+      "id": "crossing",
+      "content": "The last ferry crosses at the ninth bell.",
+      "activation": {
+        "mode": "always"
+      }
+    }
+  ]
+}

@@ -1,0 +1,204 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "hawser-names-emptied-01",
+  "description": "Preset 0.1 revision 9, §6.2 and §10.2: a normal turn; the history block has `names: \"always\"`, and the prompt transform `ooc` (input `user`, effect `prompt`, default flags; `find` `^\\(OOC: [^)]*\\)$`, anchored at both ends, `replace` absent) matches the whole of the user message `m1` and no other message. `gen.group` is false and no history message carries a `name`. Exercises §6.2: \"the prefix is `<name>: `, on user and assistant messages only\", \"It is added after prompt transforms. A message that a prompt transform empties is still laid out: with empty content, or with the prefix alone\" and \"`always` adds them\". Separates the text from the nearest other readings: an emptied message is left out; the prefix is added before the prompt transforms (so the anchored pattern would not match); the prefix alone is trimmed. Outcome: `m1` is laid out as a user message holding the prefix alone, `Halden: ` (with its trailing space, see `readings`); `m2` and `m3` get `Corwen: ` and `Halden: `. Expectations that rest on a reading of the spec text have an entry in the top-level \"readings\" map. Expectations derived by hand from the Preset 0.1 revision 9 text, twice and independently, and adjudicated item by item. Original material (CC0).",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.hawser-names-emptied",
+      "name": "Hawser names emptied (conformance fixture)",
+      "description": "A history block that always writes name prefixes, and a prompt transform that deletes a whole out-of-character user message. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "blocks": [
+        {
+          "id": "yard",
+          "content": "You are foreman of the ropewalk at Saltmere."
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history",
+            "names": "always"
+          }
+        },
+        {
+          "id": "ask",
+          "content": "Answer as the foreman in one short turn."
+        }
+      ],
+      "transforms": [
+        {
+          "id": "ooc",
+          "find": "^\\(OOC: [^)]*\\)$",
+          "inputs": [
+            "user"
+          ],
+          "effects": [
+            "prompt"
+          ]
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Corwen",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Halden",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "(OOC: back in five)"
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "The kettle hisses on the brazier."
+    },
+    {
+      "id": "m3",
+      "role": "user",
+      "content": "Back. Is the tar hot?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Corwen",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-25T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Hot enough to blister.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are foreman of the ropewalk at Saltmere."
+      },
+      {
+        "role": "user",
+        "content": "Halden: "
+      },
+      {
+        "role": "assistant",
+        "content": "Corwen: The kettle hisses on the brazier."
+      },
+      {
+        "role": "user",
+        "content": "Halden: Back. Is the tar hot?"
+      },
+      {
+        "role": "system",
+        "content": "Answer as the foreman in one short turn."
+      }
+    ],
+    "blocks": [
+      {
+        "id": "yard",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "ask",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "draws": [],
+    "writes": [],
+    "picks": [],
+    "removed": [],
+    "options": {},
+    "snapshot": {
+      "chat": {},
+      "picks": {}
+    },
+    "staged": {
+      "chat": {},
+      "picks": {}
+    },
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": []
+    },
+    "state_after": {
+      "chat": {},
+      "picks": {}
+    },
+    "stored": "Hot enough to blister.",
+    "display": "Hot enough to blister.",
+    "captures": [],
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/messages/1": "The prefix is `<name>: ` (§6.2) and the emptied message keeps \"the prefix alone\", so its trailing space stays: §5.2 trims a block's output, and nothing in §6.2 trims a history message (§6.1 exempts the history block from `source_empty`). A reader that trims history messages gets `Halden:`."
+  }
+}

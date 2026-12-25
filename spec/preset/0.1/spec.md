@@ -1,8 +1,9 @@
 # MORS Preset 0.1 — draft
 
 `format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision
-13, 2026-12-25: host sentences for MORS Logic revision 2 (revision 12 gave the host sentences of Logic revision 1;
-revision 11 corrected the informative Annex A, revision 10 moved MORS Logic to its own module; see the changelog).
+14, 2026-12-25: templates can read the card's system prompt and post-history instructions (7.3). Revision 13 gave the
+host sentences of MORS Logic revision 2, revision 12 those of revision 1, revision 10 moved MORS Logic to its own
+module; see the changelog.
 Companion documents: [MORS Logic 0.1](../../logic/0.1/spec.md) (§7: this specification is its reference host),
 [MORS Lore 0.1](../../lore/0.1/spec.md), [MORS Trace 0.2](../../trace/0.2/spec.md), and the
 [MORS Trace 0.3](../../trace/0.3/spec.md) draft (§15).
@@ -299,8 +300,9 @@ the card's field when that field is a non-empty string:
   the messages the examples block would emit (separators and name prefixes included), joined by `"\n"`. The history
   block can't be overridden: `override` on it is ignored, and validators warn (`block.override_ignored`), once for
   each block with a `history` source that carries `override`, an extra history block included.
-- Without `override`, the block can't be replaced. Hosts MAY let the user turn overrides off. The trace records
-  `override_applied` or `override_blocked` as the block's reason.
+- Without `override`, the block can't be replaced. Hosts MAY let the user turn overrides off; templates then read
+  `""` from `card.system_prompt` and `card.post_history` too (7.3). The trace records `override_applied` or
+  `override_blocked` as the block's reason.
 
 ### 5.4 Placement
 
@@ -438,8 +440,8 @@ becomes a chat message.
 
 Name tokens: `{{char}}` and `{{user}}` with no inner whitespace, ASCII case-insensitive (`{{Char}}` works,
 `{{ char }}` stays literal); `<BOT>`, `<CHAR>`, `<USER>`, case-sensitive. They are replaced by the character's and
-the persona's names; in card override fields `{{original}}` is replaced as in 5.3. Any other `{{…}}` in data stays
-literal. The `card.*` and `persona.*` roots (7.3) carry the substituted text, so `{{ card.scenario }}` and a
+the persona's names; in card override fields `{{original}}` is replaced as in 5.3 when the field replaces a block,
+and stays literal when a template reads the field (7.3). Any other `{{…}}` in data stays literal. The `card.*` and `persona.*` roots (7.3) carry the substituted text, so `{{ card.scenario }}` and a
 `card.scenario` source give the same text.
 
 ## 7. MORS Logic
@@ -476,7 +478,7 @@ Every name in an expression starts at one of these roots (MORS Logic §4). An un
 | `chat` | chat state for the current history (§9) | yes, staged (§9.3) |
 | `global` | the host's cross-chat store | no (0.1) |
 | `char`, `user` | character and persona names | no |
-| `card` | `name`, `description`, `personality`, `scenario` (name-substituted, 6.4), `tags` (list) | no |
+| `card` | `name`, `description`, `personality`, `scenario`, `system_prompt`, `post_history` (name-substituted, 6.4), `tags` (list) | no |
 | `persona` | `name`, `description`, `pronouns` (map: `subject`, `object`, `possessive`; `null` if unset) | no |
 | `gen` | `type` (GenerationType), `group` (bool, default false), `speaker` (default: the character's name) | no |
 | `model` | `id`, `context` (tokens), `prefill` (default false), `system_role` (default true), `reasoning` (default false) | no |
@@ -484,6 +486,11 @@ Every name in an expression starts at one of these roots (MORS Logic §4). An un
 | `time` | `date` (`YYYY-MM-DD`), `time` (`HH:MM`, 24 h), `weekday` (English day name), `zone` (IANA): from the run's declared clock, all in that zone; without a clock every member is `null` | no |
 | `group` | `members`, `active` (lists of names; empty outside a group) | no |
 | `source` | only in wrapper blocks (6.1) | no |
+
+`card.system_prompt` and `card.post_history` are the card's `system_prompt` and `post_history_instructions`, the
+fields an override puts in place of a block (5.3), or `""` when the card has none. Read in a template, an
+`{{original}}` in them stays literal (6.4). When the host has turned overrides off (5.3), both read `""`, so turning
+card prompts off removes them from templates as well as from overrides.
 
 Missing members, own data and indexing: MORS Logic §4. Text coming from `history`, `card`, `persona` and option text
 is host text (MORS Logic §4): a value like any other, output as is and never parsed (§11). Which roots each kind of
@@ -1226,6 +1233,7 @@ list. It MUST report every construct it inferred or could not convert.
 | state the model re-writes in every reply, with older copies stripped from the prompt | keep as is: `prompt` transforms with `depth.min`; or move to captures |
 | tags in replies that drive state (`[TAG: value]`, hooks, events) | `captures` |
 | a choice that moves a block (role / position) | `PlacementSwitch` |
+| macros that read the card's own prompts (SillyTavern `{{charPrompt}}`, `{{charInstruction}}`) | `{{ card.system_prompt }}`, `{{ card.post_history }}` |
 | a literal `{{name}}` the source engine left alone | `{{#raw}}` |
 | comments and readmes inside prompts | `description` fields |
 | EJS / JavaScript | translate the expressible subset (variables, conditions, comparisons, loops over lists); refuse the rest |

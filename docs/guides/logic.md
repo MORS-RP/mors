@@ -97,10 +97,12 @@ later turn. Regenerating the reply that first made the choice may choose again.
 | SillyTavern | MORS Logic |
 |---|---|
 | `{{char}}`, `{{user}}` | `{{ char }}`, `{{ user }}` (the old spelling works too) |
-| `{{getvar::mood}}` | `{{ chat.mood }}` |
+| `{{getvar::mood}}` | `{{ chat.mood }}`, or `{{ turn.mood }}` when the preset always sets it earlier in the same prompt |
 | `{{setvar::mood::calm}}` | `{{#set chat.mood = 'calm'}}` |
 | `{{incvar::visits}}`, `{{addvar::visits::1}}` | `{{#set chat.visits = chat.visits + 1}}` |
 | `{{getglobalvar::x}}` | `{{ global.x }}` (read only) |
+| `{{description}}`, `{{personality}}`, `{{scenario}}`, `{{persona}}` | `{{ card.description }}`, `{{ card.personality }}`, `{{ card.scenario }}`, `{{ persona.description }}` |
+| `{{charPrompt}}`, `{{charInstruction}}` | `{{ card.system_prompt }}`, `{{ card.post_history }}` (the card's own prompts) |
 | `{{random::a::b::c}}` | `{{ random('a', 'b', 'c') }}` |
 | `{{pick::a::b::c}}` | `{{ pick(['a', 'b', 'c'], 'some-key') }}` (the key names the choice) |
 | `{{roll:1d20}}` | `{{ roll('1d20') }}` |

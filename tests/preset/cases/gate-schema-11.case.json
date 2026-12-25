@@ -1,0 +1,132 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "gate-schema-11",
+  "description": "Preset 0.1 revision 9, §12, §7.8 and §14, the control of `gate-schema-10`: the same document with `format` `mors.preset` and `version` `0.2` (its one schema violation) instead of a missing `format`; `extensions` holds `example.gatehouse` with the member `proxy_password` as there. Exercises §12: \"A MORS preset of another `version` fails the schema and is checked as any refused file is\", \"A file that fails the schema is still checked for reserved names and for nothing else\" and \"A reserved member name is `preset.invalid` (check `reserved_name`) at the member's path\"; §14 for the id of a finding \"inside `native`, `extensions`, ...\"; FORMAT on refused presets. Separates the text from the nearest other reading: a preset of another version is not a MORS preset and gets only a `schema` finding. Outcome: one `preset.invalid` `schema` item and `reserved_name` at `/extensions/example.gatehouse/proxy_password`. No `id` is listed: §14 gives a finding inside `extensions` no id. Expectations derived by hand from the Preset 0.1 revision 9 text, twice and independently, and adjudicated item by item. Original material (CC0).",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.2",
+      "id": "org.mors-rp.tests.gate-schema-11",
+      "name": "Gate schema 11 (conformance fixture)",
+      "description": "A MORS preset of another version, holding the reserved name `proxy_password` inside `extensions`. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "blocks": [
+        {
+          "id": "main",
+          "content": "The ropewalk."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ],
+      "extensions": {
+        "example.gatehouse": {
+          "proxy_password": "swordfish"
+        }
+      }
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Ansel",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Ansel coils a length of rope by the door."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is the long rope ready?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Ansel",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-25T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Not until the tar dries.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "diagnostics": [
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "data": {
+          "check": "schema"
+        }
+      },
+      {
+        "code": "preset.invalid",
+        "level": "error",
+        "path": "/extensions/example.gatehouse/proxy_password",
+        "data": {
+          "check": "reserved_name"
+        }
+      }
+    ]
+  }
+}

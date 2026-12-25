@@ -13,8 +13,11 @@ intact, make it portable, and explain what changed in words they can follow.
 
 - **Never change what the model is told.** Do not rewrite, shorten, translate or "improve" prompt text, lore entries
   or regex replacements. You change structure only: options, conditions, groups, ids, descriptions, metadata. The
-  converter rewrites macros into MORS Logic (`{{getvar::x}}` becomes `{{ turn.x }}`); that is expected and keeps the
-  meaning, so compare texts with macros set aside.
+  converter rewrites macros into MORS Logic: `{{getvar::x}}` becomes `{{ chat.x }}`, a value kept from reply to
+  reply, or `{{ turn.x }}` when the preset always sets `x` earlier in the same prompt; `{{charInstruction}}` becomes
+  `{{ card.post_history }}`. That is expected and keeps the meaning. Compare the text around macros exactly, and
+  account for each macro on its own: a macro the converter could not translate stays literal (the `lost` note lists
+  it and the blocks it sits in), and the model will see it as written.
 - **Never guess a meaning.** When you are not sure what the author meant, ask them. A wrong guess quietly changes
   their preset for every reader.
 - **Never drop anything silently.** Every block, entry, regex script and setting either stays in the file or appears
@@ -42,7 +45,8 @@ npx -y -p @mors-rp/tools mors-choices FILE.mors.json --apply CHOICES.json -o OUT
 ```
 
 Every tool has `--help`. Without `-o`, `mors-convert` writes `NAME.mors.json` and `mors-choices --apply` writes
-`NAME.choices.mors.json` next to the input.
+`NAME.choices.mors.json` next to the input. The commands take the latest published tools; note the version you used
+(`npm view @mors-rp/tools version`) in your report.
 
 If you can't run commands, ask the creator to open <https://docs.mors-rp.org/check/>, drop the file there, download the
 converted file and paste you the notes it shows. Then continue from step 4 by editing the JSON.
@@ -55,7 +59,9 @@ The full standard is at <https://docs.mors-rp.org/llms-full.txt>. The parts you 
 
 ### 1. Find out what you have
 
-Ask which app the file comes from and whether they use it with any extensions. Then read the file yourself: many
+Ask which app the file comes from and whether they use it with any extensions. A SillyTavern preset can hold more
+than one prompt list; the converter takes the one SillyTavern uses for every character (100001) and names it in its
+notes. If the notes list others, ask which one the author uses. Then read the file yourself: many
 presets carry a README or instructions block ("README (DO NOT ENABLE)", "How to use"). It often says outright which
 switches are alternatives, which are meant to be on, and what else the preset needs. Treat it as the author's voice.
 
@@ -73,7 +79,13 @@ If they don't know, the converter uses a fresh install's defaults; say so in you
 
 Run `mors-convert` (with `--st-depth`, `--st-whole-words` and the other `--st-…` flags for lorebooks). It prints
 notes in three kinds: **lost** (does not carry over), **changed** (works the same but is written differently, or
-works slightly differently) and **info**. Keep them for the report.
+works slightly differently) and **info**. Keep them for the report, and read every one, `info` included: some
+describe settings of the app or the chat that decide what the model sees (where the persona and the author's note
+go, text from extensions, messages the original app joins). Each of those goes into the report as something to
+check in the reader's app.
+
+For each macro in a `lost` note, look at the blocks listed with it: say whether they run by default, ask the author
+what the macro inserts in their app, and keep it as it is until they answer. Never replace it with your guess.
 
 ### 3. Check
 
@@ -94,6 +106,11 @@ Run `mors-choices FILE.mors.json --json`. For each suggestion, highest confidenc
   choice? Allow several (how many)? Allow none? Or keep them as separate switches?"*
 
 Ask for a friendly label, and optionally a one-line question for readers ("Whose eyes do we see the story through?").
+When the evidence says the heading "names no topic" (it only says how many to pick, like "[🔊 = Pick One Max]"),
+the suggested label is the heading as written: propose a label from the README or the answers' titles and ask.
+The tool never suggests a choice under a heading that says to keep its switches as they are ("ALWAYS ENABLE",
+"DON'T TOUCH"); treat such headings as the author's instruction to keep those switches, and don't propose one
+yourself unless the author asks.
 When the suggestion is marked `low` or says "ask the author" (for example, three answers are on by default under a
 "pick one" heading), first ask **which switches really belong to the choice** (a heading's section often runs past
 the choice it introduces), then which answer is the default. "Pick one" means exactly one answer (`min` 1) unless the
@@ -106,8 +123,10 @@ alternatives. Propose them the same way.
 
 **Headings.** The converter turns prompts that send nothing to the model (empty, or only comments such as
 `{{// Keep toggled off }}`) into groups, with the comment as the group's description; a group runs from the heading
-to the next heading. Check each group with the creator: a switch that doesn't belong under a heading should leave the
-group (remove its `group`), because readers see groups as sections of the form. This changes nothing in the prompt.
+to the next heading, as the original app's list shows it, placeholders for lore, examples and chat history included.
+Check each group with the creator, at its end especially: a switch that doesn't belong under a heading should leave
+the group (remove its `group`), because readers see groups as sections of the form. This changes nothing in the
+prompt.
 
 Write the agreed list to `CHOICES.json`, in the shape of the `--json` output. Per choice you may edit: `option` (its
 id), `label`, `question`, `description`, `group` (an existing group, or a new one, which is created), `min`, `max`,
@@ -150,8 +169,10 @@ Run `mors-check` again: no errors. Then run `mors-check FILE.mors.json --runs`. 
 Use `--select option=value` (`option=` for none) and `--type swipe` (or `continue`, `impersonate`) to look at other
 cases. Then run `mors-check FILE.mors.json --against ORIGINAL.json` (with the same `--regex` packs): it converts the
 original again and confirms that no text, source, role, placement or regex changed; only the blocks you removed on
-purpose (a README moved into the description) should be listed. Also make sure nothing from step 2's "lost" list was
-made worse.
+purpose (a README moved into the description) should be listed. It repeats what the conversion could not carry
+over: that still applies, so it goes into your report. A clean comparison means your edits kept the converted
+preset; it does not prove that another app sends the same prompt as the original. Only comparing the two apps'
+prompt previews shows that, so never claim it without one.
 
 Say plainly what you could not verify (for example, behaviour that depends on a model or on another app's settings).
 
@@ -161,7 +182,8 @@ Write a short report in the creator's language:
 
 1. What you did, in two or three sentences.
 2. The choices you created (question, answers, default) and the switches that stayed switches.
-3. What does not carry over and what changed, from the converter's notes, each with what they can do about it.
+3. What does not carry over and what changed, from the converter's notes, each with what they can do about it;
+   literal macros with the blocks they sit in.
 4. Settings to set in the other app: from the converter's notes and from the README (samplers, role handling,
    extensions), and what you put into `sampling`.
 5. How to test: try the defaults, then one other answer of each choice, in an app that reads MORS.
