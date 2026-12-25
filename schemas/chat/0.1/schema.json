@@ -211,7 +211,7 @@
         "speaker": {
           "type": "string",
           "minLength": 1,
-          "description": "A member id, or \"user\" for the user's side (spec 5.3)."
+          "description": "A member id, or \"user\" for the user's side (spec 5.3); the default for swipes that name no speaker of their own."
         },
         "persona": {
           "$ref": "#/$defs/Persona",
@@ -279,7 +279,7 @@
         "greeting_index": {
           "type": "integer",
           "minimum": 0,
-          "description": "A greeting alternative: which greeting of the card it was made from, 0 for the first message, 1, 2, … for the alternate greetings. A reference only (spec 5.4)."
+          "description": "A greeting alternative: which greeting of the card it was made from, 0 for the first message, 1, 2, \u2026 for the alternate greetings. A reference only (spec 5.4)."
         },
         "commit": {
           "$ref": "#/$defs/Commit"
@@ -429,6 +429,19 @@
               }
             }
           },
+          "then": {
+            "properties": {
+              "swipes": {
+                "items": {
+                  "not": {
+                    "required": [
+                      "speaker"
+                    ]
+                  }
+                }
+              }
+            }
+          },
           "else": {
             "not": {
               "required": [
@@ -450,6 +463,10 @@
         "id": {
           "$ref": "#/$defs/MessageId",
           "description": "Optional swipe id, unique among the document's message and swipe ids (spec 4.2)."
+        },
+        "speaker": {
+          "$ref": "#/$defs/MemberId",
+          "description": "The member who wrote this alternative, when it is not the message's speaker: a group regenerate that picked another member (spec 5.3). Absent: the message's speaker. Never on a user message."
         },
         "content": {
           "$ref": "#/$defs/Text",
@@ -484,7 +501,7 @@
         "greeting_index": {
           "type": "integer",
           "minimum": 0,
-          "description": "A greeting alternative: which greeting of the card it was made from, 0 for the first message, 1, 2, … for the alternate greetings. A reference only (spec 5.4)."
+          "description": "A greeting alternative: which greeting of the card it was made from, 0 for the first message, 1, 2, \u2026 for the alternate greetings. A reference only (spec 5.4)."
         },
         "commit": {
           "$ref": "#/$defs/Commit"
@@ -636,23 +653,47 @@
     },
     "Fork": {
       "type": "object",
-      "required": [
-        "chat",
-        "message"
-      ],
+      "required": [],
       "additionalProperties": false,
-      "description": "The message (and swipe) of another chat that this document continues from (spec 14.2).",
+      "description": "The chat this document continues, and the message (and swipe) it continues from (spec 14.2). A writer that made the branch gives `chat` and `message`; an importer that could not find the fork point leaves `message` out, and gives `source_name` when the source app names the chat by a file name.",
       "properties": {
         "chat": {
-          "$ref": "#/$defs/ChatId"
+          "$ref": "#/$defs/ChatId",
+          "description": "The source chat's id; never a file name."
         },
         "message": {
-          "$ref": "#/$defs/MessageId"
+          "$ref": "#/$defs/MessageId",
+          "description": "The last copied message, a message of this document."
         },
         "swipe": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "description": "The swipe of that message the branch followed."
+        },
+        "source_name": {
+          "$ref": "#/$defs/Text",
+          "description": "The name by which the source app names the chat this one continues (a SillyTavern file name without `.jsonl`): informative, for finding the source chat to convert again with it."
         }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "chat"
+          ]
+        },
+        {
+          "required": [
+            "source_name"
+          ]
+        }
+      ],
+      "dependentRequired": {
+        "message": [
+          "chat"
+        ],
+        "swipe": [
+          "message"
+        ]
       }
     },
     "Ref": {

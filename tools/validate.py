@@ -259,6 +259,8 @@ def check_chats(validators):
         if not isinstance(fork, dict):
             continue
         own = [m.get("id") for m in messages]
+        if "message" not in fork:
+            continue  # an imported branch whose fork point is not known (Chat §14.2)
         if fork.get("message") not in own:
             fail(f"{rel(path)}: fork/message {fork.get('message')!r} is not a message of the document (Chat §14.2)")
             continue
