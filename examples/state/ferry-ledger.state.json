@@ -1,0 +1,108 @@
+{
+  "$schema": "https://mors-rp.org/schemas/state/0.1/schema.json",
+  "format": "mors.state",
+  "version": "0.1",
+  "owners": [
+    { "key": "chat", "kind": "preset", "id": "org.mors-rp.examples.ferry-ledger", "name": "Ferry Ledger (MORS State example)", "state_version": "2" },
+    { "key": "reach", "kind": "lore", "id": "org.mors-rp.examples.the-reach", "name": "The Reach (MORS State example)", "state_version": "1" }
+  ],
+  "level": "S2",
+  "position": {
+    "messages": 4,
+    "last": { "id": "m3", "swipe": 0, "sha256": "d3ebb2efb2fb729c66915be7839e293744a790ed458b789b3be224f07a163b84" }
+  },
+  "head": {
+    "chat": {
+      "clock": "Day 1 · 06:40",
+      "facts": ["The ferry is called the Wren.", "Brann the toll-keeper takes silver only."],
+      "heron_seen": false,
+      "odile_trust": "friendly",
+      "tension": 3,
+      "trusts_heron": false,
+      "voices": { "Brann": "#8a5a2b", "Odile": "#6b8f71" },
+      "wants": { "odile": "to see the open sea" }
+    },
+    "picks": {},
+    "namespaces": {
+      "reach": { "crossed": true, "heron_revealed": false, "tolls_paid": 1 }
+    }
+  },
+  "log": {
+    "start": {
+      "seeds": [ { "op": "set", "var": "chat.clock", "value": "Day 1 · 05:40" } ]
+    },
+    "messages": [
+      {
+        "id": "m0", "role": "assistant", "greeting": true, "active": 0,
+        "swipes": [
+          {
+            "commit": {
+              "seeds": [ { "op": "set", "var": "chat.tension", "value": 2 } ],
+              "captures": [ { "op": "push", "var": "chat.facts", "value": "The ferry is called the Wren." } ]
+            },
+            "sha256": "3bfb8dc7fda7658c819bd5215b3feb28af7bd8ca6af8e5ba533e276220dfba91"
+          },
+          {
+            "commit": {
+              "seeds": [
+                { "op": "set", "var": "chat.tension", "value": 5 },
+                { "op": "set", "var": "chat.clock", "value": "Day 1 · night, 23:10" },
+                { "op": "set", "var": "chat.odile_trust", "value": "wary" }
+              ],
+              "captures": []
+            },
+            "sha256": "b13ed57ad02ace5c71c206bbec60749b8736fac3a222040a337350fa869c6800"
+          }
+        ]
+      },
+      {
+        "id": "m1", "role": "user",
+        "swipes": [
+          {
+            "commit": { "captures": [ { "op": "set", "var": "chat.clock", "value": "Day 1 · 06:15" } ] },
+            "sha256": "f6937d195be5933a4d835018a2f1f6158361134627e24f6d439c0ab2f04c862b"
+          }
+        ]
+      },
+      {
+        "id": "m2", "role": "assistant", "active": 1,
+        "swipes": [
+          {
+            "commit": {
+              "lore": [ { "ref": { "binding": "reach", "entry": "first_crossing" }, "ops": [ { "op": "set", "var": "state.reach.crossed", "value": true } ] } ],
+              "template": [],
+              "picks": {},
+              "captures": [
+                { "op": "set", "var": "chat.wants[\"Brann\"]", "value": "the toll in silver" },
+                { "op": "add", "var": "chat.tension", "value": 3 }
+              ]
+            },
+            "sha256": "716c1014d4e7dbf7be517e2a7a7a27c283bedb6fa5591bb757d292c8d9806109"
+          },
+          {
+            "commit": {
+              "lore": [ { "ref": { "binding": "reach", "entry": "first_crossing" }, "ops": [ { "op": "set", "var": "state.reach.crossed", "value": true } ] } ],
+              "template": [],
+              "picks": {},
+              "captures": [
+                { "op": "push", "var": "chat.facts", "value": "Brann the toll-keeper takes silver only." },
+                { "op": "set", "var": "chat.wants[\"The Ferrywoman\"]", "value": "to see the open sea" },
+                { "op": "merge", "var": "chat.voices", "value": { "Odile": "#6b8f71" } },
+                { "op": "merge", "var": "chat.voices", "value": { "Brann": "#8a5a2b" } },
+                { "op": "set", "var": "chat.clock", "value": "Day 1 · 06:40" },
+                { "op": "add", "var": "chat.tension", "value": 1 },
+                { "op": "add", "var": "state.reach.tolls_paid", "value": 1 }
+              ]
+            },
+            "manual": [ { "ops": [ { "op": "set", "var": "chat.odile_trust", "value": "friendly" } ] } ],
+            "sha256": "82f92048c1eab964f8779a60396364ced3d64837bba70c77e37d2e9af43c0c28"
+          }
+        ]
+      },
+      {
+        "id": "m3", "role": "user",
+        "swipes": [ { "commit": { "captures": [] }, "sha256": "d3ebb2efb2fb729c66915be7839e293744a790ed458b789b3be224f07a163b84" } ]
+      }
+    ]
+  }
+}

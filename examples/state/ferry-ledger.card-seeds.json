@@ -1,0 +1,15 @@
+{
+  "seeds": [
+    { "var": "chat.clock", "value": "Day 1 · 05:40" }
+  ],
+  "greetings": {
+    "0": [
+      { "var": "chat.tension", "value": 2 }
+    ],
+    "1": [
+      { "var": "chat.tension", "value": 5 },
+      { "var": "chat.clock", "value": "Day 1 · night, 23:10" },
+      { "var": "chat.odile_trust", "value": "wary" }
+    ]
+  }
+}

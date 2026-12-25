@@ -1,0 +1,129 @@
+{
+  "state_version": "2",
+  "uses": [
+    { "namespace": "reach", "variables": ["crossed", "heron_revealed", "tolls_paid"], "optional": true }
+  ],
+  "variables": [
+    {
+      "name": "clock", "scope": "chat", "type": "text", "default": "Day 1 · dawn", "max_length": 40,
+      "description": "The scene clock. The model moves it with [CLOCK: …]; the user can set it with [CLOCK= …] in a message.",
+      "display": { "label": "Clock", "widget": "clock", "order": 1 }
+    },
+    {
+      "name": "facts", "scope": "chat", "type": "list", "default": [],
+      "items": { "type": "text", "max_length": 160 },
+      "max": 6, "when_full": "drop_oldest", "unique": true,
+      "description": "The ledger: settled facts of the story, newest last. The oldest falls off past six.",
+      "display": { "label": "Ledger", "widget": "list", "order": 2 }
+    },
+    {
+      "name": "wants", "scope": "chat", "type": "map", "default": {}, "keys": "lower",
+      "aliases": { "the ferrywoman": "odile", "the toll-keeper": "brann" },
+      "values": { "type": "text", "max_length": 120 },
+      "description": "Open wants, by person: what each one is after right now.",
+      "display": { "label": "Open wants", "widget": "table", "order": 3 }
+    },
+    {
+      "name": "voices", "scope": "chat", "type": "map", "default": {},
+      "values": { "type": "text", "max_length": 7 },
+      "description": "A colour per speaker, for display.",
+      "display": { "label": "Voices", "widget": "table", "hidden": true }
+    },
+    {
+      "name": "tension", "scope": "chat", "type": "number", "default": 2,
+      "min": 0, "max": 10, "integer": true, "max_step": 2,
+      "labels": [
+        { "max": 3, "label": "calm water" },
+        { "min": 4, "max": 6, "label": "uneasy" },
+        { "min": 7, "label": "storm" }
+      ],
+      "display": { "label": "Tension", "widget": "meter", "order": 4, "color": "#3b6e8f" }
+    },
+    {
+      "name": "odile_trust", "scope": "chat", "type": "text", "default": "guarded",
+      "enum": ["wary", "guarded", "friendly", "devoted"], "ordered": true, "ignore_case": true,
+      "labels": [
+        { "value": "wary", "label": "Wary of you" },
+        { "value": "guarded", "label": "Guarded" },
+        { "value": "friendly", "label": "Friendly" },
+        { "value": "devoted", "label": "Would row through a storm for you" }
+      ],
+      "display": { "label": "Odile's trust", "widget": "badge", "order": 5 }
+    },
+    {
+      "name": "heron_seen", "scope": "chat", "type": "bool", "default": false, "writers": ["lore"],
+      "description": "Set by the lorebook when the Heron's secret is told.",
+      "display": { "widget": "flag", "editable": false }
+    },
+    {
+      "name": "trusts_heron", "scope": "chat", "type": "bool", "default": false, "fallback": false, "writers": ["agents"],
+      "description": "A judge's verdict: does the user trust the Heron? Reads false while no judge runs.",
+      "display": { "hidden": true }
+    },
+    { "name": "scene_note", "scope": "turn", "type": "text", "description": "Built by one block, read by another." }
+  ],
+  "migrations": [
+    { "version": "2", "op": "rename", "var": "time", "to": "clock" },
+    { "version": "2", "op": "map", "var": "odile_trust", "values": { "cold": "wary", "warm": "friendly" } }
+  ],
+  "captures": [
+    {
+      "id": "greeting_fact", "source": "greeting",
+      "pattern": "\\[FACT\\+\\s{0,4}([^\\]\\n]{1,160}?)\\s{0,4}\\]",
+      "ops": [ { "op": "push", "var": "chat.facts", "value": "$1" } ]
+    },
+    {
+      "id": "clock_override", "source": "user", "matches": "last",
+      "pattern": "\\[CLOCK=\\s{0,4}([^\\]\\n]{1,40}?)\\s{0,4}\\]",
+      "ops": [ { "op": "set", "var": "chat.clock", "value": "$1" } ]
+    },
+    {
+      "id": "fact_add",
+      "pattern": "\\[FACT\\+\\s{0,4}([^\\]\\n]{1,160}?)\\s{0,4}\\]",
+      "ops": [ { "op": "push", "var": "chat.facts", "value": "$1" } ]
+    },
+    {
+      "id": "fact_change",
+      "pattern": "\\[FACT~\\s{0,4}([^\\]\\n]{1,160}?)\\s{0,4}->\\s{0,4}([^\\]\\n]{1,160}?)\\s{0,4}\\]",
+      "ops": [
+        { "op": "replace", "var": "chat.facts", "value": "$1", "with": "$2" },
+        { "op": "push", "var": "chat.facts", "value": "$2" }
+      ]
+    },
+    {
+      "id": "want_open",
+      "pattern": "\\[WANT\\+\\s{0,4}([^|\\]\\n]{1,40}?)\\s{0,4}\\|\\s{0,4}([^\\]\\n]{1,120}?)\\s{0,4}\\]",
+      "ops": [ { "op": "set", "var": "chat.wants[$1]", "value": "$2" } ]
+    },
+    {
+      "id": "want_close",
+      "pattern": "\\[WANT-\\s{0,4}([^|\\]\\n]{1,40}?)\\s{0,4}(?:\\|[^\\]\\n]{0,120})?\\]",
+      "ops": [ { "op": "delete", "var": "chat.wants", "value": "$1" } ]
+    },
+    {
+      "id": "voice",
+      "pattern": "\\[VOICE\\s{1,4}([^|\\]\\n]{1,40}?)\\s{0,4}\\|\\s{0,4}(#[0-9a-fA-F]{6})\\s{0,4}\\]",
+      "ops": [ { "op": "merge", "var": "chat.voices", "value": { "$1": "$2" } } ]
+    },
+    {
+      "id": "clock", "matches": "last",
+      "pattern": "\\[CLOCK:\\s{0,4}([^\\]\\n]{1,40}?)\\s{0,4}\\]",
+      "ops": [ { "op": "set", "var": "chat.clock", "value": "$1" } ]
+    },
+    {
+      "id": "tension",
+      "pattern": "\\[TENSION:\\s{0,4}([+-]?[0-9]{1,2})\\s{0,4}\\]",
+      "ops": [ { "op": "add", "var": "chat.tension", "value": "$1" } ]
+    },
+    {
+      "id": "trust",
+      "pattern": "\\[TRUST\\s{1,4}Odile:\\s{0,4}([+-][0-9])\\s{0,4}\\]",
+      "ops": [ { "op": "add", "var": "chat.odile_trust", "value": "$1" } ]
+    },
+    {
+      "id": "toll",
+      "pattern": "\\[TOLL:\\s{0,4}(\\+?[0-9])\\s{0,4}\\]",
+      "ops": [ { "op": "add", "var": "state.reach.tolls_paid", "value": "$1" } ]
+    }
+  ]
+}
