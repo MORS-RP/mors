@@ -227,6 +227,10 @@ const VALUE = {
   scenario: () => 'card.scenario',
   charscenario: () => 'card.scenario',
   persona: () => 'persona.description',
+  // the card's own prompts (Preset §7.3): SillyTavern's {{charPrompt}} and {{charInstruction}} (old name {{charJailbreak}})
+  charprompt: () => 'card.system_prompt',
+  charinstruction: () => 'card.post_history',
+  charjailbreak: () => 'card.post_history',
   model: () => 'model.id',
   group: () => "(gen.group ? join(group.members, ', ') : char)",
   charifnotgroup: () => "(gen.group ? join(group.members, ', ') : char)",
@@ -249,6 +253,8 @@ const VALUE = {
 };
 /** Values whose text differs in format from SillyTavern's. */
 const APPROXIMATE = new Set(['time', 'date', 'notchar']);
+/** Values that read the card's own prompts. */
+const CARD_PROMPTS = new Set(['charprompt', 'charinstruction', 'charjailbreak']);
 
 /**
  * Translator for one SillyTavern text.
@@ -318,6 +324,7 @@ export function translator(ctx) {
     if (n.content) throw new Unsupported(n.name);
     if (VALUE[n.name] && !n.args.length) {
       if (APPROXIMATE.has(n.name)) ctx.note('approximate_macro', `{{${n.name}}}`);
+      if (CARD_PROMPTS.has(n.name)) ctx.note('card_prompts', `{{${n.written ?? n.name}}}`);
       return VALUE[n.name]();
     }
     switch (n.name) {

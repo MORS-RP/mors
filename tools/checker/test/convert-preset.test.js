@@ -50,11 +50,20 @@ test('prompt list order, markers and placements', () => {
   assert.deepEqual(ids.slice(-3), ['continue_nudge', 'impersonation', 'prefill']);
   assert.equal(block(doc, 'continue_nudge').content, '[Continue from: {{ history.last_assistant }}]');
   assert.equal(block(doc, 'prefill').when, 'model.prefill');
-  // the header made a group that ends at the next placeholder
+  // the header made a group that runs to the next header (here: to the end), placeholders included
   assert.deepEqual(doc.groups, [{ id: 'style_pick_one', label: '── Style: pick one ──' }]);
   assert.equal(block(doc, 'brisk_prose').group, 'style_pick_one');
-  assert.equal(block(doc, 'examples').group, undefined);
-  assert.equal(block(doc, 'jailbreak').group, undefined);
+  assert.equal(block(doc, 'examples').group, 'style_pick_one');
+  assert.equal(block(doc, 'history').group, 'style_pick_one');
+  assert.equal(block(doc, 'jailbreak').group, 'style_pick_one');
+  // placeholders keep their switch; what SillyTavern adds with them follows it
+  assert.deepEqual(block(doc, 'examples').toggle, { default: true });
+  assert.deepEqual(block(doc, 'history').toggle, { default: true });
+  assert.deepEqual(block(doc, 'lore_before').toggle, { default: true });
+  assert.equal(block(doc, 'lore_before_examples').when, 'opt.examples');
+  assert.equal(block(doc, 'lore_after_examples').when, 'opt.examples');
+  assert.equal(block(doc, 'new_chat').when, 'opt.history');
+  assert.equal(block(doc, 'new_chat').toggle, undefined);
   // the outlet split the prompt; the parts follow the first part's switch
   assert.deepEqual(block(doc, 'secrets_2').source, { from: 'lore', anchor: 'named', outlet: 'secrets' });
   assert.equal(block(doc, 'secrets_3').when, 'opt.secrets');

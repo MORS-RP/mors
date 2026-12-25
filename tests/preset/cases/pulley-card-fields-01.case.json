@@ -1,0 +1,178 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "pulley-card-fields-01",
+  "description": "Preset 0.1 revision 14 §7.3, §6.4, §5.3: `card.system_prompt` and `card.post_history` read the card's `system_prompt` and `post_history_instructions` after name substitution (`{{char}}`, `{{Char}}`, `<USER>`); read in a template, an `{{original}}` in them \"stays literal\". The block `nudge` with `override: \"card.post_history\"` is replaced by the same field, with `{{original}}` replaced by the block's output (§5.3). Overrides allowed. Expectations derived by hand from the spec text.",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.pulley-card-fields",
+      "name": "Pulley card fields (conformance fixture)",
+      "description": "Templates that read the card's system prompt and post-history instructions, and a block the post-history instructions override. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "blocks": [
+        {
+          "id": "main",
+          "content": "Lamp rules: {{ card.system_prompt }}"
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "reminder",
+          "content": "Reminder: {{ card.post_history }}"
+        },
+        {
+          "id": "nudge",
+          "content": "Keep replies short.",
+          "override": "card.post_history"
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Odile",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "{{char}} tends the lamp for <USER>. {{original}}",
+    "post_history_instructions": "Stay in character as {{Char}}. {{original}}",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The gatekeeper lifts the lantern."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "May I pass?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Hallam",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-22T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "The gate creaks open.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "Lamp rules: Odile tends the lamp for Wren. {{original}}"
+      },
+      {
+        "role": "assistant",
+        "content": "The gatekeeper lifts the lantern."
+      },
+      {
+        "role": "user",
+        "content": "May I pass?"
+      },
+      {
+        "role": "system",
+        "content": "Reminder: Stay in character as Odile. {{original}}"
+      },
+      {
+        "role": "system",
+        "content": "Stay in character as Odile. Keep replies short."
+      }
+    ],
+    "blocks": [
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "reminder",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "nudge",
+        "ran": true,
+        "reason": "override_applied"
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      }
+    ],
+    "draws": [],
+    "writes": [],
+    "diagnostics": [],
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": []
+    },
+    "stored": "The gate creaks open.",
+    "display": "The gate creaks open."
+  }
+}

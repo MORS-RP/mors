@@ -1,6 +1,6 @@
 {
   "name": "@mors-rp/tools",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "license": "Apache-2.0",
   "description": "Check and convert MORS lorebooks and presets: plain-language reports, SillyTavern ⇄ MORS converters, Character Card V3 lorebook export. Runs in the browser or in Node.",

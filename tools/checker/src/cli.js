@@ -15,7 +15,8 @@ import { blocksThatRun, compareWithSource, checkChoices, GEN_TYPES } from './run
 const args = process.argv.slice(2);
 const USAGE = `usage: mors-check FILE... [--format text|json|github|sarif] [--json]
        mors-check PRESET --runs [--select option=value]... [--type normal|continue|regenerate|swipe|impersonate|quiet] [--group] [--json]
-       mors-check PRESET --against ORIGINAL.json   compare with the original SillyTavern preset, text by text
+       mors-check PRESET --against ORIGINAL.json [--regex PACK.json]...   compare with the original SillyTavern preset,
+                                      converted again with the same regex packs, text by text
   --select option=value   an answer (option=a,b for several; option= for none; a block switch: block_id=true|false)`;
 if (args.includes('--help') || args.includes('-h')) { console.log(USAGE); process.exit(0); }
 const take = (name) => { const k = args.indexOf(name); if (k < 0) return false; args.splice(k, 1); return true; };
@@ -48,7 +49,16 @@ if (against) {
   if (r.added.length) console.log(`  added: ${r.added.join(', ')}`);
   for (const t of r.transforms) console.log(`  transform ${t.transform}: ${t.change}`);
   if (r.variables.length) console.log(`  variable defaults changed: ${r.variables.join(', ')}`);
-  if (!r.changed.length && !r.removed.length && !r.added.length && !r.transforms.length && !r.variables.length) console.log('  Nothing the model sees has changed.');
+  if (!r.changed.length && !r.removed.length && !r.added.length && !r.transforms.length && !r.variables.length) {
+    console.log('  No block changed compared with a fresh conversion.');
+  }
+  if (r.lost.length) {
+    console.log('Still not carried over from the original (the conversion notes):');
+    for (const n of r.lost) {
+      console.log(`  lost: ${n.text}${n.entries.length ? `\n        entries: ${n.entries.join(', ')}` : ''}${(n.where ?? []).map((w) => `\n        ${w}`).join('')}`);
+    }
+  }
+  console.log('This compares the preset with the converter\'s output, not with the prompt the original app sends; compare the two apps\' prompt previews before you call the output the same.');
   process.exit(0);
 }
 
@@ -76,11 +86,17 @@ if (runs) {
   console.log(`  off (${list(false).length}): ${list(false).join(', ') || 'none'}`);
   if (list('unknown').length) console.log(`  depend on the chat (${list('unknown').length}): ${list('unknown').join(', ')}`);
   if (source) {
-    if (!source.differences.length) console.log(`Matches the original ${source.source.split('@')[0]} prompt list (${source.compared} prompts compared).`);
+    const app = source.source.split('@')[0] === 'sillytavern' ? 'SillyTavern' : source.source.split('@')[0];
+    if (!source.differences.length) console.log(`Matches the original ${app} prompt list: ${source.compared} prompts compared.`);
     else {
-      console.log(`Differs from the original ${source.source.split('@')[0]} prompt list in ${source.differences.length} of ${source.compared} prompts:`);
+      console.log(`Differs from the original ${app} prompt list in ${source.differences.length} of ${source.compared} prompts:`);
       for (const d of source.differences) console.log(`  ${d.block}: was ${d.before ? 'on' : 'off'}, now ${d.now === true ? 'runs' : d.now === false ? 'off' : 'depends on the chat'}`);
     }
+    const n = source.not_compared;
+    const parts = [n.headings && `${n.headings} header${n.headings === 1 ? '' : 's'} (now groups)`, n.empty && `${n.empty} empty slot${n.empty === 1 ? '' : 's'}`,
+      n.missing && `${n.missing} name${n.missing === 1 ? '' : 's'} with no prompt in the file`].filter(Boolean);
+    if (parts.length) console.log(`  Not compared, from the ${source.listed} entries of the list: ${parts.join(', ')}.`);
+    if (source.added.length) console.log(`  Added by the conversion: ${source.added.length} block${source.added.length === 1 ? '' : 's'}, ${source.added_running} of them running (${source.added.join(', ')}). Running blocks can still send nothing when their source is empty.`);
   }
   for (const c of choices) {
     console.log(`  ${c.option} = ${c.value}: ${c.changed.length ? c.changed.join('; ') : 'same as the defaults'}`);

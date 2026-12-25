@@ -28,11 +28,11 @@ const KNOWN_IDS = {
 export const PRESET_NOTES = {
   toggles: {
     kind: 'info',
-    text: 'Every prompt you can switch on and off in SillyTavern became a block with its own switch, on or off as in the preset. Switches that mean "pick one of these" are still separate switches: only you know which belong together. The MORS tools can suggest groups for you to confirm (mors-choices, or the instructions for AI agents).',
+    text: 'Every prompt you can switch on and off in SillyTavern became a block with its own switch, on or off as in the preset, the placeholders for lore, examples and chat history included; text SillyTavern adds with a placeholder (the new-chat line, lore around the examples) follows that placeholder\'s switch. Switches that mean "pick one of these" are still separate switches: only you know which belong together. The MORS tools can suggest groups for you to confirm (mors-choices, or the instructions for AI agents).',
   },
   headers: {
     kind: 'info',
-    text: 'These empty prompts look like section headers, so they became groups that organise the blocks below them. Groups change nothing in the prompt.',
+    text: 'These empty prompts look like section headers, so they became groups that organise the blocks below them, down to the next header, as SillyTavern\'s list shows them. Groups change nothing in the prompt.',
   },
   turn_vars: {
     kind: 'changed',
@@ -56,7 +56,11 @@ export const PRESET_NOTES = {
   },
   unknown_macro: {
     kind: 'lost',
-    text: 'These macros have no MORS equivalent, so they stay as literal text and the model sees them as written. Some come from SillyTavern extensions.',
+    text: 'These macros have no MORS equivalent, so they stay as literal text and the model sees them as written. Some come from SillyTavern extensions. Find out what each one inserts in your app before you rely on the blocks listed with it.',
+  },
+  card_prompts: {
+    kind: 'info',
+    text: 'These macros read the card\'s own system prompt or post-history instructions, as in SillyTavern; apps leave them empty when the user has turned card prompts off. An {{original}} inside those card fields stays as written here.',
   },
   approximate_macro: {
     kind: 'changed',
@@ -132,7 +136,7 @@ export const PRESET_NOTES = {
   },
   other_orders: {
     kind: 'info',
-    text: 'The preset also has a prompt list for a specific character; the global list was converted.',
+    text: 'The preset has more than one prompt list. The one SillyTavern uses for every character (100001, or the longest when that is missing) was converted; the others are kept for the way back. SillyTavern\'s stock default list is 100000.',
   },
   unused_prompts: {
     kind: 'info',
@@ -140,7 +144,11 @@ export const PRESET_NOTES = {
   },
   missing_prompt: {
     kind: 'lost',
-    text: 'The prompt list names these prompts, but the preset doesn\'t contain them.',
+    text: 'The prompt list switches these prompts on, but the preset doesn\'t contain them, so they are missing from the converted preset too. Export the preset again from the app if you need them.',
+  },
+  missing_prompt_off: {
+    kind: 'info',
+    text: 'The prompt list names these prompts, but the preset doesn\'t contain them. They are switched off, so the prompt you send is not affected; export the preset again if you want them back.',
   },
   unknown_marker: {
     kind: 'lost',
@@ -282,7 +290,11 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
   const prompts = new Map(arr(input.prompts).filter(isObj).map((p) => [p.identifier, p]));
   const orders = arr(input.prompt_order).filter((o) => isObj(o) && Array.isArray(o.order));
   const order = orders.find((o) => String(o.character_id) === '100001') ?? orders.reduce((a, b) => (!a || b.order.length > a.order.length ? b : a), null);
-  if (orders.length > 1) notes.add('other_orders');
+  const otherOrders = orders.filter((o) => o !== order);
+  if (otherOrders.length) {
+    notes.add('other_orders', `converted: ${order.character_id} (${order.order.length} prompts)`);
+    for (const o of otherOrders) notes.add('other_orders', `kept: ${o.character_id} (${o.order.length} prompts)`);
+  }
   const list = order
     ? order.order.filter((e) => isObj(e) && typeof e.identifier === 'string')
     : arr(input.prompts).filter(isObj).map((p) => ({ identifier: p.identifier, enabled: p.enabled !== false }));
@@ -348,7 +360,15 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
   const usedIds = new Set(Object.values(KNOWN_IDS));
   const picks = { n: 0 };
   const note = (code, detail) => notes.add(code, detail);
-  const T = (text, key, mode = 'template') => translator({ vars, globals, key, mode, note, picks }).template(parse(text));
+  // where each macro left literal sits (block id per macro), reported with the note
+  const literalAt = new Map();
+  const noteAt = (key) => (code, detail) => {
+    note(code, detail);
+    if (code !== 'unknown_macro') return;
+    if (!literalAt.has(detail)) literalAt.set(detail, []);
+    if (!literalAt.get(detail).includes(key)) literalAt.get(detail).push(key);
+  };
+  const T = (text, key, mode = 'template') => translator({ vars, globals, key, mode, note: noteAt(key), picks }).template(parse(text));
   const blocks = [];
   const groups = [];
   const nativePrompts = [];
@@ -374,7 +394,7 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
 
   for (const e of list) {
     const p = prompts.get(e.identifier);
-    if (!p) { notes.add('missing_prompt', e.identifier); continue; }
+    if (!p) { notes.add(e.enabled === false ? 'missing_prompt_off' : 'missing_prompt', e.identifier); continue; }
     const enabled = e.enabled !== false;
     const title = p.name || e.identifier;
     // SillyTavern gives these four their own text even when a preset marks them as markers
@@ -384,11 +404,13 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
       continue;
     }
     if (p.marker && !plainKnown) {
-      currentGroup = undefined; // a header's section ends at the next structural placeholder
+      // a placeholder belongs to the section above it (a section runs to the next header) and keeps its switch;
+      // text SillyTavern adds with it follows that switch
       const id = KNOWN_IDS[p.identifier] ?? toId(p.identifier, usedIds, 'marker');
       nativePrompts.push({ block: id, identifier: p.identifier, name: p.name, marker: true });
-      const toggle = enabled ? {} : { toggle: { default: false } };
-      const add = (b) => blocks.push(common(p, e, { ...b, ...toggle }));
+      const toggle = { toggle: { default: enabled } };
+      const follows = { when: `opt.${id}` };
+      const add = (b, sw = toggle) => blocks.push(common(p, e, { ...b, ...sw }));
       switch (p.identifier) {
         case 'worldInfoBefore':
         case 'worldInfoAfter': {
@@ -417,9 +439,9 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
           const sep = str(input.new_example_chat_prompt);
           if (sep.includes('{{')) notes.add('separator_macros');
           const names = namesOf(input.names_behavior);
-          add(marker(toId('lore_before_examples', usedIds), 'Lore before examples', { from: 'lore', anchor: 'before_examples' }));
+          add(marker(toId('lore_before_examples', usedIds), 'Lore before examples', { from: 'lore', anchor: 'before_examples' }), follows);
           add(marker(id, title, { from: 'examples', ...(sep ? { separator: sep } : {}), ...(names ? { names } : {}) }));
-          add(marker(toId('lore_after_examples', usedIds), 'Lore after examples', { from: 'lore', anchor: 'after_examples' }));
+          add(marker(toId('lore_after_examples', usedIds), 'Lore after examples', { from: 'lore', anchor: 'after_examples' }), follows);
           break;
         }
         case 'chatHistory': {
@@ -429,10 +451,10 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
             const content = nc === ngc ? T(nc, 'new_chat')
               : `{{#if gen.group}}${T(ngc, 'new_chat')}${nc ? `{{#else}}${T(nc, 'new_chat')}` : ''}{{/if}}`;
             newChatBlock = toId('new_chat', usedIds);
-            blocks.push({ id: newChatBlock, title: 'New chat', content, ...toggle });
+            blocks.push({ id: newChatBlock, title: 'New chat', content, ...follows });
           }
           const names = namesOf(input.names_behavior);
-          blocks.push({ id, title, source: { from: 'history', ...(names ? { names } : {}) }, ...toggle });
+          blocks.push({ id, title, source: { from: 'history', ...(names ? { names } : {}) }, ...toggle, ...(currentGroup ? { group: currentGroup } : {}) });
           if (str(input.group_nudge_prompt)) {
             blocks.push({ id: toId('group_nudge', usedIds), title: 'Group nudge', content: T(str(input.group_nudge_prompt), 'group_nudge'),
               when: 'gen.group', on: ['normal', 'continue', 'regenerate', 'swipe', 'quiet'] });
@@ -622,6 +644,7 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
   const native = {
     [NATIVE_KEY]: {
       prompt_order: { character_id: order?.character_id ?? 100001, order: list.map((e) => ({ identifier: e.identifier, enabled: e.enabled !== false })) },
+      ...(otherOrders.length ? { other_prompt_orders: scrub(otherOrders, dropped) } : {}),
       prompts: nativePrompts,
       ...(vars.size ? { variables: Object.fromEntries([...vars].map(([st, v]) => [v.id, st])) } : {}),
       ...(newChatBlock ? { new_chat_block: newChatBlock } : {}),
@@ -653,7 +676,18 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
     ...(Object.keys(delivery).length ? { delivery } : {}),
     native,
   };
-  return { doc, notes: notes.list(), from: 'SillyTavern chat completion preset' };
+  const byId = new Map(blocks.map((b) => [b.id, b]));
+  const where = [];
+  for (const [macro, keys] of literalAt) {
+    for (const k of keys) {
+      const b = byId.get(k);
+      if (!b) { where.push(`${macro} in ${k}`); continue; }
+      const state = b.toggle ? (b.toggle.default ? 'on by default' : 'off by default') : b.when ? 'when a condition holds' : 'always runs';
+      const only = Array.isArray(b.on) && b.on.length ? `, only on ${b.on.join(', ')}` : '';
+      where.push(`${macro} in "${b.title ?? b.id}" (${state}${only})`);
+    }
+  }
+  return { doc, notes: notes.list(where.length ? { unknown_macro: { where } } : {}), from: 'SillyTavern chat completion preset' };
 }
 
 function namesOf(behavior) {
