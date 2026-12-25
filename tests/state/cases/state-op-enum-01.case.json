@@ -1,0 +1,99 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-op-enum-01",
+  "description": "State §5.2: `add` on \"A text whose type is an `ordered` enum: moves `value` steps along the enum, stopping at its ends; the current position is that of the value, or for `null` that of the default when the default is on the scale, else 0\". `trust` is `null` after the manual `unset`, so -1 moves from \"wary\" (the default) to \"cold\", and +9 stops at \"warm\". The capture's two operations are recorded in text order. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Maren looks you over.",
+      "manual": [
+        {
+          "ops": [
+            {
+              "op": "unset",
+              "var": "chat.trust"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m3",
+      "role": "user",
+      "content": "Can we trust each other?"
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m4",
+    "text": "Maren frowns at first. [TRUST -1]\nThen she laughs and pours the rum. [TRUST +9]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "warm",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": [
+        {
+          "capture": "trust",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.trust",
+              "value": -1
+            },
+            {
+              "op": "add",
+              "var": "chat.trust",
+              "value": 9
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "Maren frowns at first.\nThen she laughs and pours the rum.",
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/state/chat/trust": "Reading, all derivations alike: the §5.2 table's rule for an ordered enum (the position of the default for `null`) applies, not step 3's general rule that `null` counts as `0` for `add`, which would make the table's clause idle."
+  }
+}

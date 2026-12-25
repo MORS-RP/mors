@@ -1,0 +1,366 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-op-map-01",
+  "description": "State §15.2 item 2: admitted entries are staged \"in binding order (rank, then binding id), then by entry id\", so `inventory`, `paid_off`, `restock`. The patch applies whole, and conforming its result renames the added \"Pitch\" to `pitch` under `keys: \"lower\"`; `delete` \"on a map: removes the key `value`, normalised as in step 1\", and \"on a list whose type has `key` k: removes every item whose k equals `value`\"; `merge` is MORS Preset §9.4's deep merge, where \"`null` in the source sets `null`\" and the `berths` lists of maps \"are merged by `key`\". `crew` has no `max` and an effect writes it, so the book has the `unbounded` lint (§3.5). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset",
+      "lore"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "books": [
+    {
+      "binding": "chandlery",
+      "kind": "chat",
+      "rank": 1,
+      "book": {
+        "inline": {
+          "book": {
+            "id": "org.mors-rp.tests.chandlery",
+            "name": "Chandlery (conformance fixture)",
+            "description": "The ship chandler's stores, crew list and manifest. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+            "state": {
+              "namespace": "chandlery",
+              "variables": [
+                {
+                  "name": "stores",
+                  "type": "map",
+                  "default": {
+                    "rope": 4,
+                    "tar": 2,
+                    "nails": 30
+                  },
+                  "keys": "lower",
+                  "values": {
+                    "type": "number",
+                    "min": 0,
+                    "integer": true
+                  }
+                },
+                {
+                  "name": "crew",
+                  "type": "list",
+                  "key": "name",
+                  "default": [
+                    {
+                      "name": "Ansel",
+                      "post": "deckhand"
+                    },
+                    {
+                      "name": "Ivo",
+                      "post": "cook"
+                    },
+                    {
+                      "name": "Maren",
+                      "post": "harbourmaster"
+                    }
+                  ],
+                  "items": {
+                    "type": "map",
+                    "fields": {
+                      "name": {
+                        "type": "text"
+                      },
+                      "post": {
+                        "type": "text"
+                      }
+                    }
+                  }
+                },
+                {
+                  "name": "manifest",
+                  "type": "map",
+                  "default": {
+                    "hold": {
+                      "salt": 2,
+                      "nets": 1
+                    },
+                    "deck": {
+                      "crates": 3
+                    },
+                    "berths": [
+                      {
+                        "id": "b1",
+                        "boat": "Heron"
+                      },
+                      {
+                        "id": "b2",
+                        "boat": null
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "entries": [
+            {
+              "id": "restock",
+              "content": "The chandler's boy brings the new stock up from the boat.",
+              "effects": [
+                {
+                  "op": "merge",
+                  "var": "state.chandlery.manifest",
+                  "key": "id",
+                  "value": {
+                    "hold": {
+                      "salt": 5,
+                      "tar": 1
+                    },
+                    "deck": null,
+                    "berths": [
+                      {
+                        "id": "b2",
+                        "boat": "Gull"
+                      },
+                      {
+                        "id": "b3",
+                        "boat": "Tern"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "inventory",
+              "content": "Once a week the chandler counts the stores against the book.",
+              "effects": [
+                {
+                  "op": "patch",
+                  "var": "state.chandlery.stores",
+                  "value": [
+                    {
+                      "op": "test",
+                      "path": "/rope",
+                      "value": 4
+                    },
+                    {
+                      "op": "replace",
+                      "path": "/rope",
+                      "value": 6
+                    },
+                    {
+                      "op": "remove",
+                      "path": "/nails"
+                    },
+                    {
+                      "op": "add",
+                      "path": "/Pitch",
+                      "value": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "paid_off",
+              "content": "A paid-off hand leaves the crew list and takes his share of tar.",
+              "effects": [
+                {
+                  "op": "delete",
+                  "var": "state.chandlery.crew",
+                  "value": "Ivo"
+                },
+                {
+                  "op": "delete",
+                  "var": "state.chandlery.stores",
+                  "value": "TAR"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need rope and tar."
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "lore": [
+      "chandlery/restock",
+      "chandlery/inventory",
+      "chandlery/paid_off"
+    ],
+    "text": "The chandler counts the stores."
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {
+        "chandlery": {
+          "stores": {
+            "rope": 6,
+            "pitch": 2
+          },
+          "crew": [
+            {
+              "name": "Ansel",
+              "post": "deckhand"
+            },
+            {
+              "name": "Maren",
+              "post": "harbourmaster"
+            }
+          ],
+          "manifest": {
+            "hold": {
+              "salt": 5,
+              "nets": 1,
+              "tar": 1
+            },
+            "deck": null,
+            "berths": [
+              {
+                "id": "b1",
+                "boat": "Heron"
+              },
+              {
+                "id": "b2",
+                "boat": "Gull"
+              },
+              {
+                "id": "b3",
+                "boat": "Tern"
+              }
+            ]
+          }
+        }
+      },
+      "locked": []
+    },
+    "commit": {
+      "lore": [
+        {
+          "ref": {
+            "binding": "chandlery",
+            "entry": "inventory"
+          },
+          "ops": [
+            {
+              "op": "patch",
+              "var": "state.chandlery.stores",
+              "value": [
+                {
+                  "op": "test",
+                  "path": "/rope",
+                  "value": 4
+                },
+                {
+                  "op": "replace",
+                  "path": "/rope",
+                  "value": 6
+                },
+                {
+                  "op": "remove",
+                  "path": "/nails"
+                },
+                {
+                  "op": "add",
+                  "path": "/Pitch",
+                  "value": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ref": {
+            "binding": "chandlery",
+            "entry": "paid_off"
+          },
+          "ops": [
+            {
+              "op": "delete",
+              "var": "state.chandlery.crew",
+              "value": "Ivo"
+            },
+            {
+              "op": "delete",
+              "var": "state.chandlery.stores",
+              "value": "TAR"
+            }
+          ]
+        },
+        {
+          "ref": {
+            "binding": "chandlery",
+            "entry": "restock"
+          },
+          "ops": [
+            {
+              "op": "merge",
+              "var": "state.chandlery.manifest",
+              "key": "id",
+              "value": {
+                "hold": {
+                  "salt": 5,
+                  "tar": 1
+                },
+                "deck": null,
+                "berths": [
+                  {
+                    "id": "b2",
+                    "boat": "Gull"
+                  },
+                  {
+                    "id": "b3",
+                    "boat": "Tern"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "template": [],
+      "picks": {},
+      "captures": []
+    },
+    "stored": "The chandler counts the stores.",
+    "diagnostics": [
+      {
+        "code": "state.lint",
+        "level": "warning",
+        "id": "chandlery",
+        "data": {
+          "check": "unbounded"
+        }
+      }
+    ]
+  },
+  "readings": {
+    "/expect/diagnostics": "Each `state.lint` item (check `unbounded`) leaves out `path`: State §14 fixes a pointer for `state.lint` only with check `default`, and no member holds a missing `max`. Reading, all derivations alike: the lint on a book's variable carries the binding id, as MORS Lore §6.8 gives a finding about the whole book; State §14 does not name the id of a book's `state.lint`."
+  }
+}

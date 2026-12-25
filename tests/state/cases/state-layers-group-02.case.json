@@ -1,0 +1,140 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-layers-group-02",
+  "description": "State §9.2, a provisional 0.1 rule (S-Q17): \"In a group chat the chat's start seeds are the `seeds` of every member's card, in the group's member order, one `set` per seed. When two cards seed the same path (§5.1), the first member's seed is kept and the later one is not recorded.\" §5.1 makes a `.k` segment and a bracket segment with the same key name the same key, so Ansel's `chat.debts[\"maren\"]` repeats Maren's `chat.debts.maren`, and of Ansel's seeds only the tide is recorded. A rebuild \"records the start seeds again from the current card (in a group chat, from the members' current cards, §9.2)\", so the old coins seed goes (§9.4). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "cards": [
+    {
+      "mors_state": {
+        "seeds": [
+          {
+            "var": "chat.clock",
+            "value": "Day 1 · 05:40"
+          },
+          {
+            "var": "chat.weather",
+            "value": "breezy"
+          },
+          {
+            "var": "chat.debts.maren",
+            "value": 2
+          }
+        ]
+      }
+    },
+    {
+      "mors_state": {
+        "seeds": [
+          {
+            "var": "chat.weather",
+            "value": "squall"
+          },
+          {
+            "var": "chat.tide",
+            "value": 7
+          },
+          {
+            "var": "chat.debts[\"maren\"]",
+            "value": 5
+          },
+          {
+            "var": "chat.clock",
+            "value": "Day 1 · 06:00"
+          }
+        ]
+      }
+    }
+  ],
+  "start": {
+    "seeds": [
+      {
+        "op": "set",
+        "var": "chat.coins",
+        "value": 12
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "user",
+      "content": "Morning, both of you."
+    },
+    {
+      "id": "m1",
+      "role": "assistant",
+      "name": "Maren",
+      "content": "Maren and Ansel look up from the nets."
+    }
+  ],
+  "step": {
+    "kind": "rebuild"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · 05:40",
+        "tide": 7,
+        "weather": "breezy",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {
+          "maren": 2
+        },
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "start": {
+      "base": null,
+      "seeds": [
+        {
+          "op": "set",
+          "var": "chat.clock",
+          "value": "Day 1 · 05:40"
+        },
+        {
+          "op": "set",
+          "var": "chat.weather",
+          "value": "breezy"
+        },
+        {
+          "op": "set",
+          "var": "chat.debts.maren",
+          "value": 2
+        },
+        {
+          "op": "set",
+          "var": "chat.tide",
+          "value": 7
+        }
+      ],
+      "manual": []
+    },
+    "path": [
+      {
+        "id": "m0",
+        "commit": {}
+      },
+      {
+        "id": "m1",
+        "commit": {}
+      }
+    ],
+    "diagnostics": []
+  }
+}

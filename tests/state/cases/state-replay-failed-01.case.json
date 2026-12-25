@@ -1,0 +1,117 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-replay-failed-01",
+  "description": "State §7.1: \"A generation that fails or is stopped commits nothing (§7.2).\" A failed swipe makes no swipe (FORMAT: \"A `failed` generation leaves the chat as it was\"), so m2 keeps its one swipe, active, with its commit, and the staged clock write is discarded. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "How is the tide?"
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "active": 0,
+      "swipes": [
+        {
+          "content": "Running, and rising.",
+          "raw": "Running, and rising. [TIDE +2]",
+          "commit": {
+            "captures": [
+              {
+                "capture": "tide",
+                "ops": [
+                  {
+                    "op": "add",
+                    "var": "chat.tide",
+                    "value": 2
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "swipe",
+    "target": "m2",
+    "status": "failed",
+    "writes": [
+      {
+        "block": "harbour_state",
+        "target": "chat.clock",
+        "value": "Day 1 · 07:00"
+      }
+    ],
+    "text": "The wind takes"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 6,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "path": [
+      {
+        "id": "m0",
+        "commit": {}
+      },
+      {
+        "id": "m1",
+        "commit": {}
+      },
+      {
+        "id": "m2",
+        "active": 0,
+        "commit": {
+          "captures": [
+            {
+              "capture": "tide",
+              "ops": [
+                {
+                  "op": "add",
+                  "var": "chat.tide",
+                  "value": 2
+                }
+              ]
+            }
+          ]
+        },
+        "stored": "Running, and rising."
+      }
+    ],
+    "diagnostics": [],
+    "commit": null
+  }
+}

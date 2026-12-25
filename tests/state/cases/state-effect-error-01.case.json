@@ -1,0 +1,163 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-effect-error-01",
+  "description": "State §15.2 item 2: effects are staged \"all or nothing per entry (`state.effect_error` when one fails)\". \"flashing\" is off the `beacon` enum, so `storm_lamp`'s effects are skipped whole, its `sightings` +1 included, and §7.1 gives it no lore item. Per §14 the diagnostic carries \"the entry's ref\", points at \"the operation that failed\", and its `op` is \"the 0-based index of the operation that failed\". Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset",
+      "lore"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "books": [
+    {
+      "binding": "lamphouse",
+      "kind": "chat",
+      "rank": 1,
+      "book": {
+        "inline": {
+          "book": {
+            "id": "org.mors-rp.tests.lamp-house",
+            "name": "Lamp house (conformance fixture)",
+            "description": "The lamp house at the end of the mole. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+            "state": {
+              "namespace": "lamphouse",
+              "variables": [
+                {
+                  "name": "beacon",
+                  "type": "text",
+                  "default": "dark",
+                  "enum": [
+                    "dark",
+                    "lit",
+                    "broken"
+                  ]
+                },
+                {
+                  "name": "sightings",
+                  "type": "number",
+                  "default": 0,
+                  "min": 0,
+                  "integer": true
+                }
+              ]
+            }
+          },
+          "entries": [
+            {
+              "id": "storm_lamp",
+              "content": "In a storm the keeper sets the lamp flashing.",
+              "effects": [
+                {
+                  "op": "add",
+                  "var": "state.lamphouse.sightings",
+                  "value": 1
+                },
+                {
+                  "op": "set",
+                  "var": "state.lamphouse.beacon",
+                  "value": "flashing"
+                }
+              ]
+            },
+            {
+              "id": "watch",
+              "content": "The keeper logs every boat seen from the gallery.",
+              "effects": [
+                {
+                  "op": "add",
+                  "var": "state.lamphouse.sightings",
+                  "value": 2
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is there a storm coming?"
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "lore": [
+      "lamphouse/storm_lamp",
+      "lamphouse/watch"
+    ],
+    "text": "Rain drives across the mole and the keeper climbs to the gallery."
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {
+        "lamphouse": {
+          "beacon": "dark",
+          "sightings": 2
+        }
+      },
+      "locked": []
+    },
+    "commit": {
+      "lore": [
+        {
+          "ref": {
+            "binding": "lamphouse",
+            "entry": "watch"
+          },
+          "ops": [
+            {
+              "op": "add",
+              "var": "state.lamphouse.sightings",
+              "value": 2
+            }
+          ]
+        }
+      ],
+      "template": [],
+      "picks": {},
+      "captures": []
+    },
+    "stored": "Rain drives across the mole and the keeper climbs to the gallery.",
+    "diagnostics": [
+      {
+        "code": "state.effect_error",
+        "level": "warning",
+        "id": "lamphouse/storm_lamp",
+        "path": "/entries/0/effects/1",
+        "data": {
+          "op": 1,
+          "reason": "not_in_enum"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,125 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-replay-manual-01",
+  "description": "State §8.1: \"the operations of one capture record, one lore entry, an agent part and a manual commit are skipped whole\", and `state.replay` \"carries the message's id (none for the chat's start)\". Under the current preset the start's \"trusting\" and m2's \"fog\" are off their enums, so both manual commits are skipped whole (m2's coins 7 included) while m2's second manual commit applies. The new user message matches no capture, so §7.1: \"a user message on which no capture applied has the empty commit `{}`\". Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "start": {
+    "manual": [
+      {
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.trust",
+            "value": "trusting"
+          }
+        ]
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We arrive at six."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Maren waves you in.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.tide",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "manual": [
+        {
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.coins",
+              "value": 7
+            },
+            {
+              "op": "set",
+              "var": "chat.weather",
+              "value": "fog"
+            }
+          ]
+        },
+        {
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.clock",
+              "value": "Day 1 · 09:00"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "step": {
+    "kind": "send",
+    "id": "m3",
+    "text": "Is the slate right?"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · 09:00",
+        "tide": 5,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {},
+    "stored": "Is the slate right?",
+    "diagnostics": [
+      {
+        "code": "state.replay",
+        "level": "warning",
+        "id": null,
+        "path": "/start/manual/0/ops/0"
+      },
+      {
+        "code": "state.replay",
+        "level": "warning",
+        "id": "m2",
+        "path": "/history/2/manual/0/ops/1"
+      }
+    ]
+  }
+}

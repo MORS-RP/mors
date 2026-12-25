@@ -552,7 +552,9 @@ def check_state_cases(validators):
                                                                                "stored"}:
                 fail(f"{label}: expect/path/{i} must be {{id, active, commit, manual, stored}}")
                 continue
-            check_state_message(validators, {k: v for k, v in item.items() if k in ("commit", "manual")},
+            # `"commit": null` on a path item means no commit, as for expect/commit (tests/FORMAT.md)
+            check_state_message(validators, {k: v for k, v in item.items()
+                                             if k == "manual" or (k == "commit" and v is not None)},
                                 f"{label} (expect/path/{i})")
         if "export" in expect:
             exp = expect["export"]

@@ -1,0 +1,110 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-capture-errors-01",
+  "description": "State §6.5: \"One capture's failure cancels that capture only: none of its operations is applied and its matched text is not stripped, so its tags stay visible.\" `weather` fails (\"fog\" is neither an enum value nor an alias: `not_in_enum`) and `stow` fails (a text for a list: `not_a_list`); step 3: \"For each capture that failed, in capture order, the commit lists a record in `capture_errors` (§7.1) and the engine reports one `capture.error`\". `tide` applies and strips its tag, and the tidy rule of MORS Preset §9.4 step 4 removes the space it leaves at the end of the line. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Any news of the weather?"
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "text": "Rain at the mole. [WEATHER: fog] Ivo stows the salt. [STOW salt] [TIDE +1]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 5,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": [
+        {
+          "capture": "tide",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.tide",
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "capture_errors": [
+        {
+          "capture": "weather",
+          "match": 0,
+          "op": 0,
+          "reason": "not_in_enum"
+        },
+        {
+          "capture": "stow",
+          "match": 0,
+          "op": 0,
+          "reason": "not_a_list"
+        }
+      ]
+    },
+    "stored": "Rain at the mole. [WEATHER: fog] Ivo stows the salt. [STOW salt]",
+    "diagnostics": [
+      {
+        "code": "capture.error",
+        "level": "error",
+        "id": "weather",
+        "path": "/captures/4/ops/0",
+        "data": {
+          "capture": "weather",
+          "match": 0,
+          "op": 0,
+          "reason": "not_in_enum"
+        }
+      },
+      {
+        "code": "capture.error",
+        "level": "error",
+        "id": "stow",
+        "path": "/captures/13/ops/0",
+        "data": {
+          "capture": "stow",
+          "match": 0,
+          "op": 0,
+          "reason": "not_a_list"
+        }
+      }
+    ]
+  }
+}

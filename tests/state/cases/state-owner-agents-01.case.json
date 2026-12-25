@@ -1,0 +1,135 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-owner-agents-01",
+  "description": "State §4.3: a document writes another owner's variable only when \"the variable's declaration lists the document's writer in `writers`\". `tide` lists none, so `lookout`'s second operation fails (`denied`, §5.2 step 1) and §5.3 skips its part: \"the agent's part is skipped whole (MORS Agents, in preparation)\", the allowed `sighted` write included; `purser`'s part applies. Both agents declare only `uses`, so neither has a namespace (§4.1). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "inline": {
+      "id": "org.mors-rp.tests.watch-house",
+      "name": "Watch house (conformance fixture)",
+      "description": "Variables that the watch house's agents write. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+      "variables": [
+        {
+          "name": "tide",
+          "scope": "chat",
+          "type": "number",
+          "default": 4,
+          "min": 0,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "name": "sighted",
+          "scope": "chat",
+          "type": "text",
+          "default": "",
+          "writers": [
+            "agent:lookout"
+          ]
+        },
+        {
+          "name": "ledger_ok",
+          "scope": "chat",
+          "type": "bool",
+          "default": false,
+          "writers": [
+            "agent:purser"
+          ]
+        }
+      ]
+    }
+  },
+  "agents": [
+    {
+      "key": "lookout",
+      "declarations": {
+        "uses": [
+          {
+            "namespace": "chat"
+          }
+        ]
+      }
+    },
+    {
+      "key": "purser",
+      "declarations": {
+        "uses": [
+          {
+            "namespace": "chat"
+          }
+        ]
+      }
+    }
+  ],
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The watch house looks out over the outer mole."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Anything out there?"
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "text": "Two sails show past the mole.",
+    "agents": [
+      {
+        "agent": "lookout",
+        "phase": "review",
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.sighted",
+            "value": "two sails"
+          },
+          {
+            "op": "set",
+            "var": "chat.tide",
+            "value": 7
+          }
+        ]
+      },
+      {
+        "agent": "purser",
+        "phase": "review",
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.ledger_ok",
+            "value": true
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "tide": 4,
+        "sighted": "",
+        "ledger_ok": true
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "stored": "Two sails show past the mole."
+  },
+  "readings": {
+    "/expect/commit": "Left out: §5.3 says only that \"the agent's part is skipped whole (MORS Agents, in preparation)\"; whether the failed part stays in `agents` is not fixed, and an absent part compares as empty, so the commit cannot be listed in part.",
+    "/expect/diagnostics": "Left out: State names no diagnostic for a failed agent part; `state.denied` is a bind diagnostic on write targets in a document (§4.3), and agent parts are not in one."
+  }
+}
