@@ -14,6 +14,7 @@ the files are written and how engines read them, never what you write in them.
 | [Lore](spec/lore/0.1/spec.md) | lorebooks / world info: entries, activation, placement | 0.1 | draft |
 | [Trace](spec/trace/0.3/spec.md) | a record of one turn: which lore reached the model, how the preset built the prompt, how the reply was committed, and why | 0.3 | draft (supersedes [0.2](spec/trace/0.2/spec.md)) |
 | [Preset](spec/preset/0.1/spec.md) | prompt assembly: options, blocks, MORS Logic, chat state, regex transforms | 0.1 | draft |
+| [Logic](spec/logic/0.1/spec.md) | MORS Logic, the template and expression language: tags, values, functions, portable patterns, randomness, limits, and what a host module defines (Preset is the reference host) | 0.1 | draft |
 
 Planned: instruct / text-completion formats, display and interactive output, an agent interface, and a benchmark
 that measures the harness separately from the model.

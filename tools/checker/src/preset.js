@@ -271,7 +271,7 @@ export function presetFindings(doc) {
       const replaceErrors = typeof t.replace === 'string' ? checkLogic(t.replace, { kind: 'transform-template', where: `${at} › replace`, ctx: { ...ctxBase, isReplace: true } }) : [];
       const valid = !r.error && !whenErrors.length && !replaceErrors.some((x) => x.code === 'logic.parse');
       const problems = r.legacy ? ['it only works without the u flag (old syntax)'] : portableProblems(t.find);
-      // \p, \P and \u{…} mean something else without the u flag (§10.4)
+      // \p, \P and \u{…} mean something else without the u flag (MORS Logic §7, Preset §10.4)
       if (!r.legacy && !(t.flags ?? 'g').includes('u') && /\\[pP]\{|\\u\{/.test(t.find)) problems.push('it uses \\p or \\u{…}, which mean something else without the u flag');
       if (r.error) add('regex_pattern', `${at} › find`, r.error, { spec: 'preset.invalid', check: 'regex_pattern', path: `/transforms/${tidx}/find` });
       else {

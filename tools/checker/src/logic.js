@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
-// Light checks of MORS Logic templates (Preset §7): balanced tags, roots, functions, write targets, option names.
+// Light checks of MORS Logic templates (MORS Logic; Preset §7, its host): balanced tags, roots, functions, write targets,
+// option names.
 // Not a full parser: it finds the mistakes creators make most often and points at them.
 import { compileError, portableProblems, backtrackingFeatures, countProblems } from './regex.js';
 import { parseExpr } from './expr.js';
@@ -71,7 +72,7 @@ function literalSecondArg(expr, open) {
   return { value, at };
 }
 
-/** Why a literal matches() pattern is not allowed (Preset §7.5); empty when it is. */
+/** Why a literal matches() pattern is not allowed (MORS Logic §7); empty when it is. */
 export function matchesProblems(pattern) {
   const err = compileError(pattern, 'u');
   if (err) return [err];
@@ -125,7 +126,7 @@ export function checkLogic(src, { kind, where, ctx }) {
   const isCondition = kind !== 'template';
   const isTransform = kind === 'transform-template';
 
-  // `base`: the offset of the expression in the source, so a syntax error points inside it (Preset §14)
+  // `base`: the offset of the expression in the source, so a syntax error points inside it (MORS Logic §10)
   const checkExpr = (expr, offset, locals, base = offset ?? 0) => {
     // a syntax error and a name error: only the earlier one is reported (one load error per expression)
     let syntaxAt = Infinity;

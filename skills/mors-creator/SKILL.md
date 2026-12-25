@@ -48,7 +48,8 @@ If you can't run commands, ask the creator to open <https://docs.mors-rp.org/che
 converted file and paste you the notes it shows. Then continue from step 4 by editing the JSON.
 
 The full standard is at <https://docs.mors-rp.org/llms-full.txt>. The parts you will need most: Preset §4 (options),
-§4.4 (block switches), §7 (MORS Logic), Lore §3 (file shape) and §6.1 (keys).
+§4.4 (block switches), §7 (MORS Logic in a preset; the language is in MORS Logic 0.1), Lore §3 (file shape) and §6.1
+(keys).
 
 ## Steps
 

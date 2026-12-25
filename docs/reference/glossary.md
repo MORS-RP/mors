@@ -28,6 +28,7 @@ level S2 they follow swipes and branches correctly. See [Presets that remember](
 **Lorebook, book.** A collection of entries about a world, a character or a setting (also called World Info).
 
 **MORS Logic.** The small template language of MORS presets: `{{#if}}`, values, simple functions. It can't run code.
+It has its own specification, [MORS Logic 0.1](/spec/logic/0.1/).
 
 **Option.** A question a preset asks its readers; the answers change which blocks run and what they say.
 

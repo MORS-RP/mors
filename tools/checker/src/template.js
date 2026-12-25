@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// MORS Logic templates (Preset §7.1): parsing with the whitespace rules, and rendering.
+// MORS Logic templates (MORS Logic §2): parsing with the whitespace rules, and rendering.
 // Rendering is pluggable: the caller decides what an output tag prints and what a condition is, so the same code
 // can render a template fully or "bake" it for another app (convert/to-sillytavern.js).
 import { parseExpr } from './expr.js';
@@ -72,7 +72,7 @@ function classify(h) {
   return { type: 'tag', kind: 'output', expr: parseExpr(h), src: h };
 }
 
-/** §7.1 whitespace: the standalone-line rule, then "~" trimming. */
+/** MORS Logic §2 whitespace: the standalone-line rule, then "~" trimming. */
 function applyWhitespace(tokens) {
   // split text at line breaks so that lines can be examined
   const toks = [];
