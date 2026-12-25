@@ -1,0 +1,191 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-owner-writers-02",
+  "description": "State §4.1: a lorebook that names a namespace but declares no variables \"has no namespace, no member in `head.namespaces` (§12.1), and claims no key\". §4.3: \"A lorebook that names a namespace but declares no variables has no namespace (§4.1), so it writes as `lore`, which a `lore` entry of `writers` admits and a `lore:<key>` entry never does\". So `pier`'s effect on `chat.gate_open`, whose `writers` is `[\"lore:pier\"]`, is `state.denied` at bind with writer `lore`, and \"Both disable the item that holds the write\": `gate` has no lore part. `lantern` writes `chat.lamp_lit`, whose `writers` is `[\"lore\"]`. The book is not an owner, so the head has no namespace for it. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset",
+      "lore"
+    ]
+  },
+  "preset": {
+    "inline": {
+      "id": "org.mors-rp.tests.pier-log",
+      "name": "Pier log (conformance fixture)",
+      "description": "A pier's lantern, gate and tide. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+      "state_version": "1",
+      "variables": [
+        {
+          "name": "lamp_lit",
+          "scope": "chat",
+          "type": "bool",
+          "default": false,
+          "writers": [
+            "lore"
+          ]
+        },
+        {
+          "name": "gate_open",
+          "scope": "chat",
+          "type": "bool",
+          "default": false,
+          "writers": [
+            "lore:pier"
+          ]
+        },
+        {
+          "name": "tide",
+          "scope": "chat",
+          "type": "number",
+          "default": 4,
+          "min": 0,
+          "max": 10,
+          "integer": true
+        }
+      ]
+    }
+  },
+  "books": [
+    {
+      "binding": "pier",
+      "kind": "chat",
+      "rank": 1,
+      "book": {
+        "inline": {
+          "book": {
+            "id": "org.mors-rp.tests.pier",
+            "name": "Pier (conformance fixture)",
+            "description": "The pier: its gate and its lantern. It names a namespace and declares no variables. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+            "language": "en",
+            "license": "CC0-1.0",
+            "state": {
+              "namespace": "pier",
+              "uses": [
+                {
+                  "namespace": "chat",
+                  "variables": [
+                    "lamp_lit",
+                    "gate_open"
+                  ]
+                }
+              ]
+            }
+          },
+          "entries": [
+            {
+              "id": "gate",
+              "content": "The pier gate swings on one hinge and is never locked.",
+              "activation": {
+                "mode": "triggered",
+                "triggers": [
+                  {
+                    "type": "keyword",
+                    "keys": [
+                      "gate"
+                    ]
+                  }
+                ]
+              },
+              "effects": [
+                {
+                  "op": "set",
+                  "var": "chat.gate_open",
+                  "value": true
+                }
+              ]
+            },
+            {
+              "id": "lantern",
+              "content": "A lantern hangs from a hook at the end of the pier.",
+              "activation": {
+                "mode": "triggered",
+                "triggers": [
+                  {
+                    "type": "keyword",
+                    "keys": [
+                      "lantern"
+                    ]
+                  }
+                ]
+              },
+              "effects": [
+                {
+                  "op": "set",
+                  "var": "chat.lamp_lit",
+                  "value": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Night falls over the pier."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is anyone on the pier?"
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "lore": [
+      "pier/gate",
+      "pier/lantern"
+    ],
+    "text": "Past the gate, someone has lit the lantern at the end of the pier."
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "lamp_lit": true,
+        "gate_open": false,
+        "tide": 4
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "lore": [
+        {
+          "ref": {
+            "binding": "pier",
+            "entry": "lantern"
+          },
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.lamp_lit",
+              "value": true
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "Past the gate, someone has lit the lantern at the end of the pier.",
+    "diagnostics": [
+      {
+        "code": "state.denied",
+        "level": "warning",
+        "id": "chat",
+        "path": "/entries/0/effects/0",
+        "data": {
+          "var": "chat.gate_open",
+          "writer": "lore"
+        }
+      }
+    ]
+  }
+}

@@ -3,6 +3,16 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- State 0.1, the questions its first implementation raised (`spec/state/0.1/spec.md`, `tests/state/`): the
+  editors' answers to eleven questions that implementing the draft in the MORS Playground raised. A lorebook that
+  names a namespace but declares no variables writes as `lore`, never as `lore:<key>`; a greeting's captures read its
+  baseline like any message's, the earlier greetings and the start's manual commits included; the place of a `merge`
+  value is the target, and `as` converts a `replace`'s `with` too; `add` on a numeric string fails; normalising
+  reports neither a variable that the snapshot lacks nor a `rename` that moves nothing; an import reports one
+  `state.import` per reason, compares nothing more after a count difference, and keeps the chat's own commit for a
+  `null` swipe entry; a bind reports one diagnostic per operation whose target fails; a continue's template writes
+  meet locks where they replay; a template write to an undeclared variable is skipped with `logic.type`. Eleven new
+  cases, eighty-one in all; the `null` swipe entry has none, since one step cannot show an inactive swipe's commit.
 - State 0.1, the questions the second round of cases left open (`spec/state/0.1/spec.md`, `tests/state/`): a failed
   agent part is not recorded in `agents` and State reports nothing of its own; `state.lint` paths for `unbounded`,
   `enum_alias` and `migration_value`, a lorebook's lint carrying its binding id; an import records the document's

@@ -1,0 +1,193 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-owner-denied-02",
+  "description": "State §4.3: a write target's problems are \"bind diagnostics, reported once per bind (§4.5), one for each operation whose target fails, each with the `path` of its own operation (§14), so an item with two failing targets reports two.\" `storm_warning` writes `chat.weather` and `chat.tide`, neither of which admits `lore:quay`, so two `state.denied`, and the entry's effects are disabled whole (no lore part, no `state.effect_error`); `boat_in` writes the book's own namespace. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset",
+      "lore"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "books": [
+    {
+      "binding": "quay",
+      "kind": "chat",
+      "rank": 1,
+      "book": {
+        "inline": {
+          "book": {
+            "id": "org.mors-rp.tests.quay",
+            "name": "Quay (conformance fixture)",
+            "description": "The fishing quay: the boats that come in. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+            "language": "en",
+            "license": "CC0-1.0",
+            "state": {
+              "namespace": "quay",
+              "state_version": "1",
+              "uses": [
+                {
+                  "namespace": "chat",
+                  "variables": [
+                    "weather",
+                    "tide"
+                  ]
+                }
+              ],
+              "variables": [
+                {
+                  "name": "boats",
+                  "type": "number",
+                  "default": 0,
+                  "min": 0,
+                  "integer": true
+                }
+              ]
+            }
+          },
+          "entries": [
+            {
+              "id": "storm_warning",
+              "content": "When the fishing boats run in early, a storm is coming.",
+              "activation": {
+                "mode": "triggered",
+                "triggers": [
+                  {
+                    "type": "keyword",
+                    "keys": [
+                      "boats"
+                    ]
+                  }
+                ]
+              },
+              "effects": [
+                {
+                  "op": "set",
+                  "var": "chat.weather",
+                  "value": "squall"
+                },
+                {
+                  "op": "add",
+                  "var": "chat.tide",
+                  "value": 2
+                }
+              ]
+            },
+            {
+              "id": "boat_in",
+              "content": "Every boat that ties up at the quay is counted.",
+              "activation": {
+                "mode": "triggered",
+                "triggers": [
+                  {
+                    "type": "keyword",
+                    "keys": [
+                      "boat"
+                    ]
+                  }
+                ]
+              },
+              "effects": [
+                {
+                  "op": "add",
+                  "var": "state.quay.boats",
+                  "value": 1
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Who is coming in?"
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "lore": [
+      "quay/storm_warning",
+      "quay/boat_in"
+    ],
+    "text": "Two fishing boats run in ahead of the weather."
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {
+        "quay": {
+          "boats": 1
+        }
+      },
+      "locked": []
+    },
+    "commit": {
+      "lore": [
+        {
+          "ref": {
+            "binding": "quay",
+            "entry": "boat_in"
+          },
+          "ops": [
+            {
+              "op": "add",
+              "var": "state.quay.boats",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "Two fishing boats run in ahead of the weather.",
+    "diagnostics": [
+      {
+        "code": "state.denied",
+        "level": "warning",
+        "id": "chat",
+        "path": "/entries/0/effects/0",
+        "data": {
+          "var": "chat.weather",
+          "writer": "lore:quay"
+        }
+      },
+      {
+        "code": "state.denied",
+        "level": "warning",
+        "id": "chat",
+        "path": "/entries/0/effects/1",
+        "data": {
+          "var": "chat.tide",
+          "writer": "lore:quay"
+        }
+      }
+    ]
+  }
+}
