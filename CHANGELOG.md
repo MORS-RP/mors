@@ -3,6 +3,35 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- Converter and creator tools, from an agent following the creator skill on a public CC0 preset with the published
+  tools. Its twelve findings were reproduced and traced to the code:
+  - SillyTavern's `{{charPrompt}}` and `{{charInstruction}}` (old name `{{charJailbreak}}`) become
+    `{{ card.system_prompt }}` and `{{ card.post_history }}` (Preset revision 14). They used to stay literal, so the
+    model saw the macro in an always-on block.
+  - A header's section runs to the next header, as SillyTavern's list shows it; it used to end at the next
+    placeholder, so a last section such as "DON'T TOUCH ANYTHING BELOW" held one prompt of twelve.
+  - Placeholders keep their switches when they are on (lore, examples, chat history): readers can turn the chat
+    history off again. The lore around the examples and the new-chat prompt follow their placeholder's switch
+    (`when: opt.<id>`) instead of taking switches of their own, and the new-chat prompt still comes back to
+    SillyTavern's field on export.
+  - Notes: a macro left literal is listed with each block it sits in and whether that block runs by default; names
+    in the prompt list without a prompt are `lost` only when switched on (an `info` note lists the ones switched
+    off); the note on several prompt lists names the converted list and the kept ones with their sizes (100000 is
+    SillyTavern's stock list, not a character's), and the other lists are kept in `native` and come back on export.
+  - `mors-choices`: no placeholder or empty slot is an answer, and a section's choice ends at the first placeholder
+    after its answers; headers that ask to keep their switches ("ALWAYS ENABLE", "DON'T TOUCH") get no suggestion; a
+    header that only says how many to pick ("[🔊 = Pick One Max]") keeps its full text as the label, with evidence
+    asking for a better one, instead of "[🔊 = Max]".
+  - `mors-check --against` no longer says "Nothing the model sees has changed": it says no block changed compared
+    with a fresh conversion, repeats what the conversion could not carry over (`lost` in `--json`), and reminds that
+    only the two apps' prompt previews show the same prompt. Its usage shows `[--regex PACK.json]...`.
+  - `mors-check --runs` gives its denominators: list entries not compared (headers, empty slots, names without a
+    prompt) and blocks the conversion added, with how many of them run.
+  - Creator skill: macros are compared one by one (a literal macro is asked about, never guessed), `{{getvar}}`
+    becomes `chat.*` or `turn.*` by the converter's rule (the guide's table says the same), several prompt lists,
+    `info` notes about the app's settings in the report, sections to the next header, "keep" headers, labels that
+    name no topic, and what `--against` does and does not prove; the report names the tools version.
+  - `@mors-rp/tools` and `@mors-rp/schemas` 0.2.0 (the schemas are unchanged; the two packages share a version).
 - Trace viewer: book settings outside Lore's ScanSettings (such as `rank`) are no longer compared, and settings that
   hold none count as absent (Trace 0.3 §6.4). Found by comparing two independent engines' traces of one run.
 - Converter, SillyTavern -> MORS: Character Card V3 decorators (leading `@@` lines) are read as SillyTavern 1.20.1

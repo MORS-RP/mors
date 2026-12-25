@@ -128,7 +128,7 @@ const dest = out ?? join(dirname(file), r.filename);
 writeFileSync(dest, r.text);
 console.error(`wrote ${dest}`);
 for (const n of r.notes) {
-  console.error(`  ${n.kind.padEnd(7)} ${n.text}${n.entries.length ? `\n          entries: ${n.entries.join(', ')}` : ''}`);
+  console.error(`  ${n.kind.padEnd(7)} ${n.text}${n.entries.length ? `\n          entries: ${n.entries.join(', ')}` : ''}${Array.isArray(n.where) && n.where.length ? n.where.map((w) => `\n          ${w}`).join('') : ''}`);
   for (const line of n.settings ?? []) console.error(`          - ${line}`);
 }
 if (r.check && r.check.verdict !== 'pass') {

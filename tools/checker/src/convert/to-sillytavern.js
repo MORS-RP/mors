@@ -539,7 +539,9 @@ function bakeOnce(doc, selection, spill) {
   const hIndex = blocks.findIndex((b) => b.source?.from === 'history');
   const chatStart = hIndex > 0 && (() => {
     const b = blocks[hIndex - 1];
-    const plain = !b.source && !isObj(b.toggle) && !followsOf(b) && b.on === undefined && b.when === undefined && typeof b.content === 'string'
+    // it may follow the history block's switch, as the converter writes it (SillyTavern sends it with the history)
+    const free = b.when === undefined || followsOf(b) === blocks[hIndex].id;
+    const plain = !b.source && !isObj(b.toggle) && free && b.on === undefined && typeof b.content === 'string'
       && (b.role ?? 'system') === 'system' && (b.placement === undefined || (isObj(b.placement) && b.placement.position === 'sequence'));
     return plain ? b.id : null;
   })();
@@ -901,7 +903,8 @@ function bakeOnce(doc, selection, spill) {
   const file = {
     ...settings,
     prompts,
-    prompt_order: [{ character_id: 100001, order: orderList }],
+    prompt_order: [{ character_id: 100001, order: orderList },
+      ...arr(native?.other_prompt_orders).filter((o) => isObj(o) && Array.isArray(o.order) && String(o.character_id) !== '100001')],
     ...(scripts.length || isObj(native?.extensions) ? { extensions: { ...(isObj(native?.extensions) ? native.extensions : {}), ...(scripts.length ? { regex_scripts: scripts } : {}) } } : {}),
   };
   return { result: { file, notes: notes.list(), selection: opt }, spillWanted };

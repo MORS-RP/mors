@@ -10,7 +10,11 @@ const norm = (v) => (typeof v === 'string' ? v.replace(/\{\{\s*(char|user)\s*\}\
 const same = (a, b) => JSON.stringify(norm(a) ?? null) === JSON.stringify(norm(b) ?? null);
 
 export function compareWithOriginal(doc, originalText, { filename, regex } = {}) {
-  const fresh = convertToMors(originalText, { filename, regex }).output;
+  const converted = convertToMors(originalText, { filename, regex });
+  const fresh = converted.output;
+  // what the conversion itself could not carry over still applies to the finished preset
+  const lost = arr(converted.notes).filter((n) => n.kind === 'lost')
+    .map((n) => ({ code: n.code, text: n.text, entries: n.entries ?? [], ...(Array.isArray(n.where) ? { where: n.where } : {}) }));
   const before = new Map(arr(fresh.blocks).filter(isObj).map((b) => [b.id, b]));
   const after = new Map(arr(doc.blocks).filter(isObj).map((b) => [b.id, b]));
   const changed = [];
@@ -37,5 +41,5 @@ export function compareWithOriginal(doc, originalText, { filename, regex } = {})
   for (const id of tBefore.keys()) transforms.push({ transform: id, change: 'removed' });
   const vBefore = new Map(arr(fresh.variables).filter(isObj).map((v) => [`${v.scope}.${v.name}`, v]));
   const variables = arr(doc.variables).filter(isObj).filter((v) => !same(v.default, vBefore.get(`${v.scope}.${v.name}`)?.default)).map((v) => `${v.scope}.${v.name}`);
-  return { unchanged, changed, removed, added, transforms, variables };
+  return { unchanged, changed, removed, added, transforms, variables, lost };
 }

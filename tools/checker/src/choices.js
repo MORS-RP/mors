@@ -13,6 +13,11 @@ const pickCount = (m) => { const w = (m[2] ?? m[3]).toLowerCase(); return NUMBER
 // the "pick …:" part of a heading, which is not part of the question's name
 const PICK_PREFIX = /\b(pick|choose|select)\s*(only\s*)?(up to\s*)?(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s*:?/gi;
 const PICK_ANY = /\b(stack(able)?|any|optional|toggles?|mix|combine)\b/i;
+// a heading that asks to leave its switches as they are: never a choice
+const KEEP = /\b(always\s+(enable|enabled|on|keep|use)|required|mandatory|never\s+(disable|turn\s+off|touch)|do\s*n['’]?t\s+(touch|change|edit|disable|toggle|turn\s+off)|do\s+not\s+(touch|change|edit|disable|toggle|turn\s+off))\b/i;
+// words that only say how many to pick; a label made of these (and decoration) names no topic
+const LIMIT_WORDS = /\b(max(imum)?|min(imum)?|only|one|any|all|up\s+to|at\s+(most|least)|exactly|combination|combo|pick|choose|select|\d+)\b/gi;
+const namesATopic = (label) => /\p{L}/u.test(String(label).replace(LIMIT_WORDS, ''));
 const BRACKET = /\[([^\]]*\b(pick|choose|select|only one)\b[^\]]*)\]/i;
 
 const titleOf = (b) => (typeof b.title === 'string' && b.title.trim() ? b.title.trim() : b.id);
@@ -98,14 +103,21 @@ function shapeFrom(label, defaults, n) {
  */
 export function suggestChoices(doc) {
   const blocks = arr(doc.blocks).filter(isObj);
-  const toggled = blocks.filter((b) => isObj(b.toggle));
+  // answers are switched blocks with text of their own: never a placeholder (a block with a source) or an empty slot
+  const answerable = (b) => isObj(b.toggle) && !isObj(b.source) && typeof b.content === 'string' && b.content.trim() !== '';
+  const toggled = blocks.filter(answerable);
   const used = new Set([...blocks.map((b) => b.id), ...arr(doc.options).map((o) => o?.id), ...arr(doc.captures).map((c) => c?.id),
     ...arr(doc.transforms).map((t) => t?.id)].filter(Boolean));
   const raw = [];
 
   // 1. groups made from section headers
   for (const g of arr(doc.groups).filter(isObj)) {
-    const members = toggled.filter((b) => b.group === g.id);
+    // a section runs to the next header, but a choice it introduces ends at the first placeholder after its answers
+    const members = [];
+    for (const b of blocks.filter((x) => x.group === g.id)) {
+      if (isObj(b.source)) { if (members.length) break; continue; }
+      if (answerable(b)) members.push(b);
+    }
     if (members.length < 2) continue;
     raw.push({ label: g.label ?? g.id, members, source: `they sit under the heading "${g.label ?? g.id}"`, group: g.id });
   }
@@ -212,6 +224,8 @@ export function suggestChoices(doc) {
   const optionIds = new Set(used);
   const out = [];
   for (const c of all.filter((x) => !x.dropped)) {
+    const heading = [c.headingLabel, c.group ? groupLabel.get(c.group) : null, c.label].filter(Boolean).join(' / ');
+    if (KEEP.test(heading)) continue;
     const defaults = c.members.filter((b) => b.toggle.default === true);
     const shape = shapeFrom([...new Set([c.headingLabel, c.label, c.tag].filter(Boolean).map((x) => x.trim()))].join(' / '), defaults.length, c.members.length);
     const labels = c.members.map((b) => answerLabel(b, c.tag));
@@ -222,10 +236,12 @@ export function suggestChoices(doc) {
     const evidence = [...c.sources, ...shape.evidence];
     const conflict = shape.max === 1 && defaults.length > 1;
     if (conflict) evidence.push(`${defaults.length} of them are on by default, which doesn't fit "pick one": ask the author`);
-    const option = toId(trimDecoration(c.variable ? c.variable.split('.')[1] : c.label.replace(PICK_PREFIX, '').replace(/\(([^)]*)\)/g, (m, inner, off, all) => (trimDecoration(all.replace(m, '')) ? '' : inner))), optionIds, 'choice');
+    const topic = Boolean(c.variable || c.tag) || namesATopic(c.label.replace(PICK_PREFIX, ''));
+    if (!topic) evidence.push(`the heading "${cleanLabel(c.label)}" names no topic: ask the author for a label`);
+    const option = topic ? toId(trimDecoration(c.variable ? c.variable.split('.')[1] : c.label.replace(PICK_PREFIX, '').replace(/\(([^)]*)\)/g, (m, inner, off, all) => (trimDecoration(all.replace(m, '')) ? '' : inner))), optionIds, 'choice') : toId('', optionIds, 'choice');
     out.push({
       option,
-      label: cleanLabel(c.label.replace(PICK_PREFIX, '')) || cleanLabel(c.label),
+      label: topic ? cleanLabel(c.label.replace(PICK_PREFIX, '')) || cleanLabel(c.label) : cleanLabel(c.label),
       ...(c.group ? { group: c.group } : {}),
       blocks: members,
       min: defaults.length === 0 ? 0 : 1,
