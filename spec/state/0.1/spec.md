@@ -1339,63 +1339,8 @@ MORS Preset 0.1 revision 15 (2026-12-25), which also changed the MORS Trace 0.3 
    reasons; `preset.invalid` gains State's checks.
 10. `tests/FORMAT.md`, `mors.preset.case`: history commits may hold the new parts; greetings may carry commits.
     Revision 15 reshaped every commit of the cases into capture records and `capture_errors`.
-
-### 17.1 MORS Preset 0.1 (a host revision)
-
-1. §9.1–§9.7 point to State, keeping their numbers (§15.1); §2 and §11.3 name the new writers (lore effects and
-   captures, agent parts, recorded fallbacks, seeds, manual commits) next to `#set` and captures.
-2. §9.2: variables are State variables (§3.1), with constraints, `writers`, `fallback`, `instructions`, `examples`
-   and `display`; `scope` stays required. **Behaviour change** (decided 2026-12-25: made in the host revision that
-   adopts State): a write whose value does not fit the declared type is refused (§5.3): a template write is skipped
-   with `logic.type`, a capture operation fails. A default that does not fit still only warns.
-3. §3: top-level `state_version`, `uses` and `migrations`; the schema reuses the State `$defs` for `variables`,
-   `captures`, `uses` and `migrations`, and widens the capture `var` pattern (the `state` root and bracket segments).
-4. §7.3: a `state` root (reads by `uses`; writable and staged where §4.3 allows); §7.5: the host functions
-   `state_label`, `state_rank` and `state_instructions`; §7.8: `state` wherever `chat` may be read.
-5. §9.4: capture `source` (`reply`, `user`, `greeting`), `matches`, bracket targets, structured values, typed
-   resolution (a behaviour change for captures without `as` that write `number` or `bool` variables), the operations
-   `replace`, `upsert` and `delete`, and the new failure reasons. The sentence "Captures run only on completed
-   assistant replies, never on user messages" becomes the table of §6.4.
-6. **§9.4 steps 2–4: each capture is all or nothing on its own** (decided 2026-12-25). **Done in MORS Preset 0.1
-   revision 15**, with its `capture.error` cases: a capture that fails cancels its own operations and keeps its own
-   tags; the others apply, in order, and strip (§6.5). Staged template writes still commit, as before.
-7. §9.5: the commit parts of §7.1. **Done in MORS Preset 0.1 revision 15:** `captures` holds one capture record per
-   capture that applied (`{capture, ops}`), is never `null`, and `capture_errors` lists failed captures in place of
-   `capture_error`. Still to do: `binding` on the records of lorebook captures, the `fallbacks` part, and a fold's
-   manual commit holding `picks`. §9.6: the replay of §8.1 with owners, writers, migrations, locks and the
-   start-state order; at S0 a capture whose matching fails strips nothing of its own; "S2 within window N" (§8.2);
-   deleting a message that is not the last folds its commit (§10.3). **Done in revision 15:** each capture record
-   replays all or nothing, the other records still apply, and S0's per-capture stripping. §9.7: reprocess on user and
-   greeting messages (still to do) and over every capture, replacing `captures` and `capture_errors` whole (done in
-   revision 15, for assistant messages); locks (§10.4).
-8. §8.1 step 3: Lore 0.2 conditions read the snapshot; the lore part is staged after step 3 and is visible from step
-   5, never at step 4. §8.2 and §9.4: the continue of §15.1 item 5.
-9. §13: the State profile means MORS State 0.1 at a declared level, with the Preset host. §14: the State codes of §14
-   here (`state.locked` among them), `capture.error` once per failed capture (done in revision 15), and its new
-   reasons; `preset.invalid` gains State's checks.
-10. `tests/FORMAT.md`, `mors.preset.case`: history commits may hold the new parts; greetings may carry commits.
-    Revision 15 reshaped every commit of the cases into capture records and `capture_errors`.
 11. §3 and §9.6: `requires.state` takes `"S0"`, `"S1"`, `"S2"` or `{ "level": "S2", "window": N }` (§8.2), and
-   §9.6 names the level "S2 within window N" (decided 2026-12-25).
-
-### 17.2 MORS Lore 0.2
-
-1. `version: "0.2"`; `book.state` (§15.2) replaces the reserved member, with `captures` among its members (decided
-   2026-12-25); `book.when`, `activation.when` and a top-level `groups` list with `name` and `when`; entry `effects`.
-2. §6 step 3 and §6.9: the eligibility stop `state_condition` on every route (§15.2).
-3. §4.2: `when`, `effects` and `captures` as features for `lore.unsupported`; an entry with `when` is suppressed by an
-   engine without State, effects are only not followed, and a book's captures do not run.
-4. §4.1: conditions and effects belong to no Lore profile; a claim names them ("Keyword + State").
-5. A Lore host function `activations(entry)` and the `history` counts for conditions (§15.2), and **an entry field
-   `timing.max_activations`** (decided 2026-12-25): an entry stops at eligibility once its activation history on the
-   path (MORS Lore §6.4) holds it that many times, which an engine without State can honour, as Marinara Engine's
-   "Ephemeral" count needs.
-6. §3.1: static checks for conditions (load errors make the entry invalid) and State's checks inside `book.state`;
-   §3.2: no reserved-name check inside `book.state`, condition strings or effect values.
-7. §7 and §7.1: mappings, such as Marinara Engine's activation conditions to `activation.when` and its "Ephemeral"
-   count to `activations()`; Saucepan's per-book and per-chapter switches to `book.when` and group `when`.
-8. §8 and `tests/FORMAT.md`, `mors.lore.case`: a `state` input (the snapshot) and expected effects.
-9. §9 ("Reserved: state module") is replaced by a pointer to MORS State.
+    §9.6 names the level "S2 within window N" (decided 2026-12-25).
 
 ### 17.2 MORS Lore 0.2
 
