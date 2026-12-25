@@ -110,8 +110,8 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
       per message and rounding the whole list would remove different messages (`hawser-budget-rounding-01`); a
       continue under a budget with `names: "always"`, whose partial text is rendered as the history would render it,
       costed and never removed (§8.2) (`hawser-budget-continue-01`). `hawser-budget-order-02`, `-03` and
-      `hawser-budget-override-01` end with `budget.overflow` while units the budget may not remove are left; their
-      descriptions name the wording point of §8.3 ("when no unit is left to remove") they read;
+      `hawser-budget-override-01` end with `budget.overflow` while units the budget may not remove are left (§8.3
+      counts them as no unit left);
     - one block per source (§5): a later block with the same card field, the same lore anchor or the same outlet is
       `duplicate_source` and skipped, while a different outlet is another source (`gate-source-01`); a later
       duplicate that would run while the earlier does not (`gate-source-02`); a second examples block whose
@@ -133,9 +133,10 @@ then compared with that implementation and with an earlier sketch), and released
 
 ### Status
 
-The fixtures follow the spec revision 8 text of 2026-12-24 (Preset spec sha256 `41defc00…`, Preset schema
-`9ea1709c…`, with the strict root; with Lore spec `2a2dcbae…` (revision 6) and schema `e269468a…`, Trace 0.2 spec
-`4c20f81f…` and schema `f81debe6…`, and FORMAT.md `ec28e3d3…`). Preset revision 8 and Lore revision 6 add the
+The fixtures follow the spec revision 9 text of 2026-12-25 (Preset spec sha256 `d44568a4…`, Preset schema
+`3930157e…`, with the strict root; with Lore spec `ebff828f…` (revision 7) and schema `cb00fa94…`, Trace 0.2 spec
+`a0c16f19…` (revision 6) and schema `f81debe6…`, and FORMAT.md `de63b6e4…`). Preset revision 9 and Lore revision 7
+change no expectation: the readings they settle were removed (below). Preset revision 8 and Lore revision 6 add the
 sentences Trace 0.3 needs and change no expectation. Revision 7 changes no expectation: `hawser-budget-overflow-01`
 now lists the trimmed `messages` and `hawser-capture-idle-01` lists `ops: []` on the captures that did not run. The
 seven budget cases that remove history now list it as one `removed` range (FORMAT); their outcomes are the same. The
@@ -157,8 +158,8 @@ carries a reading. A twenty-first, `jetty-anchor-03`, added after review, is `je
 emptied; its expectation follows from the §6.3 sentences its description quotes. The sixteen cases added for
 revisions 7 and 8 were made the same way, and an implementation run on them afterwards changed no expectation. Three
 of them, the budget cases that end in `budget.overflow` (`hawser-budget-order-02`, `-order-03`,
-`hawser-budget-override-01`), carry a `reading` on that diagnostic: how they read §8.3's "when no unit is left to
-remove", which their descriptions explain. Where the text does not decide a member, the case leaves it out and its
+`hawser-budget-override-01`), carried a `reading` on that diagnostic; revision 9 states it in §8.3 ("once every kind
+in `trim_order` has no unit left"), so the readings are gone and the four overflow cases quote that sentence. Where the text does not decide a member, the case leaves it out and its
 description says why.
 
 Where the text does not decide a point, the expectation rests on a reading, and the fixture says so: `reading` on an
@@ -214,7 +215,9 @@ members it defines (`placement`, `by_slot`, the lore-buffer `matched_keys`). Six
 
 Revision 5 of both (2026-12-24) changes no expectation: `lore-group-weight-02` now lists its zero-total group
 address with `u` null, and `lore-filter-order-02` lists `pass` and `matched_keys` as `null` on an eligibility stop.
-Lore revision 6 changes no expectation either. Eleven cases were added for revisions 5 and 6, made the same way (an
+Lore revision 6 changes no expectation either, and neither does revision 7 (2026-12-25): `lore-static-reserved-02` and
+`-03` now list their unbound book's entries in `no_decision` (FORMAT), and `lore-recursion-exclude-03` drops its
+reading, which §6.9 now states. Eleven cases were added for revisions 5 and 6, made the same way (an
 implementation run on them afterwards changed no expectation):
 
 - books that fail only outside their entries: a reserved name in a book's `extensions` beside an entry that would

@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "hawser-budget-override-01",
-  "description": "Preset 0.1 revision 8, §8.3, §5.3 and §14: the hawser inputs of `hawser-budget-history-01` (seven chat messages; one examples block of three dialogues, each after a separator; the history block with `names: \"none\"`), `keep_min_messages: 2`, `trim_order: [\"history\", \"examples\"]`, except that the examples block carries `override: \"card.system_prompt\"` and the card's `system_prompt` is \"Samples follow:\\n{{original}}\" (`engine.allow_overrides: true`), and a case limit (90) below the size of the list with the history at its minimum. Exercises \"an examples block that an override replaces (5.3) ... [is] one message ... and [is] never trimmed\" and \"If the list still exceeds the limit when no unit is left to remove, the engine emits the trimmed list and reports `budget.overflow`\": the override message (the block's role, `system`, §5; block reason `override_applied`) stays, the oldest history messages go down to `keep_min_messages` (`m1` to `m5`), and the engine reports `budget.overflow`. Wording point: the history messages that `keep_min_messages` protects are still there, so the case reads \"no unit is left to remove\" as no unit that the engine may remove (history messages that `keep_min_messages` protects are not counted as left); read literally, the condition is never met while they remain and the text gives no outcome. Every counted text has a code-point count divisible by 4.",
+  "description": "Preset 0.1 revision 9, §8.3, §5.3 and §14: the hawser inputs of `hawser-budget-history-01` (seven chat messages; one examples block of three dialogues, each after a separator; the history block with `names: \"none\"`), `keep_min_messages: 2`, `trim_order: [\"history\", \"examples\"]`, except that the examples block carries `override: \"card.system_prompt\"` and the card's `system_prompt` is \"Samples follow:\\n{{original}}\" (`engine.allow_overrides: true`), and a case limit (90) below the size of the list with the history at its minimum. Exercises \"an examples block that an override replaces (5.3) ... [is] one message ... and [is] never trimmed\" and \"If the list still exceeds the limit once every kind in `trim_order` has no unit left (history messages that `keep_min_messages` protects, and units of kinds that `trim_order` does not list, are not units left), the engine emits the trimmed list and reports `budget.overflow`\": the override message (the block's role, `system`, §5; block reason `override_applied`) stays, the oldest history messages go down to `keep_min_messages` (`m1` to `m5`), and the engine reports `budget.overflow`. Every counted text has a code-point count divisible by 4.",
   "preset": {
     "inline": {
       "format": "mors.preset",
@@ -252,8 +252,7 @@
     "diagnostics": [
       {
         "code": "budget.overflow",
-        "level": "warning",
-        "reading": "§8.3 \"when no unit is left to remove\" is read as no unit that the engine may remove: the history messages that `keep_min_messages` protects are not counted as left (see the description)."
+        "level": "warning"
       }
     ]
   }

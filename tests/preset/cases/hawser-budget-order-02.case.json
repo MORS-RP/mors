@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "hawser-budget-order-02",
-  "description": "Preset 0.1 revision 8, §8.3 and §14: the hawser inputs of `hawser-budget-history-01` (seven chat messages; one examples block of three dialogues, each after a separator; the history block with `names: \"none\"`), with `keep_min_messages: 2` and `trim_order: [\"history\"]` (the examples kind is not listed), and a case limit (90) below the size of the list with the history at that minimum. Exercises \"A kind that `trim_order` does not list is never removed\" and \"If the list still exceeds the limit when no unit is left to remove, the engine emits the trimmed list and reports `budget.overflow`\": the oldest history messages go down to the minimum (`m1` to `m5`), the three example dialogues stay, and the engine reports `budget.overflow`. Wording point: the three example dialogues are still there, so the case reads \"no unit is left to remove\" as no unit that the engine may remove (units of a kind that `trim_order` does not list are not counted as left); read literally, the condition is never met while they remain and the text gives no outcome. Every counted text has a code-point count divisible by 4.",
+  "description": "Preset 0.1 revision 9, §8.3 and §14: the hawser inputs of `hawser-budget-history-01` (seven chat messages; one examples block of three dialogues, each after a separator; the history block with `names: \"none\"`), with `keep_min_messages: 2` and `trim_order: [\"history\"]` (the examples kind is not listed), and a case limit (90) below the size of the list with the history at that minimum. Exercises \"A kind that `trim_order` does not list is never removed\" and \"If the list still exceeds the limit once every kind in `trim_order` has no unit left (history messages that `keep_min_messages` protects, and units of kinds that `trim_order` does not list, are not units left), the engine emits the trimmed list and reports `budget.overflow`\": the oldest history messages go down to the minimum (`m1` to `m5`), the three example dialogues stay, and the engine reports `budget.overflow`. Every counted text has a code-point count divisible by 4.",
   "preset": {
     "inline": {
       "format": "mors.preset",
@@ -282,8 +282,7 @@
     "diagnostics": [
       {
         "code": "budget.overflow",
-        "level": "warning",
-        "reading": "§8.3 \"when no unit is left to remove\" is read as no unit that the engine may remove: the example dialogues, of a kind that `trim_order` does not list, are not counted as left (see the description)."
+        "level": "warning"
       }
     ]
   }

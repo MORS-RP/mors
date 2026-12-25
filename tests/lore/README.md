@@ -96,12 +96,13 @@ and 6: `lore-static-reserved-02`, `lore-static-reserved-03`, `lore-static-regex-
 engine without `greetings` can run the cooldown half. Every one of them lists `budget_used` and the `cost` of every
 decision that reached admission, and lists as `null` the members that Trace §2 says a decision does not carry where
 the case tests them (`via`, `pass` and `matched_keys` on eligibility stops, `via` on match stops, `group` on the
-members of a group that did not lose it, `index` on a book-level finding). One of them carries a reading:
-`lore-recursion-exclude-03` reads "the first pass that ran whose lore buffer held the key" (§6.9, Trace §2) with
-§6 step 7's definition of a match in the lore buffer, where a match across the join counts (`reading` on the
-decision of `keeper`). FORMAT cannot assert that an entry has no decision, so in `lore-static-reserved-02` and
-`lore-static-reserved-03` the entries of the unbound book are shown absent by `by_slot`, `texts`, `budget_used` and
-the diagnostics, where no extra item is allowed.
+members of a group that did not lose it, `index` on a book-level finding). Lore 0.1 revision 7 changes no
+expectation either. It makes text of the one reading these cases carried: on `exclude_recursion`, `pass` is the
+first pass that ran in which a key or pattern of the entry matched in the lore buffer, as §6 step 7 defines a match
+there (§6.9, Trace §2), so `lore-recursion-exclude-03` no longer carries a `reading` on the decision of `keeper`.
+With FORMAT's new `expect.no_decision`, `lore-static-reserved-02` and `lore-static-reserved-03` list the entries of
+the unbound book as having no decision; `by_slot`, `texts`, `budget_used` and the diagnostics, where no extra item
+is allowed, show it too.
 
 Two rules hold for the whole suite:
 

@@ -3,6 +3,10 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- Checker, round 5: a regex trigger whose flags fail the schema is still checked for its pattern (no repeat check,
+  no `empty_match`); a lorebook that is not bound gets one book-level `reserved_name` and no entry findings, not even
+  the entries' schema items; a preset or lorebook of another version is still checked for reserved names; the trace
+  viewer has a test for two hidden texts with the same key and different fingerprints ("differ").
 - Website: the trace viewer (`/trace/`, "View a trace") opens a Trace 0.2 or 0.3 file in the browser and explains
   it turn by turn (Prompt, Not in the prompt, State, Reply, Lore, Raw JSON), shows redacted texts as "hidden (N
   characters)" and narrator content only on request, and compares two traces by Trace 0.3 §6 (inputs first, then the
@@ -103,6 +107,85 @@ Each module is versioned separately. Drafts change without notice until publishe
   count}` instead of one item each, so a trace of a long chat stops growing with every turn (decided with the Trace
   0.3 review). Preset §8.3 says the same. The seven budget cases that remove history list it that way; their outcomes
   are the same.
+
+## Preset 0.1 (draft) — revision 9, 2026-12-25
+- Answers the first independent implementation's notes on revisions 7 and 8. No expectation of a merged case or Logic
+  row changes.
+- New block member `starts_reply` (§5, §9.4). A prefill usually steers the reply and is not part of it; that stays the
+  default. A prefill block with `starts_reply: true` writes the first words of the reply instead: when its message
+  ends the list and was sent as a prefill, the **reply text** is that message's text followed by `R`. Captures, their
+  ranges and the stored message use the reply text; `R` stays the model's output. Only the last message can start the
+  reply, and on a continue the flag has no effect. Schema: one optional boolean.
+- The prefill on a continue (open question Q11, decided): the trailing assistant messages are the prefill, a prefill
+  block's message and, on a continue, the partial text after it (§8.1). `R` is the continuation alone (§9.4). An
+  adapter for a model without prefill support reports `assembly.prefill_unsupported`.
+- §5: the earliest block with a source owns it, valid or not; a source whose first block is invalid is placed by no
+  block. A block skipped for a repeated source keeps its toggle option (§3). Channel names and outlets compare by code
+  points as written.
+- §8.2: a continue's partial text takes the name prefix of the valid history block's `names` whether or not that block
+  runs, else `"group"`; it is emitted even when the prompt transforms empty it; the newest history message also has
+  distance 0. Its prompt transforms read the state through the target, its whole commit included (§10.3).
+- §8.3: `budget.overflow` once every kind in `trim_order` has no unit left; protected history messages and unlisted
+  kinds are not units left.
+- §12: a document that is not a MORS preset gets only a `schema` finding; a MORS preset of another version is checked
+  for reserved names like any refused file. §14: a finding in no item carries no id.
+- Clarified: an empty source contributes no message but its block still runs (§6.1); a message that a prompt
+  transform empties is still laid out (§6.2); §8.1 steps 7–8 name the partial; §15 keeps picks whole.
+
+## Tests, 2026-12-25 (round 5, Preset part)
+- `tests/FORMAT.md`, Preset case:
+  - a **case error** is defined once: a runner reports it and counts it neither as passed nor as failed;
+  - `includes_prefill` on a continue is a case error; with a `starts_reply` prefill the text is used as it is;
+  - a runner reports `assembly.prefill_unsupported` when the list ends with an assistant message and `model.prefill`
+    is false;
+  - history is given as stored (a greeting already substituted); `card.examples` as one text is a case error;
+  - `removed.count` doesn't count hidden messages; capture ranges count in the text the captures read;
+  - `null` as a value covers a write's `value`, a draw's `result` and a pick's `value` too; a member listed flat and
+    under `turn` is defined through Trace 0.3 Annex A; on a continue with a target, `reply.id` is absent or the
+    target's id.
+- `hawser-budget-order-02`, `-03`, `-override-01`: the `reading` is gone now that §8.3 says it; the four overflow
+  cases quote the new sentence. `hawser-default-type-01`'s description no longer says §14 gives a variable no id.
+
+## Lore 0.1 (draft) — revision 7, 2026-12-25
+- Answers the first independent implementation's notes on revisions 5 and 6. No expectation of a merged case changes.
+- Decided: regex flags that hold a letter outside `imsu` fail only the schema, even when they also repeat a letter
+  (`iiv`, `gg`). The trigger's pattern is still checked, under `u` alone whatever the flags, so a disallowed pattern
+  under such flags is `regex_pattern` and is listed in `regex_errors`.
+- Decided: a book that is not bound gets one `reserved_name` if it holds a reserved name anywhere, its entries
+  included; its entries get no finding of their own.
+- On `exclude_recursion`, Trace `pass` is the first pass that ran in which a key or pattern of the entry matched in
+  the lore buffer as §6 step 7 defines it (a match across the join counts).
+- `timing.sticky` and `timing.cooldown` default to 0 (schema `default` added).
+- Clarified: a group's members are found by name after NFC; an entry that lore cannot trigger is still matched
+  against the lore buffer, only to tell whether it stops with `exclude_recursion`; outlet names compare by code
+  points as written, without NFC, as in Preset §5.
+
+## Trace 0.2 (draft) — revision 6, 2026-12-25
+- On `exclude_recursion`, `pass` is the first pass that ran in which a key or pattern of the entry matched in the
+  lore buffer (MORS Lore §6 step 7).
+- `group.name` is the name after NFC, and its scope follows binding or namespace, only under the `portable` policy;
+  under a native policy it is the group as the engine names it.
+
+## Trace 0.3 (draft), 2026-12-25
+- The two Trace 0.2 revision 6 sentences, plus: `roll` is only the entry's probability roll (a group's weighted
+  choice is not recorded on decisions); a decision that did not reach admission has no `cost`; under `portable`,
+  `sticky_left` and `cooldown_left` are the generations left after this one.
+- §6.3: two redaction objects with the same length, digests and the same key are equal if the digests are equal and
+  differ if not; any other pair is not comparable. A summarised non-string and a string equal to its RFC 8785 text
+  cannot be told apart.
+- An id-less entry's diagnostics go to `run.diagnostics`. Annex A maps the lore case's `no_decision`.
+- Preset part: the trailing assistant messages of the list are the prefill, the last of them the partial text on a
+  continue (§2.5 `messages`); capture ranges count in the reply text, which starts with a `starts_reply` prefill, and
+  `capture_mismatch` allows ranges in that prefill (§2.6, §7); a pick that the pick map answers is a read, summarised
+  like any read, while pick values stay whole (§3.6); `removed` names the one valid examples block, and `count`
+  counts laid-out messages only (§2.5).
+
+## Tests, 2026-12-25 (Lore)
+- `tests/FORMAT.md`, Lore cases: refs name entries everywhere in a case, `expect` included; `woken_by` compares as a
+  set; new `expect.no_decision` (entries that must have no decision); the null rule names Trace 0.2 §2 for lore
+  decisions; one `schema` item per entry or book.
+- `lore-static-reserved-02` and `-03` list the unbound book's entries in `no_decision`; `lore-recursion-exclude-03`
+  drops its reading, now text. No expectation changes.
 
 ## Lore 0.1 (draft) — revision 6, 2026-12-24
 - §6.9: a placed entry whose text a preset's name substitution and prompt transforms make empty is `fired_empty`

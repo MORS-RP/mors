@@ -2,11 +2,12 @@
 
 Part of **MORS — Measurable Open Roleplay Standard**.
 
-Status: **draft for discussion**, revision 6 of 2026-12-24. First draft 2026-12-22; revision 1 (2026-12-23) folded
+Status: **draft for discussion**, revision 7 of 2026-12-25. First draft 2026-12-22; revision 1 (2026-12-23) folded
 in two independent reviews, an engine comparison and the decisions recorded in the changelog; revision 2 answers the
 notes of the first independent implementation; revision 3 (2026-12-23) answers the implementation's notes on
 revision 2; revision 4 (2026-12-24) answers its notes on revision 3; revision 5 (2026-12-24) answers its notes on
-revision 4; revision 6 of 2026-12-24 adds the sentences that MORS Trace 0.3 needs (see the changelog).
+revision 4; revision 6 (2026-12-24) adds the sentences that MORS Trace 0.3 needs; revision 7 of 2026-12-25 answers
+its notes on revisions 5 and 6 (see the changelog).
 Machine-readable schema: [`schemas/lore/0.1/schema.json`](../../../schemas/lore/0.1/schema.json).
 Companion documents: [MORS Preset 0.1](../../preset/0.1/spec.md) (places the slots, defines name substitution),
 [MORS Trace 0.2](../../trace/0.2/spec.md) (records every decision this algorithm makes), and the
@@ -128,7 +129,7 @@ type Activation = {
     triggerable_by_lore?: boolean; // default true
     can_trigger?: boolean;         // default true
   };
-  timing?: { sticky?: number; cooldown?: number };   // in generations (6.4)  (Extended)
+  timing?: { sticky?: number; cooldown?: number };   // in generations (6.4); each default 0  (Extended)
   scan?: Partial<ScanSettings>;    // per-entry override (not `budget`)
   budget_exempt?: boolean;         // default false
   when?: unknown;                  // reserved for the state module (section 9); preserve, never interpret
@@ -176,8 +177,9 @@ Rules the schema can't express are static checks. A violation makes entries inva
 with the check named:
 
 - `duplicate_id`: two or more entries share an id; every entry that shares it is invalid.
-- `regex_pattern`: a regex trigger's pattern doesn't compile or isn't allowed, or its flags repeat a letter (6.2);
-  the entry is invalid. Flags that are not a string, or hold a letter outside `imsu`, fail the schema only.
+- `regex_pattern`: a regex trigger's pattern doesn't compile or isn't allowed (6.2), or its flags repeat a letter;
+  the entry is invalid. Flags that are not a string, or hold a letter outside `imsu`, fail the schema only, even when
+  they also repeat a letter; the trigger's pattern is still checked (6.2).
 - `zero_weights`: in a book without a namespace, a group whose `select` is `weight` (step 6) and whose members,
   valid or not, all have weight 0, a group of one member included: all its members are invalid. A member whose
   `weight` is not a number counts as the default 100. A group with no `select` (step 6: none of its members is valid
@@ -207,7 +209,8 @@ Connection data is forbidden in a lorebook as in MORS Preset §12: producers MUS
 `book.state` and `activation.when`; a reserved name is `lore.invalid` (check `reserved_name`). Inside an entry it
 makes that entry invalid; anywhere else it makes the whole book invalid (3.1). It is reported as 3.1 says, once for
 the entry or the book however many reserved names it holds; a reserved name that the schema also rejects fails both
-checks.
+checks. A book that is not bound (3.1) gets one `reserved_name` if it holds a reserved name anywhere, its entries
+included, and its entries get no finding of their own.
 
 ## 4. Profiles and claims
 
@@ -285,7 +288,8 @@ the slot they fall into; when several slots fall back, they are appended in the 
 list, then `personality_append`, then `scenario_append` (the order in which section 3 lists the slots).
 
 **A `named` outlet the preset doesn't place is never moved**: its entries are dropped, because an author who keeps
-text behind an outlet means it to appear only where the outlet is placed.
+text behind an outlet means it to appear only where the outlet is placed. Outlet names compare by code points as
+written, without NFC (Preset §5).
 
 Each unplaced slot or outlet that has admitted entries (an entry with empty content counts, 5) is reported once with
 `lore.unbound_anchor` (`fallback`: the slot used, or `null`). A trace reports dropped entries at placement with
@@ -350,13 +354,14 @@ as section 5 does.
    `probability` is 0 (the candidate stops with `chance`) or 1 (it is kept). This happens **before** group
    selection, so a failed roll can't win a group.
 6. **Groups** (Extended): for every group (6.6), keep at most one member (sticky members aside, below). A group's
-   members are the entries of its scope (6.6) whose `activation.group.names` lists its name, valid or not; they are
-   considered in (binding rank, id) order. All members of a group SHOULD have the same `select`; if they don't, the
-   group uses the `select` of its first member in (binding rank, id) order that is valid apart from the check
-   `zero_weights` (3.1), whether or not that member is a candidate. A group with no such member has no `select`:
-   none of its members can run, and it gives no `group_select`. Validators, and engines when they load the books
-   (6.8), warn (`lore.lint`, check `group_select`) for each member they can see whose `select` differs from that of
-   a group it belongs to, with that member's ref, once per entry however many of its groups it differs from (6.8).
+   members are the entries of its scope (6.6) whose `activation.group.names` lists its name (compared after NFC,
+   6.6), valid or not; they are considered in (binding rank, id) order. All members of a group SHOULD have the same
+   `select`; if they don't, the group uses the `select` of its first member in (binding rank, id) order that is valid
+   apart from the check `zero_weights` (3.1), whether or not that member is a candidate. A group with no such member
+   has no `select`: none of its members can run, and it gives no `group_select`. Validators, and engines when they
+   load the books (6.8), warn (`lore.lint`, check `group_select`) for each member they can see whose `select` differs
+   from that of a group it belongs to, with that member's ref, once per entry however many of its groups it differs
+   from (6.8).
    - `weight`: a weighted choice among the surviving members (6.7).
    - `order`: the member with the highest `order` wins (unlike placement, where lower comes first); a tie goes to the
      first in (binding rank, id) order.
@@ -384,6 +389,8 @@ as section 5 does.
      pass p is the content, after name substitution, of the entries activated in passes before p whose
      `recursion.can_trigger` is true, in (pass, binding rank, id) order, joined with `"\n"`.
 
+   An entry whose `recursion.triggerable_by_lore` is false is matched against the lore buffer the same way, only to
+   tell whether it stops with `exclude_recursion` (6.9); that match never makes it a candidate.
    `recursion.triggerable_by_lore` and `recursion.can_trigger` govern only text matching against the lore buffer;
    tag triggers and `emits` are not affected. Each pass repeats steps 3–6 for the new candidates. Each entry goes
    through steps 4–6 at most once per run, in the first pass in which it becomes a candidate; an entry removed at
@@ -442,8 +449,10 @@ only characters whose properties are the same in all those versions.
 Regex triggers use the rules of Preset `matches()`, by reference (Preset §7.5, §10.4): ECMAScript syntax evaluated
 with flag `u`, a portable pattern, no lookaround, no backreferences, no number above 1,000 in a braced quantifier,
 and no chain of nested braced quantifiers whose counts multiply to more than 1,000 (Preset §7.5). Flags are a subset
-of `imsu`, each at most once; `u` always applies. A pattern outside these rules, or a repeated flag, fails the static
-check `regex_pattern` (3.1): its entry is invalid and never activated, and the trigger is kept on re-export.
+of `imsu`, each at most once; `u` always applies. Whether a pattern follows these rules does not depend on its flags:
+it is checked under `u` alone, as Preset `matches()` checks it. A pattern outside these rules, or a repeated flag
+(flags that fail the schema don't), fails the static check `regex_pattern` (3.1): its entry is invalid and never
+activated, and the trigger is kept on re-export.
 
 Regex triggers run on the NFC buffer, with the pattern as written; `i` uses ECMAScript's case-insensitive matching
 under `u`, which can differ from the folding of keys (6.1). A regex trigger matches when the pattern finds a match
@@ -576,14 +585,16 @@ it is enabled, a disabled entry `disabled` whether or not the engine would suppr
 entry `unsupported_condition`. An entry is reported at the step that removed it, in the pass where it became a
 candidate; an eligible entry that never became one is reported at match. For an entry that fails `regex_pattern`,
 `regex_errors` lists the pattern of each failing trigger as written (without its flags), in trigger order, each
-pattern once; a trigger fails when its pattern breaks the rules of 6.2 or its flags repeat a letter. The portable
-policy reports both bounds of `window` with `window`; `delay` is for native policies. An admitted entry with empty
-content has the result `fired_empty` when it is placed, and so has a placed entry whose text is `""` after the
-preset's name substitution and prompt transforms (Preset §6.3, MORS Trace 0.3 §2.4; no conformance format observes
-this yet); an entry whose slot or outlet is dropped stops at placement, whatever its content (5, 5.1).
+pattern once; a trigger fails when its pattern breaks the rules of 6.2 or its flags repeat a letter (flags that fail
+the schema don't). The portable policy reports both bounds of `window` with `window`; `delay` is for native
+policies. An admitted entry with empty content has the result `fired_empty` when it is placed, and so has a placed
+entry whose text is `""` after the preset's name substitution and prompt transforms (Preset §6.3, MORS Trace 0.3
+§2.4; no conformance format observes this yet); an entry whose slot or outlet is dropped stops at placement,
+whatever its content (5, 5.1).
 
 - `pass`: on `recursion_limit`, the pass in which a route would make it a candidate (step 7), whether or not that
-  pass runs; on `exclude_recursion`, the first pass that ran whose lore buffer held the key; on `no_key_match`, 0.
+  pass runs; on `exclude_recursion`, the first pass that ran in which a key or pattern of the entry matched in the
+  lore buffer (step 7); on `no_key_match`, 0.
 - `via`: `constant` (an `always` entry), `sticky`, `manual` (a request), `semantic` (evidence), `tag`, or
   `recursion` (a key or pattern matched in the lore buffer). A keyword or regex match in the scan buffer is
   `secondary` when the entry has a `secondary` filter and passed it, else `key` or `regex`.
@@ -696,7 +707,8 @@ decisions:
 - `seed` (as in Preset §7.7), `cost`, `budget` (the run's merged budget) and `context` (the host's context size);
 - what the host prompt places (`placed`, `author_note`) and the names for substitution (`names`);
 - `expect`: the entries per slot in order, the slot texts, the decision of any listed entry in MORS Trace 0.2
-  vocabulary, the addressed rolls, the pass count, the budget used (Trace `budget.used`), and diagnostics.
+  vocabulary, the entries that must have no decision, the addressed rolls, the pass count, the budget used (Trace
+  `budget.used`), and diagnostics.
 
 Comparison rules are in `tests/FORMAT.md`. Cost functions: `{"kind": "codepoints/4"}` costs ⌈n ÷ 4⌉, where n is the
 number of code points of the entry's content after name substitution, as written (not normalised); `fixed` costs
@@ -772,7 +784,13 @@ the survivors' total weight is 0 (6.7); a `weight` that is not a number counts a
 (3.1); an admitted entry with empty content whose slot or outlet is dropped stops at placement (5, 6.9). Revision 6
 decided: a placed entry whose text is `""` after a preset's name substitution and prompt transforms is `fired_empty`
 (6.9; MORS Trace 0.3 §2.4); `lore.regex_timeout` names the timed-out trigger in `data.trigger`, with the entry's `ref`
-(6.2, 6.8), so that a trace can record it as an input (MORS Trace 0.3 §6.1).
+(6.2, 6.8), so that a trace can record it as an input (MORS Trace 0.3 §6.1). Revision 7 decided: flags that hold a
+letter outside `imsu` fail the schema only, even when they also repeat a letter, and the trigger's pattern is still
+checked, under `u` alone whatever the flags (3.1, 6.2); a book that is not bound gets one `reserved_name` if it holds
+a reserved name anywhere, its entries included, and its entries get no finding of their own (3.2); on
+`exclude_recursion`, Trace `pass` is the first pass that ran in which a key or pattern of the entry matched in the
+lore buffer (6.9); `timing.sticky` and `timing.cooldown` default to 0 (3); outlet names compare by code points as
+written, without NFC (5.1).
 
 - **Q11** Should `max_entries` count `budget_exempt` entries? (0.1: no.)
 - **Q12** Native annexes for engines other than SillyTavern: who writes and maintains them?

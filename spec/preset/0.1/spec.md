@@ -1,7 +1,7 @@
 # MORS Preset 0.1 — draft
 
-`format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision 8,
-2026-12-24: the sentences that MORS Trace 0.3 needs (see the changelog).
+`format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision 9,
+2026-12-25: answers to the implementation's notes on revisions 7 and 8 (see the changelog).
 Companion documents: [MORS Lore 0.1](../../lore/0.1/spec.md), [MORS Trace 0.2](../../trace/0.2/spec.md), and the
 [MORS Trace 0.3](../../trace/0.3/spec.md) draft (§15).
 Schema: [`schemas/preset/0.1/schema.json`](../../../schemas/preset/0.1/schema.json).
@@ -101,12 +101,13 @@ type Group = { id: Id; label: string; description?: string; parent?: Id; collaps
 ```
 
 Ids of options, blocks, captures and transforms share one namespace and MUST be unique across all four. Of two items
-that share an id, the later is the one that comes later in the order options, blocks, captures, transforms (each
-array in its own order); a block skipped as the later of two sharing an id declares no toggle option (4.4). Variable
-names are unique per scope. Choice `value`s are unique within an option. Group ids are unique among groups (a
-namespace of their own); every `group` and `parent` names a declared group, and parents form a tree. The schema
-allows no members it does not define, at the top level as everywhere else: an app's own data goes in `native` or
-`extensions` (§12), so a misspelt member is a schema violation instead of being ignored.
+that share an id, the later is the one that comes later in the order options, blocks, captures, transforms (each array
+in its own order); a block skipped as the later of two sharing an id declares no toggle option (4.4); any other invalid
+block keeps its toggle option, the later of two blocks sharing a source included. Variable names are unique per scope.
+Choice `value`s are unique within an option. Group ids are unique among groups (a namespace of their own); every `group`
+and `parent` names a declared group, and parents form a tree. The schema allows no members it does not define, at the
+top level as everywhere else: an app's own data goes in `native` or `extensions` (§12), so a misspelt member is a schema
+violation instead of being ignored.
 
 **Static checks.** Rules of §3–§10 that the schema can't express (the namespaces above, choice ranges and defaults,
 placement switches, one block per source, declared capture variables, option cycles, pattern validity) are static
@@ -233,6 +234,7 @@ type Block = {
   evaluate?: "early" | "normal" | "late";   // evaluation phase, default "normal" (§8.1)
   override?: "card.system_prompt" | "card.post_history";   // §5.3
   keep_empty?: boolean;          // default false (§5.2)
+  starts_reply?: boolean;        // default false: a prefill that begins the reply (§9.4)
 };
 
 type Placement = {
@@ -253,10 +255,12 @@ A block MUST have `content`, `source`, or both (a source with a wrapper, §6.1).
 `source: { from: "history" }` MUST NOT have `content`.
 
 **Each source is placed by at most one block.** A block's source is its `source.from`, together with `anchor` and
-`outlet` for `lore` and `name` for `channel` (`separator` and `names` don't count). A preset has at most one block per
-source, so at most one history block and at most one examples block. A block whose source is the same as an earlier
-block's is invalid and skipped (7.8), whether or not either of them runs: `preset.invalid` with the check
-`history_blocks` for an extra history block, and `duplicate_source` for any other source.
+`outlet` for `lore` and `name` for `channel` (`separator` and `names` don't count; channel names and outlets compare by
+code points as written). A preset has at most one valid block per source, so at most one valid history block and one
+valid examples block. A block whose source is the same as an earlier block's, valid or not, is invalid and skipped
+(7.8), whether or not either of them runs: `preset.invalid` with the check `history_blocks` for an extra history
+block, and `duplicate_source` for any other source. So a source whose first block is invalid for another reason is
+placed by no block (for `lore`, its anchor or outlet is not placed, 6.3).
 
 ### 5.1 Running a block
 
@@ -343,10 +347,10 @@ type LoreAnchor = "before_character" | "after_character" | "before_examples" | "
 
 ### 6.1 Wrappers
 
-A block whose source text is **empty after trimming whitespace** is skipped (trace `source_empty`), with or without
-`content`, unless `keep_empty` is true; then it emits one empty message, its `content` is still not evaluated (no
-draws, writes or picks), and its trace reason is `null`. The history block is exempt: with no messages it simply
-lays out nothing (see 8.3 for `trimmed`).
+A block whose source text is **empty after trimming whitespace** contributes no message (trace `source_empty`; the block
+still runs, 5.1), with or without `content`, unless `keep_empty` is true; then it emits one empty message, its `content`
+is still not evaluated (no draws, writes or picks), and its trace reason is `null`. The history block is exempt: with no
+messages it simply lays out nothing (see 8.3 for `trimmed`).
 
 A block with both `source` and `content` is a wrapper: `content` is evaluated with the variable `source` bound to
 the source text (a string), e.g. `"<scenario>\n{{ source }}\n</scenario>"`. When the source is empty, `content` is
@@ -362,9 +366,10 @@ system and narrator messages are `system`. A message the host excludes from the 
 Prompt transforms (§10) apply here. Reasoning is not laid out as history in 0.1.
 
 **Name prefixes** (`names`): the prefix is `<name>: `, on user and assistant messages only; the name is the message's
-own speaker, else the persona's (user) or the character's (assistant). It is added after prompt transforms. `group`
-adds prefixes only when `gen.group` is true; `always` adds them even to examples whose text already starts with a
-speaker prefix (a host that splits examples itself may leave one in place).
+own speaker, else the persona's (user) or the character's (assistant). It is added after prompt transforms. A message
+that a prompt transform empties is still laid out: with empty content, or with the prefix alone. `group` adds prefixes
+only when `gen.group` is true; `always` adds them even to examples whose text already starts with a speaker prefix (a
+host that splits examples itself may leave one in place).
 
 **Examples.** The input is a list of example dialogues, each a list of `{role, content}` messages; hosts that keep
 examples as one text split it first (Annex B gives the common convention). `examples` produces those messages; each
@@ -717,12 +722,13 @@ For one generation of type `T`:
    the history block, depth insertions per 5.4, empty blocks dropped (5.2). Placement switches are resolved from
    options. Evaluation order and layout order are independent: a block can be evaluated late (to read what other
    blocks set) and still be placed at the top.
-7. **Budget** (8.3).
-8. **Emit** the list and, if tracing, the trace.
+7. **Budget** (8.3); a continue's partial text is counted (8.2).
+8. **Emit** the list, on a continue with the partial text at its end (8.2), and, if tracing, the trace.
 
-A trailing `assistant` message is a **prefill**. Presets SHOULD guard prefill blocks with `when: "model.prefill"`;
-an adapter that receives a trailing assistant message for a model without prefill support reports
-`assembly.prefill_unsupported` and decides (drop it, or convert it); the canonical list itself is not changed.
+The trailing `assistant` messages of the list are the **prefill**: the messages of prefill blocks and, on a continue,
+the partial text after them (8.2). Presets SHOULD guard prefill blocks with `when: "model.prefill"`; an adapter that
+receives a prefill for a model without prefill support reports `assembly.prefill_unsupported` and decides (drop it, or
+convert it); the canonical list itself is not changed.
 
 ### 8.2 Generation types
 
@@ -735,10 +741,13 @@ names, else the last message if it is an assistant message (otherwise nothing is
 assembles like `normal`, while `gen.type` and `on` still see the requested type). The history excludes the target and everything after it, and the state snapshot is the
 target's **baseline**: the state before it (9.6). For `continue`, the snapshot also includes the target's own
 template part and picks (9.5) and then the target's manual commits (9.7), and the canonical list ends with the
-target's partial text (its stored text, as the history would render it; that text is also what it costs) as an
-assistant message, after layout and budget (after a prefill, if a prefill block also runs on `continue`); the partial
-text is counted toward the budget and never removed (8.3). For prompt transforms the partial text has distance 0
-(10.1); the history messages keep the distances they have in the history.
+target's partial text (its stored text, as the history would render it: after prompt transforms, with the name prefix
+of the valid history block's `names`, whether or not that block runs, or of the default `"group"` without one; that
+text is also what it costs) as an assistant message, after layout and budget (after a prefill block's message, if a
+prefill block also runs on `continue`); the partial text is counted toward the budget and never removed (8.3). For
+prompt transforms the partial text has distance 0 (10.1); the history messages keep the distances they have in the
+history, so the newest history message has distance 0 too. A partial text that the prompt transforms empty is still
+emitted, with its name prefix if any.
 
 ### 8.3 Budget
 
@@ -764,10 +773,9 @@ until it no longer does. It takes the kinds in `trim_order` in turn, each until 
   the chat messages the history block lays out (6.2): a greeting, a system message and a message that a prompt
   transform left empty count and are removed like any other. Depth insertions are not history messages, and the
   target of a regenerate, swipe or continue is not in the history (8.2).
-- `examples`: an example dialogue whole, last first. A unit is one dialogue of the examples block (a preset has at
-  most one, 5) with its separator, wherever the block is placed. A wrapper over examples, an examples block that an
-  override replaces (5.3) and the empty message of a `keep_empty` examples block are one message each and are never
-  trimmed.
+- `examples`: an example dialogue whole, last first. A unit is one dialogue of the valid examples block (5) with its
+  separator, wherever the block is placed. A wrapper over examples, an examples block that an override replaces (5.3)
+  and the empty message of a `keep_empty` examples block are one message each and are never trimmed.
 
 A kind that `trim_order` does not list is never removed, so `[]` removes nothing. A unit that costs nothing is still
 removed and listed. No other message is removed: the messages of other blocks, wrappers, the card's depth prompt,
@@ -775,11 +783,13 @@ lore `at_depth` entries and a continue's partial text are counted and stay. Afte
 again from the start (8.1 step 6) with the history that is left, so depth insertions are placed against it; nothing
 is evaluated again. Lore budgets are the lore engine's (MORS Lore).
 
-If the list still exceeds the limit when no unit is left to remove, the engine emits the trimmed list and reports
-`budget.overflow`; the host decides what to send. A block that lost all its messages gets the trace reason `trimmed`
-(5.2 gives the order of reasons): the history block too, when it laid out chat messages and the budget removed all of
-them. A history block with no chat messages to lay out has no reason. The trace lists the removals in removal order: the
-removed history messages, always the oldest, as one range, and each removed example dialogue.
+If the list still exceeds the limit once every kind in `trim_order` has no unit left (history messages that
+`keep_min_messages` protects, and units of kinds that `trim_order` does not list, are not units left), the engine emits
+the trimmed list and reports `budget.overflow`; the host decides what to send. A block that lost all its messages gets
+the trace reason `trimmed` (5.2 gives the order of reasons): the history block too, when it laid out chat messages and
+the budget removed all of them. A history block with no chat messages to lay out has no reason. The trace lists the
+removals in removal order: the removed history messages, always the oldest, as one range, and each removed example
+dialogue.
 
 ## 9. State
 
@@ -817,7 +827,7 @@ it never makes an operation fail.
 until the reply is accepted (9.5). `pick` (7.7) stages its choice the same way. If the generation fails, is stopped,
 or is `quiet` or `impersonate`, staged writes and picks are discarded and nothing is committed; a stopped reply that
 the host keeps is stored after `stored` transforms, with no captures and no commit, and gets display text like any
-stored message; its raw text is the text returned. A kept stopped `continue` stores only the continuation, which the
+stored message; its raw text is its reply text (9.4). A kept stopped `continue` stores only the continuation, which the
 host appends to the target's stored text; the target keeps its commit.
 
 ### 9.4 Captures
@@ -874,14 +884,17 @@ as MORS Logic, now or when read later.
   on either side (`not_a_map`); an `as` conversion that fails (invalid JSON, text that is not numeric for `number`,
   text outside the list for `bool`); a failed `patch` (`patch`); a non-map in the way of a key path (`path`).
 
-**Algorithm**, for each accepted assistant reply. `R` is the text the model returned, without the prefill (a host
-that shows the prefill as part of the message still runs captures on the returned text only). The stored message is
-made from `R`; a host that shows the prefill prepends it for display only.
+**Algorithm**, for each accepted assistant reply. `R` is the text the model returned, without the prefill (8.1); on a
+continue, it is the continuation alone, without the partial text and without a prefill block's text before it. The
+**reply text** is `R`, or, when a prefill starts the reply (below), that prefill's text followed by `R`. It is the
+reply's raw text: captures run on it, the stored message is made from it, and a continue extends it (Continue, below).
+A host that shows the prefill as part of the message still runs captures on the reply text only, and prepends a
+prefill that does not start the reply for display only.
 
-1. For every capture whose `when` is truthy, in document order, find all non-overlapping matches in `R` (ECMAScript
-   global matching: after an empty match, advance one code point with `u`, one code unit without). All captures read
-   the same `R`: one rule's `strip` can never hide text from another rule. A capture whose `when` is false finds
-   nothing and strips nothing.
+1. For every capture whose `when` is truthy, in document order, find all non-overlapping matches in the reply text
+   (ECMAScript global matching: after an empty match, advance one code point with `u`, one code unit without). All
+   captures read the same reply text: one rule's `strip` can never hide text from another rule. A capture whose `when`
+   is false finds nothing and strips nothing.
 2. Apply the operations: captures in document order, their matches in text order, each match's `ops` in listed
    order, on a working copy of chat state (baseline plus staged writes).
 3. If any operation fails, or a capture's matching exceeds its time budget (each capture's matching has its own,
@@ -891,13 +904,23 @@ made from `R`; a host that shows the prefill prepends it for display only.
    `capture` (its id), `match` and `op` (0-based indexes; absent for a matching failure) and `reason`, one of
    `not_a_list`, `not_numeric`, `not_a_map`, `not_text`, `not_bool`, `json`, `patch`, `path` (a non-map in the way of
    a key path), `timeout`, `regex_error`.
-4. Otherwise, remove the matched text of every capture with `strip: true` (the union of the match ranges) from `R`.
-   If anything was removed, tidy: trailing spaces and tabs removed on the lines that held a removed range (a range
-   that spans a line break joins the lines, and the joined line counts), runs of three or more line breaks reduced
-   to two, leading and trailing whitespace trimmed.
+4. Otherwise, remove the matched text of every capture with `strip: true` (the union of the match ranges) from the reply
+   text. If anything was removed, tidy: trailing spaces and tabs removed on the lines that held a removed range (a range
+   that spans a line break joins the lines, and the joined line counts), runs of three or more line breaks reduced to
+   two, leading and trailing whitespace trimmed.
 5. Run `stored` transforms (§10) on the result. That is the stored message.
 
-Positions and ranges are counted in UTF-16 code units of `R`, start inclusive, end exclusive.
+Positions and ranges are counted in UTF-16 code units of the reply text, start inclusive, end exclusive.
+
+**Start of the reply.** Most prefills steer the reply and are not part of it, such as an acknowledgement of the
+instructions; that is the default, and the reply text is `R`. A prefill block with `starts_reply: true` writes the
+first words of the reply instead. When its message is an `assistant` message that ends the list (8.1) and the adapter
+sent it as a prefill, the reply text is that message's text followed directly by `R`; otherwise the reply text is `R`.
+Only the last message of the list can start the reply: `starts_reply` on an earlier trailing assistant message has no
+effect. On a continue it has no effect either, since the partial text ends the list (8.2): the reply extends the
+target. Captures, their positions and ranges, and the stored message all use the reply text, so a match may begin in
+the prefill, and the history holds the whole reply. `R` stays the text the model returned. A host that shows prefills
+for display only does not prepend this one again.
 
 Captures run only on completed assistant replies, never on user messages, stopped or failed generations, history
 rendering, or display. A capture that ran and matched nothing is recorded in the trace with `ran: true` and
@@ -1044,8 +1067,9 @@ tags exceeded a limit, 7.8, or the pattern does not compile after interpolation,
 **State.** `when` and the tags of a transform read the state for the history that ends at the message (S2), or the
 current state (S1); that state includes the message's own commit and then its manual commits (9.6), so a display
 transform on a new reply sees what its captures just wrote, and a continue's `stored` and `display` transforms see its
-new commit followed by the target's manual commits. Lore entries (input `lore`) read the assembly's snapshot (8.1
-step 2).
+new commit followed by the target's manual commits. A continue's partial text (8.2) reads the state for the history
+that ends at the target, its whole commit (capture part included) and its manual commits included, as a history
+message at its place would. Lore entries (input `lore`) read the assembly's snapshot (8.1 step 2).
 
 **`replace`** may contain:
 - `$` sequences as in ECMAScript GetSubstitution, except that index 0 (`$0`, `$00`) is the whole match and `` $` ``
@@ -1189,18 +1213,19 @@ Role post-processing of the kind some apps offer per connection (modes such as "
 is connection behaviour, not preset data: it goes in `native`, not in `delivery`. `delivery` counts for no profile
 (13): Core is enough to ignore it.
 
-**Forbidden**: endpoints, API keys, passwords, proxy settings, account or provider identifiers. Producers MUST NOT
-write them anywhere in the file (including `native` and `extensions`); importers converting from other formats MUST
-drop them and report `import.connection_dropped`. Validators check the reserved member names, at any depth:
-`api_key`, `apiKey`, `secret_key`, `access_token`, `password`, `proxy`, `proxy_password`, `reverse_proxy`,
-`endpoint`, `custom_url`, `api_url`, `base_url` (a validator can't tell an API key from other text, so names are what it
-checks). A reserved member name is `preset.invalid` (check `reserved_name`) at the member's path; values are never
-checked. A file that fails the schema is still checked for reserved names and for nothing else: a reserved name that
-the schema also rejects fails both checks (as in MORS Lore §3.2), and no other static check runs on a refused file.
-Two places hold names the creator chooses and are not checked: the keys of a placement switch's `cases`,
-valid or not (choice values, 5.4), and anything inside a variable's `default` (9.2). A choice answer called `proxy`
-or a story map with a `password` entry is therefore fine; the same names anywhere else, `native` and `extensions`
-included, are not.
+**Forbidden**: endpoints, API keys, passwords, proxy settings, account or provider identifiers. Producers MUST NOT write
+them anywhere in the file (including `native` and `extensions`); importers converting from other formats MUST drop them
+and report `import.connection_dropped`. Validators check the reserved member names, at any depth: `api_key`, `apiKey`,
+`secret_key`, `access_token`, `password`, `proxy`, `proxy_password`, `reverse_proxy`, `endpoint`, `custom_url`,
+`api_url`, `base_url` (a validator can't tell an API key from other text, so names are what it checks). A reserved
+member name is `preset.invalid` (check `reserved_name`) at the member's path; values are never checked. A file that
+fails the schema is still checked for reserved names and for nothing else: a reserved name that the schema also rejects
+fails both checks (as in MORS Lore §3.2), and no other static check runs on a refused file. A document that is not a
+MORS preset (not JSON, not a JSON object, or without `"format": "mors.preset"`) gets only a `schema` finding: it is not
+checked for reserved names. A MORS preset of another `version` fails the schema and is checked as any refused file is.
+Two places hold names the creator chooses and are not checked: the keys of a placement switch's `cases`, valid or not
+(choice values, 5.4), and anything inside a variable's `default` (9.2). A choice answer called `proxy` or a story map
+with a `password` entry is therefore fine; the same names anywhere else, `native` and `extensions` included, are not.
 
 **`native`** holds data for round-tripping a specific engine, keyed `"<engine>@<version>"` (e.g.
 `"sillytavern@1.13"`). It is informative: no conformance behaviour depends on it.
@@ -1260,28 +1285,29 @@ the preset uses, Core and the profiles a used profile builds on included, so `["
 | `foreign_template` | warning | 11 |
 | `import.connection_dropped` | info | 12 |
 
-Diagnostics carry the id of the block, option, capture or transform (for `state.replay`, the history message's id;
-for a problem in a variable declaration, the variable's `name`) and a `path` to the member that holds the mistake: the
-`find` or `pattern` string for a pattern problem (`regex_pattern`, `transform.not_portable` at warning or error level,
-`capture_not_portable`, and a matching failure of `capture.error`); the `profile` member for the info-level
-`transform.not_portable` (a passing transform declared `native`); `/captures/<i>/ops/<j>` for a failed capture
-operation; `/captures/<i>/ops/<j>/var` for `capture_var`, one for each operation that writes an undeclared variable,
-and for the `logic.type` lint on a key path into a variable that is not declared `map` or `any` (7.1); the `group` or
-`parent` member for an undeclared group; the `id` of the later item for a duplicate (`value` for a choice, `name` for
-a variable), and the later block's `source` (`/blocks/<i>/source`) for `history_blocks` and `duplicate_source`;
-`/requires/profiles` and `/requires/transforms` for the requires-level reports; the string that holds the expression
-or template, for a problem found in it at load or at run (`/blocks/<i>/content`, `/blocks/<i>/when`,
-`/options/<i>/when`, `/captures/<i>/when`, `/transforms/<i>/when`, `/transforms/<i>/find`, `/transforms/<i>/replace`);
-`/variables/<i>/default` for a default that does not match its `type`; `/captures/<i>/ops/<j>` for a capture write
-whose value does not match the declared `type`; `/blocks/<i>/override` for `block.override_ignored`;
-`/blocks/<i>/placement` for `block.depth_without_history` at load; `/blocks/<i>/placement/by` for `placement_switch`
-on the `by`, and `/blocks/<i>/placement/cases/<value>` for each key that is not a value; `/blocks` for the load form
-of `lore.unbound_anchor`; `/options/<i>` for `option.invalid_selection` (`/blocks/<i>` for a block toggle's). The run
-forms of `block.depth_without_history` and `lore.unbound_anchor`, and `budget.overflow`, have no id and no path. For
-strings, `pos` is a position in the string `path` points to: 1-based line and column in UTF-16 code units, and the
-0-based UTF-16 offset; lines end at LF, CRLF or CR. An error at the end of an expression points just after its last
-character that is not whitespace; any other load error points at the first character of the token that cannot be
-accepted.
+Diagnostics carry the id of the block, option, capture or transform (for `state.replay`, the history message's id; for a
+problem in a variable declaration, the variable's `name`; a finding in no block, option, capture, transform or variable,
+such as one in a top-level member or inside `native`, `extensions`, `sampling`, `delivery`, `budget` or `requires`,
+carries no id) and a `path` to the member that holds the mistake: the `find` or `pattern` string for a pattern problem
+(`regex_pattern`, `transform.not_portable` at warning or error level, `capture_not_portable`, and a matching failure of
+`capture.error`); the `profile` member for the info-level `transform.not_portable` (a passing transform declared
+`native`); `/captures/<i>/ops/<j>` for a failed capture operation; `/captures/<i>/ops/<j>/var` for `capture_var`, one
+for each operation that writes an undeclared variable, and for the `logic.type` lint on a key path into a variable that
+is not declared `map` or `any` (7.1); the `group` or `parent` member for an undeclared group; the `id` of the later item
+for a duplicate (`value` for a choice, `name` for a variable), and the later block's `source` (`/blocks/<i>/source`) for
+`history_blocks` and `duplicate_source`; `/requires/profiles` and `/requires/transforms` for the requires-level reports;
+the string that holds the expression or template, for a problem found in it at load or at run (`/blocks/<i>/content`,
+`/blocks/<i>/when`, `/options/<i>/when`, `/captures/<i>/when`, `/transforms/<i>/when`, `/transforms/<i>/find`,
+`/transforms/<i>/replace`); `/variables/<i>/default` for a default that does not match its `type`;
+`/captures/<i>/ops/<j>` for a capture write whose value does not match the declared `type`; `/blocks/<i>/override` for
+`block.override_ignored`; `/blocks/<i>/placement` for `block.depth_without_history` at load; `/blocks/<i>/placement/by`
+for `placement_switch` on the `by`, and `/blocks/<i>/placement/cases/<value>` for each key that is not a value;
+`/blocks` for the load form of `lore.unbound_anchor`; `/options/<i>` for `option.invalid_selection` (`/blocks/<i>` for a
+block toggle's). The run forms of `block.depth_without_history` and `lore.unbound_anchor`, and `budget.overflow`, have
+no id and no path. For strings, `pos` is a position in the string `path` points to: 1-based line and column in UTF-16
+code units, and the 0-based UTF-16 offset; lines end at LF, CRLF or CR. An error at the end of an expression points just
+after its last character that is not whitespace; any other load error points at the first character of the token that
+cannot be accepted.
 
 Diagnostics may carry **`data`**, an object. These members are normative, and conformance compares only them:
 
@@ -1327,7 +1353,7 @@ stored text before and after and the `stored` transforms with `on_edit` that it 
 stored with the `stored` transforms that ran on it (10.1).
 
 Per-block token counts are optional and name their counter. A trace MAY summarise read, written or state values above a
-size it states (chat writes are kept whole: they are the commit's template operations). The shapes go into the trace
+size it states (chat writes and picks are kept whole: they are the commit, 9.5). The shapes go into the trace
 schema in 0.3.
 
 ## 16. Converting existing presets (informative)
@@ -1405,6 +1431,6 @@ Hosts that keep a card's examples as one text commonly split it like this:
 - **Q9. Extra diagnostics in conformance.** Should a runner allow extra `info` diagnostics that a case doesn't list?
 - **Q10. Reasoning in history.** 0.1 never lays reasoning out as history (6.2); some models benefit from recent
   reasoning. A later version may add an opt-in.
-- **Q11. Prefill on a continue.** When a prefill block also runs on `continue`, the list ends with the prefill and then
-  the partial text (8.2): two assistant messages. Which of them is "the prefill" that `R` leaves out (9.4) and that a
-  case's `includes_prefill` means?
+- ~~**Q11. Prefill on a continue.**~~ **Decided (2026-12-25, revision 9): both are the prefill** (8.1): a prefill
+  block's message and the partial text after it. `R` is the continuation alone (9.4). A model without prefill support
+  cannot continue in place, so its adapter reports `assembly.prefill_unsupported`.

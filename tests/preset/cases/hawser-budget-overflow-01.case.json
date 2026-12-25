@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "hawser-budget-overflow-01",
-  "description": "§8.3 and §14: as `hawser-budget-examples-02` with a case limit below the size of the list once everything the policy allows has been removed (history at `keep_min_messages: 3`, every example dialogue gone). Exercises \"If the list still exceeds the limit when no unit is left to remove, the engine emits the trimmed list and reports `budget.overflow`\": `messages` is the trimmed list (the list of `hawser-budget-examples-02`), and `removed` and the block reasons record what the budget removed. Code-point counts divisible by 4; the limit lies strictly below the smallest reachable total.",
+  "description": "§8.3 and §14: as `hawser-budget-examples-02` with a case limit below the size of the list once everything the policy allows has been removed (history at `keep_min_messages: 3`, every example dialogue gone). Exercises \"If the list still exceeds the limit once every kind in `trim_order` has no unit left (history messages that `keep_min_messages` protects, and units of kinds that `trim_order` does not list, are not units left), the engine emits the trimmed list and reports `budget.overflow`\": `messages` is the trimmed list (the list of `hawser-budget-examples-02`), and `removed` and the block reasons record what the budget removed. Code-point counts divisible by 4; the limit lies strictly below the smallest reachable total.",
   "preset": {
     "inline": {
       "format": "mors.preset",

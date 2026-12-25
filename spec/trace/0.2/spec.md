@@ -9,6 +9,8 @@ changelog). Revision 4, 2026-12-24: answers the implementation's notes on revisi
 `placement.status` and what `requested` writes, and says in which pass `matched_keys` count (see the changelog).
 Revision 5, 2026-12-24: answers the implementation's notes on revision 4; it says when `pass`, `matched_keys` and
 `group` are present, writes `group.name` after NFC, and says which keys match in a lore buffer (see the changelog).
+Revision 6, 2026-12-25: says which pass `exclude_recursion` names, and that `group.name` is written after NFC only
+under the `portable` policy (see the changelog).
 Part of **MORS — Measurable Open Roleplay Standard**; traces describe how MORS Lore books
 ([MORS Lore](../../lore/0.1/spec.md)) were evaluated. Schema:
 [`schemas/trace/0.2/schema.json`](../../../schemas/trace/0.2/schema.json) (`version: "0.2"`).
@@ -186,19 +188,20 @@ type Diagnostic = { code: string; severity: "info"|"warning"|"error"; ref?: Ref;
   and on `no_key_match` there are none.
 - **`passes`** counts the scan passes that ran (1 = direct scan only, a pass that woke nothing included). Every
   `pass` is below `passes`, except on `recursion_limit`, whose `pass` is the pass that would have run. On
-  `exclude_recursion`, `pass` is the first pass that ran whose lore buffer held the key. On `no_key_match`, `pass` is
-  0. For any other stop, `pass` is the pass in which the stop was decided: under the `portable` policy the pass in
-  which the entry became a candidate; under a policy that judges an entry again in later passes, the last pass that
-  judged it.
+  `exclude_recursion`, `pass` is the first pass that ran in which a key or pattern of the entry matched in the lore
+  buffer as MORS Lore §6 step 7 defines it. On `no_key_match`, `pass` is 0. For any other stop, `pass` is the pass
+  in which the stop was decided: under the `portable` policy the pass in which the entry became a candidate; under
+  a policy that judges an entry again in later passes, the last pass that judged it.
 - **`woken_by`** names the entries selected in an earlier pass whose text (recursion) or `emits` (tag) matched; they
   may still be cut at admission. This is the creator's first question about recursion. Producers SHOULD fill it.
 - **`roll`** is present only when a value was drawn: probability 0 and 1 draw nothing, and a `chance` stop MAY have
   no `roll`. `value` is truncated toward zero to 10 decimals; the pass rule is decided on the unrounded value.
 - **`group`** names the group whose resolution removed the entry, so only a `group_lost` stop has it; an entry is
-  removed once, so there is one such group, and a winner has none. `name` is the group's name after NFC (MORS Lore
-  §6.6); its scope follows from the entry's binding (a local group) or its book's namespace (a shared group).
-  `winner` is the member that won that resolution; if several members were kept together (sticky), it is the first
-  in the policy's order. It need not have been delivered.
+  removed once, so there is one such group, and a winner has none. Under the `portable` policy, `name` is the group's
+  name after NFC (MORS Lore §6.6), and its scope follows from the entry's binding (a local group) or its book's
+  namespace (a shared group); under a native policy, `name` is the group as the engine names it. `winner` is the
+  member that won that resolution; if several members were kept together (sticky), it is the first in the policy's
+  order. It need not have been delivered.
 - **`cost`** is required on admission stops; on the other decisions that reached admission it MUST be present under
   the `portable` policy and SHOULD be under other policies. `left` is present on every admission stop whose budget
   has a limit in cost units, and only there: for `budget_cut`, the room of the budget that cut the entry (its book's

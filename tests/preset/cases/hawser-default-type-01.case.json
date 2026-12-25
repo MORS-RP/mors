@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "hawser-default-type-01",
-  "description": "§9.2, §9.6, §14: four declared variables. `coils` (chat, number) has the default \"three\" and `tarred` (turn, bool) the default 1, both of the wrong type; `spool` (chat, text, \"hemp\") matches its type and `orders` (chat, list) has the default null, which always matches. Each mismatch is one load-time `logic.type` warning at `/variables/<i>/default`; a mismatch only warns, and the chat state starts from the declared defaults. No `id` is listed: a variable is not among the items whose id §14 names.",
+  "description": "§9.2, §9.6, §14: four declared variables. `coils` (chat, number) has the default \"three\" and `tarred` (turn, bool) the default 1, both of the wrong type; `spool` (chat, text, \"hemp\") matches its type and `orders` (chat, list) has the default null, which always matches. Each mismatch is one load-time `logic.type` warning at `/variables/<i>/default`; a mismatch only warns, and the chat state starts from the declared defaults. §14 gives the variable's `name` as `id`; the items don't list it, so it is not compared.",
   "preset": {
     "inline": {
       "format": "mors.preset",

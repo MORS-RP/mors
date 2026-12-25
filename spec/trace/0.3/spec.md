@@ -1,6 +1,6 @@
 # MORS Trace 0.3 — draft
 
-Status: **draft**, 2026-12-24. It supersedes [MORS Trace 0.2](../0.2/spec.md) revision 5; a 0.2 document reads as a
+Status: **draft**, 2026-12-24. It supersedes [MORS Trace 0.2](../0.2/spec.md) revision 6; a 0.2 document reads as a
 0.3 document once its `version` changes, with the exceptions Annex B lists.
 Part of **MORS — Measurable Open Roleplay Standard**. A trace describes how one generation was built: which lore
 reached the model ([MORS Lore](../../lore/0.1/spec.md)), how the preset assembled the prompt and how the engine
@@ -542,32 +542,39 @@ present on a turn with `status: "ok"` when `lore` is claimed (§2.1). The field 
   and on `no_key_match` there are none.
 - **`passes`** counts the scan passes that ran (1 = direct scan only, a pass that woke nothing included). Every
   `pass` is below `passes`, except on `recursion_limit`, whose `pass` is the pass that would have run. On
-  `exclude_recursion`, `pass` is the first pass that ran whose lore buffer held the key. On `no_key_match`, `pass` is
-  0. For any other stop, `pass` is the pass in which the stop was decided: under the `portable` policy the pass in
-  which the entry became a candidate; under a policy that judges an entry again in later passes, the last pass that
-  judged it.
+  `exclude_recursion`, `pass` is the first pass that ran in which a key or pattern of the entry matched in the lore
+  buffer as MORS Lore §6 step 7 defines it. On `no_key_match`, `pass` is 0. For any other stop, `pass` is the pass
+  in which the stop was decided: under the `portable` policy the pass in which the entry became a candidate; under
+  a policy that judges an entry again in later passes, the last pass that judged it.
 - **`woken_by`** names the entries selected in an earlier pass whose text (recursion) or `emits` (tag) matched; they
   may still be cut at admission. This is the creator's first question about recursion. Producers SHOULD fill it.
-- **`roll`** is present only when a value was drawn: probability 0 and 1 draw nothing, and a `chance` stop MAY have
-  no `roll`. `value` is truncated toward zero to 10 decimals; the pass rule is decided on the unrounded value. The
-  truncation stays for compatibility with 0.2; a preset draw's `u` is the full double (§2.5).
+- **`roll`** is the entry's probability roll (MORS Lore §6 step 5); a group's weighted choice is not recorded on its
+  members' decisions (a conformance case asserts it with `rolls`, `tests/FORMAT.md`). It is present only when a value
+  was drawn: probability 0 and 1 draw nothing, and a `chance` stop MAY have no `roll`. `value` is truncated toward
+  zero to 10 decimals; the pass rule is decided on the unrounded value. The truncation stays for compatibility with
+  0.2; a preset draw's `u` is the full double (§2.5).
 - **`group`** names the group whose resolution removed the entry, so only a `group_lost` stop has it; an entry is
-  removed once, so there is one such group, and a winner has none. `name` is the group's name after NFC (MORS Lore
-  §6.6); its scope follows from the entry's binding (a local group) or its book's namespace (a shared group).
-  `winner` is the member that won that resolution; if several members were kept together (sticky), it is the first
-  in the policy's order. It need not have been delivered.
+  removed once, so there is one such group, and a winner has none. Under the `portable` policy, `name` is the group's
+  name after NFC (MORS Lore §6.6), and its scope follows from the entry's binding (a local group) or its book's
+  namespace (a shared group); under a native policy, `name` is the group as the engine names it. `winner` is the
+  member that won that resolution; if several members were kept together (sticky), it is the first in the policy's
+  order. It need not have been delivered.
 - **`cost`** is required on admission stops; on the other decisions that reached admission it MUST be present under
-  the `portable` policy and SHOULD be under other policies. `left` is present on every admission stop whose budget
-  has a limit in cost units, and only there: for `budget_cut`, the room of the budget that cut the entry (its book's
-  or the merged one) when it was tried, which is its limit minus the cost already charged to it, budget-exempt
-  entries included (absent when that budget has no limit in cost units); for `budget_overflowed`, the room of the
-  budget that overflowed when its turn came, counting ignore-budget text accepted after the overflow. `left` can be
-  negative: budget-exempt entries are charged without a check.
+  the `portable` policy and SHOULD be under other policies. A decision that did not reach admission has no `cost`.
+  `left` is present on every admission stop whose budget has a limit in cost units, and only there: for
+  `budget_cut`, the room of the budget that cut the entry (its book's or the merged one) when it was tried, which is
+  its limit minus the cost already charged to it, budget-exempt entries included (absent when that budget has no
+  limit in cost units); for `budget_overflowed`, the room of the budget that overflowed when its turn came, counting
+  ignore-budget text accepted after the overflow. `left` can be negative: budget-exempt entries are charged without
+  a check.
 - **`budget`** is the lore budget. The context budget of the assembly is `assembly.budget` (§2.5). `budget.used` is
   the total cost of the admitted entries, budget-exempt ones included, whether or not the run has a merged budget;
   `limit` is the merged budget's limit in cost units (a fraction of the context as computed), `null` when the run
   has no merged budget or one that sets only an entry count.
 - **`timers`** count in the policy's unit (§1.2). `delay_left` belongs to native policies and counts messages.
+  Under the `portable` policy, with the current generation g and the entry's latest fire a (MORS Lore §6.4), a
+  sticky entry's `sticky_left` is `sticky` − (g − a), and a `cooldown` stop's `cooldown_left` is
+  `sticky` + `cooldown` − (g − a): the generations after this one in which it stays sticky, or in cooldown.
 - **`regex_errors`** is present only on a `regex_error` stop and on an `invalid` stop when the entry failed the
   `regex_pattern` check (MORS Lore §3.1). It lists failing patterns as written (without flags), in the entry's
   trigger order, each once, never compiler messages. A key written as `/pattern/flags` (a native policy's form) is
@@ -632,8 +639,8 @@ that no case has: `reads`, `transforms`, `unmatched`, `when_false`, `budget` and
   - `units` (kind `assembly.units`): the total of the units of the messages it contributed to the final list; `0`
     when it contributed none.
 - **`messages`**: the canonical message list (Preset §8.1 steps 6–8): `index` (its 0-based position), `role`,
-  `content` and `origin`. A trailing assistant message is the prefill (Preset §8.1); no flag marks it. `origin` is
-  one of:
+  `content` and `origin`. The trailing assistant messages are the prefill (Preset §8.1); on a continue the last of them
+  is the partial text (origin `{continue}`); no flag marks them. `origin` is one of:
   - `{block}`: a message of a sequence block, a depth block or a wrapper. `lore` lists the entries joined into the
     block's source text, in text order. It does so when the source carries lore (a `lore` source, an `author_note`
     source with slot entries, or a `card.personality` or `card.scenario` source with append-slot entries, Preset
@@ -712,9 +719,10 @@ that no case has: `reads`, `transforms`, `unmatched`, `when_false`, `budget` and
   discards it.
 - **`removed`**: the budget removals, in removal order (Preset §8.3). The history messages that the budget removes are
   always the oldest ones the history block laid out, so they are one item, `{"kind": "history", "from", "to", "count"}`:
-  the ids of the first and the last removed message, and how many were removed. Each removed example dialogue is one
-  item, `{"kind": "examples", "index"}`, by its 0-based index in the card's examples, as for origins (a preset has at
-  most one examples block, Preset §5). These are the item shapes of `mors.preset.case`. `units` is the cost of what the
+  the ids of the first and the last removed message, and how many were removed (`count` counts the messages removed; a
+  hidden message between `from` and `to` is not one, Preset §6.2). Each removed example dialogue is one item,
+  `{"kind": "examples", "index"}`, by its 0-based index in the card's examples, as for origins (a preset has at most
+  one valid examples block, Preset §5). These are the item shapes of `mors.preset.case`. `units` is the cost of what the
   item removed (kind `assembly.units`). A removed message is not in `messages`.
 - **`transforms`**, **`unmatched`**, **`when_false`** (kind `assembly.transforms`): the records of prompt-effect
   transforms (below).
@@ -786,8 +794,10 @@ The commit stage's member names and item shapes are those of the `mors.preset.ca
 - **`captures`**: when `status` is `committed`, one record per capture of the preset, in document order, invalid ones
   included; otherwise `[]`. Each is `{id, ran, no_match, matches, ranges, ops}`:
   - `ran`: the capture is valid and its `when` was truthy;
-  - `matches`: the matched texts in text order; `ranges`: their `[start, end)` in UTF-16 code units of `R` (for a
-    continue with a target, of the target's raw reply followed by the raw continuation, Preset §9.4);
+  - `matches`: the matched texts in text order; `ranges`: their `[start, end)` in UTF-16 code units of the reply text
+    (Preset §9.4): `R`, or, when a prefill starts the reply, the last message's `content` followed by `R`; for a
+    continue with a target, the target's raw reply followed by the raw continuation. `R` itself stays the text the
+    model returned, and a replay rebuilds the reply text from the list;
   - `no_match`: true when it has no match, whether it ran or not;
   - `ops`: the resolved operations of its matches, in order (Preset §9.5); `[]` when it has no match (it did not
     run, or matched nothing) or when step 3 of Preset §9.4 failed, because no operation was applied. A capture whose
@@ -1053,7 +1063,7 @@ entries in book order. Exceptions:
 - a book without `entries` (one that exists on some turns only, such as a notes book) is accounted per turn;
 - with `run.filter`, accounting covers only the listed refs; `run.books` and `deliveries` stay whole;
 - an entry that MORS Lore cannot name (no usable id, Lore §3.1) has no decision; its diagnostics (`lore.invalid`,
-  and any `lore.lint`) name it by `data.binding` and `data.index`;
+  and any `lore.lint`) name it by `data.binding` and `data.index`, in `run.diagnostics` (§2.8);
 - a book that MORS Lore leaves unbound (Lore §3.1) is not read: it is not in `run.books`, and its findings go to
   `run.diagnostics` with `data.binding`.
 
@@ -1100,8 +1110,10 @@ Preset §9.6 lets writes from discarded replies remain; the trace makes the drif
 form, taken from the full value before any redaction, is longer than `summarise_above` UTF-8 bytes, and no other value.
 Without `summarise_above`, nothing is summarised. The kinds are: the values of reads; the values of `turn` writes; and
 the variable values in a state's `chat` (`snapshot`, `staged`, `state_after`, `run.start_state`) and in the `before` and
-`after` of a `manual` event. Pick values, `Commit.picks`, `chat` writes and the operations of commits, captures and
-manual commits are kept whole: they are what a state replay needs. A summarised string is the redaction object of that
+`after` of a `manual` event. Pick values (the `value` of a `picks` record, `Commit.picks` and a state's `picks`), `chat`
+writes and the operations of commits, captures and manual commits are kept whole: they are what a state replay needs.
+A pick that the pick map answers is a read (§2.5): its `value` is summarised like any read's, and the value stays
+whole in the pick map that holds it. A summarised string is the redaction object of that
 string as a text (§3.7). A summarised value of any other type is one redaction object over its RFC 8785 form, so a
 summarised list does not keep the places of its items. A check that meets a summarised value it cannot compute skips it
 (§7); a comparison reports it as not comparable (§6.3). Without `run.redaction`, summarised values carry no digest and
@@ -1383,11 +1395,14 @@ values.
   `severity`, `ref`, `id`, `path`, `pos`, `agent` and the normative `data` members (§2.8).
 - **Values** compare by JSON equality (`1` equals `1.0`). A preset draw's `u` compares exactly; the lore part's
   `roll.value` as 0.2 says (truncated to 10 decimals).
-- **Redaction objects.** Two redaction objects are equal when both carry digests, both traces have the same
-  `run.redaction.key_id`, and the digests are equal. They differ when their lengths differ. Otherwise they are **not
-  comparable**: the report says so and never counts them as equal. A redaction object and a text differ when the text's
+- **Redaction objects.** Two redaction objects differ when their lengths differ. Otherwise, when both carry digests
+  and both traces have the same `run.redaction.key_id`, they are equal if the digests are equal and differ if not:
+  under one key, equal texts give equal digests (§3.7). In every other case they are **not comparable**: the report
+  says so and never counts them as equal. A redaction object and a text differ when the text's
   length (for a summarised value that is not a string, the length of its RFC 8785 form) is not `length`; otherwise they
-  are not comparable, unless the comparator holds the key and computes the digest.
+  are not comparable, unless the comparator holds the key and computes the digest. A summarised value that is not a
+  string has the redaction object of its RFC 8785 form, which is also the redaction object of a string equal to that
+  form: a comparison cannot tell them apart.
 
 ### 6.4 The lore part
 
@@ -1447,7 +1462,7 @@ them. `trace.inputs_changed` is not a validation finding: it stays the producer 
 | `pick_mismatch` | At S1 or S2, a draw with `fn: "pick"` has no `picks` record whose block, `pos` and value equal the draw's block, `pos` and `result`, or a `picks` record has no such draw; a block with reason `limit` is exempt (its picks are undone). |
 | `staged_mismatch` | `staged.chat` is not the fold of the staged writes, in order, over `snapshot.chat`, restricted to the variables written (§2.5); or `staged.picks` is not the staged picks. |
 | `commit_mismatch` | On a committed turn: `commit.template` is not the staged `chat` writes as `set` operations in evaluation order (for a continue with a target: the target's template part followed by them, so the list ends with them, Preset §9.4; with the input files, the part before them is not the target's template part as the chat holds it); `commit.picks` is not `staged.picks` (for a continue with a target: the target's picks joined by the new ones); `commit.captures`, when not `null`, is not the captures' `ops` in document order. |
-| `capture_mismatch` | `no_match` is not "`matches` is empty"; `matches` and `ranges` differ in length; the ranges are not in text order; a range ends before it starts; a capture with `ran: false` has matches; a capture with `no_match: true` has operations; on a turn that is not a continue with a target, a range lies outside `R` (a continue's captures run over the target's raw reply followed by `R`, and a `reprocess` event's over the message's stored text; neither text is in the trace); with the preset, the captures are not every capture once, in document order. |
+| `capture_mismatch` | `no_match` is not "`matches` is empty"; `matches` and `ranges` differ in length; the ranges are not in text order; a range ends before it starts; a capture with `ran: false` has matches; a capture with `no_match: true` has operations; on a turn that is not a continue with a target, a range lies outside `R`, or, when the assembly's list ends with an assistant message, outside that message's `content` followed by `R` (a prefill that starts the reply is part of the text captures read, Preset §9.4; a continue's captures run over the target's raw reply followed by `R`, and a `reprocess` event's over the message's stored text; neither text is in the trace); with the preset, the captures are not every capture once, in document order. |
 | `stripped_mismatch` | With the preset: `stripped` is not the merged union of the ranges of the captures with `strip: true` while `commit.captures` is not `null`, or is not `[]` while it is. |
 | `commit_status` | A `quiet` or `impersonate` turn whose commit stage is not `discarded` with that reason; on a turn with a commit stage, `reply` is `null` while the stage is not `discarded`, or not `null` while it is. |
 | `transform_mismatch` | An `unmatched` item has a record with the same transform and effect in the stage; two `when_false` items of a stage share a transform and effect (in the assembly and in an `edit` or `send` event, which run one effect, two items share a transform); a `when_false` item has an effect the stage does not run (`prompt` in the assembly, `stored` or `display` in the commit stage, `stored` in an `edit` or `send` event); an item lists a target twice, or a target on which the same transform and effect has a record; with the preset, `unmatched` or `when_false` is not in document order; with the preset and the input files (the lore entries and the chat), transform records are not in the order of §2.5; the targets of a `when_false` item are not in the target order of §2.5; a transform record has an effect that its stage does not run, or an input its target cannot have (`lore` on a target other than `{lore}`; `assistant`, `user` or `reasoning` on a `{lore}` target). |
@@ -1508,6 +1523,7 @@ below points from case members to trace members; it is not a translation.
 | Preset `turn` | the turn itself, on the members it lists |
 | Preset and Lore `diagnostics` | the union of `run.diagnostics`, `turn.diagnostics` and each stage's `diagnostics`, as a multiset, without the diagnostics of this spec's codes (§6.1) (for a refused preset, `run.diagnostics` alone, §3.2) |
 | Lore `decisions` | `turn.entries`, by entry |
+| Lore `no_decision` | no item of `turn.entries` has that ref |
 | Lore `by_slot`, `texts` | derived from `turn.deliveries` (the slot key from `at`) |
 | Lore `passes`, `budget_used` | `turn.passes`, `turn.budget.used` |
 | Lore `rolls` | none: addresses are not traced; the case runner compares them |
@@ -1581,5 +1597,7 @@ tool next to the reference viewer (§5).
     the rule;
   - a diagnostic `message` quotes no text when `includes_text` is false (§2.8);
   - a replay holds only the generations of the replayed path (§3.2);
+  - in the lore part, a decision that did not reach admission has no `cost`, `roll` is only the entry's probability
+    roll, and the `portable` policy's `timers` have the values §2.4 gives; 0.2 did not say;
   - diagnostics sit in the places §2.8 gives (`replay.simulated_seed` in `run.diagnostics`), with the normative `data`
     of this spec's codes (`binding` on `import.*`).

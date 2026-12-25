@@ -60,7 +60,8 @@ One JSON file holds every input of one generation and, optionally, what the run 
 
 - **History** carries per-message commits (resolved ops), swipes with the active one, manual commits, and the raw
   reply text where a message can still be continued or reprocessed. The snapshot (§9.6) and the baseline of
-  `regenerate` / `swipe` / `continue` (§8.2) are derived from it, never given.
+  `regenerate` / `swipe` / `continue` (§8.2) are derived from it, never given. History messages are given as stored: a
+  greeting's name tokens are already substituted (Preset §6.4).
 - **`state`** is the state before the first history message; the runner replays the history's commits on top of it.
   It exists for cases whose start state can't be derived from their history. A partial `state.chat` is completed
   from the preset's declared defaults.
@@ -91,22 +92,30 @@ One JSON file holds every input of one generation and, optionally, what the run 
   normalised), and the list costs the sum of its messages. The preset's `reply_tokens` and `context_tokens`, and the
   case's `model.context`, are not applied. Without `budget`, or with `limit_tokens: null`, there is no limit: nothing
   is removed, and `removed` is `[]`.
-- **`card.examples`** is a list of dialogues, each a list of `{role, content}` messages (Preset §6.2), never one text;
-  `removed` and trace origins index it.
+- **`card.examples`** is a list of dialogues, each a list of `{role, content}` messages (Preset §6.2), never one text
+  (a case that gives one is a case error); `removed` and trace origins index it.
 - **Card override fields** use their usual card names (`system_prompt`, `post_history_instructions`).
 - **`engine`**: `state_level` (REQUIRED: the level to run at) and `allow_overrides` (default `true`), which a trace
   writes in `run.settings`; `transform_timeout_ms`, the time budget of Preset §10.4, which no case relies on (a trace
   writes it as informative, if at all).
+- **`model`**: the `model` root of the generation (Preset §7.3). A runner reports `assembly.prefill_unsupported`
+  (Preset §8.1) when the list ends with an assistant message and `model.prefill` is false, as an adapter would; it
+  does not change the list.
 - **Reply**: `status` is `completed` (the default) or `stopped` (§9.3: a stopped reply the host keeps).
-  `includes_prefill: true` means the reply text starts with the assembled prefill, which the runner removes before
-  captures (§9.4 `R`). `id`, optional, names the message the generation produces; a runner that traces the case
-  writes it as `reply.message_id`, or `"reply"` when it is absent (for a continue with a target, the target's id,
-  MORS Trace 0.3 §2.3; such a case gives no other `reply.id`).
+  `includes_prefill: true` means `reply.text` starts with the assembled prefill (Preset §8.1), which the runner
+  removes to get `R` (Preset §9.4); otherwise `reply.text` is `R`. With a `starts_reply` prefill (Preset §9.4),
+  `includes_prefill: true` means `reply.text` already holds the reply text that captures read, and the runner uses it
+  as it is. A continue case does not set `includes_prefill` (a case error): on a continue, `R` is the continuation
+  alone. `id`, optional, names the message the generation produces; a runner that traces the case writes it as
+  `reply.message_id`, or `"reply"` when it is absent (for a continue with a target, the target's id, MORS Trace 0.3
+  §2.3; such a case gives no `reply.id`, or gives the target's id; any other is a case error).
 
 ### What "passes" means
 
 - `expect` lists what a conforming engine must produce; a runner compares **only the listed fields**. A case
-  without `expect` is not a test (a runner reports it as skipped and must not count it as passed).
+  without `expect` is not a test (a runner reports it as skipped and must not count it as passed). A case that breaks a
+  rule of this format is a **case error** (an invalid case): a runner reports it with the rule it breaks and counts it
+  neither as passed nor as failed.
 - `messages` compares the whole list (role and content).
 - Lists of records (`draws`, `writes`, `picks`, `removed`, `captures`) compare item by item, on the fields each expected
   item lists, and must have the same length. `blocks` compares the listed blocks by id; blocks that share an id (an
@@ -115,15 +124,19 @@ One JSON file holds every input of one generation and, optionally, what the run 
   are not compared, so an engine's extra members never fail a case.
 - `turn` (optional): a part of a MORS Trace 0.3 turn, for the members that the flat `expect` has no name for
   (`assembly.reads`, the transform lists of either stage, `origin` on messages, `units`). It compares by Trace 0.3 §6.5,
-  on the members and fields it lists. A member listed both flat and under `turn` is a case error. A runner that cannot
-  compare `turn` reports a case that lists it as skipped, and must not count it as passed.
+  on the members and fields it lists. A member listed both flat and under `turn` (a flat member and the `turn` member
+  that MORS Trace 0.3 Annex A maps it to; `diagnostics` and diagnostics at any level of `turn`) is a case error. A
+  runner that cannot compare `turn` reports a case that lists it as skipped, and must not count it as passed.
 - **Expected items.** `blocks`: `{id, ran, reason}`, where `reason` is the block's trace reason (Preset §5.1, §5.2,
   §8.3) or `null`. `captures`: `{id, ran, no_match, matches, ranges, ops}`: the matched texts, their `[start, end)`
-  ranges in UTF-16 code units of `R`, and the resolved operations (Preset §9.5). `draws`: `{index, fn, block, u,
+  ranges in UTF-16 code units of the text the captures read (Preset §9.4: the reply text, which is `R` unless a
+  prefill starts the reply; on a continue, the target's raw reply followed by `R`), and the resolved operations
+  (Preset §9.5). `draws`: `{index, fn, block, u,
   result}`. `writes`: `{block, target, value, staged}` (`staged` is true for a `chat` write, Preset §9.3). `picks`:
   `{block, key, value}`. `removed`: the budget removals (Preset §8.3), in removal order: one item
   `{kind: "history", from, to, count}` for the history messages removed, which are always the oldest (their first and
-  last `id` in the case, and how many), and one item `{kind: "examples", index}` per example dialogue (its 0-based
+  last `id` in the case, and how many: `count` counts the messages removed, and a hidden message between `from` and
+  `to` is not one, Preset §6.2), and one item `{kind: "examples", index}` per example dialogue (its 0-based
   index in `card.examples`). `snapshot`, `staged` and `state_after`: `{chat, picks}`, the chat variables and the pick map.
   `snapshot` is the snapshot the assembly starts from. `staged` holds, for each `chat` variable the assembly wrote, its
   value after its last write (the whole variable, for a write into a key path), and every pick it staged, not the rest
@@ -151,8 +164,10 @@ One JSON file holds every input of one generation and, optionally, what the run 
   items and any `reserved_name` items (Preset §12). Nothing runs, and an engine that produces any other result fails
   the case.
 - A field given as `null` inside an expected item means the engine must not produce it, unless the specification defines
-  `null` as a value of that field (MORS Trace 0.3 §6.5): then `null` is that value and compares by JSON equality
-  (`lore.unbound_anchor`'s `data.fallback`, Preset §14; an operation's `value`; a block's `reason`).
+  `null` as a value of that field (MORS Trace 0.3 §6.5; a lore case's decisions take their types from MORS Trace 0.2
+  §2, where no member is `null`): then `null` is that value and compares by JSON equality
+  (for example `lore.unbound_anchor`'s `data.fallback`, Preset §14; an operation's or a write's `value`; a draw's
+  `result`; a pick's `value`; a block's `reason`).
   `expect.commit: null` means no commit (a stopped, failed, `quiet` or `impersonate` generation). For a stopped reply,
   `stored` and `display` are compared, and there are no `captures`.
 - Prose fields (`message`) are compared only when listed.
@@ -233,6 +248,12 @@ generation's own reply, or the message it replaces, is not in it. Comparison rul
 except where a member below says otherwise (`decisions` compare by entry, not by length). Not yet in the format:
 explicit `manual` requests, the generation type and its target; they come with the first case that needs them.
 
+**Refs.** Everywhere in a lore case, `expect` included (`entry`, `group.winner`, each item of `woken_by` and of
+`no_decision`, a diagnostic's `ref`), an entry is named by the string `"<binding>/<entry>"`, split at the first `/`.
+Binding ids MUST NOT contain `/`; entry ids may. A ref that names several entries (a duplicated id, Lore §3.1) names
+all of them: an expected decision is compared against each, and in `activated`, `costs` and `no_decision` the ref
+applies to each. `evidence` keeps the object form of Lore §6.3.
+
 ### Inputs
 
 - **`policy`**: `"portable"` or `"native:<engine>@<version>"`, the policy whose behaviour `expect` describes (the
@@ -275,10 +296,6 @@ explicit `manual` requests, the generation type and its target; they come with t
   and a case that leaves one out is invalid (an entry without a usable id, Lore §3.1, has no ref and is not
   listed). Absent: `codepoints/4`. Budget figures (`budget.tokens`, book budgets, `context.tokens`) are in the same
   units.
-- **Refs**: an entry is named by the string `"<binding>/<entry>"`, split at the first `/`. Binding ids MUST NOT
-  contain `/`; entry ids may. A ref that names several entries (a duplicated id, Lore §3.1) names all of them: an
-  expected decision is compared against each, and in `activated` and `costs` the ref applies to each. `evidence`
-  keeps the object form of Lore §6.3.
 
 ### Expectations
 
@@ -297,7 +314,7 @@ explicit `manual` requests, the generation type and its target; they come with t
   case, `delivered` means admitted and placed in a slot; an admitted, placed entry with empty content is
   `fired_empty`. `matched_keys` holds what Trace §2 says (the primary keys as written and, for a regex trigger, its
   pattern; secondary keys are not listed, and a tag, `always`, sticky, evidence or requested route lists none) and
-  compares as a set.
+  compares as a set. `woken_by` compares as a set, like `matched_keys`.
 - **`requires`** on an expected decision: the policy-optional Trace 0.2 values (Trace §1) that its `via` or `reason`
   uses, as capability names (`via.tag`, `reason.window`). The runner takes the producer's capabilities from its Trace
   `producer.capabilities`. For an engine that writes no trace, they come from the runner's configuration, which the
@@ -307,6 +324,8 @@ explicit `manual` requests, the generation type and its target; they come with t
   claim the values Trace §1 makes non-optional for it; `requires` naming one of them changes nothing in a portable
   case. Native snapshots list no `requires`: their policy names one engine build, which produces every value the
   snapshot shows.
+- **`no_decision`**: a list of refs, each naming an entry that must have no decision, such as an entry of a book that
+  is not bound (Lore §3.1). A ref listed here and in `decisions` is a case error. Absent: not compared.
 - **`rolls`**: addressed rolls of Lore §6.7, each `{address, u}`. `address` lists the address parts, the pass in
   decimal. `u` is the roll truncated toward zero to 10 decimals. Compared by address; `"u": null` means no roll was
   drawn at that address, whether or not any evaluation reached it (a group with no `select`, or with no candidates).
@@ -326,7 +345,8 @@ explicit `manual` requests, the generation type and its target; they come with t
   activation member (`secondary`, `window`, `greetings`, `probability`, `group`, `timing`), the trigger type
   (`regex`, `tag`), or `slot`. Levels are those of Lore §6.8. A field the item leaves out is not compared. The
   diagnostics rule of `mors.preset.case` applies (a multiset; no extra diagnostic), so how many items one finding
-  gives follows Lore, or the case's reading.
+  gives follows Lore (one `schema` item per entry or book, however many violations: Lore §3.1, §6.8), or the case's
+  reading.
 
 ## `mors.lore.roll-cases` 0.1 — Lore addressed rolls
 

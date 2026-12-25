@@ -748,6 +748,10 @@
         },
         "keep_empty": {
           "type": "boolean"
+        },
+        "starts_reply": {
+          "type": "boolean",
+          "description": "A prefill that begins the reply: captures and the stored message use its text followed by the model's text (spec 9.4). Default false."
         }
       },
       "required": [
