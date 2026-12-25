@@ -4,7 +4,7 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
 
 ## Preset
 
-- `preset/cases/*.case.json`: one hundred and seven generation cases:
+- `preset/cases/*.case.json`: one hundred and twenty-one generation cases:
   - Lantern (a normal generation);
   - options (`ferry-options-01`);
   - layout (`lighthouse-layout-01`, wrappers over empty sources);
@@ -122,12 +122,43 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
       (§12) (`gate-schema-09`);
     - two declarations of one variable: the first default counts, and the later, whose default has the wrong type,
       is `duplicate_variable` with no `logic.type` (§9.2) (`hawser-variable-dup-01`).
+  - added for the spec revision 9 text (2026-12-25):
+    - a prefill block with `starts_reply` (§9.4 Start of the reply, FORMAT `reply`): a normal turn whose `<sea>`
+      capture match begins in the prefill text and ends in `R`, so the reply text, the capture ranges and the stored
+      text all start with the prefill (`prefill-start-normal-01`); the same reply given with
+      `includes_prefill: true`, every expectation equal (`prefill-start-included-01`); and a continue on which the
+      flag has no effect, the captures re-running over the target's raw reply followed by `R`
+      (`prefill-start-continue-01`);
+    - a continue whose list ends with a prefill block's message and then the partial text, without
+      `includes_prefill`: `R` is the continuation alone, and the captures and the stored text read the target's raw
+      reply followed by it (§8.1, §8.2, §9.4) (`prefill-continue-01`);
+    - an earlier lore block that is invalid (its `when` reads `turn`) and owns its anchor, so a later block naming the
+      same anchor is `duplicate_source`, the anchor is not placed and its entry falls back to `after_character`,
+      with the run form of `lore.unbound_anchor` (§5, §6.3) (`gate-source-03`);
+    - a JSON object without `"format": "mors.preset"` that holds `proxy_password` inside `extensions`: one `schema`
+      item and no `reserved_name` (§12) (`gate-schema-10`); and its control, the same document with `format` and
+      `version` `0.2`, a MORS preset of another version that is checked for reserved names as any refused file is:
+      `schema` and `reserved_name` (`gate-schema-11`);
+    - continue partial texts (§8.2, §10.3): the `names: "always"` prefix of a history block that does not run on
+      `continue` (`hawser-continue-names-01`); a prompt transform on the partial text that reads a variable the
+      target's own capture part wrote, while the blocks read the snapshot without it (`hawser-continue-state-01`); a
+      prompt transform with `depth: {max: 0}` that reaches both the newest history message and the partial text,
+      both at distance 0 (`hawser-continue-depth-01`); and a partial text that a prompt transform empties, still
+      emitted (`hawser-continue-emptied-01`);
+    - a history message that a prompt transform empties under `names: "always"`, laid out with the prefix alone
+      (§6.2) (`hawser-names-emptied-01`);
+    - a greeting given as stored, its names already substituted, while the example messages get name substitution
+      (§6.4, FORMAT) (`hawser-greeting-01`);
+    - a hidden history message inside the removed range: not laid out, and not counted in the `removed` item's
+      `count` (§6.2, §8.3, FORMAT `removed`) (`hawser-budget-hidden-01`).
   - added for the spec revision 14 text (2026-12-25):
     - the card's own prompts read in templates, `{{original}}` left as written, with overrides allowed and turned
       off (§7.3, §5.3) (`pulley-card-fields-01`, `-02`).
 - `preset/presets/`: the presets they use (Lantern lives in `examples/preset/`); a preset with load errors is written
   inline in its case instead, so that every file here loads without load errors (some give warnings, such as
-  `transform.not_portable` in `buoy.json`). The cases added for revisions 6, 7, 8 and 14 carry their presets inline.
+  `transform.not_portable` in `buoy.json`). The cases added for revisions 6, 7, 8 and 14 carry their presets inline;
+  of those added for revision 9, the three `prefill-start-*` cases share `prefill-start.json` (a prefill block with
+  `starts_reply`), and the others carry theirs inline.
 - The MORS Logic table moved to [`logic/`](#logic) with MORS Logic 0.1.
 
 First written by the first independent implementation from the Preset 0.1 draft text (expectations derived by hand,
@@ -136,9 +167,9 @@ then compared with that implementation and with an earlier sketch), and released
 ### Status
 
 The fixtures follow the spec revision 14 text of 2026-12-25 (Preset spec sha256 `c8725e72…`, Preset schema
-`3930157e…`, with the strict root; with MORS Logic spec `5b91c622…` (revision 2), Lore spec `ec20f667…` (revision
-9) and schema `cb00fa94…`, Trace 0.2 spec `a0c16f19…` (revision 6) and schema `f81debe6…`, and FORMAT.md
-`737e87d7…`). Preset revision 14 lets templates read the card's system prompt and post-history instructions
+`3930157e…`, with the strict root; with MORS Logic spec `5b91c622…` (revision 2) and the Logic table `5b566884…`,
+Lore spec `ec20f667…` (revision 9) and schema `cb00fa94…`, Trace 0.2 spec `a0c16f19…` (revision 6) and schema
+`f81debe6…`, Trace 0.3 spec `aa7e77fa…` (draft) and schema `f7fe9a64…`, and FORMAT.md `737e87d7…`). Preset revision 14 lets templates read the card's system prompt and post-history instructions
 (`card.system_prompt`, `card.post_history`); two cases test them (`pulley-card-fields-01`, `-02`, derived by hand from
 the text) and no expectation changes. Preset revision 13 adds the host sentences MORS Logic revision 2 asks for (the key-segment lint in an
 item that has load errors, `choice_label` and `choice_text` with equal-valued choices, declared types and key-path
@@ -171,8 +202,18 @@ emptied; its expectation follows from the §6.3 sentences its description quotes
 revisions 7 and 8 were made the same way, and an implementation run on them afterwards changed no expectation. Three
 of them, the budget cases that end in `budget.overflow` (`hawser-budget-order-02`, `-order-03`,
 `hawser-budget-override-01`), carried a `reading` on that diagnostic; revision 9 states it in §8.3 ("once every kind
-in `trim_order` has no unit left"), so the readings are gone and the four overflow cases quote that sentence. Where the text does not decide a member, the case leaves it out and its
-description says why.
+in `trim_order` has no unit left"), so the readings are gone and the four overflow cases quote that sentence.
+The fourteen cases added for revision 9 were made the same way: inputs first, two blind derivations from the text,
+adjudication item by item, and an implementation run on them afterwards changed no expectation.
+`hawser-budget-hidden-01` carries a top-level `readings` entry because FORMAT defines no history member for a message
+the host excludes from the prompt: it reads `"hidden": true`, the member name of Trace 0.3's `hide` event. Four more
+carry a `readings` entry where the text is silent, each explained in its description: the trailing space of a name
+prefix left alone (`hawser-names-emptied-01`), a literal `{{user}}` in a stored greeting read as text from a hand edit
+(`hawser-greeting-01`), and `display`, which the two continue cases with a prefill block leave out
+(`prefill-continue-01`, `prefill-start-continue-01`). Where the text does not decide a member, the case leaves it out
+and its description says why.
+`gate-source-03` was written with a reading on the position of its `logic.parse` item (a root a block `when` may
+not read); MORS Logic revision 2 states it in §10 ("at the name"), so the reading is gone.
 
 Where the text does not decide a point, the expectation rests on a reading, and the fixture says so: `reading` on an
 expected item or a Logic row, or the case's top-level `readings` map. These are annotations and are never compared.
@@ -253,7 +294,7 @@ No existing row changes; the table's `description` now names revisions 1 and 2. 
 
 ## Lore
 
-- `lore/cases/*.case.json`: 81 portable activation cases covering the steps of Lore §6, whole-word matching across
+- `lore/cases/*.case.json`: 83 portable activation cases covering the steps of Lore §6, whole-word matching across
   scripts, bindings and namespaces, timers, retrieval evidence, unplaced slots (§5.1), the Keyword profile's
   unsupported features (§4.2) and the static checks and lints (§3.1, §6.8).
 - `lore/books/`: the books they load.
@@ -265,8 +306,9 @@ First written by the first independent implementation from the Lore 0.1 text, an
 Expectations were derived by hand from the text, independently twice, and adjudicated; readings follow the Preset
 convention above. Lore 0.1 revision 2 and Trace 0.2 revision 2 (2026-12-23) settle most of the open points these
 readings name; no case is held any more. Revision 3 of both (2026-12-23) changes no expectation; it settles the step
-7 pass rule and the other points the remaining readings named, so those readings are gone and, until the revision
-5/6 cases, no portable Lore case carried one (the native snapshots keep theirs). Eleven cases were added for
+7 pass rule and the other points the remaining readings named, so those readings are gone; since then only
+`lore-recursion-exclude-03` (revision 5/6) carried one, until Lore revision 7 stated it, and no portable Lore case
+carries a reading now (the native snapshots keep theirs). Eleven cases were added for
 revision 3, made the same way. Revision 4 of both (2026-12-24) changes no expectation either; six cases now list
 members it defines (`placement`, `by_slot`, the lore-buffer `matched_keys`). Sixteen cases were added for revision
 4, made the same way and carrying no reading:
@@ -310,12 +352,22 @@ implementation run on them afterwards changed no expectation):
   (`lore-filter-order-03`) and `greeting` (`lore-filter-order-04`), one design split in two so that an engine
   without greetings can run the first;
 - a regex trigger that matches only across the `"\n"` between the scan buffer and the lore buffer, on an entry lore
-  cannot trigger (`exclude_recursion`) (`lore-recursion-exclude-03`). It is the one portable Lore case that carries a
-  reading: the pass it reports (`reading` on its decision; see [lore/README.md](lore/README.md)).
+  cannot trigger (`exclude_recursion`) (`lore-recursion-exclude-03`). It carried a reading on the pass it reports
+  until Lore revision 7 stated it (§6.9; see [lore/README.md](lore/README.md)).
 
-Seven cases (`lore-static-no-id-01`, `-02`, `lore-static-reserved-01` to `-03`, `lore-static-regex-03` and
-`lore-static-zero-weights-03`) carry their books inline. Details:
-[lore/README.md](lore/README.md).
+Two cases were added for revision 7 (2026-12-25), made the same way and carrying no reading:
+
+- regex trigger flags that fail the schema (§3.1, §6.2, §6.9): `bell` with flags `iiv`, a repeated letter beside one
+  outside `imsu`, gets `schema` only (no `regex_pattern`, no `regex_errors`), while `(` with flags `g` gets `schema`
+  and `regex_pattern`, since its pattern is still checked, with `regex_errors` `["("]`; no trigger gets
+  `empty_match` (`lore-static-regex-04`);
+- a book that fails the schema outside `entries` (an unknown top-level member) and holds `password` only inside an
+  entry's `extensions`: book-level `schema` and `reserved_name`, no entry finding, the book's entries in
+  `no_decision`, beside a control book (§3.1, §3.2) (`lore-static-reserved-04`).
+
+Nine cases (`lore-static-no-id-01`, `-02`, `lore-static-reserved-01` to `-04`, `lore-static-regex-03`, `-04` and
+`lore-static-zero-weights-03`) carry their books inline; `lore-static-reserved-04` loads its control book,
+`reserved-ferry.json`, from `lore/books/`. Details: [lore/README.md](lore/README.md).
 
 ## Trace
 

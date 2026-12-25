@@ -1,0 +1,207 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "prefill-start-included-01",
+  "description": "Preset 0.1 revision 9, §9.4 (Start of the reply) and FORMAT `reply`: the inputs of `prefill-start-normal-01` (the same preset, history, model and turn), except that the reply is given with `includes_prefill: true`, so `reply.text` is the prefill text `The skipper reads the water. <sea>` followed by that case's `R`. Exercises FORMAT: \"With a `starts_reply` prefill (Preset §9.4), `includes_prefill: true` means `reply.text` already holds the reply text that captures read, and the runner uses it as it is\", together with §9.4: \"the reply text is that message's text followed directly by `R`\" and \"Captures, their positions and ranges, and the stored message all use the reply text\". The two cases describe one reply in the two ways FORMAT allows. Separates this from the nearest other readings: removing the assembled prefill to get `R` and reading `R` alone, as for a prefill that does not start the reply (FORMAT: \"which the runner removes to get `R`\"), and prepending the prefill a second time to `reply.text`. As in that case, `opener`'s message is the one trailing assistant message, and `model.prefill` is true. No `reply.id`. Outcome: every expectation equals `prefill-start-normal-01`'s: `sea` at [29, 46), `mood` at [70, 82), the stored and display text `The skipper reads the water.` and `She lets the sail out.` on two lines, and `sea` `choppy`, `mood` `glad` after the commit. Removing the prefill and reading `R` alone would lose the `sea` match; prepending the prefill again would put the `sea` match at [63, 80) and the opening sentence twice in the reply text. The preset places neither `before_character` nor `after_character`, so the load warning `lore.unbound_anchor` (path `/blocks`, no id) is expected too (§6.3: \"Validators warn (with the same code) when a preset places neither `before_character` nor `after_character`\"; §14: \"an engine that checks and runs a preset reports both\"). Expectations derived by hand from the Preset 0.1 revision 9 text, twice and independently, and adjudicated item by item. Original material (CC0).",
+  "preset": {
+    "path": "../presets/prefill-start.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Brannock",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Pell",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The skiff waits at the slip, sail furled."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Take us out past the reef."
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Brannock",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-25T09:00:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "The skipper reads the water. <sea>choppy</sea>\nShe lets the sail out. [MOOD: glad]",
+    "includes_prefill": true,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "Narrate the skiff's crossing in short turns. Mark the sea with <sea>word</sea> and the skipper's mood with [MOOD: word]."
+      },
+      {
+        "role": "assistant",
+        "content": "The skiff waits at the slip, sail furled."
+      },
+      {
+        "role": "user",
+        "content": "Take us out past the reef."
+      },
+      {
+        "role": "assistant",
+        "content": "The skipper reads the water. <sea>"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "opener",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "draws": [],
+    "writes": [],
+    "picks": [],
+    "removed": [],
+    "options": {},
+    "snapshot": {
+      "chat": {
+        "sea": "unread",
+        "mood": "steady"
+      },
+      "picks": {}
+    },
+    "staged": {
+      "chat": {},
+      "picks": {}
+    },
+    "diagnostics": [
+      {
+        "code": "lore.unbound_anchor",
+        "level": "warning",
+        "path": "/blocks"
+      }
+    ],
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": [
+        {
+          "op": "set",
+          "var": "chat.sea",
+          "value": "choppy"
+        },
+        {
+          "op": "set",
+          "var": "chat.mood",
+          "value": "glad"
+        }
+      ]
+    },
+    "state_after": {
+      "chat": {
+        "sea": "choppy",
+        "mood": "glad"
+      },
+      "picks": {}
+    },
+    "stored": "The skipper reads the water.\nShe lets the sail out.",
+    "display": "The skipper reads the water.\nShe lets the sail out.",
+    "captures": [
+      {
+        "id": "sea",
+        "ran": true,
+        "no_match": false,
+        "matches": [
+          "<sea>choppy</sea>"
+        ],
+        "ranges": [
+          [
+            29,
+            46
+          ]
+        ],
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.sea",
+            "value": "choppy"
+          }
+        ]
+      },
+      {
+        "id": "mood",
+        "ran": true,
+        "no_match": false,
+        "matches": [
+          "[MOOD: glad]"
+        ],
+        "ranges": [
+          [
+            70,
+            82
+          ]
+        ],
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.mood",
+            "value": "glad"
+          }
+        ]
+      }
+    ]
+  }
+}

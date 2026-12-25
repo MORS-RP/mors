@@ -1,0 +1,318 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "hawser-budget-hidden-01",
+  "description": "Preset 0.1 revision 9, §8.3, §6.2 and FORMAT (`removed`): the hawser inputs of `hawser-budget-history-01` (one examples block of three dialogues, each after a separator; the history block with `names: \"none\"`; `keep_min_messages: 2`, `trim_order: [\"history\", \"examples\"]`) with eight chat messages, `m1` to `m8`: the seven texts of `hawser-budget-history-01` and, as `m3`, an assistant message that the host excludes from the prompt (`\"hidden\": true`). A case limit (100) that requires removing history messages. Exercises §6.2: \"A message the host excludes from the prompt (hidden) is not laid out\"; §8.3: \"History messages are the chat messages the history block lays out (6.2)\" and \"the removed history messages, always the oldest, as one range\"; FORMAT: \"one item `{kind: \"history\", from, to, count}` for the history messages removed ... (their first and last `id` in the case, and how many: `count` counts the messages removed, and a hidden message between `from` and `to` is not one, Preset §6.2)\". Separates the text from the nearest other reading: `count` as the number of chat messages from `from` to `to`. Every counted text has a code-point count divisible by 4, and the limit lies strictly between two reachable totals. Outcome: `m3` is not laid out and costs nothing. The list starts at 131; the oldest laid-out history messages go one at a time, `m1` (125), `m2` (116), `m4` (108) and `m5` (98, which fits), and `m6` to `m8` stay; no example dialogue is removed and no block is `trimmed`. `removed` is one item `{kind: \"history\", from: \"m1\", to: \"m5\", count: 4}`: the hidden `m3` lies between them and is not counted (the nearest reading gives 5; laying `m3` out and costing it starts at 139 and also ends with 5). The case marks the excluded message with the member `\"hidden\": true`, which FORMAT does not define (see `readings`). Expectations that rest on a reading of the spec text have an entry in the top-level \"readings\" map. Expectations derived by hand from the Preset 0.1 revision 9 text, twice and independently, and adjudicated item by item. Original material (CC0).",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.hawser-hidden",
+      "name": "Hawser hidden (conformance fixture)",
+      "description": "A sequence block, an empty character lore anchor, one examples block with a separator, the history block and a closing sequence block, with a budget policy. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "blocks": [
+        {
+          "id": "yard",
+          "content": "You are foreman of the ropewalk at Saltmere."
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        },
+        {
+          "id": "samples",
+          "source": {
+            "from": "examples",
+            "separator": "[Yard scene]",
+            "names": "none"
+          }
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history",
+            "names": "none"
+          }
+        },
+        {
+          "id": "ask",
+          "content": "Answer as the foreman in one short turn."
+        }
+      ],
+      "budget": {
+        "history": {
+          "keep_min_messages": 2
+        },
+        "trim_order": [
+          "history",
+          "examples"
+        ]
+      }
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Corwen",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": [
+      [
+        {
+          "role": "user",
+          "content": "Is the hemp dry yet?"
+        },
+        {
+          "role": "assistant",
+          "content": "Dry enough to spin by the noon bell."
+        }
+      ],
+      [
+        {
+          "role": "user",
+          "content": "Who walks the long strand today?"
+        },
+        {
+          "role": "assistant",
+          "content": "Old Pell, if his knee holds."
+        }
+      ],
+      [
+        {
+          "role": "user",
+          "content": "Do we tar the cable tonight?"
+        },
+        {
+          "role": "assistant",
+          "content": "Not before it boils."
+        }
+      ]
+    ]
+  },
+  "persona": {
+    "name": "Edda",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Cold wind off the flats."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Then bring the lamps in before dark."
+    },
+    {
+      "id": "m3",
+      "role": "assistant",
+      "content": "The foreman swears at the gulls.",
+      "hidden": true
+    },
+    {
+      "id": "m4",
+      "role": "user",
+      "content": "The hemp cart waits at the gate."
+    },
+    {
+      "id": "m5",
+      "role": "assistant",
+      "content": "Count every bale before you sign for it."
+    },
+    {
+      "id": "m6",
+      "role": "user",
+      "content": "I make it eleven, one short."
+    },
+    {
+      "id": "m7",
+      "role": "assistant",
+      "content": "Then sign for eleven, and not one bale more."
+    },
+    {
+      "id": "m8",
+      "role": "user",
+      "content": "Down the walk the night shift sings."
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Corwen",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-25T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "budget": {
+    "limit_tokens": 100,
+    "tokenizer": "codepoints/4"
+  },
+  "reply": {
+    "text": "Eleven it is. Sign and send the cart on.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are foreman of the ropewalk at Saltmere."
+      },
+      {
+        "role": "system",
+        "content": "[Yard scene]"
+      },
+      {
+        "role": "user",
+        "content": "Is the hemp dry yet?"
+      },
+      {
+        "role": "assistant",
+        "content": "Dry enough to spin by the noon bell."
+      },
+      {
+        "role": "system",
+        "content": "[Yard scene]"
+      },
+      {
+        "role": "user",
+        "content": "Who walks the long strand today?"
+      },
+      {
+        "role": "assistant",
+        "content": "Old Pell, if his knee holds."
+      },
+      {
+        "role": "system",
+        "content": "[Yard scene]"
+      },
+      {
+        "role": "user",
+        "content": "Do we tar the cable tonight?"
+      },
+      {
+        "role": "assistant",
+        "content": "Not before it boils."
+      },
+      {
+        "role": "user",
+        "content": "I make it eleven, one short."
+      },
+      {
+        "role": "assistant",
+        "content": "Then sign for eleven, and not one bale more."
+      },
+      {
+        "role": "user",
+        "content": "Down the walk the night shift sings."
+      },
+      {
+        "role": "system",
+        "content": "Answer as the foreman in one short turn."
+      }
+    ],
+    "blocks": [
+      {
+        "id": "yard",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "samples",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "ask",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "draws": [],
+    "writes": [],
+    "picks": [],
+    "removed": [
+      {
+        "kind": "history",
+        "from": "m1",
+        "to": "m5",
+        "count": 4
+      }
+    ],
+    "options": {},
+    "snapshot": {
+      "chat": {},
+      "picks": {}
+    },
+    "staged": {
+      "chat": {},
+      "picks": {}
+    },
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": []
+    },
+    "state_after": {
+      "chat": {},
+      "picks": {}
+    },
+    "stored": "Eleven it is. Sign and send the cart on.",
+    "display": "Eleven it is. Sign and send the cart on.",
+    "captures": [],
+    "diagnostics": []
+  },
+  "readings": {
+    "/history/2/hidden": "tests/FORMAT.md (Inputs, History) defines no member that marks a history message as excluded from the prompt; only `removed` mentions hidden messages. This case reads `\"hidden\": true` as a message \"the host excludes from the prompt (hidden)\" (Preset §6.2), the member name of MORS Trace 0.3's `hide` event (§2.7). A runner that ignores the member lays `m3` out and expects `count` 5."
+  }
+}

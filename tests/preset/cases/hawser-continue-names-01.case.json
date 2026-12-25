@@ -1,0 +1,183 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "hawser-continue-names-01",
+  "description": "Preset 0.1 revision 9, §8.2, §5.1, §6.2 and §5.4: a `continue` with `gen.target` `m2`, the last history message, an assistant message with raw text and no commit. The history block has `names: \"always\"` and `on: [\"normal\", \"regenerate\", \"swipe\", \"impersonate\", \"quiet\"]`, so it is valid and does not run on `continue`; `gen.group` is false and the target carries no `name`. Exercises §8.2: the canonical list ends with \"the target's partial text (its stored text, as the history would render it: after prompt transforms, with the name prefix of the valid history block's `names`, whether or not that block runs, or of the default `\"group\"` without one ...)\"; §6.2: the prefix is `<name>: `, and \"the name is the message's own speaker, else the persona's (user) or the character's (assistant)\"; §5.1 on blocks that do not run; §9.4 Continue for the stored text. Separates the text from the nearest other readings: a history block that does not run gives the partial text the default `\"group\"` (here no prefix), or no prefix at all. No `reply.id` (FORMAT: a continue with a target). Outcome: the history block does not run (trace reason `generation_type`) and lays out nothing, so `m1` is not in the list; the partial text still gets the `always` prefix with the character's name, `Corwen: Let them sing. Once more`, last after `ask`. The stored text has no prefix: `Let them sing. Once more, and louder.` Expectations derived by hand from the Preset 0.1 revision 9 text, twice and independently, and adjudicated item by item. Original material (CC0).",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.hawser-continue-names",
+      "name": "Hawser continue names (conformance fixture)",
+      "description": "A history block that always writes name prefixes and does not run on `continue`. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "blocks": [
+        {
+          "id": "yard",
+          "content": "You are foreman of the ropewalk at Saltmere."
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history",
+            "names": "always"
+          },
+          "on": [
+            "normal",
+            "regenerate",
+            "swipe",
+            "impersonate",
+            "quiet"
+          ]
+        },
+        {
+          "id": "ask",
+          "content": "Answer as the foreman in one short turn."
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Corwen",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Halden",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Down the walk the night shift sings."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Let them sing. Once more",
+      "raw": "Let them sing. Once more"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "continue",
+    "group": false,
+    "speaker": "Corwen",
+    "target": "m2"
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-25T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": ", and louder.",
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are foreman of the ropewalk at Saltmere."
+      },
+      {
+        "role": "system",
+        "content": "Answer as the foreman in one short turn."
+      },
+      {
+        "role": "assistant",
+        "content": "Corwen: Let them sing. Once more"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "yard",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "history",
+        "ran": false,
+        "reason": "generation_type"
+      },
+      {
+        "id": "ask",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "draws": [],
+    "writes": [],
+    "picks": [],
+    "removed": [],
+    "options": {},
+    "snapshot": {
+      "chat": {},
+      "picks": {}
+    },
+    "staged": {
+      "chat": {},
+      "picks": {}
+    },
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": []
+    },
+    "state_after": {
+      "chat": {},
+      "picks": {}
+    },
+    "stored": "Let them sing. Once more, and louder.",
+    "display": "Let them sing. Once more, and louder.",
+    "captures": [],
+    "diagnostics": []
+  }
+}

@@ -1,0 +1,273 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "hawser-continue-state-01",
+  "description": "Preset 0.1 revision 9, §10.3, §8.2, §9.4 and §9.6: the chat variable `mood` (text, default \"calm\"), the capture `mood` (`\\[MOOD: (\\w+)\\]`, `set chat.mood` to `$1`, `strip` by default) and the prompt transform `tint` (input `assistant`, effect `prompt`; `find` `tide`, `replace` `{{ chat.mood }} tide`). The block `weather` reads `chat.mood` in its content. A `continue` with `gen.target` `m2`, the last history message, whose raw text opens with `[MOOD: grim]` and whose commit's capture part sets `chat.mood` to \"grim\" (template part and picks empty); its stored text, without the tag, holds `tide`. No other history message holds `tide` or a tag; the continuation holds neither. Exercises §10.3: \"A continue's partial text (8.2) reads the state for the history that ends at the target, its whole commit (capture part included) and its manual commits included, as a history message at its place would\"; §8.2: \"For `continue`, the snapshot also includes the target's own template part and picks (9.5) and then the target's manual commits (9.7)\"; §9.4 Continue: \"The snapshot (8.2) leaves out the target's capture part on purpose\" and the re-run of the captures over the raw original followed by the raw continuation. Separates the text from the nearest other reading: the partial text's prompt transforms read the continue's snapshot, as the blocks do. No `reply.id` (FORMAT: a continue with a target). Outcome: the snapshot is `{mood: \"calm\"}`, so `weather` gives `The yard feels calm.`, while the partial text reads `grim` and becomes `The grim tide turns`. The capture re-runs over `[MOOD: grim]\\nThe tide turns and the gulls go quiet.` (one match at [0, 12)), so the target's capture part is again one resolved `set chat.mood \"grim\"`; the tag is stripped and the text tidied to `The tide turns and the gulls go quiet.`; the state after is `{mood: \"grim\"}` and nothing is staged. Expectations derived by hand from the Preset 0.1 revision 9 text, twice and independently, and adjudicated item by item. Original material (CC0).",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.hawser-continue-state",
+      "name": "Hawser continue state (conformance fixture)",
+      "description": "A captured chat variable, a block that reads it, and a prompt transform on assistant text whose replacement reads it. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "requires": {
+        "state": "S2"
+      },
+      "variables": [
+        {
+          "name": "mood",
+          "scope": "chat",
+          "type": "text",
+          "default": "calm"
+        }
+      ],
+      "blocks": [
+        {
+          "id": "yard",
+          "content": "You are foreman of the ropewalk at Saltmere."
+        },
+        {
+          "id": "weather",
+          "content": "The yard feels {{ chat.mood }}."
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history",
+            "names": "none"
+          }
+        },
+        {
+          "id": "ask",
+          "content": "Answer as the foreman in one short turn."
+        }
+      ],
+      "captures": [
+        {
+          "id": "mood",
+          "pattern": "\\[MOOD: (\\w+)\\]",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.mood",
+              "value": "$1"
+            }
+          ]
+        }
+      ],
+      "transforms": [
+        {
+          "id": "tint",
+          "find": "tide",
+          "replace": "{{ chat.mood }} tide",
+          "inputs": [
+            "assistant"
+          ],
+          "effects": [
+            "prompt"
+          ]
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Corwen",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Halden",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is the cable ready to lay?"
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "The tide turns",
+      "raw": "[MOOD: grim]\nThe tide turns",
+      "commit": {
+        "template": [],
+        "picks": {},
+        "captures": [
+          {
+            "op": "set",
+            "var": "chat.mood",
+            "value": "grim"
+          }
+        ]
+      }
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "continue",
+    "group": false,
+    "speaker": "Corwen",
+    "target": "m2"
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-25T19:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": " and the gulls go quiet.",
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "You are foreman of the ropewalk at Saltmere."
+      },
+      {
+        "role": "system",
+        "content": "The yard feels calm."
+      },
+      {
+        "role": "user",
+        "content": "Is the cable ready to lay?"
+      },
+      {
+        "role": "system",
+        "content": "Answer as the foreman in one short turn."
+      },
+      {
+        "role": "assistant",
+        "content": "The grim tide turns"
+      }
+    ],
+    "blocks": [
+      {
+        "id": "yard",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "weather",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": "source_empty"
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "ask",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "draws": [],
+    "writes": [],
+    "picks": [],
+    "removed": [],
+    "options": {},
+    "snapshot": {
+      "chat": {
+        "mood": "calm"
+      },
+      "picks": {}
+    },
+    "staged": {
+      "chat": {},
+      "picks": {}
+    },
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": [
+        {
+          "op": "set",
+          "var": "chat.mood",
+          "value": "grim"
+        }
+      ]
+    },
+    "state_after": {
+      "chat": {
+        "mood": "grim"
+      },
+      "picks": {}
+    },
+    "stored": "The tide turns and the gulls go quiet.",
+    "display": "The tide turns and the gulls go quiet.",
+    "captures": [
+      {
+        "id": "mood",
+        "ran": true,
+        "no_match": false,
+        "matches": [
+          "[MOOD: grim]"
+        ],
+        "ranges": [
+          [
+            0,
+            12
+          ]
+        ],
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.mood",
+            "value": "grim"
+          }
+        ]
+      }
+    ],
+    "diagnostics": []
+  }
+}
