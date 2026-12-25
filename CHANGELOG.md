@@ -115,7 +115,12 @@ Each module is versioned separately. Drafts change without notice until publishe
 ## Lore 0.1 revision 9, Preset 0.1 revision 11 — 2026-12-25 (mappings checked against code)
 - The informative mappings of other engines were checked against their code and official documentation (SillyTavern
   1.20.1, RisuAI 2026.12.242, Marinara Engine 2.5.4, Lumiverse 1.2.5, Agnai `dev`, JanitorAI, Wyvern and Tavo help
-  pages) and corrected. No normative text and no conformance expectation changes.
+  pages) and corrected. No conformance expectation changes.
+- Lore §7, decided: a V3 or Risu decorator that restricts when an entry activates and has no Lore field
+  (`@@is_user_icon`, `@@activate_only_every`, Risu's `@@exclude_keys_all`) falls under the existing rule for conditions
+  a converter can't express: the entry is written disabled, or left out, and reported; the decorator is still kept in
+  `extensions["x-ccv3"].decorators`. It used to be listed among the decorators that are only preserved, which would
+  have let such an entry activate more often.
 - Lore §7: the Risu column now follows its `@@` decorators (`@@probability`, `@@activate_only_after`, `@@is_greeting`,
   the activate-after-match pair, recursion and whole-word decorators); keys always ignore case; Risu has no `enabled`
   and its card import ignores it, so a converter leaves disabled entries out. Agnai matches whole words (ASCII `\b`)

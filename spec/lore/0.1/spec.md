@@ -9,7 +9,8 @@ revision 2; revision 4 (2026-12-24) answers its notes on revision 3; revision 5 
 revision 4; revision 6 (2026-12-24) adds the sentences that MORS Trace 0.3 needs; revision 7 of 2026-12-25 answers
 its notes on revisions 5 and 6; revision 8 (2026-12-25) points to MORS Logic, now its own module, for the regex
 rules and `mix64`; revision 9 (2026-12-25) corrects the informative mappings of other engines (section 7, Annex A)
-after a check against their code (see the changelog).
+after a check against their code, and applies the section 7 rule to decorators that restrict activation (see the
+changelog).
 Machine-readable schema: [`schemas/lore/0.1/schema.json`](../../../schemas/lore/0.1/schema.json).
 Companion documents: [MORS Logic 0.1](../../logic/0.1/spec.md) (portable patterns and `matches()`, the SplitMix64
 mixing function), [MORS Preset 0.1](../../preset/0.1/spec.md) (places the slots, defines name substitution),
@@ -648,9 +649,11 @@ that happens only in a pass that did not run, it stays at `no_key_match`.
 | `budget_exempt` | — | `ignoreBudget` | | | | | |
 | `scan.sources` | — | `matchCharacterDescription`, `matchCharacterPersonality`, `matchPersonaDescription`, `matchScenario` (`matchCharacterDepthPrompt` and `matchCreatorNotes` have no Lore source) | | | | `scan_persona` (persona) | |
 
-V3 decorators with no Lore field (`@@is_user_icon`, `@@disable_ui_prompt`, `@@instruct_depth`
-and Risu-only ones) are preserved in `extensions["x-ccv3"].decorators` as strings. In the last five rows, empty cells
-are not yet checked. Engine-specific value codes (positions, secondary logic, roles) are listed in Annex A.
+V3 decorators with no Lore field (`@@disable_ui_prompt`, `@@instruct_depth` and Risu-only ones)
+are preserved in `extensions["x-ccv3"].decorators` as strings. A decorator that restricts when the entry activates and
+has no Lore field (`@@is_user_icon`, `@@activate_only_every`, Risu's `@@exclude_keys_all`) is preserved the same way,
+and the entry falls under the rule below: it is written disabled, or left out, and reported. In the last five rows,
+empty cells are not yet checked. Engine-specific value codes (positions, secondary logic, roles) are listed in Annex A.
 
 Risu has no `enabled` field, and its character-card import does not read `enabled`, so a V2/V3 entry with
 `enabled: false` is active in Risu; a converter writing for Risu leaves disabled entries out. Risu's
@@ -812,7 +815,9 @@ checked, under `u` alone whatever the flags (3.1, 6.2); a book that is not bound
 a reserved name anywhere, its entries included, and its entries get no finding of their own (3.2); on
 `exclude_recursion`, Trace `pass` is the first pass that ran in which a key or pattern of the entry matched in the
 lore buffer (6.9); `timing.sticky` and `timing.cooldown` default to 0 (3); outlet names compare by code points as
-written, without NFC (5.1).
+written, without NFC (5.1). Revision 9 decided: a V3 or Risu decorator that restricts when an entry activates and has
+no Lore field falls under the section 7 rule for conditions a converter can't express: the entry is written disabled,
+or left out, and reported (7).
 
 - **Q11** Should `max_entries` count `budget_exempt` entries? (0.1: no.)
 - **Q12** Native annexes for engines other than SillyTavern: who writes and maintains them?
