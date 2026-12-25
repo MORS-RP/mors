@@ -3,6 +3,14 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- State 0.1 conformance cases (`tests/state/`, `tests/FORMAT.md`): the `mors.state.case` 0.1 format, one step on one
+  chat (documents, the engine's claim, the chat's start and path, and one action: a reply, a send, a greeting, a
+  swipe, an edit, a reprocess, a manual commit, a deletion, a fork, a rebuild, a bind, an import, an export or a read),
+  with what a runner compares; `tools/validate.py` checks every case against the format and the State schema's
+  `$defs`. Fifty-one cases cover conforming and refused writes, the three capture sources and lorebook captures,
+  owners and namespaces, the layers of initial values, replay over swipes, continues, edits, rebuilds, forks and
+  deletions, locks, the levels with a window, migrations, export and import. Their expectations were derived from the
+  State text twice, blind, and adjudicated; five rest on a reading the cases record, for the editors.
 - State 0.1, group greetings (`spec/state/0.1/spec.md`, decision 0009): every greeting that opens the chat, one per
   member that greets in a group chat, replays before the start-state manual commits, not only the first message
   (§8.1 step 3, §9.3, §9.5). Deleting greetings that a kept greeting follows folds them before the start's manual
