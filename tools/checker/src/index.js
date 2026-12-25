@@ -256,10 +256,9 @@ export function convertChatToMors(text, { filename, source } = {}) {
 
 /** Convert a MORS chat (JSON Lines, JSON, or the JSON equivalent as an object) to a SillyTavern chat file (Annex A.2). */
 export function convertChatToSillyTavern(input) {
-  const { lines, text, notes } = morsChatToSt(input);
-  const doc = typeof input === 'object' ? input : null;
-  const title = doc?.title ?? (() => { try { const h = firstLine(input) ?? JSON.parse(input); return h?.title; } catch { return null; } })();
-  return { kind: 'chat', output: lines, text, filename: fileName(typeof title === 'string' ? title : 'chat', '.jsonl'), notes };
+  // the file name is the title, as SillyTavern names chats; an import of the file takes the title back from it
+  const { lines, text, filename, notes } = morsChatToSt(input);
+  return { kind: 'chat', output: lines, text, filename, notes };
 }
 
 /** A file name without characters that file systems refuse. */

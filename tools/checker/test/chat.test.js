@@ -26,6 +26,9 @@ const SOLO = read(`${here}st-chat.jsonl`);
 const GROUP = read(`${here}st-chat-group.jsonl`);
 const BRANCH = read(`${here}st-chat-branch.jsonl`);
 const EXAMPLE = read(`${examples}lantern-closing-time.mors.jsonl`);
+const EXAMPLES = ['lantern-closing-time.mors.jsonl', 'lantern-closing-time.room.mors.jsonl', 'quay-fog.group.mors.jsonl'];
+/** A MORS chat file as its JSON equivalent. */
+const equivalent = (text) => { const [header, ...messages] = lines(text); return { ...header, messages }; };
 
 /** SillyTavern -> MORS -> SillyTavern: every line comes back with every member. */
 function roundTrip(text, opts) {
@@ -108,6 +111,10 @@ test('mors-check: the static checks of spec §16', () => {
   assert.deepEqual(check((h) => { h.fork = { chat: h.id, message: 'm9', swipe: 0 }; }),
     [['chat.fork', 'chat.invalid', 'fork', '/fork/chat'], ['chat.fork', 'chat.invalid', 'fork', '/fork/message']]);
   assert.deepEqual(check((h) => { h.fork = { chat: 'other', message: 'm2', swipe: 5 }; }), [['chat.fork', 'chat.invalid', 'fork', '/fork/swipe']]);
+  // an imported branch may name its source without the fork point (§14.2); a fork names a chat or a source
+  assert.deepEqual(check((h) => { h.fork = { source_name: 'The Lantern at closing time' }; }), []);
+  assert.deepEqual(check((h) => { h.fork = { source_name: 'x', swipe: 0 }; }).map((f) => f[2]), ['schema']);
+  assert.deepEqual(check((h) => { h.fork = {}; }).map((f) => f[2]), ['schema']);
   assert.deepEqual(check((h) => { h.members[0].ref = 'preset'; }), [['chat.unknown_ref', 'chat.invalid', 'unknown_ref', '/members/0/ref']]);
   assert.deepEqual(check((h, m) => { m[2].swipes[1].gen.preset = 'nothing'; }), [['chat.unknown_ref', 'chat.invalid', 'unknown_ref', '/messages/2/swipes/1/gen/preset']]);
   assert.deepEqual(check((h) => { h.refs.preset.path = '../lantern.json'; }), [['chat.ref_path', 'chat.invalid', 'ref_path', '/refs/preset/path']]);
@@ -116,6 +123,10 @@ test('mors-check: the static checks of spec §16', () => {
   assert.deepEqual(check((h) => { h.settings.context_start = 'm7'; }), [['chat.unknown_message', 'chat.invalid', 'unknown_message', '/settings/context_start']]);
   assert.deepEqual(check((h, m) => { m[5].speaker = 'odile'; }), [['chat.unknown_member', 'chat.invalid', 'unknown_member', '/messages/5/speaker']]);
   assert.deepEqual(check((h, m) => { m[1].speaker = 'mara'; }), [['chat.unknown_member', 'chat.invalid', 'unknown_member', '/messages/1/speaker']]);
+  // a swipe may name its own speaker, a member (§5.3); a user message's swipes have none
+  assert.deepEqual(check((h, m) => { m[2].swipes[0].speaker = 'mara'; }), []);
+  assert.deepEqual(check((h, m) => { m[2].swipes[0].speaker = 'tobin'; }), [['chat.unknown_member', 'chat.invalid', 'unknown_member', '/messages/2/swipes/0/speaker']]);
+  assert.deepEqual(check((h, m) => { m[1] = { id: 'm1', role: 'user', speaker: 'user', active: 0, swipes: [{ content: 'x', speaker: 'mara' }] }; }).map((f) => f[2]), ['schema']);
   assert.deepEqual(check((h, m) => { m[4].greeting = true; }), [['chat.greeting', 'chat.invalid', 'greeting', '/messages/4/greeting'],
     ['chat.greeting', 'chat.invalid', 'greeting', '/messages/4/role']]);
   assert.deepEqual(check((h, m) => { m[0].swipes[0].activated = []; }), [['chat.greeting', 'chat.invalid', 'greeting', '/messages/0/swipes/0/activated']]);
@@ -158,9 +169,12 @@ test('SillyTavern -> MORS: a solo chat, field by field (Annex A.1)', () => {
   assert.equal(doc.settings.memory, 'Ilya arrived in the storm; Mara expects trouble.');
   assert.deepEqual(doc.native[NATIVE].line.chat_metadata.variables, { coins: '3' });
   const m = doc.messages;
-  assert.deepEqual(m.map((x) => x.id), ['st-0', 'st-1', 'st-2', 'st-3', 'st-4', 'st-5', 'st-6', 'st-7', 'st-8', 'st-9']);
+  // the tool reply of line 10 (SillyTavern before 1.20) is folded into the reply after it, so there is no st-8
+  assert.deepEqual(m.map((x) => x.id), ['st-0', 'st-1', 'st-2', 'st-3', 'st-4', 'st-5', 'st-6', 'st-7', 'st-9']);
   assert.deepEqual(m.map((x) => [x.role, x.hidden ?? false]), [['assistant', false], ['user', false], ['assistant', false], ['assistant', true],
-    ['user', true], ['narrator', false], ['system', true], ['assistant', false], ['system', true], ['assistant', false]]);
+    ['user', true], ['narrator', false], ['system', true], ['assistant', false], ['assistant', false]]);
+  // every alternative is marked as imported (spec §6.3): SillyTavern records no activation history
+  assert.deepEqual([...new Set(m.flatMap((x) => (x.swipes ?? [x]).map((a) => a.origin)))], ['imported']);
   // the greeting: its swipes are the card's greetings
   assert.equal(m[0].greeting, true);
   assert.deepEqual(m[0].swipes.map((s) => s.greeting_index), [0, 1]);
@@ -179,10 +193,13 @@ test('SillyTavern -> MORS: a solo chat, field by field (Annex A.1)', () => {
   assert.equal(m[7].created, '2026-12-25T10:05:00Z');
   assert.deepEqual(m[7].tool_calls, [{ id: 'call_7', name: 'tide_table', arguments: '{"harbor":"Harbor Town"}', result: '{"height_m":0.4}', text_before: 'Let me look that up.' }]);
   assert.deepEqual(m[7].attachments, [{ id: 'st-7-a0', kind: 'image', mime: 'image/png', name: 'Tide chart', uri: 'https://example.org/mors/tide.png' }]);
-  assert.deepEqual(m[8].tool_calls.map((c) => c.id), ['call_8']);
+  // the folded tool reply: its call, with its result, on the reply; the line waits in native for the way back
+  assert.deepEqual(m[8].swipes[0].tool_calls, [{ id: 'call_8', name: 'tide_table', arguments: '{}', result: '{"height_m":0.5}' }]);
+  assert.deepEqual(m[8].native[NATIVE].tool_lines, [lines(SOLO)[9]]);
+  assert.deepEqual(note(notes, 'import.tools_folded').entries, ['line 10 into line 11']);
   // the stale copy of the active swipe stays for the way back; `mes` wins
-  assert.equal(m[9].swipes[0].content, 'The fire pops. "Sit," she says.');
-  assert.deepEqual(m[9].native[NATIVE].restore, { set: { '/swipes/0': 'The fire pops.' } });
+  assert.equal(m[8].swipes[0].content, 'The fire pops. "Sit," she says.');
+  assert.deepEqual(m[8].native[NATIVE].restore, { set: { '/swipes/0': 'The fire pops.' } });
   // the import report
   for (const c of ['import.ids_generated', 'import.native_kept', 'import.hidden_mapped', 'import.ref_unresolved', 'import.timestamp_assumed']) {
     assert.ok(codes(notes).includes(c), c);
@@ -204,13 +221,14 @@ test('SillyTavern -> MORS: a group chat, members from the messages', () => {
 });
 
 test('SillyTavern -> MORS: a branch names its fork by id when its source chat is given', () => {
+  // without its source, the branch names it by file name and has no fork point (spec §14.2)
   const alone = roundTrip(BRANCH, { filename: 'Fog on the quay - Branch #1.jsonl' });
-  assert.equal(alone.output.fork, undefined);
-  assert.equal(alone.output.native[NATIVE].line.chat_metadata.main_chat, 'Fog on the quay');
+  assert.deepEqual(alone.output.fork, { source_name: 'Fog on the quay' });
+  assert.equal(alone.output.native[NATIVE].line.chat_metadata.main_chat, undefined);
   assert.deepEqual(note(alone.notes, 'import.fork_by_name').entries, ['"Fog on the quay": the fork point is not in this file']);
   const source = { text: GROUP, filename: 'Fog on the quay.jsonl' };
   const joined = roundTrip(BRANCH, { filename: 'Fog on the quay - Branch #1.jsonl', source });
-  assert.deepEqual(joined.output.fork, { chat: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d', message: 'st-4' });
+  assert.deepEqual(joined.output.fork, { chat: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d', message: 'st-4', source_name: 'Fog on the quay' });
   assert.deepEqual(note(joined.notes, 'import.fork_by_name').entries, ['"Fog on the quay": continues from message st-4']);
   // the shared beginning has the same ids in both documents (spec §14.2)
   const main = convertToMors(GROUP, { filename: 'Fog on the quay.jsonl' }).output;
@@ -250,18 +268,125 @@ test('MORS -> SillyTavern -> MORS: state rides in chat_metadata.mors_state (MORS
   // the active swipe at the top level and in swipe_info, as SillyTavern keeps it
   assert.equal(messages[2].swipe_id, 1);
   assert.equal(messages[2].mes, messages[2].swipes[1]);
+  // what SillyTavern has no field for rides in `mors` records (Annex A.4): the id and persona reference of the
+  // message, and the alternative's missing origin (a message the user typed has none; an import would say "imported")
   assert.deepEqual(messages[3], { name: 'Ilya', is_user: true, is_system: true, send_date: '2026-12-24T21:43:40+02:00',
-    mes: "(Out of character: let's keep the ghost subtle for now.)", extra: {} });
-  assert.deepEqual(messages[5].extra, { model: 'example-model', reasoning: 'The user asks what kind of light. Mara has not seen it herself; she repeats what she heard and changes the subject.', reasoning_duration: 2140 });
-  for (const c of ['export.state_carried', 'export.ids_lost', 'export.activation_lost', 'export.refs_lost', 'export.records_lost']) assert.ok(codes(st.notes).includes(c), c);
+    mes: "(Out of character: let's keep the ghost subtle for now.)", extra: { mors: { swipe: 0, origin: null } },
+    mors: { id: 'm3', persona: { name: 'Ilya', ref: 'persona' } } });
+  const { mors: reply, ...extra } = messages[5].extra;
+  assert.deepEqual(extra, { model: 'example-model', reasoning: 'The user asks what kind of light. Mara has not seen it herself; she repeats what she heard and changes the subject.', reasoning_duration: 2140 });
+  assert.deepEqual(Object.keys(reply), ['swipe', 'raw', 'origin', 'activated', 'gen']);
+  // the swipe's own record sits in its swipe_info, and the active swipe's also at the top level
+  assert.equal(messages[2].swipe_info[0].extra.mors.id, 'm2a');
+  assert.deepEqual(messages[2].extra.mors, messages[2].swipe_info[1].extra.mors);
+  assert.equal(messages[2].extra.mors.id, 'm2b');
+  // the header's record names the chat it was written for, and keeps the title (SillyTavern renames imported files)
+  assert.deepEqual(Object.keys(header.chat_metadata.mors), ['id', '$schema', 'title', 'created', 'updated', 'producer', 'refs', 'settings', 'native']);
+  assert.equal(header.chat_metadata.mors.native, null);
+  for (const c of ['export.state_carried', 'export.mors_carried']) assert.ok(codes(st.notes).includes(c), c);
+  assert.ok(!codes(st.notes).includes('export.records_lost'));
   const back = convertToMors(st.text, { filename: st.filename });
   assert.equal(back.check.verdict, 'pass');
-  const commits = (doc) => doc.messages.map((m) => (m.swipes ?? [m]).map((a) => [a.commit, a.manual]));
-  const [origHeader, ...origMessages] = lines(EXAMPLE);
-  assert.deepEqual(commits(back.output), commits({ messages: origMessages }));
-  assert.deepEqual(back.output.state.head, origHeader.state.head);
+  assert.deepEqual(back.output, equivalent(EXAMPLE));
   // and back again: SillyTavern gets the same file
   assert.deepEqual(convertToSillyTavern(back.text).output, st.output);
+});
+
+test('MORS -> SillyTavern -> MORS: every example comes back deep-equal (Annex A.4)', () => {
+  for (const f of EXAMPLES) {
+    const text = read(`${examples}${f}`);
+    const st = convertToSillyTavern(text);
+    const back = convertToMors(st.text, { filename: st.filename });
+    assert.equal(back.check.verdict, 'pass', f);
+    assert.deepEqual(back.output, equivalent(text), f);
+    // the import report does not ask for a fork source that the record already gave
+    assert.ok(!codes(back.notes).includes('import.fork_by_name'), f);
+    assert.deepEqual(convertToSillyTavern(back.text).output, st.output, f);
+  }
+  // the branch: its title has a character file systems refuse, so the record keeps it; its fork comes back by id
+  const room = convertToSillyTavern(read(`${examples}lantern-closing-time.room.mors.jsonl`));
+  assert.equal(room.filename, 'The Lantern at closing time_ a room for the night.jsonl');
+  assert.equal(room.output[0].chat_metadata.main_chat, '5d0c7a52-3f1e-4b8e-9a61-2c4f0e7b9d13');
+  assert.deepEqual(room.output[0].chat_metadata.mors.fork, { chat: '5d0c7a52-3f1e-4b8e-9a61-2c4f0e7b9d13', message: 'm2', swipe: 0 });
+  assert.equal(room.output[0].chat_metadata.mors.title, 'The Lantern at closing time: a room for the night');
+});
+
+test('Annex A.4: a chat from SillyTavern goes back without records, and records survive what SillyTavern does', () => {
+  // no record where the mapping gives everything back
+  for (const [text, opts] of [[SOLO, { filename: 'Mara.jsonl' }], [GROUP, { filename: 'Fog on the quay.jsonl' }],
+    [BRANCH, { filename: 'Fog on the quay - Branch #1.jsonl', source: { text: GROUP, filename: 'Fog on the quay.jsonl' } }]]) {
+    const st = convertToSillyTavern(convertToMors(text, opts).text);
+    assert.ok(!JSON.stringify(st.output).includes('"mors":'), opts.filename);
+    assert.ok(!codes(st.notes).includes('export.mors_carried'), opts.filename);
+  }
+  // a new swipe made in SillyTavern starts with a copy of the active swipe's extra, record included: the record is
+  // for swipe 0, so the new swipe is read as SillyTavern's own (imported, no id, no speaker)
+  const st = convertToSillyTavern(read(`${examples}quay-fog.group.mors.jsonl`)).output;
+  const a5 = st[6];
+  a5.swipes.push('Mara shakes her head and goes inside.');
+  a5.swipe_info.push({ send_date: '2026-12-25T06:14:00+02:00', extra: structuredClone(a5.extra) });
+  a5.swipe_id = 2;
+  a5.mes = a5.swipes[2];
+  a5.extra = structuredClone(a5.swipe_info[2].extra);
+  const back = convertToMors(jsonl(st), { filename: 'Fog on the quay.jsonl' });
+  assert.equal(back.check.verdict, 'pass', JSON.stringify(back.check.items.filter((i) => i.level !== 'note')));
+  const m = back.output.messages[5];
+  assert.equal(m.id, 'a5');
+  assert.deepEqual(m.swipes.map((s) => [s.speaker ?? m.speaker, s.origin]), [['mara', 'generated'], ['tobin', 'regenerated'], ['mara', 'imported']]);
+  // SillyTavern imports a chat file under a name of its own, keeping its content: the chat keeps its MORS title
+  const lantern = convertToSillyTavern(EXAMPLE);
+  const renamed = convertToMors(lantern.text, { filename: 'Mara - 2026-12-26@09h00m00s imported.jsonl' });
+  assert.deepEqual(renamed.output, equivalent(EXAMPLE));
+  // a branch that SillyTavern makes gets a new integrity and copies the chat's metadata, record included: only what
+  // a branch shares with its chat applies; its own id, title, times and fork come from the branch file
+  const room = convertToSillyTavern(read(`${examples}lantern-closing-time.room.mors.jsonl`)).output;
+  room[0].chat_metadata.integrity = '0b1d2e3f-4a5b-4c6d-8e7f-90a1b2c3d4e5';
+  room[0].chat_metadata.main_chat = 'The Lantern at closing time_ a room for the night';
+  const copy = convertToMors(jsonl(room), { filename: 'The Lantern at closing time_ a room for the night - Branch #2.jsonl' });
+  assert.equal(copy.check.verdict, 'pass');
+  assert.equal(copy.output.id, '0b1d2e3f-4a5b-4c6d-8e7f-90a1b2c3d4e5');
+  assert.equal(copy.output.title, 'The Lantern at closing time_ a room for the night - Branch #2');
+  assert.deepEqual(copy.output.fork, { source_name: 'The Lantern at closing time_ a room for the night' });
+  assert.ok(codes(copy.notes).includes('import.fork_by_name'));
+  assert.deepEqual(copy.output.refs, equivalent(EXAMPLE).refs);
+  // the message records come along: the shared messages keep their MORS ids (spec §14.2)
+  assert.deepEqual(copy.output.messages.map((x) => x.id), ['m0', 'm1', 'm2', 'b3', 'b4']);
+});
+
+test('a swipe\'s own speaker: SillyTavern shows the active swipe\'s, the record keeps the others (spec §5.3, Annex A.4)', () => {
+  const doc = equivalent(read(`${examples}quay-fog.group.mors.jsonl`));
+  doc.messages[5].active = 1;   // the swipe a regenerate gave to Tobin
+  const st = convertToSillyTavern(doc);
+  assert.equal(st.output[6].name, 'Tobin');
+  assert.equal(st.output[6].swipe_info[1].extra.mors.speaker, 'tobin');
+  const back = convertToMors(st.text, { filename: st.filename }).output;
+  assert.deepEqual(back, doc);
+});
+
+test('SillyTavern -> MORS: tool replies before 1.20 fold into the reply after them (Annex A.1)', () => {
+  const objs = lines(SOLO);
+  // a run of two tool lines folds into one reply, in file order; a tool line with no reply after it stays
+  const second = structuredClone(objs[9]);
+  second.extra.tool_invocations[0].id = 'call_8b';
+  const trailing = structuredClone(objs[9]);
+  trailing.extra.tool_invocations[0].id = 'call_9';
+  const text = jsonl([...objs.slice(0, 10), second, objs[10], trailing]);
+  const m = roundTrip(text, { filename: 'tools.jsonl' });
+  const ids = m.output.messages.map((x) => x.id);
+  assert.deepEqual(ids.slice(-2), ['st-10', 'st-11']);
+  assert.ok(!ids.includes('st-8') && !ids.includes('st-9'));
+  const reply = m.output.messages.at(-2);
+  assert.deepEqual(reply.swipes[0].tool_calls.map((c) => c.id), ['call_8', 'call_8b']);
+  assert.equal(reply.native[NATIVE].tool_lines.length, 2);
+  const last = m.output.messages.at(-1);
+  assert.deepEqual([last.role, last.hidden, last.tool_calls.map((c) => c.id)], ['system', true, ['call_9']]);
+  assert.deepEqual(note(m.notes, 'import.tools_folded').entries, ['lines 10, 11 into line 12']);
+  // a reply with swipes gets the calls on every swipe, each generated with their results
+  const swiped = structuredClone(objs);
+  swiped[10].swipes.push('The fire pops twice.');
+  swiped[10].swipe_info.push({ send_date: '2026-12-25T10:06:30.000Z', extra: { api: 'openai', model: 'example-model' } });
+  const both = roundTrip(jsonl(swiped), { filename: 'tools.jsonl' });
+  assert.deepEqual(both.output.messages.at(-1).swipes.map((s) => s.tool_calls.map((c) => c.id)), [['call_8'], ['call_8']]);
 });
 
 test('MORS -> SillyTavern: a group chat with an attachment and a tool call', () => {
@@ -271,7 +396,8 @@ test('MORS -> SillyTavern: a group chat with an attachment and a tool call', () 
   assert.deepEqual(m[2].extra.media, [{ url: 'https://example.org/mors/buoy-sketch.png', type: 'image', title: 'buoy-sketch.png' }]);
   assert.deepEqual(m[4].extra.swipe_tool_calls, [{ text: '', tool_invocations: [{ id: 'call-1', displayName: 'tide_table', name: 'tide_table',
     parameters: '{"harbor":"Harbor Town","hour":"07:00"}', result: '{"height_m":0.4,"turning":"ebb"}' }] }]);
-  assert.ok(note(st.notes, 'export.records_lost').entries.includes('u3: hidden_from'));
+  // hidden_from rides in the message's record (Annex A.4)
+  assert.deepEqual(m[3].mors.hidden_from, ['mara']);
 });
 
 test('mors-convert: a branch with --fork-source, and back with --to sillytavern', () => {
@@ -281,7 +407,7 @@ test('mors-convert: a branch with --fork-source, and back with --to sillytavern'
     const stdout = execFileSync('node', [cli, `${here}st-chat-branch.jsonl`, '--fork-source', `${here}st-chat-group.jsonl`, '-o', out], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     assert.equal(stdout, '');
     const doc = lines(read(out));
-    assert.deepEqual(doc[0].fork, { chat: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d', message: 'st-4' });
+    assert.deepEqual(doc[0].fork, { chat: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d', message: 'st-4', source_name: 'Fog on the quay' });
     const back = join(tmp, 'branch.jsonl');
     execFileSync('node', [cli, out, '--to', 'sillytavern', '-o', back], { stdio: 'ignore' });
     assert.deepEqual(lines(read(back)), lines(BRANCH));

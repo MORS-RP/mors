@@ -128,13 +128,18 @@ node src/convert-cli.js chat.mors.jsonl --to sillytavern -o chat.jsonl
 
 - Swipes keep everything per swipe: text, times, model, reasoning, tool calls, links to media. The active swipe's
   text is stored once. Messages get ids from their place (`st-0`, `st-1`, …), so a branch and its chat share the ids
-  of their common messages.
+  of their common messages. Every swipe and message is marked `origin: "imported"`: SillyTavern does not record which
+  lore it saw.
+- Tool calls that SillyTavern before 1.20 wrote as separate hidden messages are folded into the reply after them,
+  with their results (`import.tools_folded`); the lines wait in that reply's `native` and come back on export. A tool
+  message with no reply after it stays a hidden system message.
 - SillyTavern's "hidden" switch is read as a hidden message, its own notes as hidden system messages, narrator
   messages as narrator messages. Greetings and their alternates become the first message's swipes, with their index.
 - Group chats get their members from the messages (the roster is in SillyTavern's group file). The chat lorebook, the
   persona lock, the Author's Note and the card overrides become references and settings.
-- A branch file does not say where it forked: given the source chat (`--fork-source`), the converter finds the
-  message (`extra.branches`, else the shared messages) and records the fork by the source chat's id.
+- A branch file does not say where it forked: it names its chat by file name (`fork.source_name`). Given the source
+  chat (`--fork-source`), the converter finds the message (`extra.branches`, else the shared messages) and records the
+  fork by the source chat's id as well.
 - Everything MORS has no field for stays in `native["sillytavern@1.20.1"]`, on the level where it was found. After
   converting, the converter exports the result back and compares it line by line; whatever it could not regenerate
   (a time in an old form, a stale copy of the active swipe) is kept in that line's `restore`. So SillyTavern -> MORS ->
@@ -142,7 +147,13 @@ node src/convert-cli.js chat.mors.jsonl --to sillytavern -o chat.jsonl
 - The import report comes back as `notes` with the codes of the spec (`import.ids_generated`, `import.hidden_mapped`,
   `import.fork_by_name`, …), each with the lines it concerns.
 - The way back writes MORS state as `chat_metadata.mors_state` (a `mors.state` document with its log, as MORS State
-  proposes), and lists what SillyTavern cannot hold (ids, references, activation records, `hidden_from`).
+  proposes), and what SillyTavern has no field for in `mors` members (Annex A.4): `chat_metadata.mors` for the
+  header, `mors` on a message line, and `extra.mors` per swipe, each holding only the MORS members that the import
+  would not give back by itself. So MORS -> SillyTavern -> MORS gives back the same chat, and a chat that came from
+  SillyTavern goes back without them. A swipe's record says which swipe it was written for, because SillyTavern
+  copies `extra` into new swipes; a branch made in SillyTavern keeps the MORS ids of the messages it shares.
+- In a group chat the line's name is the speaker of the active swipe; a swipe that another member wrote keeps its
+  speaker in its record.
 
 ## MORS lorebooks in character cards
 

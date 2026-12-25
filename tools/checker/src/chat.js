@@ -124,12 +124,12 @@ export function chatFindings(doc) {
     }
   });
 
-  // fork (§14.2)
+  // fork (§14.2); an imported branch may name its source without the message it continues from
   if (isObj(doc.fork)) {
     const f = doc.fork;
-    const at = messages.findIndex((m) => m.id === f.message);
-    if (f.chat === doc.id) report('fork', '/fork/chat', 'a chat cannot continue itself: fork.chat is the document\'s own id');
-    if (at < 0) report('fork', '/fork/message', `"${f.message}" is not a message of this document; a branch copies the message it continues from`);
+    if (typeof f.chat === 'string' && f.chat === doc.id) report('fork', '/fork/chat', 'a chat cannot continue itself: fork.chat is the document\'s own id');
+    const at = typeof f.message === 'string' ? messages.findIndex((m) => m.id === f.message) : null;
+    if (at === null) { /* no fork point: nothing to check */ } else if (at < 0) report('fork', '/fork/message', `"${f.message}" is not a message of this document; a branch copies the message it continues from`);
     else if (Number.isInteger(f.swipe)) {
       const count = Array.isArray(messages[at].swipes) ? messages[at].swipes.length : 1;
       if (f.swipe >= count) report('fork', '/fork/swipe', `swipe ${f.swipe} does not exist: the message has ${count}`);
@@ -176,6 +176,9 @@ export function chatFindings(doc) {
     if (m.role === 'assistant' && s === undefined) report('unknown_member', `/messages/${i}`, 'an assistant message names its speaker, a member id');
     else if (m.role === 'user' && s !== undefined && s !== 'user') report('unknown_member', `/messages/${i}/speaker`, `the speaker of a user message is "user", not "${s}"`);
     else if (m.role !== 'user' && s !== undefined && !memberIds.has(s)) report('unknown_member', `/messages/${i}/speaker`, `"${s}" is not a member of this chat`);
+    if (Array.isArray(m.swipes)) m.swipes.forEach((sw, j) => {
+      if (isObj(sw) && typeof sw.speaker === 'string' && !memberIds.has(sw.speaker)) report('unknown_member', `/messages/${i}/swipes/${j}/speaker`, `"${sw.speaker}" is not a member of this chat`);
+    });
     arr(m.hidden_from).forEach((h, k) => { if (!memberIds.has(h)) report('unknown_member', `/messages/${i}/hidden_from/${k}`, `"${h}" is not a member of this chat`); });
   });
 

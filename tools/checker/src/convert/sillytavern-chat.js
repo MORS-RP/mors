@@ -15,6 +15,17 @@
 // time in a legacy form, a stale copy of the active swipe, a name that changed) is kept in that line's `restore`: JSON
 // pointers into the line with their original values. So SillyTavern -> MORS -> SillyTavern gives back every member of
 // every line, connection data aside.
+//
+// The other way (Annex A.4), a MORS chat exported to SillyTavern carries what SillyTavern has no field for in `mors`
+// members: chat_metadata.mors (header members), `mors` on a message line (message members) and extra.mors of each
+// alternative (its members, with `swipe`, the index it was written for). A record holds only the members whose MORS
+// value differs from what the import mapping reads from the line without records (null: absent in MORS), so a chat
+// that came from SillyTavern needs none, and MORS -> SillyTavern -> MORS gives back every MORS member.
+//
+// Tool replies of SillyTavern before 1.20 (tool-calling.js saveFunctionToolInvocations: an is_system line with
+// extra.tool_invocations, saved before the reply generated with the results) fold into the assistant reply after
+// them (Annex A.1): their calls lead the tool_calls of each of its alternatives, and the lines, unchanged, wait in the
+// reply's native as `tool_lines` for the way back.
 import { isObj, arr, CONNECTION_NAMES } from '../common.js';
 import { makeCollector } from './notes.js';
 import { parseJsonl } from '../chat.js';
@@ -63,6 +74,10 @@ export const CHAT_IMPORT_NOTES = {
     kind: 'info',
     text: 'Connection settings (keys, endpoints, proxies) were left out: MORS chats never carry them.',
   },
+  'import.tools_folded': {
+    kind: 'changed',
+    text: 'Older SillyTavern versions wrote tool calls as separate hidden messages. In MORS a reply carries its own tool calls, so these were folded into the reply that came after them, with their results. Exporting back writes them as they were.',
+  },
   'state.import': {
     kind: 'changed',
     text: 'The MORS state that rode in this chat (chat_metadata.mors_state) no longer matches its messages, so the state as it was then is the start of the imported chat; the state changes of the messages are not known.',
@@ -70,25 +85,13 @@ export const CHAT_IMPORT_NOTES = {
 };
 
 export const CHAT_EXPORT_NOTES = {
-  'export.ids_lost': {
+  'export.mors_carried': {
     kind: 'info',
-    text: 'SillyTavern has no message ids, so the messages\' ids are not in the file. Traces that name these messages by id will not match the chat when it comes back.',
-  },
-  'export.refs_lost': {
-    kind: 'lost',
-    text: 'A SillyTavern chat file does not name its card, persona, preset or lorebooks (only the chat lorebook, by name). These references are not in the file.',
-  },
-  'export.activation_lost': {
-    kind: 'lost',
-    text: 'Which lore entries each reply activated is not kept: SillyTavern does not store it in the chat, so sticky and cooldown timers start over.',
-  },
-  'export.attachments_lost': {
-    kind: 'lost',
-    text: 'These attachments are files inside a MORS bundle; a SillyTavern chat file can only hold links.',
+    text: 'SillyTavern has no fields for these MORS records (ids, references, lore activations, attachments, generation data and more). They ride in the file in "mors" members, so converting it back to MORS gives the same chat. SillyTavern keeps them but does not use them: its lore timers start over, files inside a MORS bundle do not show, and messages edited there keep their old records.',
   },
   'export.records_lost': {
     kind: 'lost',
-    text: 'SillyTavern has no place for these MORS records, so they are not in the file.',
+    text: 'The messages of this chat could not be matched with the lines SillyTavern gets, so their MORS records are not in the file.',
   },
   'export.system_as_narrator': {
     kind: 'changed',
@@ -101,10 +104,6 @@ export const CHAT_EXPORT_NOTES = {
   'export.state_carried': {
     kind: 'info',
     text: 'The story state rides in the chat (chat_metadata.mors_state, as MORS State proposes). SillyTavern keeps it but does not use it, and swipes or edits made there do not update it.',
-  },
-  'export.commits_lost': {
-    kind: 'lost',
-    text: 'These messages have state changes (commits), but the chat has no state header to carry them with.',
   },
 };
 
@@ -298,10 +297,20 @@ function roleOf(m) {
   if (type === 'narrator') return { role: 'narrator', hidden: m.is_system === true };
   if (m.is_system === true) {
     if (typeof type === 'string' && type) return { role: 'system', hidden: true };
-    if (Array.isArray(m.extra?.tool_invocations)) return { role: 'system', hidden: true };
+    if (Array.isArray(m.extra?.tool_invocations)) return { role: 'system', hidden: true, tool: true };
     return { role: 'assistant', hidden: true, guessed: true };
   }
   return { role: 'assistant', hidden: false };
+}
+
+/** A SillyTavern tool invocation as a MORS tool call (spec §11.4). */
+function toolCall(t, fallbackId) {
+  const c = { id: typeof t.id === 'string' && t.id ? t.id : fallbackId,
+    name: typeof t.name === 'string' && t.name ? t.name : typeof t.displayName === 'string' && t.displayName ? t.displayName : 'tool',
+    arguments: t.parameters ?? {} };
+  if (t.result !== undefined && t.result !== null) c.result = t.result;
+  if (typeof t.error === 'string' && t.error) c.error = t.error;
+  return c;
 }
 
 /** The members of one alternative's `extra` that MORS maps; the rest stays for native. */
@@ -325,23 +334,15 @@ function fromExtra(extra, { role, idPrefix, where, notes }) {
   if (role === 'narrator' && rest.type === 'narrator') delete rest.type;
   // tool calls: SillyTavern's objects also stay in native, which keeps their display names and signatures
   const calls = [];
-  const call = (t) => {
-    const c = { id: typeof t.id === 'string' && t.id ? t.id : `call-${calls.length}`,
-      name: typeof t.name === 'string' && t.name ? t.name : typeof t.displayName === 'string' && t.displayName ? t.displayName : 'tool',
-      arguments: t.parameters ?? {} };
-    if (t.result !== undefined && t.result !== null) c.result = t.result;
-    if (typeof t.error === 'string' && t.error) c.error = t.error;
-    return c;
-  };
   for (const seg of arr(rest.swipe_tool_calls)) {
     if (!isObj(seg)) continue;
     arr(seg.tool_invocations).filter(isObj).forEach((t, i) => {
-      const c = call(t);
+      const c = toolCall(t, `call-${calls.length}`);
       if (i === 0 && typeof seg.text === 'string') c.text_before = seg.text;
       calls.push(c);
     });
   }
-  for (const t of arr(rest.tool_invocations)) if (isObj(t)) calls.push(call(t));
+  for (const t of arr(rest.tool_invocations)) if (isObj(t)) calls.push(toolCall(t, `call-${calls.length}`));
   if (calls.length) fields.tool_calls = calls;
   // media: links become attachments; files on the SillyTavern server stay in native only
   const attachments = [];
@@ -363,9 +364,9 @@ function fromExtra(extra, { role, idPrefix, where, notes }) {
   return { fields, rest };
 }
 
-const ALT_ORDER = ['id', 'content', 'raw', 'created', 'updated', 'origin', 'edited', 'greeting_index', 'commit', 'manual', 'activated',
+const ALT_ORDER = ['id', 'speaker', 'content', 'raw', 'created', 'updated', 'origin', 'edited', 'greeting_index', 'commit', 'manual', 'activated',
   'reasoning', 'tool_calls', 'attachments', 'gen', 'extensions', 'native'];
-const MSG_ORDER = ['id', 'role', 'speaker', 'persona', 'greeting', 'hidden', 'hidden_from', 'active', 'swipes', ...ALT_ORDER.slice(1)];
+const MSG_ORDER = ['id', 'role', 'speaker', 'persona', 'greeting', 'hidden', 'hidden_from', 'active', 'swipes', ...ALT_ORDER.slice(2)];
 const ordered = (o, keys) => Object.fromEntries([...keys.filter((k) => k in o).map((k) => [k, o[k]]), ...Object.entries(o).filter(([k]) => !keys.includes(k))]);
 
 /** One alternative from a SillyTavern message (its top level) or a swipe_info entry. */
@@ -373,6 +374,7 @@ function alternative(src, ctx) {
   const alt = { content: typeof src.mes === 'string' ? src.mes : '' };
   const created = timeOf(src.send_date, `${ctx.where} send_date`, ctx.notes);
   if (created) alt.created = created;
+  alt.origin = 'imported';   // spec §6.3: SillyTavern records neither how it came about nor which lore it saw
   const { fields, rest } = fromExtra(src.extra, ctx);
   for (const key of ['gen_started', 'gen_finished']) {
     const t = timeOf(src[key], `${ctx.where} ${key}`, ctx.notes);
@@ -383,6 +385,76 @@ function alternative(src, ctx) {
   return { alt, rest };
 }
 
+// --- the `mors` records (Annex A.4) -----------------------------------------------------------------------------------
+
+/** Header members a record may hold (all but format, version and messages). */
+const HEADER_KEYS = ['$schema', 'id', 'title', 'created', 'updated', 'producer', 'fork', 'refs', 'members', 'settings', 'state', 'privacy', 'extensions', 'native'];
+/** The header members a branch shares with its chat: what a record copied into a SillyTavern branch still gives. */
+const SHARED_KEYS = ['$schema', 'refs', 'members', 'settings', 'privacy', 'extensions'];
+/** Message members a record on the line holds; a message with swipes adds its own extensions and native. */
+const MESSAGE_KEYS = ['id', 'role', 'speaker', 'persona', 'greeting', 'hidden', 'hidden_from'];
+/** Members of an alternative; an inline message's alternative has the message's id and speaker. */
+const ALT_KEYS = ['id', 'speaker', 'content', 'raw', 'created', 'updated', 'origin', 'edited', 'greeting_index', 'commit', 'manual', 'activated',
+  'reasoning', 'tool_calls', 'attachments', 'gen', 'extensions', 'native'];
+const INLINE_ALT_KEYS = ALT_KEYS.filter((k) => k !== 'id' && k !== 'speaker');
+const messageKeys = (m) => (Array.isArray(m?.swipes) ? [...MESSAGE_KEYS, 'extensions', 'native'] : MESSAGE_KEYS);
+const altKeys = (m) => (Array.isArray(m?.swipes) ? ALT_KEYS : INLINE_ALT_KEYS);
+
+/** The record that turns `got` into `want` for the given members: whole values, null for a member `want` lacks. */
+function recordFor(want, got, keys) {
+  const r = {};
+  for (const k of keys) {
+    const a = want?.[k];
+    const b = got?.[k];
+    if (a === undefined && b === undefined) continue;
+    if (!deepEqual(a, b)) r[k] = a === undefined ? null : clone(a);
+  }
+  return Object.keys(r).length ? r : null;
+}
+
+/** Apply a record's members of the given keys to `target`; returns the keys it applied. */
+function applyRecord(target, record, keys) {
+  const done = [];
+  if (!isObj(record)) return done;
+  for (const [k, v] of Object.entries(record)) {
+    if (!keys.includes(k)) continue;
+    if (v === null) delete target[k];
+    else target[k] = clone(v);
+    done.push(k);
+  }
+  return done;
+}
+
+/** The lines without their `mors` records, and the records by line. */
+function takeRecords(lines) {
+  const plain = lines.map((o) => clone(o));
+  const records = plain.map((o, n) => {
+    if (!isObj(o)) return null;
+    const r = {};
+    if (n === 0) {
+      if (isObj(o.chat_metadata) && 'mors' in o.chat_metadata) { r.header = o.chat_metadata.mors; delete o.chat_metadata.mors; }
+      return Object.keys(r).length ? r : null;
+    }
+    if ('mors' in o) { r.line = o.mors; delete o.mors; }
+    if (isObj(o.extra) && 'mors' in o.extra) { r.top = o.extra.mors; delete o.extra.mors; }
+    if (Array.isArray(o.swipe_info)) {
+      o.swipe_info.forEach((info, j) => {
+        if (isObj(info?.extra) && 'mors' in info.extra) { (r.swipes ??= [])[j] = info.extra.mors; delete info.extra.mors; }
+      });
+    }
+    return Object.keys(r).length ? r : null;
+  });
+  return { plain, records };
+}
+
+/** A SillyTavern file name for a chat title: as the title, without the characters that file systems refuse. */
+export function stChatFileName(title) {
+  const base = typeof title === 'string' ? title.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').slice(0, 200).trim() : '';
+  return `${base || 'chat'}.jsonl`;
+}
+
+// --- reading ---------------------------------------------------------------------------------------------------------
+
 /**
  * SillyTavern chat (JSON Lines text, or its objects) -> MORS Chat 0.1, as its JSON equivalent.
  * @param {string|object[]} input
@@ -392,6 +464,75 @@ export function stChatToMors(input, { filename, source } = {}) {
   const text = typeof input === 'string' ? input : null;
   const notes = makeCollector(CHAT_IMPORT_NOTES);
   const lines = (text !== null ? readStChat(text) : input).map((o, n) => dropConnection(o, `line ${n + 1}`, notes));
+  const { plain, records } = takeRecords(lines);
+  const { doc, lineOf } = mapLines(plain, { filename, source, text, notes, records });
+
+  // what the mapping cannot regenerate is restored verbatim on the way back
+  const back = exportLines(doc);
+  const headRestore = restoreFor(plain[0], back.lines[0]);
+  if (headRestore) doc.native[ST_NATIVE].restore = headRestore;
+  doc.messages.forEach((m, i) => {
+    const r = restoreFor(plain[lineOf[i]], back.lines[back.own[i]]);
+    if (!r) return;
+    m.native = m.native ?? {};
+    m.native[ST_NATIVE] = { ...(m.native[ST_NATIVE] ?? {}), restore: r };
+  });
+
+  // a MORS chat that went through SillyTavern: its records give back what SillyTavern has no field for (Annex A.4)
+  let forkCarried = false;
+  if (records.some(Boolean)) {
+    const header = records[0]?.header;
+    if (isObj(header)) {
+      // the record names the chat it was written for; SillyTavern gives a branch or a checkpoint it makes a new
+      // integrity and copies the metadata, record included: then only what a branch shares with its chat applies
+      const integrity = plain[0].chat_metadata?.integrity;
+      const copied = typeof header.id === 'string' && typeof integrity === 'string' && header.id !== integrity;
+      forkCarried = applyRecord(doc, header, copied ? SHARED_KEYS : HEADER_KEYS).includes('fork');
+    }
+    const carried = new Set();
+    doc.messages = doc.messages.map((m, i) => {
+      const r = records[lineOf[i]];
+      if (!r) return m;
+      const msg = clone(m);
+      const alts = Array.isArray(msg.swipes) ? msg.swipes : [msg];
+      // an alternative's record counts only for the swipe it was written for (SillyTavern copies `extra` into new swipes)
+      alts.forEach((alt, j) => {
+        const rec = Array.isArray(msg.swipes) ? (j === msg.active ? r.top ?? r.swipes?.[j] : r.swipes?.[j]) : r.top;
+        if (isObj(rec) && rec.swipe === j) applyRecord(alt, rec, altKeys(msg));
+      });
+      if (Array.isArray(msg.swipes)) msg.swipes = msg.swipes.map((s) => ordered(s, ALT_ORDER));
+      applyRecord(msg, r.line, messageKeys(msg));
+      if (isObj(r.line) && typeof r.line.id === 'string') carried.add(msg.id);
+      return ordered(msg, MSG_ORDER);
+    });
+    uniqueIds(doc, carried, notes);
+  }
+
+  let list = notes.list();
+  if (forkCarried) list = list.filter((n) => n.code !== 'import.fork_by_name');
+  return { doc, notes: list };
+}
+
+/** After records: an id given by position that a record also gave to another message gets a suffix (spec §4.2). */
+function uniqueIds(doc, carried, notes) {
+  const seen = new Set();
+  for (const m of doc.messages) {
+    if (carried.has(m.id)) seen.add(m.id);
+    for (const s of Array.isArray(m.swipes) ? m.swipes : []) if (typeof s.id === 'string') seen.add(s.id);
+  }
+  for (const m of doc.messages) {
+    if (carried.has(m.id)) continue;
+    if (!seen.has(m.id)) { seen.add(m.id); continue; }
+    let n = 2;
+    while (seen.has(`${m.id}-${n}`)) n++;
+    notes.add('import.ids_generated', `${m.id} → ${m.id}-${n} (the id was taken)`);
+    m.id = `${m.id}-${n}`;
+    seen.add(m.id);
+  }
+}
+
+/** The mapping of Annex A.1, on lines without records. Returns the document and the line of each message. */
+function mapLines(lines, { filename, source, text, notes, records }) {
   const [header, ...stMessages] = lines;
   const meta = isObj(header.chat_metadata) ? { ...header.chat_metadata } : null;
   const rest = meta ? { ...meta } : {};
@@ -401,6 +542,17 @@ export function stChatToMors(input, { filename, source } = {}) {
   const { id, generated } = chatIdOf(header, filename, text);
   if (!generated) delete rest.integrity;
   else notes.add('import.ids_generated', 'the chat, whose file has no integrity id');
+
+  // a branch: the source chat gives the fork point (bookmarks.js records it there, not in the branch)
+  let fork;
+  if (typeof rest.main_chat === 'string' && rest.main_chat) {
+    const name = rest.main_chat;
+    const found = source ? forkPoint(source, filename, stMessages) : null;
+    fork = found ? { ...found, source_name: name } : { source_name: name };
+    delete rest.main_chat;
+    notes.add('import.fork_by_name', found ? `"${name}": continues from message ${found.message}`
+      : source ? `"${name}": the source chat does not contain the fork point` : `"${name}": the fork point is not in this file`);
+  }
 
   // roles, greetings and members
   const roles = stMessages.map((m) => (isObj(m) ? roleOf(m) : { role: 'assistant', hidden: false }));
@@ -413,6 +565,24 @@ export function stChatToMors(input, { filename, source } = {}) {
     if (roles[k].role !== 'assistant' || roles[k].hidden || generatedReply) break;
     greeting[k] = true;
   }
+
+  // tool replies before 1.20 fold into the assistant reply after them (Annex A.1); the fork point and a line that
+  // carries a MORS record keep their place
+  const forkAt = fork?.message ? Number(fork.message.slice(3)) : -1;
+  const foldInto = new Map();   // reply index -> the tool lines folded into it
+  const folded = new Set();
+  for (let k = 0; k < stMessages.length; k++) {
+    if (!roles[k].tool || k === forkAt || records?.[k + 1]?.line) continue;
+    let j = k + 1;
+    while (j < stMessages.length && roles[j].tool && j !== forkAt && !records?.[j + 1]?.line) j++;
+    if (j >= stMessages.length || roles[j].role !== 'assistant') { k = j - 1; continue; }
+    const run = [];
+    for (let t = k; t < j; t++) { run.push(t); folded.add(t); }
+    foldInto.set(j, run);
+    notes.add('import.tools_folded', `line${run.length > 1 ? 's' : ''} ${run.map((t) => t + 2).join(', ')} into line ${j + 2}`);
+    k = j;
+  }
+
   const members = [];
   const memberOf = new Map();
   const refs = {};
@@ -434,7 +604,8 @@ export function stChatToMors(input, { filename, source } = {}) {
   stMessages.forEach((m, k) => { if (roles[k].role === 'assistant') memberFor(m); });
   if (!members.length) memberFor({});
   if (isGroup) notes.add('import.members_inferred', members.map((m) => m.name).join(', '));
-  notes.add('import.ids_generated', `${stMessages.length} message${stMessages.length === 1 ? '' : 's'}`);
+  const count = stMessages.length - folded.size;
+  notes.add('import.ids_generated', `${count} message${count === 1 ? '' : 's'}`);
 
   // settings and references from chat_metadata
   const settings = {};
@@ -466,7 +637,10 @@ export function stChatToMors(input, { filename, source } = {}) {
   if (Object.keys(card).length) settings.card = card;
 
   // messages
-  const messages = stMessages.map((m, k) => {
+  const lineOf = [];
+  const messages = [];
+  stMessages.forEach((m, k) => {
+    if (folded.has(k)) return;
     const where = `line ${k + 2}`;
     const { role, hidden, guessed } = roles[k];
     const msg = { id: `st-${k}`, role };
@@ -497,15 +671,25 @@ export function stChatToMors(input, { filename, source } = {}) {
         const src = j === active ? top : { mes: s, send_date: info.send_date, gen_started: info.gen_started, gen_finished: info.gen_finished, extra: info.extra };
         const { alt, rest: extraRest } = alternative(src, { role, idPrefix: `st-${k}-s${j}`, where: `${where} swipe ${j}`, notes, greetingIndex: greeting[k] ? j : undefined });
         if (Object.keys(extraRest).length) alt.native = { [ST_NATIVE]: { extra: extraRest } };
-        return ordered(alt, ALT_ORDER);
+        return alt;
       });
     } else {
       const { alt, rest: extraRest } = alternative(top, { role, idPrefix: `st-${k}`, where, notes, greetingIndex: greeting[k] ? 0 : undefined });
       Object.assign(msg, alt);
       if (Object.keys(extraRest).length) native.extra = extraRest;
     }
+    // folded tool replies: their calls lead each alternative's, and the lines wait for the way back
+    const run = foldInto.get(k);
+    if (run) {
+      // a call without an id gets one from its place in the run, as foldedIds() finds it again on the way back
+      const calls = run.flatMap((t, r) => arr(stMessages[t].extra.tool_invocations).filter(isObj).map((inv, i) => toolCall(inv, `call-${r}-${i}`)));
+      for (const alt of Array.isArray(msg.swipes) ? msg.swipes : [msg]) alt.tool_calls = [...clone(calls), ...arr(alt.tool_calls)];
+      native.tool_lines = run.map((t) => clone(stMessages[t]));
+    }
+    if (Array.isArray(msg.swipes)) msg.swipes = msg.swipes.map((s) => ordered(s, ALT_ORDER));
     if (Object.keys(native).length) msg.native = { [ST_NATIVE]: native };
-    return msg;
+    messages.push(msg);
+    lineOf.push(k + 1);
   });
 
   // the memory (Summarize): the latest one, as the chat's memory; each message keeps its own for the way back
@@ -514,20 +698,6 @@ export function stChatToMors(input, { filename, source } = {}) {
     const alt = Array.isArray(m.swipes) ? m.swipes[m.active] : m;
     const extra = Array.isArray(m.swipes) ? alt.native?.[ST_NATIVE]?.extra : m.native?.[ST_NATIVE]?.extra;
     if (typeof extra?.memory === 'string' && extra.memory) { settings.memory = extra.memory; break; }
-  }
-
-  // a branch: the source chat gives the fork point (bookmarks.js records it there, not in the branch)
-  let fork;
-  if (typeof rest.main_chat === 'string' && rest.main_chat) {
-    const name = rest.main_chat;
-    const found = source ? forkPoint(source, filename, stMessages) : null;
-    if (found) {
-      fork = found;
-      delete rest.main_chat;
-      notes.add('import.fork_by_name', `"${name}": continues from message ${fork.message}`);
-    } else {
-      notes.add('import.fork_by_name', source ? `"${name}": the source chat does not contain the fork point` : `"${name}": the fork point is not in this file`);
-    }
   }
 
   // MORS state that rode in SillyTavern (MORS State draft §12.4), read as its §12.3 says
@@ -562,18 +732,7 @@ export function stChatToMors(input, { filename, source } = {}) {
   if (meta) headNative.chat_metadata = rest;
   doc.native = { [ST_NATIVE]: { line: headNative } };
   doc.messages = messages.map((m) => ordered(m, MSG_ORDER));
-
-  // what the mapping cannot regenerate is restored verbatim on the way back
-  const back = morsChatToSt(doc).lines;
-  const headRestore = restoreFor(header, back[0]);
-  if (headRestore) doc.native[ST_NATIVE].restore = headRestore;
-  doc.messages.forEach((m, k) => {
-    const r = restoreFor(stMessages[k], back[k + 1]);
-    if (!r) return;
-    m.native = m.native ?? {};
-    m.native[ST_NATIVE] = { ...(m.native[ST_NATIVE] ?? {}), restore: r };
-  });
-  return { doc, notes: notes.list() };
+  return { doc, lineOf };
 }
 
 /** The fork point of a branch file in its source chat (Annex A.1): by extra.branches / bookmark_link, else the shared prefix. */
@@ -646,7 +805,20 @@ function invocation(c) {
   return t;
 }
 
-function extraFor(alt, msg, notes) {
+/** The ids of the calls that tool lines folded into a message carry (Annex A.1), in order. */
+function foldedIds(m) {
+  return arr(m.native?.[ST_NATIVE]?.tool_lines).filter(isObj)
+    .flatMap((l, t) => arr(l.extra?.tool_invocations).filter(isObj).map((inv, i) => (typeof inv.id === 'string' && inv.id ? inv.id : `call-${t}-${i}`)));
+}
+
+/** An alternative's calls without those that folded tool lines gave it (they go back as their own lines). */
+function ownCalls(alt, folded) {
+  const calls = arr(alt.tool_calls).filter(isObj);
+  if (folded.length && folded.every((id, i) => calls[i]?.id === id)) return calls.slice(folded.length);
+  return calls;
+}
+
+function extraFor(alt, msg, notes, folded = []) {
   const e = {};
   const g = isObj(alt.gen) ? alt.gen : {};
   if (typeof g.api === 'string') e.api = g.api;
@@ -658,14 +830,9 @@ function extraFor(alt, msg, notes) {
     if (alt.reasoning.signature !== undefined) e.reasoning_signature = alt.reasoning.signature;
   }
   const nat = (alt === msg ? msg.native?.[ST_NATIVE]?.extra : alt.native?.[ST_NATIVE]?.extra) ?? {};
-  const calls = arr(alt.tool_calls).filter(isObj);
-  if (calls.length && !('swipe_tool_calls' in nat) && !('tool_invocations' in nat)) {
-    if (msg.role === 'system') e.tool_invocations = calls.map(invocation);
-    else e.swipe_tool_calls = segments(calls);
-  }
-  const atts = arr(alt.attachments).filter(isObj);
-  const links = atts.filter((a) => isLink(a.uri));
-  for (const a of atts) if (!isLink(a.uri)) notes?.add('export.attachments_lost', `${msg.id}: ${textOf(a.name) || a.id}`);
+  const calls = ownCalls(alt, folded);
+  if (calls.length && !('swipe_tool_calls' in nat) && !('tool_invocations' in nat)) e.swipe_tool_calls = segments(calls);
+  const links = arr(alt.attachments).filter((a) => isObj(a) && isLink(a.uri));
   const pictures = links.filter((a) => a.kind !== 'file');
   const files = links.filter((a) => a.kind === 'file');
   if (pictures.length && !('media' in nat)) e.media = pictures.map((a) => ({ url: a.uri, type: a.kind, ...(typeof a.name === 'string' ? { title: a.name } : {}) }));
@@ -691,12 +858,10 @@ function stateDocument(doc) {
 }
 
 /**
- * MORS Chat 0.1 (JSON Lines text, JSON text or the JSON equivalent) -> SillyTavern chat file lines (Annex A.2).
- * @returns {{lines: object[], text: string, notes: object[]}}
+ * The lines of Annex A.2 for a MORS chat, without `mors` records. `own[i]` is the line of message i (tool lines folded
+ * into a message come before it).
  */
-export function morsChatToSt(input) {
-  const doc = readMorsChat(input);
-  const notes = makeCollector(CHAT_EXPORT_NOTES);
+function exportLines(doc, notes = makeCollector(CHAT_EXPORT_NOTES)) {
   const messages = arr(doc.messages).filter(isObj);
   const members = new Map(arr(doc.members).filter(isObj).map((m) => [m.id, m]));
   const refs = isObj(doc.refs) ? doc.refs : {};
@@ -719,8 +884,12 @@ export function morsChatToSt(input) {
   if (chatBook) meta.world_info = textOf(chatBook.name);
   for (const f of CARD_FIELDS) if (isObj(settings.card) && typeof settings.card[f] === 'string') meta[f] = settings.card[f];
   if (isObj(doc.fork)) {
-    meta.main_chat = doc.fork.chat;
-    if (!headNative.restore) notes.add('export.fork_by_id', doc.fork.chat);
+    // SillyTavern finds the source chat by its file name: the one the import kept, else the MORS id
+    if (typeof doc.fork.source_name === 'string' && doc.fork.source_name) meta.main_chat = doc.fork.source_name;
+    else if (typeof doc.fork.chat === 'string') {
+      meta.main_chat = doc.fork.chat;
+      if (!headNative.restore) notes.add('export.fork_by_id', doc.fork.chat);
+    }
   }
   if (isObj(doc.state)) {
     meta.mors_state = stateDocument(doc);
@@ -730,22 +899,23 @@ export function morsChatToSt(input) {
   const headerLine = { chat_metadata: { ...meta, ...clone(lineNative.chat_metadata ?? {}) }, user_name: 'unused', character_name: 'unused' };
   for (const [k, v] of Object.entries(lineNative)) if (k !== 'chat_metadata') headerLine[k] = clone(v);
   const lines = [applyRestore(headerLine, headNative.restore)];
+  const own = [];
 
   // messages
-  const fromSt = isObj(headNative.line);
-  const lost = new Set();
-  messages.forEach((m, i) => {
+  messages.forEach((m) => {
     const nat = m.native?.[ST_NATIVE] ?? {};
+    for (const t of arr(nat.tool_lines)) if (isObj(t)) lines.push(clone(t));   // folded tool replies (Annex A.1)
+    const folded = foldedIds(m);
     const alts = alternativesOf(m).filter(isObj);
     const active = Array.isArray(m.swipes) ? Math.min(Math.max(Number.isInteger(m.active) ? m.active : 0, 0), alts.length - 1) : 0;
     const act = alts[active] ?? { content: '' };
     const line = {};
+    const speaker = typeof act.speaker === 'string' && Array.isArray(m.swipes) ? act.speaker : m.speaker;   // spec §5.3
     if (m.role === 'user') line.name = textOf(m.persona?.name) || textOf(settings.persona?.name) || 'User';
-    else if (m.role === 'assistant' || members.has(m.speaker)) line.name = textOf(members.get(m.speaker)?.name) || String(m.speaker ?? 'Character');
+    else if (m.role === 'assistant' || members.has(speaker)) line.name = textOf(members.get(speaker)?.name) || String(speaker ?? 'Character');
     else line.name = 'System';
     line.is_user = m.role === 'user';
-    let isSystem = m.hidden === true;
-    const extra = extraFor(act, m, notes);
+    const extra = extraFor(act, m, notes, folded);
     if (m.role === 'narrator') extra.type = 'narrator';
     if (m.role === 'system') {
       if (m.hidden === true) {
@@ -755,7 +925,7 @@ export function morsChatToSt(input) {
         notes.add('export.system_as_narrator', m.id);
       }
     }
-    line.is_system = isSystem;
+    line.is_system = m.hidden === true;
     if (typeof act.created === 'string') line.send_date = act.created;
     line.mes = textOf(act.content);
     if (typeof act.gen?.started === 'string') line.gen_started = act.gen.started;
@@ -769,33 +939,81 @@ export function morsChatToSt(input) {
         if (typeof a.created === 'string') info.send_date = a.created;
         if (typeof a.gen?.started === 'string') info.gen_started = a.gen.started;
         if (typeof a.gen?.finished === 'string') info.gen_finished = a.gen.finished;
-        info.extra = j === active ? clone(extra) : extraFor(a, m, notes);
+        info.extra = j === active ? clone(extra) : extraFor(a, m, notes, folded);
         return info;
       });
     }
     for (const [k, v] of Object.entries(isObj(nat.line) ? nat.line : {})) line[k] = clone(v);
+    own.push(lines.length);
     lines.push(applyRestore(line, nat.restore));
-
-    if (m.id !== `st-${i}`) lost.add('ids');
-    if (arr(m.hidden_from).length) notes.add('export.records_lost', `${m.id}: hidden_from`);
-    for (const a of alts) {
-      if (arr(a.activated).length) lost.add('activated');
-      for (const k of ['raw', 'origin', 'edited']) if (k in a && !fromSt) notes.add('export.records_lost', `${m.id}: ${k}`);
-      const g = isObj(a.gen) ? a.gen : {};
-      const kept = ['api', 'model', 'started', 'finished', ...(g.tokens?.counted === 'local' && Object.keys(g.tokens).length === 2 ? ['tokens'] : [])];
-      if (!fromSt && Object.keys(g).some((k) => !kept.includes(k))) notes.add('export.records_lost', `${m.id}: generation data (${Object.keys(g).filter((k) => !kept.includes(k)).join(', ')})`);
-      if ((a.commit || a.manual) && !isObj(doc.state)) notes.add('export.commits_lost', m.id);
-    }
   });
   // a chat memory with no message that carries it goes on the last message, as SillyTavern's Summarize keeps it
-  if (typeof settings.memory === 'string' && settings.memory && lines.length > 1 && !lines.slice(1).some((l) => isObj(l.extra) && 'memory' in l.extra)) {
-    lines.at(-1).extra = { ...(lines.at(-1).extra ?? {}), memory: settings.memory };
+  if (typeof settings.memory === 'string' && settings.memory && own.length && !own.some((n) => isObj(lines[n].extra) && 'memory' in lines[n].extra)) {
+    const last = lines[own.at(-1)];
+    last.extra = { ...(last.extra ?? {}), memory: settings.memory };
   }
-  if (lost.has('ids')) notes.add('export.ids_lost');
-  if (lost.has('activated')) notes.add('export.activation_lost');
-  for (const [key, r] of Object.entries(refs)) {
-    if (!isObj(r) || r === chatBook) continue;
-    if (!fromSt || r.id || r.sha256 || r.version) notes.add('export.refs_lost', `${r.kind} "${textOf(r.name) || key}"`);
+  return { lines, own };
+}
+
+/**
+ * MORS Chat 0.1 (JSON Lines text, JSON text or the JSON equivalent) -> SillyTavern chat file lines (Annex A.2), with
+ * the `mors` records of Annex A.4.
+ * @returns {{lines: object[], text: string, filename: string, notes: object[]}}
+ */
+export function morsChatToSt(input) {
+  const doc = readMorsChat(input);
+  const notes = makeCollector(CHAT_EXPORT_NOTES);
+  const { lines, own } = exportLines(doc, notes);
+  const filename = stChatFileName(doc.title);
+
+  // what an import of these lines would give, without records; the records hold the difference (Annex A.4)
+  const derived = stChatToMors(clone(lines), { filename }).doc;
+  const carried = { header: [], message: new Map(), alternative: new Map() };
+  const count = (map, k) => map.set(k, (map.get(k) ?? 0) + 1);
+  // a fork that names its source by name came from SillyTavern's own link: the importer finds its point again when it
+  // is given the source chat (spec §14.2), so the record leaves it out
+  const want = isObj(doc.fork) && typeof doc.fork.source_name === 'string' && derived.fork?.source_name === doc.fork.source_name
+    ? { ...doc, fork: derived.fork } : doc;
+  let head = recordFor(want, derived, HEADER_KEYS);
+  // SillyTavern renames a chat file it imports ("<character> - <date> imported"), so a chat that did not come from
+  // SillyTavern keeps its title in the record; one that did is named by its file there, as it was before
+  if (doc.title !== undefined && !isObj(doc.native?.[ST_NATIVE]?.line) && !(head && 'title' in head)) head = { ...(head ?? {}), title: clone(doc.title) };
+  if (head) {
+    head = ordered({ ...head, id: doc.id }, ['id', ...HEADER_KEYS]);   // the chat it was written for first (Annex A.4)
+    lines[0].chat_metadata.mors = head;
+    carried.header.push(...Object.keys(head).filter((k) => k !== 'id'));
   }
-  return { lines, text: lines.map((l) => JSON.stringify(l)).join('\n') + '\n', notes: notes.list() };
+  const messages = arr(doc.messages).filter(isObj);
+  if (messages.length !== derived.messages.length) {
+    notes.add('export.records_lost', `${messages.length} messages, ${derived.messages.length} on the way back`);
+  } else {
+    messages.forEach((m, i) => {
+      const d = derived.messages[i];
+      const line = lines[own[i]];
+      const rec = recordFor(m, d, messageKeys(m));
+      if (rec) {
+        line.mors = rec;
+        for (const k of Object.keys(rec)) count(carried.message, k);
+      }
+      const alts = alternativesOf(m);
+      const dAlts = Array.isArray(d.swipes) ? d.swipes : [d];
+      alts.forEach((a, j) => {
+        const r = recordFor(a, dAlts[j], altKeys(m));
+        if (!r) return;
+        const withIndex = { swipe: j, ...r };
+        for (const k of Object.keys(r)) count(carried.alternative, k);
+        if (Array.isArray(m.swipes)) {
+          line.swipe_info[j].extra.mors = withIndex;
+          if (j === line.swipe_id) line.extra.mors = clone(withIndex);
+        } else {
+          line.extra.mors = withIndex;
+        }
+      });
+    });
+  }
+  const list = (map) => [...map].map(([k, n]) => `${k} (${n})`).join(', ');
+  if (carried.header.length) notes.add('export.mors_carried', `the chat: ${carried.header.join(', ')}`);
+  if (carried.message.size) notes.add('export.mors_carried', `messages: ${list(carried.message)}`);
+  if (carried.alternative.size) notes.add('export.mors_carried', `swipes and replies: ${list(carried.alternative)}`);
+  return { lines, text: lines.map((l) => JSON.stringify(l)).join('\n') + '\n', filename, notes: notes.list() };
 }
