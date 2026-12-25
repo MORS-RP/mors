@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Regex checks: syntax under the `u` flag, the portable profile (Preset §10.4), and the linear-time subset used by
+// Regex checks: syntax under the `u` flag, the portable profile (MORS Logic §7), and the linear-time subset used by
 // lorebook regex triggers and Preset matches() (no lookaround, no backreferences).
 
 const BROAD_ESCAPES = new Set(['\\s', '\\S', '\\w', '\\W', '\\d', '\\D']);
@@ -28,7 +28,7 @@ export function compileError(pattern, flags = '') {
 }
 
 const COMMENT_TAG = /\{\{~?\s*\/\/[\s\S]*?\}\}/g;
-/** The pattern with each comment tag removed and each other tag as one literal character (§10.4). */
+/** The pattern with each comment tag removed and each other tag as one literal character (Preset §10.4). */
 const withTagsReplaced = (source) => source.replace(COMMENT_TAG, '').replace(/\{\{[\s\S]*?\}\}/g, 'x');
 
 /** Problems with the portable profile (empty list = portable). Output tags count as one literal character. */
@@ -84,12 +84,12 @@ export function portableProblems(source) {
       const q = readQuant(i);
       let broadGroup = false;
       // the group's only content is one broad atom with no quantifier of its own; a group around such a group is the
-      // same ((.) and ((.)) alike), but (.{2}) has quantified content and is not (§10.4 rule 3)
+      // same ((.) and ((.)) alike), but (.{2}) has quantified content and is not (MORS Logic §7 rule 3)
       const only = g.atoms?.length === 1 && !g.atoms[0].quantified ? g.atoms[0].atom : null;
       if (q) {
         if (g.unbounded && q.max > 1) problems.push('it repeats a group that already contains open-ended repetition (nested repetition)');
         if (q.unbounded) groups[groups.length - 1].unbounded = true;
-        // (.)* or (?:[\s\S])+ : a group whose only content is one broad atom counts as a broad wildcard (§10.4 rule 3)
+        // (.)* or (?:[\s\S])+ : a group whose only content is one broad atom counts as a broad wildcard (MORS Logic §7 rule 3)
         broadGroup = q.unbounded && only !== null && isBroadAtom(only);
         i += q.len;
       }
@@ -188,7 +188,7 @@ export function misplacedTags(source) {
 }
 
 /**
- * Counted repeats a linear-time matcher accepts (Preset §7.5 matches(), inherited by Lore §6.2): no braced count above
+ * Counted repeats a linear-time matcher accepts (MORS Logic §7 matches(), inherited by Lore §6.2): no braced count above
  * 1,000, and along any chain of nested braced quantifiers a product of counts of at most 1,000. The count of {n} and
  * {n,} is n, of {m,n} it is n; a count of 0 counts as 1. `*`, `+` and `?` don't count.
  */

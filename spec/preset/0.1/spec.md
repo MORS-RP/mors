@@ -1,8 +1,9 @@
 # MORS Preset 0.1 — draft
 
-`format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision 9,
-2026-12-25: answers to the implementation's notes on revisions 7 and 8 (see the changelog).
-Companion documents: [MORS Lore 0.1](../../lore/0.1/spec.md), [MORS Trace 0.2](../../trace/0.2/spec.md), and the
+`format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision
+10, 2026-12-25: moves MORS Logic to its own module; no change of meaning (see the changelog).
+Companion documents: [MORS Logic 0.1](../../logic/0.1/spec.md) (§7: this specification is its reference host),
+[MORS Lore 0.1](../../lore/0.1/spec.md), [MORS Trace 0.2](../../trace/0.2/spec.md), and the
 [MORS Trace 0.3](../../trace/0.3/spec.md) draft (§15).
 Schema: [`schemas/preset/0.1/schema.json`](../../../schemas/preset/0.1/schema.json).
 Example: [`examples/preset/lantern.json`](../../../examples/preset/lantern.json).
@@ -442,83 +443,29 @@ literal. The `card.*` and `persona.*` roots (7.3) carry the substituted text, so
 
 ## 7. MORS Logic
 
-MORS Logic is the only logic allowed in a MORS document. It is small on purpose: it always terminates, it is
-deterministic given its inputs (including the seed), it has no I/O, and every read and write can be found
-statically. It uses the familiar `{{ … }}` tags.
+Templates (`Template`) and expressions (`Expr`) in a preset are [MORS Logic 0.1](../../logic/0.1/spec.md), the only
+logic allowed in a MORS document. MORS Preset 0.1 is its reference host (MORS Logic §11): this section defines what
+MORS Logic leaves to a host. The subsections keep their numbers; each one points to the section of MORS Logic that
+holds the language rules, then gives what MORS Preset adds as the host.
 
 ### 7.1 Tags
 
-| Tag | Meaning |
-|---|---|
-| `{{ expr }}` | output the value of `expr` (7.3) |
-| `{{#if expr}}` … `{{#elif expr}}` … `{{#else}}` … `{{/if}}` | conditional; only the taken branch is evaluated |
-| `{{#each name in expr}}` … `{{/each}}` | loop over a list (or a map's values); `name` and `loop` are bound inside |
-| `{{#set target = expr}}` | assignment |
-| `{{#set target}}` … `{{/set}}` | assignment of the evaluated body, trimmed, as a string |
-| `{{// comment }}` | ignored; ends at the first `}}` |
-| `{{#raw}}` … `{{/raw}}` | literal text, tags inside are not interpreted |
+Tags, tag syntax, targets, loops and whitespace: MORS Logic §2.
 
-**Tag syntax.** Every tag, comments included, is `"{{" "~"? ws* head ws* "~"? "}}"`: `{{ #if x }}`, `{{#if(x)}}`
-and `{{~// c ~}}` are tags; a `~` must touch the braces (`{{ x ~ }}` is a parse error). `{{#else x}}`, `{{/if x}}`,
-`{{#raw x}}` and unknown `{{#name}}` are parse errors. In a run of three or more `{`, the leftmost `{{` starts the
-tag. A tag ends at the first `}}` that is not inside a string literal; a comment ends at the first `}}` even inside
-quotes (`{{// '}}' }}` leaves `' }}` as text); `{{#raw}}` ends at the first `{{/raw}}`. A literal `{{` outside `#raw`
-is written `{{ '{{' }}`.
+**Targets.** The writable roots are `turn` and `chat` (7.3), so a `target` is `turn.<name>` or `chat.<name>`,
+optionally followed by `.<key>` segments (MORS Logic §2), the same grammar as capture `var` keys (9.4); a key that is
+not a name, such as `0`, is read back with `chat.m['0']`. Key segments are allowed only into variables declared `map`
+or `any`; validators warn otherwise (`logic.type`).
 
-**Targets.** `target` is `turn.<name>` or `chat.<name>`, optionally followed by `.<key>` segments; a key is
-1 to 64 characters of `[A-Za-z0-9_]`, the same grammar as capture `var` keys (a key that is not a name, such as `0`, is read back with
-`chat.m['0']`). Key segments are allowed only into variables declared `map` or `any`; validators warn otherwise
-(`logic.type`). Missing or `null` intermediate maps are created; a non-map in the way skips the write with
-`logic.type`. A whole root, a read-only root, a loop variable or an unknown root as target is a load error.
-
-**Loops.** `#each` over a list iterates its items; over a map, its values in the order of `keys(map)` (7.5); over
-anything else, nothing, with `logic.type`. Inside, `loop.index` (0-based), `loop.first`, `loop.last` and
-`loop.length` are available. The loop name must not be a root, a reserved word or `loop`; a nested `#each` shadows
-`loop`.
-
-**Whitespace.** Line breaks are LF, CRLF and CR. Whitespace means what ECMAScript `String.prototype.trim` removes (U+00A0, U+2028 and U+3000 included). A line that
-contains only whitespace and tags that produce no output (`#if`, `#elif`, `#else`, `/if`, `#each`, `/each`, `#set`
-in both forms, `/set`, comments) is removed entirely, including its line break (the "standalone line" rule). `#raw`
-tags make a line non-standalone. Then a `~` touching the braces trims whitespace, line breaks included, on that side,
-up to the next non-whitespace character or the neighbouring tag; raw content is never trimmed. Because the
-standalone rule comes first, a `~` on a standalone tag can still take the previous line break:
-`A\n{{~#if true}}\nB{{/if}}` gives `AB`, and `A\n{{#if true~}}\n\nB{{/if}}` gives `A\nB`. Together with 5.2 this
-makes `{{trim}}`-style macros unnecessary.
+Together with 5.2, the whitespace rules of MORS Logic §2 make `{{trim}}`-style macros unnecessary.
 
 ### 7.2 Expression grammar
 
-```
-expr     = ternary ;
-ternary  = or [ "?" expr ":" expr ] ;                       (* lazy: only the chosen side is evaluated *)
-or       = and { "or" and } ;                               (* short-circuit *)
-and      = not { "and" not } ;                              (* short-circuit *)
-not      = "not" not | cmp ;
-cmp      = concat [ ( "==" | "!=" | "<" | "<=" | ">" | ">=" | "in" | "not" "in" ) concat ] ;
-concat   = sum { "~" sum } ;                                (* string concatenation *)
-sum      = product { ( "+" | "-" ) product } ;
-product  = unary { ( "*" | "/" | "%" ) unary } ;
-unary    = "-" unary | postfix ;
-postfix  = ( name | call | list | "(" expr ")" ) { "." name | "[" expr "]" } | literal ;
-call     = name "(" [ expr { "," expr } ] ")" ;
-list     = "[" [ expr { "," expr } ] "]" ;
-literal  = string | number | "true" | "false" | "null" ;
-string   = "'" { char | escape } "'" | '"' { char | escape } '"' ;
-escape   = "\\" ( "\\" | "'" | '"' | "n" | "t" | "u{" hex [ hex [ hex [ hex [ hex [ hex ] ] ] ] ] "}" ) ;
-number   = digit { digit } [ "." digit { digit } ] ;
-name     = letter { letter | digit | "_" } ;               (* ASCII; case-sensitive *)
-```
-
-Comparison operators do not chain (`a < b < c` is a parse error). `and`, `or`, `not`, `in`, `true`, `false`, `null`
-are reserved words; after `.` a reserved word is a member name (`opt.in`). Postfix applies to names, calls, lists
-and parenthesised expressions, not to literals: `1.x`, `'abc'[0]` and `null.x` are parse errors; `[1, 2][0]` and
-`('abc')[0]` are not. There is no unary `+`; `-` and `not` are the only prefix operators. Number literals are ASCII
-digits; `1.` and `.5` are parse errors; a literal too large for a double is a load error. In strings, `\u{…}` takes
-1–6 hex digits naming a code point in 0–10FFFF that is not a surrogate; `\uXXXX` without braces and any other escape
-are load errors; raw line breaks inside strings are allowed.
+MORS Logic §3.
 
 ### 7.3 Roots
 
-Every name in an expression starts at one of these roots. An unknown root is a load-time error.
+Every name in an expression starts at one of these roots (MORS Logic §4). An unknown root is a load-time error.
 
 | Root | Contents | Writable |
 |---|---|---|
@@ -536,125 +483,55 @@ Every name in an expression starts at one of these roots. An unknown root is a l
 | `group` | `members`, `active` (lists of names; empty outside a group) | no |
 | `source` | only in wrapper blocks (6.1) | no |
 
-A missing member of an existing root reads as `null`. Members are own data only: `global.m['constructor']` is
-`null`. `.x` on a string, number, boolean or list gives `null` with `logic.type`; `.x` and `[i]` on `null` give
-`null` silently. Indexing: `list[i]` with an integer or integer numeric string (negative counts from the end; out of
-range `null`), `map[k]` with a string; anything else `null` with `logic.type`. Text coming from `history`, `card`, `persona` and
-option text is a value like any other: it is output as is and never parsed (§11). Which roots each kind of
+Missing members, own data and indexing: MORS Logic §4. Text coming from `history`, `card`, `persona` and option text
+is host text (MORS Logic §4): a value like any other, output as is and never parsed (§11). Which roots each kind of
 expression may read is listed in 7.8.
 
 ### 7.4 Values, truthiness and comparison
 
-Values: `null`, booleans, numbers (IEEE-754 doubles), strings (Unicode), lists, maps (string keys).
-
-**Falsy:** `null`, `false`, `0`, `""`, `"0"`, `"false"` (ASCII case-insensitive), empty list, empty map.
-Everything else is truthy. The two strings are falsy because chat state captured from text holds strings. Other
-numeric strings equal to zero (`"00"`, `"0.0"`) are truthy, although `"00" == 0`.
-
-**Numeric strings** match `[+-]?[0-9]+(\.[0-9]+)?` (ASCII digits): `"01"`, `"-2.5"` and `"+5"` are numeric;
-`" 1"`, `"1."`, `".5"`, `"1e1"` and non-ASCII digits are not. A string of that form whose value is not a finite
-double (about 310 digits or more) is not numeric either.
-
-**Equality** (`==`, `!=`): if both sides are numbers or numeric strings, they compare as numbers (`'01' == 1`,
-`'1' == '1.0'`); otherwise they compare by type and value, strings exactly (case-sensitive). `null == null`; `null`
-equals nothing else. Lists compare element by element and maps key by key (same key set), both with this equality:
-`[1, 2] == ['1', '2.0']` is true; a map `{x: true}` and a map `{x: 1}` are not equal.
-
-**Ordering** (`<`, `<=`, `>`, `>=`): both sides must be numbers or numeric strings; otherwise the result is `false`
-and `logic.type` is reported.
-
-**Membership** (`in`, `not in`): `x in list` is element equality; `x in map` tests a key, with a string `x`, or a
-number by its output text; `x in string` tests a substring, with a string `x`, or a number by its output text
-(`5 in 'a5'`); `null in` a map or string is false. Any other combination is false with `logic.type` (for `not in`
-too).
-
-**Logic**: `and` and `or` return `true` or `false` (`0 or 'f'` is `true`); use `default()` for a fallback value.
-
-**Arithmetic** works on numbers and numeric strings; anything else yields `null` with `logic.type`. `%` is the
-remainder of truncating division, as in ECMAScript (`-7 % 3` is `-1`). Division or remainder by zero, and any
-non-finite result (overflow), yield `null` with `logic.type`. `~` converts both sides to output text (7.6) and
-concatenates.
+MORS Logic §5.
 
 ### 7.5 Functions
 
-All functions are pure, except the random ones, which consume draws (7.7).
+The functions of MORS Logic §6 (`matches`: MORS Logic §7), and two host functions:
 
 | Function | Result |
 |---|---|
-| `len(x)` | length of a string (code points), list or map; `0` for `null`; a number or boolean: `null` + `logic.type` |
-| `has(x)` | `x` is truthy (alias for readability) |
-| `default(x, d)` | `x` if `x` is not `null` and not `""`, else `d` (lazy) |
-| `lower(s)`, `upper(s)`, `trim(s)` | string case and whitespace |
-| `contains(s, t)`, `starts_with(s, t)`, `ends_with(s, t)` | string tests |
-| `replace(s, a, b)` | replace every literal occurrence of `a` |
-| `matches(s, pattern)` | regex test with flag `u`; `pattern` must be portable (§10.4, checked as a pattern whose flags are `u`), use no lookaround and no backreferences, have no number above 1,000 in a braced quantifier, and, along any chain of nested braced quantifiers (one inside the operand of another; groups, concatenation and alternation pass the chain through, and the quantifiers `*`, `+` and `?` between two braced quantifiers neither count nor break it), a product of counts of at most 1,000 (the count of `{n}` and `{n,}` is `n`, of `{m,n}` it is `n`; a count of 0 counts as 1), so an automaton-based matcher runs it in linear time. `(?:a{10}){100}` is allowed; `(?:a{100}){11}` and `(?:(?:a{100})?){11}` are not. A literal pattern is checked at load (invalid or not allowed: one `logic.parse` at the pattern literal, however many rules it breaks); a computed one at run time (invalid or not allowed: `false` + `logic.type`). An engine whose matcher backtracks MUST run each call under a time budget (as 10.4); a call that runs over it gives `false` + `logic.type`, and conformance tests never rely on one |
-| `split(s, sep)`, `join(list, sep)` | `split(s, '')` gives code points |
-| `number(x)` | number from a number or numeric string, else `null` (no diagnostic: `number` is how a template tests a value) |
-| `text(x)` | output text of `x` (7.6) |
-| `round(n, digits = 0)`, `min(…)`, `max(…)`, `abs(n)` | `round` rounds half away from zero on the exact binary value (`round(2.5)` = 3, `round(2.675, 2)` = 2.67); negative `digits` allowed; `min(a, b, …)` or `min(list)` (likewise `max`); an empty list gives `null`; `min()` is a load error |
-| `push(list, x)`, `remove(list, x)`, `slice(list, start, end?)`, `keys(map)`, `get(map, key, d?)` | new values; nothing is mutated; `slice` adds the length to negative indices, then clamps (`slice([1,2,3], -5, 2)` = `[1, 2]`); `keys` is sorted by UTF-16 code units (as RFC 8785); `get` returns `d` only when the key is absent; a first argument that is not a map (a list included) gives `null` + `logic.type`, and `d` is not used |
 | `choice_label(option_id, value)` | label of a choice; `option_id` is a string literal naming a choice option |
 | `choice_text(option_id)` | the `text` of the selected choices, joined by the option's `separator`; selected choices without `text` are skipped; `""` when nothing is selected or the option is inactive |
-| `random(a, b, …)` or `random(list)` | one element, uniform |
-| `weighted(list, weights)` | one element, weights are non-negative numbers |
-| `randint(lo, hi)` | integer in `[lo, hi]` |
-| `roll(dice)` | total of dice notation `NdS`, `dS`, `NdS+M`, `NdS-M` (7.7) |
-| `pick(list, key)` | an element stable for the whole chat under `key` (7.7); State profile only |
 
-Unknown functions and calls with the wrong number of arguments are load-time errors. An argument of the wrong type
-gives `null` with `logic.type` (so `trim(null)` warns). `lower` and `upper` are locale-independent;
-`replace(s, '', b)` returns `s`. Engines MUST NOT add unprefixed functions; experimental ones are named
-`x_<vendor>_<name>` and make the preset non-portable.
+`pick(list, key)` gives an element stable for the whole chat under `key` (7.7); State profile only (§13).
 
 ### 7.6 Output
 
-`{{ expr }}` outputs: strings as they are; numbers as ECMAScript `Number::toString` (which agrees with RFC 8785:
-`3`, `0.5`, `1e+21`, `1e-7`, `-0` as `0`); `true` / `false`; `null` as nothing; lists as their items' output joined by
-`", "`; maps as JSON in RFC 8785 canonical form. **Output is never parsed again**: a value that contains `{{ … }}` is
-output literally.
+MORS Logic §8.
 
 ### 7.7 Randomness
 
-Each generation has a 64-bit **seed** supplied by the engine and recorded in the trace. Random functions consume
-**draws** numbered 0, 1, 2… in evaluation order; branches and blocks that are not evaluated consume nothing.
+Seed encoding, draws, the random functions and degenerate calls: MORS Logic §9.
 
-Draw `k` is `u = (x_k >> 11) / 2^53`, a number in `[0, 1)`, where `x_k` is the k-th output (0-based) of SplitMix64
-(Steele, Lea, Flood 2014) seeded with `seed`: state `seed + (k + 1) * 0x9E3779B97F4A7C15` (wrapping, 64-bit) passed
-through the SplitMix64 mixing function `mix64`: `z ← (z ⊕ (z >> 30)) × 0xBF58476D1CE4E5B9`;
-`z ← (z ⊕ (z >> 27)) × 0x94D049BB133111EB`; the result is `z ⊕ (z >> 31)`, all modulo 2^64 (`>>` is a logical
-shift). `random` picks index `floor(u * n)`; `randint(lo, hi)` returns `lo + floor(u * (hi - lo + 1))`; `weighted`
-returns the first element whose cumulative weight exceeds `u * total`; `roll` consumes one draw per die, a die being
-`1 + floor(u * S)`. Dice notation is `^([0-9]+)?d([0-9]+)([+-][0-9]+)?$` (no spaces, a lowercase `d`) with
-`1 ≤ N ≤ 100` (an empty `N` is 1), `1 ≤ S ≤ 1000` and `0 ≤ M ≤ 1000`.
+Each generation has a 64-bit **seed** supplied by the engine and recorded in the trace: one generation is the
+evaluation scope of MORS Logic §9. Random functions consume draws numbered 0, 1, 2… in evaluation order (8.1) across
+the generation's blocks; blocks that are not evaluated consume nothing.
 
-**Degenerate calls** return `null` with `logic.type` and consume no draw: `random()`, `random([])`, `pick([], k)`,
-`weighted` with empty or mismatched lists, a negative weight or a zero total, `randint` with non-integers or
-`lo > hi`, `roll` with bad notation.
-
-Seeds are carried as decimal strings (up to 2^64−1) or `0x` strings with up to 16 hex digits wherever JSON is used,
-because JSON numbers lose precision above 2^53.
-
-`pick(list, key)` reads the reserved chat entry for `key`. If it holds a value that is still an element of `list` (the
-pick map with the picks staged earlier in this assembly, 9.3), that value is returned without a draw; such a call stages
-nothing, and a trace lists it among its block's reads, not among the picks or the draws (MORS Trace 0.3 §2.5). Otherwise
-one draw chooses an element, which is staged as a chat write (§9.3) and therefore committed with the reply: the choice
-is stable for the rest of the chat, and a regeneration of the reply that first made it may choose again. Keys are
-strings; the reserved entries (the **pick map**) are not visible as `chat.*`. An engine without the State profile, or
-running at S0, stages nothing: `pick` draws on every call.
+**Pick map.** The pick store of MORS Logic §9 is the **pick map**: reserved chat entries, one per key, that are not
+visible as `chat.*`. `pick(list, key)` reads the reserved chat entry for `key`, in the pick map with the picks staged
+earlier in this assembly (9.3). A call that it answers stages nothing, and a trace lists it among its block's reads,
+not among the picks or the draws (MORS Trace 0.3 §2.5). An element that a draw chooses is staged as a chat write
+(§9.3) and therefore committed with the reply: the choice is stable for the rest of the chat, and a regeneration of
+the reply that first made it may choose again. An engine without the State profile, or running at S0, stages
+nothing: `pick` draws on every call.
 
 ### 7.8 Errors and limits
 
-**Load-time errors** make the item that holds them invalid: parse errors (text that the grammar of 7.2, or the tag
-syntax and nesting of 7.1, rejects); unknown roots or functions; wrong arity; writes to read-only roots; writes to
-undeclared `chat` variables (in a template; a capture that writes one is `capture_var`, 9.4); `choice_label` /
+Load-time errors, run-time problems, limits, nesting depth, diagnostic positions: MORS Logic §10.
+
+**Load-time errors** (MORS Logic §10) make the item that holds them invalid. In a preset they also include: writes
+to undeclared `chat` variables (in a template; a capture that writes one is `capture_var`, 9.4); `choice_label` /
 `choice_text` without a string literal naming a choice option; reads of a root the expression may not use (table
-below); calls to `random`, `weighted`, `randint`, `roll` or `pick` in any
-`when` or transform tag (conditions are decided before evaluation, 8.1 step 4, and must not depend on evaluation order
-or consume draws). Validators MUST reject such a preset; they report every error they find (conformance compares
-each error's code, the position it points at, and the normative `data` members of §14). A load error points at the
-first character of the token that cannot be accepted; when there is none, the end-of-input rule of §14 applies. Each
-tag is checked on its own: a control tag where none is allowed, an empty tag and an unterminated `{{` are one error
-each, at the tag's `{{` (an unterminated `{{` is not an end-of-input error).
+below); calls to `random`, `weighted`, `randint`, `roll` or `pick` in any `when` or transform tag (conditions are
+decided before evaluation, 8.1 step 4, and must not depend on evaluation order or consume draws). Validators MUST
+reject such a preset (MORS Logic §10).
 
 | Expression | May read |
 |---|---|
@@ -677,28 +554,14 @@ so is the later of two blocks with the same source (5), an extra history block i
 undeclared variable is disabled. A placement switch whose `by` is not a single choice uses its `default`, else
 `sequence`. A refused option default gives way to the implicit default. It reports `logic.parse` or `preset.invalid`.
 
-**Runtime problems** (type mismatches, division by zero, degenerate random calls) produce `null` or `false` as
-defined above and a `logic.type` warning with the item id and source position. They never abort assembly. A
-run-time diagnostic raised by a function call points at the start of the call; one raised by an operator points at
-the operator (at its first character: the `not` of `not in`).
+**Runtime problems** (MORS Logic §10) carry the id of their item (§14). They never abort assembly.
 
-**Limits** per assembly, each with the name `logic.limit` reports in `data.limit`: 10,000 loop iterations in total
-(`loops`), 10,000 random draws (`draws`), nesting depth 64 (`depth`, below), 1 MiB (1,048,576 UTF-8 bytes) of output
-per block (`output`) and for any value a template builds, measured as the UTF-8 length of its output form (7.6)
-(`size`), which also bounds the text of each transform tag, and a **work bound** of 64 Mi units (`work`): every
-function call counts the size of its evaluated arguments (a string its length in UTF-16 code units, a list or map the
-total of its keys and values) and every `~` the length it builds. Results near the work bound may differ between
-engines; conformance tests stay far from it.
-
-Nesting depth is counted separately for block tags and for expression nesting. In an expression, each of these is one
-level deeper than the expression that holds it: a parenthesised expression, a list, an index `[…]`, the arguments of
-a call, a branch of `? :`, and the operand of a prefix `-` or `not`. Binary operators open no level, so
-`1 + 1 + … + 1` is flat however long.
-
-A block that exceeds a limit contributes no message (trace reason `limit`); its `turn` and `chat` writes and picks
-are undone; the draws and loop iterations it consumed stay consumed. A trace lists none of the undone writes and
-picks, and keeps the reads and the draws (MORS Trace 0.3 §2.5). A `when` that exceeds a limit is false. A
-transform whose `find` or `replace` tags exceed a limit is skipped for that message. Each reports `logic.limit`.
+**Limits** (MORS Logic §10) count per assembly; the `output` limit counts per block, and the `size` limit also bounds
+the text of each transform tag. A block that exceeds a limit contributes no message (trace reason `limit`); its
+`turn` and `chat` writes and picks are undone; the draws and loop iterations it consumed stay consumed. A trace lists
+none of the undone writes and picks, and keeps the reads and the draws (MORS Trace 0.3 §2.5). A `when` that exceeds a
+limit is false. A transform whose `find` or `replace` tags exceed a limit is skipped for that message. Each reports
+`logic.limit`.
 
 ## 8. Assembly (normative)
 
@@ -859,12 +722,12 @@ sign; nothing else is interpreted (`$&` and `{{match}}` are literal here). Captu
 as MORS Logic, now or when read later.
 
 **Operations.**
-- `as` converts the text: `json` must parse; `number` must be a numeric string (7.4); `bool` must be one of `true`,
-  `false`, `yes`, `no`, `on`, `off`, `1`, `0` (ASCII case-insensitive, after trimming whitespace), and gives `true`
-  for the first of each pair. Anything else fails the operation, so `[FLAG: maybe]` stays visible instead of
-  silently becoming `true`. A failed `as` gives the reason `not_numeric` (`number`), `json` (`json`) or `not_bool`
+- `as` converts the text: `json` must parse; `number` must be a numeric string (MORS Logic §5); `bool` must be one
+  of `true`, `false`, `yes`, `no`, `on`, `off`, `1`, `0` (ASCII case-insensitive, after trimming whitespace), and
+  gives `true` for the first of each pair. Anything else fails the operation, so `[FLAG: maybe]` stays visible
+  instead of silently becoming `true`. A failed `as` gives the reason `not_numeric` (`number`), `json` (`json`) or `not_bool`
   (`bool`). `as` is allowed on `set`, `push` and `remove` only; `append` takes text.
-- `set` overwrites; `unset` sets `null`; `remove` deletes every element equal to the value (7.4 equality);
+- `set` overwrites; `unset` sets `null`; `remove` deletes every element equal to the value (MORS Logic §5 equality);
   `append` concatenates text; `pop` and `shift` on an empty list do nothing. A list operation on `null` stores the
   resulting list (`[]` for `remove`, `pop` and `shift`).
 - `add` adds a number (a numeric string, `+5` included).
@@ -1102,29 +965,13 @@ tags all give `""` does nothing for that message: its `replace` tags are not eva
 ### 10.4 Dialect and the portable profile
 
 Patterns use ECMAScript 2018 syntax (including named groups and lookbehind of variable length). Flags `y`, `d` and
-`v` are not allowed. After replacing each `{{ … }}` output tag by a single literal character (and each comment tag
-by nothing), a pattern is **portable** when it is valid under the syntax rules of the `u` flag (no Annex B forms),
-uses no syntax newer than ES2018, uses no escape whose meaning depends on `u` (only `\p`, `\P` and `\u{…}`) unless
-its own flags include `u`, and:
+`v` are not allowed. A pattern is **portable** as MORS Logic §7 defines it (its syntax conditions and rules 1–4),
+checked with its own flags after replacing each `{{ … }}` output tag by a single literal character (and each comment
+tag by nothing).
 
-1. it is at most 1,000 UTF-16 code units long;
-2. no group that contains an unbounded quantifier (`*`, `+`, `{n,}`) is itself repeated by a quantifier whose
-   maximum is greater than 1 (`*`, `+`, `{n,}`, and `{n}` or `{m,n}` with `n > 1`): no nested repetition;
-3. it has at most two **broad wildcards**, and no two of them are adjacent. A broad wildcard is an unbounded
-   quantifier on `.`, `\s`, `\S`, `\w`, `\W`, `\d`, `\D`, `[^]`, or a set made of a class escape and its complement
-   (`[\s\S]`, `[\w\W]`, `[\d\D]`, either order, and `[\p{X}\P{X}]` under `u`), or on a group (capturing,
-   non-capturing or named) whose only content is one of these with no quantifier of its own, or such a group. Plain
-   groups are transparent, so `(.)*`, `(?:[\s\S])+` and `((.))*` are broad wildcards, while a group with quantified
-   content, such as `(.{2})*` or `(.?)*`, is not, and neither is an alternation such as `(.|\s)*`. `\s`, `\w` and `\d`
-   count on purpose: the strictest validator a major engine ships counts them too. Narrow classes such as `[^<>]*` or
-   `[ \t]*` don't count. Two broad wildcards are adjacent when only group delimiters and quantifiers stand between
-   them (`(.*)(.*)` fails); `|` and zero-width assertions separate them;
-4. every number in a braced quantifier is at most 1,000,000.
-
-The profile is a **lint, not a performance bound**: some portable patterns still backtrack badly. Engines MUST run
-every transform and capture under a **time budget**: for each transform per message and effect, and for each
-capture's matching (9.4 step 3). A transform that exceeds it is skipped for that message even if it completes late,
-with `transform.timeout`. Engines SHOULD allow at least 50 ms. A timeout makes output machine-dependent, so conformance
+The profile is a lint, not a performance bound (MORS Logic §7). Engines MUST run every transform and capture under
+a **time budget**: for each transform per message and effect, and for each capture's matching (9.4 step 3). A
+transform that exceeds it is skipped for that message even if it completes late, with `transform.timeout`. Engines SHOULD allow at least 50 ms. A timeout makes output machine-dependent, so conformance
 tests never rely on one. An engine MAY also skip a transform whose output exceeds a size limit, with
 `transform.timeout`.
 
@@ -1139,7 +986,8 @@ reports it once when it loads the preset, not for each message. Captures MUST be
 `preset.invalid`).
 
 Calibration (December 2026): a 685-pattern pack that passes the strictest validator a major engine ships also
-passes these four rules, so packs written for that engine are portable (open question Q5).
+passes the four rules of MORS Logic §7, so packs written for that engine are portable (MORS Logic open question
+L-Q1).
 
 ## 11. Data is inert (security)
 
@@ -1152,7 +1000,7 @@ passes these four rules, so packs written for that engine are portable (open que
    to match).
 2. **Data is never parsed.** Card and persona text, examples, lore content, chat messages, option text values,
    chat and global state, captured text, channel text and regex captures are data: they get name substitution
-   (6.4) where stated and nothing else. Template output is never parsed again (7.6).
+   (6.4) where stated and nothing else. Template output is never parsed again (MORS Logic §8).
 3. **State changes only through declared channels**: `#set` in preset templates and captures. Text in a chat
    message, a card or a lore entry can't change state.
 4. **Display output is untrusted HTML.** Engines MUST sanitise transform output before display: no `<script>`, no
@@ -1237,17 +1085,17 @@ re-export.
 
 | Profile | An engine must implement |
 |---|---|
-| **Core** | options (all types, cardinality, `when`, block toggles); blocks with `sequence` and `depth` placement and placement switches; all sources; `when`, `on`, overrides, `keep_empty`; templates with output tags, `#if`, comments, `#raw`, whitespace rules; all non-random functions; budget; name substitution; §11 |
-| **Logic** | Core + `#set` on `turn`, `#each`, evaluation phases, `random`, `weighted`, `randint`, `roll` with the specified draws |
+| **Core** | options (all types, cardinality, `when`, block toggles); blocks with `sequence` and `depth` placement and placement switches; all sources; `when`, `on`, overrides, `keep_empty`; templates with output tags, `#if`, comments, `#raw`, whitespace rules (MORS Logic §2); all non-random functions (MORS Logic §6, 7.5); budget; name substitution; §11 |
+| **Logic** | Core + `#set` on `turn`, `#each`, evaluation phases, `random`, `weighted`, `randint`, `roll` with the specified draws (MORS Logic §9) |
 | **State** | Logic + `chat` variables, staged writes, captures, `pick`, and a declared level S1 or S2 |
 | **Transforms** | the transform module with portable patterns; `native` patterns optional |
 
 An engine states what it implements, e.g. "MORS Preset 0.1: Core, Logic, State (S2), Transforms (portable)", or
 "State (S2, library only)" (9.6). A preset's `requires.profiles` lists what it uses; validators derive it if absent.
 A member counts when it is present with a value other than its default (`evaluate: "normal"` and `requires.state:
-"S0"` don't count), whether or not its item is valid; a template or expression with a parse error (7.8) adds nothing
-of its own, and one whose only load errors are of the other kinds (an unknown root, a wrong arity, a root it may not
-read) counts like any other. A derived set includes the profiles a profile builds on (State brings Logic).
+"S0"` don't count), whether or not its item is valid; a template or expression with a parse error (MORS Logic §10)
+adds nothing of its own, and one whose only load errors are of the other kinds (an unknown root, a wrong arity, a
+root it may not read) counts like any other. A derived set includes the profiles a profile builds on (State brings Logic).
 Validators warn once (`preset.profiles`, at `/requires/profiles`) when a declared `requires.profiles` leaves out a
 profile the preset uses. The declared list is compared as written with the derived set: it must name every profile
 the preset uses, Core and the profiles a used profile builds on included, so `["core", "state"]` leaves out Logic
@@ -1265,9 +1113,9 @@ the preset uses, Core and the profiles a used profile builds on included, so `["
 | Code | Level | When |
 |---|---|---|
 | `preset.invalid` | error | schema violation (the file is refused, 7.8), or a static check of §3–§10 (3); capture and transform patterns that don't compile (`regex_pattern`); non-portable captures; a reserved member name (12) |
-| `logic.parse` | error | load-time template or expression error (7.8); the item is skipped |
-| `logic.type` | warning | runtime type problem (7.4, 9.2); also load-time type lints (4.1, 7.1, 9.2) |
-| `logic.limit` | error | a limit in 7.8 exceeded (7.8 says what is skipped) |
+| `logic.parse` | error | load-time template or expression error (MORS Logic §10, 7.8); the item is skipped |
+| `logic.type` | warning | runtime type problem (MORS Logic §5, §10; 9.2); also load-time type lints (4.1, 7.1, 9.2) |
+| `logic.limit` | error | a limit of MORS Logic §10 exceeded (7.8 says what is skipped) |
 | `option.invalid_selection` | warning | 4.2 |
 | `block.depth_without_history` | warning | 5.4: once per assembly that places a depth insertion without a valid history block; also at load, once for each block with a depth placement, valid or not, in a preset without a valid history block (a placement switch counts once, when one of its cases or its `default` is a depth placement; one whose `by` is not a single choice counts only by its `default`, 7.8) |
 | `block.override_ignored` | warning | 5.3: `override` on a block with a `history` source (one for each such block); the override is ignored |
@@ -1304,16 +1152,15 @@ the string that holds the expression or template, for a problem found in it at l
 for `placement_switch` on the `by`, and `/blocks/<i>/placement/cases/<value>` for each key that is not a value;
 `/blocks` for the load form of `lore.unbound_anchor`; `/options/<i>` for `option.invalid_selection` (`/blocks/<i>` for a
 block toggle's). The run forms of `block.depth_without_history` and `lore.unbound_anchor`, and `budget.overflow`, have
-no id and no path. For strings, `pos` is a position in the string `path` points to: 1-based line and column in UTF-16
-code units, and the 0-based UTF-16 offset; lines end at LF, CRLF or CR. An error at the end of an expression points just
-after its last character that is not whitespace; any other load error points at the first character of the token that
-cannot be accepted.
+no id and no path. For strings, `pos` is a position in the string `path` points to, as MORS Logic §10 defines
+positions (1-based line and column, and the 0-based offset, in UTF-16 code units); a load error points where MORS Logic
+§10 says, the end-of-input rule included.
 
 Diagnostics may carry **`data`**, an object. These members are normative, and conformance compares only them:
 
 - `data.reason` of `option.invalid_selection`: `count`, `duplicate`, `unknown`, `range`, `type` (4.2);
 - `data.reason`, `data.capture`, `data.match` and `data.op` of `capture.error` (9.4 step 3);
-- `data.limit` of `logic.limit`: `loops`, `draws`, `depth`, `output`, `size`, `work` (7.8);
+- `data.limit` of `logic.limit`: `loops`, `draws`, `depth`, `output`, `size`, `work` (MORS Logic §10);
 - `data.slot` and `data.fallback` of `lore.unbound_anchor` at run, as MORS Lore §6.8 gives them (`slot`: the anchor,
   or `named:<outlet>`; `fallback`: the anchor the entries went to, or `null` when they were dropped);
 - `data.check` of `preset.invalid`: `schema` (the file is not JSON, is not a MORS preset, or fails the schema),
@@ -1413,18 +1260,15 @@ Hosts that keep a card's examples as one text commonly split it like this:
 
 ## Open questions
 
-- ~~**Q1. Syntax.**~~ **Decided (2026-12-22): `{{ … }}`** with the formal grammar of §7, because preset authors
-  already write it in every engine. A Jinja subset is not pursued.
-- ~~**Q2. Truthiness of `"0"` and `"false"`.**~~ **Decided (2026-12-22): falsy**, as in 7.4. Captured state is text,
-  and `"0"` / `"false"` must test false. Engines that treat every non-empty string as true need a conformance fix.
+- ~~**Q1. Syntax.**~~ **Decided (2026-12-22): `{{ … }}`** with the formal grammar of MORS Logic §3, because preset
+  authors already write it in every engine. A Jinja subset is not pursued.
+- ~~**Q2. Truthiness of `"0"` and `"false"`.**~~ **Decided (2026-12-22): falsy**, as in MORS Logic §5. Captured
+  state is text, and `"0"` / `"false"` must test false. Engines that treat every non-empty string as true need a conformance fix.
 - ~~**Q3. Global writes.**~~ **Decided (2026-12-22): read-only in 0.1.** Global state can't follow a chat's history
   (a swipe in one chat can't roll back another chat), so presets don't write it. Revisit only with a concrete need.
 - ~~**Q4. Message edits.**~~ **Decided (2026-12-22): edits keep the commit; S2 engines offer an explicit reprocess
   action and manual commits** (9.7).
-- **Q5. Portable regex limits.** Calibrated on one 685-pattern pack (10.4). Needs the engine's own validator
-  source and more packs, and a decision on the 20% of patterns in typical unported packs that fail, mostly nested
-  repetition (keep them as `native`, or relax). The profile is a lint; known slow portable shapes (`(a|aa)*c`,
-  `[^<]*[^<]*!`) are left to the time budget.
+- **Q5. Portable regex limits.** Moved to MORS Logic, open question L-Q1, with the definition of a portable pattern.
 - **Q6. Block toggles share the option namespace** (4.4). Simple; a separate `blocks.*` root is the alternative.
 - **Q7. Interactive output and display contract.** Buttons, drafts, forks and the sanitiser profile: next modules.
 - **Q8. Instruct / text completion module.** Planned (decided 22.12: chat messages only in 0.1).

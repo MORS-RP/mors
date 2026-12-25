@@ -10,7 +10,7 @@ import { suggestChoices, applyChoices } from '../src/choices.js';
 
 const here = fileURLToPath(new URL('./fixtures/', import.meta.url));
 
-test('expressions follow MORS Logic values (Preset §7.4)', () => {
+test('expressions follow MORS Logic values (MORS Logic §5)', () => {
   const opt = { pov: 'first', extras: ['gore'], on: true, n: '01' };
   const e = (s) => evaluate(s, { opt, chat: UNKNOWN });
   assert.equal(e("opt.pov == 'first'"), true);

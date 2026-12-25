@@ -15,3 +15,6 @@ all tests.
 
 **Amendment, 2026-12-23.** With Lore 0.1 revision 2, `mors.lore.case` 0.1 (one lore activation) and
 `mors.lore.roll-cases` 0.1 (Lore addressed rolls) join them on the same terms, as described in `tests/FORMAT.md`.
+
+**Amendment, 2026-12-25.** With MORS Logic 0.1 ([decision 0008](./0008-logic-module.md)), the MORS Logic table is
+`mors.logic.cases` 0.1 in `tests/logic/`, on the same terms; its rows did not change.

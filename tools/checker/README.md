@@ -38,8 +38,8 @@ What it checks:
 - **Schema**: the file has the shape the standard expects. Errors are reported for the form the author meant
   (an option with `"type": "toggle"` is checked as a toggle), not for every alternative.
 - **Static checks** of Preset 0.1 §3–§12 and Lore 0.1 §3.1: shared ids, groups, choice ranges and defaults, placement
-  switches, history blocks, declared variables, MORS Logic tags and roots (§7.8), regex validity and the portable
-  profile (§10.4), foreign templates (§11), connection fields (§12). `spec` and `check` on each finding give the
+  switches, history blocks, declared variables, MORS Logic tags and roots (§7.8, MORS Logic §10), regex validity and
+  the portable profile (§10.4, MORS Logic §7), foreign templates (§11), connection fields (§12). `spec` and `check` on each finding give the
   diagnostic code and check name used by the specifications.
 - **Notes for creators**: settings that apps read differently (scan depth, whole-word matching, recursion 0,
   SillyTavern `delay`, chance inside groups, macros in entry text).

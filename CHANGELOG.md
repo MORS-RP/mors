@@ -108,6 +108,28 @@ Each module is versioned separately. Drafts change without notice until publishe
   0.3 review). Preset §8.3 says the same. The seven budget cases that remove history list it that way; their outcomes
   are the same.
 
+## Logic 0.1 (draft), Preset 0.1 revision 10, Lore 0.1 revision 8 — 2026-12-25
+- MORS Logic becomes its own module, [MORS Logic 0.1](spec/logic/0.1/spec.md), extracted from Preset 0.1 revision 9
+  §7 without change of meaning ([decision 0008](decisions/0008-logic-module.md)). It takes the language from §7
+  (tags, grammar, names, values, functions, output, randomness, errors and limits), the definition of a portable
+  pattern and the `matches()` rules (from §10.4 and §7.5), and the `logic.*` codes and positions (from §14), and adds
+  §11, the list of what a host module defines. Where Preset named its own roots, blocks or assembly, Logic names
+  what the host defines and gives the Preset case in parentheses. Preset open question Q5 is now Logic L-Q1.
+- Preset revision 10: §7 keeps its heading and its subsection numbers 7.1–7.8, so references to "Preset §7.x" still
+  resolve; each subsection points to MORS Logic and keeps the host part (the `turn` / `chat` targets and the
+  key-segment lint, the roots table, `choice_label` and `choice_text`, the seed per generation and the pick map, the
+  Preset load errors, the read table, invalid items, what an engine skips, and what a limit undoes). §10.4 keeps the
+  transform and capture rules and points to MORS Logic §7 for portability; §13 and the `logic.*` rows of §14 point
+  to MORS Logic. No expectation of a merged case or Logic row changes.
+- Lore revision 8: regex triggers follow MORS Logic §7 and `mix64` is MORS Logic §9 (references only). Trace 0.3:
+  references to output, write targets, call positions, degenerate draws, limit usage and seed forms point to MORS
+  Logic.
+- Tests: the Logic table moves to `tests/logic/logic-cases.json` as `mors.logic.cases` 0.1 (was
+  `tests/preset/logic-cases.json`, `mors.preset.logic-cases`); its description names Preset as the reference host and
+  cites MORS Logic; its 646 rows are unchanged byte for byte. `tests/FORMAT.md`, `tests/README.md` (pins, with the
+  Logic spec), decision 0007 (amendment), the skills and the guides follow; `tools/validate.py` checks the table's
+  place, format and row ids. The site lists Logic 0.1 under Specifications. Checker comments cite MORS Logic.
+
 ## Preset 0.1 (draft) — revision 9, 2026-12-25
 - Answers the first independent implementation's notes on revisions 7 and 8. No expectation of a merged case or Logic
   row changes.

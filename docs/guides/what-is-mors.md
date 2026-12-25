@@ -36,6 +36,7 @@ still change, and feedback now shapes it.
 |---|---|---|
 | [Lore](/spec/lore/0.1/) | lorebooks (world info): entries, keys, when an entry fires, where its text goes, budgets | 0.1, draft |
 | [Preset](/spec/preset/0.1/) | turning a card, lore and chat into the messages sent to the model: options, blocks, logic, chat state, regex rules | 0.1, draft (revision 3) |
+| [Logic](/spec/logic/0.1/) | MORS Logic, the small template language presets use for conditions and values; its own module so that other modules can use it too | 0.1, draft |
 | [Trace](/spec/trace/0.3/) | a record of one turn: which lore reached the model, how the prompt was built, what the reply changed, and why | 0.3, draft |
 
 ### Lore
@@ -59,7 +60,8 @@ history in their places, messages inserted at a depth. On top of that:
 - **Options**: the questions a preset asks its readers (point of view, length, which narrators), shown as a form
   instead of "switch on exactly one of these blocks". See [Declare your choices](/guides/preset-options/).
 - **MORS Logic**: a small template language for conditions and values. It always finishes, gives the same result
-  for the same input, and can't run code or reach anything outside the preset.
+  for the same input, and can't run code or reach anything outside the preset. It has its own specification,
+  [MORS Logic](/spec/logic/0.1/), so that other modules can use the same language.
 - **Chat state**: values a preset remembers during a chat, filled from the model's replies (captures) or by the
   preset itself, kept right across swipes and branches. See [Presets that remember](/guides/chat-state/).
 - **Transforms**: find-and-replace rules for what the reader sees, what the model sees, or what is stored, like the

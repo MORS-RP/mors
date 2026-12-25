@@ -49,13 +49,14 @@ Find and list, with file and line:
 ### 2. Compare with the specifications
 
 Walk through the normative steps: Lore §6 (activation, steps 1–9) and §5 (placement); Preset §4 (options), §5–§6
-(blocks and sources), §7 (MORS Logic), §8.1 (assembly), §9 (state), §10 (transforms). For each concept note the
+(blocks and sources), §7 (MORS Logic in a preset; the language itself is the MORS Logic 0.1 specification), §8.1
+(assembly), §9 (state), §10 (transforms). For each concept note the
 app's equivalent, where it lives, and how it differs. Differences are not failures; they are what the plan is about.
 
 ### 3. Run the conformance cases
 
-`tests/FORMAT.md` in the MORS repository describes the case files (`mors.lore.case`, `mors.preset.case`,
-`mors.preset.logic-cases`). Write a thin adapter in the app's own language that loads a case's inputs, runs the
+`tests/FORMAT.md` in the MORS repository describes the case files (`mors.lore.case`, `mors.preset.case`, and the
+MORS Logic table `mors.logic.cases` in `tests/logic/`). Write a thin adapter in the app's own language that loads a case's inputs, runs the
 app's engine and prints the result in the case's output shape. Run the cases and summarise pass and fail by area
 (key matching, recursion, groups, budget, placement, options, logic, state). Explain the first failing case of
 each area in one or two sentences.

@@ -2,14 +2,16 @@
 
 Part of **MORS — Measurable Open Roleplay Standard**.
 
-Status: **draft for discussion**, revision 7 of 2026-12-25. First draft 2026-12-22; revision 1 (2026-12-23) folded
+Status: **draft for discussion**, revision 8 of 2026-12-25. First draft 2026-12-22; revision 1 (2026-12-23) folded
 in two independent reviews, an engine comparison and the decisions recorded in the changelog; revision 2 answers the
 notes of the first independent implementation; revision 3 (2026-12-23) answers the implementation's notes on
 revision 2; revision 4 (2026-12-24) answers its notes on revision 3; revision 5 (2026-12-24) answers its notes on
 revision 4; revision 6 (2026-12-24) adds the sentences that MORS Trace 0.3 needs; revision 7 of 2026-12-25 answers
-its notes on revisions 5 and 6 (see the changelog).
+its notes on revisions 5 and 6; revision 8 (2026-12-25) points to MORS Logic, now its own module, for the regex
+rules and `mix64` (see the changelog).
 Machine-readable schema: [`schemas/lore/0.1/schema.json`](../../../schemas/lore/0.1/schema.json).
-Companion documents: [MORS Preset 0.1](../../preset/0.1/spec.md) (places the slots, defines name substitution),
+Companion documents: [MORS Logic 0.1](../../logic/0.1/spec.md) (portable patterns and `matches()`, the SplitMix64
+mixing function), [MORS Preset 0.1](../../preset/0.1/spec.md) (places the slots, defines name substitution),
 [MORS Trace 0.2](../../trace/0.2/spec.md) (records every decision this algorithm makes), and the
 [MORS Trace 0.3](../../trace/0.3/spec.md) draft (6.9).
 
@@ -446,13 +448,13 @@ only characters whose properties are the same in all those versions.
 
 ### 6.2 Regex triggers
 
-Regex triggers use the rules of Preset `matches()`, by reference (Preset §7.5, §10.4): ECMAScript syntax evaluated
+Regex triggers use the rules of MORS Logic `matches()`, by reference (MORS Logic §7): ECMAScript syntax evaluated
 with flag `u`, a portable pattern, no lookaround, no backreferences, no number above 1,000 in a braced quantifier,
-and no chain of nested braced quantifiers whose counts multiply to more than 1,000 (Preset §7.5). Flags are a subset
-of `imsu`, each at most once; `u` always applies. Whether a pattern follows these rules does not depend on its flags:
-it is checked under `u` alone, as Preset `matches()` checks it. A pattern outside these rules, or a repeated flag
-(flags that fail the schema don't), fails the static check `regex_pattern` (3.1): its entry is invalid and never
-activated, and the trigger is kept on re-export.
+and no chain of nested braced quantifiers whose counts multiply to more than 1,000 (MORS Logic §7). Flags are a
+subset of `imsu`, each at most once; `u` always applies. Whether a pattern follows these rules does not depend on its
+flags: it is checked under `u` alone, as MORS Logic `matches()` checks it. A pattern outside these rules, or a
+repeated flag (flags that fail the schema don't), fails the static check `regex_pattern` (3.1): its entry is invalid
+and never activated, and the trigger is kept on re-export.
 
 Regex triggers run on the NFC buffer, with the pattern as written; `i` uses ECMAScript's case-insensitive matching
 under `u`, which can differ from the folding of keys (6.1). A regex trigger matches when the pattern finds a match
@@ -523,7 +525,7 @@ seed (Preset §7.7). In JSON it is a decimal string up to 2^64−1, or `0x` with
 
 Let `h` be the 64-bit FNV-1a hash of the address: start from the offset basis `0xcbf29ce484222325` and, for each
 byte, set `h = (h ⊕ byte) × 0x100000001b3`. The roll is `u = (x >> 11) / 2^53` with
-`x = mix64((seed ⊕ h) + 0x9E3779B97F4A7C15)`, where `mix64` is the SplitMix64 mixing function (Preset §7.7):
+`x = mix64((seed ⊕ h) + 0x9E3779B97F4A7C15)`, where `mix64` is the SplitMix64 mixing function (MORS Logic §9):
 `z = (z ⊕ (z >> 30)) × 0xBF58476D1CE4E5B9`, then `z = (z ⊕ (z >> 27)) × 0x94D049BB133111EB`, then
 `z ⊕ (z >> 31)`. All arithmetic wraps at 64 bits.
 [`tests/lore/roll-vectors.json`](../../../tests/lore/roll-vectors.json) gives worked values.
@@ -812,7 +814,7 @@ pinned. A row moves to a note of its own only when a fork is shown to differ fro
 | Budget order | `budget_exempt`, `always`, `priority`, `order` ascending | entries are walked by `order` descending (no priority field); sticky entries first; entries marked to ignore the budget keep their place in the walk, and their text counts against the entries after them | direction: `sillybunny-wi-budget-01` |
 | Word boundaries | Unicode L/N/M/Pc; no-space scripts never block | only an ASCII word character (`[A-Za-z0-9_]`) next to the match blocks it, so `мир` matches inside `мирный`; a key containing whitespace matches anywhere | `мир`: `sillybunny-wi-keys-01` |
 | Case and normalisation | NFC; Unicode default case folding | lower-casing, no normalisation (`straße` ≠ `STRASSE`) | — |
-| Regex keys | ECMAScript with `u`, portable rules (Preset §7.5, §10.4); otherwise a static error | JavaScript regular expressions with the key's own flags; no portability check | — |
+| Regex keys | ECMAScript with `u`, portable rules (MORS Logic §7); otherwise a static error | JavaScript regular expressions with the key's own flags; no portability check | — |
 | Recursion limit | `max_recursion` N = passes after the direct scan; 0 = off | a step limit counting the direct scan (N steps = Lore N − 1); 0 = no limit; recursion off is a separate setting; converters map N → N − 1, 0 → `"unlimited"`, off → 0 | — |
 | Recursion and budget | the budget once, after the last pass; the lore buffer holds every activated entry that may trigger, admitted or not | the budget in each pass; only admitted entries feed the next pass; an overflow ends recursion | — |
 | Groups across books | local unless books share a namespace | group names are shared by all books | — |

@@ -91,6 +91,7 @@ for (const name of skills) {
 const NOTE = {
   lore: 'New to MORS? Read [A lorebook that works everywhere](/guides/lorebooks/) first; this page is for engine developers.',
   preset: 'New to MORS? Read [Declare your choices](/guides/preset-options/) first; this page is for engine developers.',
+  logic: 'MORS Logic is the small template language inside presets: `{{#if}}`, values, simple functions. New to MORS? Read [Declare your choices](/guides/preset-options/) first; this page is for engine developers.',
   trace: 'Traces explain how a turn was built: which lore, blocks and state reached the model, and why. This page is for engine developers.',
 };
 let specs = 0;

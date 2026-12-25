@@ -1,9 +1,11 @@
 # Conformance fixture formats (draft)
 
 Four formats, all drafts. The first independent implementation built them while it read the Preset 0.1 and Lore 0.1
-drafts. MORS adopted the two Preset formats on 2026-12-23 ([decision 0007](../decisions/0007-conformance-formats.md))
-and the two Lore formats with Lore 0.1 revision 2 the same day. Changes go through this repository like any spec
-change.
+drafts. MORS adopted the Preset case format and the MORS Logic table on 2026-12-23
+([decision 0007](../decisions/0007-conformance-formats.md)), and the two Lore formats with Lore 0.1 revision 2 the
+same day. The MORS Logic table, first named `mors.preset.logic-cases`, became `mors.logic.cases` when MORS Logic
+became its own module ([decision 0008](../decisions/0008-logic-module.md)); its rows did not change. Changes go
+through this repository like any spec change.
 
 ## `mors.preset.case` 0.1 — one generation
 
@@ -178,10 +180,13 @@ One JSON file holds every input of one generation and, optionally, what the run 
 
 Open: whether extra `info` diagnostics should be allowed.
 
-## `mors.preset.logic-cases` 0.1 — MORS Logic table
+## `mors.logic.cases` 0.1 — MORS Logic table
 
-`tests/preset/logic-cases.json`: `{format, version, description, defaults, rows}`. `defaults` gives the seed and
-roots every row starts from. Each row has an `id`, then either a `template` or a `kind` (`expr`: a condition;
+`tests/logic/logic-cases.json`: `{format, version, description, defaults, rows}`, with `format: "mors.logic.cases"`
+and `version: "0.1"` (until 2026-12-25 `mors.preset.logic-cases` 0.1 in `tests/preset/`, with the same rows). The
+rows run against MORS Preset 0.1 as the reference host ([MORS Logic §12](../spec/logic/0.1/spec.md#12-conformance)):
+the roots, `choice_label` / `choice_text`, the pick map and the `check` kinds below are Preset's, and the section
+numbers in notes are the Preset's §7 numbers. `defaults` gives the seed and roots every row starts from. Each row has an `id`, then either a `template` or a `kind` (`expr`: a condition;
 `rng`: a raw SplitMix64 draw with `seed` and `k`), optional `inputs` and `seed`, optional annotations `note` and
 `reading` (never compared), and an `expect` with any of: `output`, `value`, `diagnostics`, `draws`, `writes`,
 `reads`, `turn_after`, `chat_after`, `picks`, `picks_after`, `limit`, `run_draws`, `output_length`, `x`, `u`.
@@ -200,7 +205,7 @@ units); the rows list `line` and `col`.
   `wrapper` (whether `source` may be read), `chatVars` (declared chat variables) or `choiceOptions` (choice options
   for `choice_label` / `choice_text`). Without it a row is a block template.
 - **Diagnostics** compare as in `mors.preset.case`. The `data.check` names of `logic.parse` in the table are the
-  table's own (informative; Preset §14 makes only some `data` members normative).
+  table's own (informative; MORS Logic §10 makes only `data.limit` of `logic.limit` normative).
 
 ## `mors.lore.case` 0.1 — one lore activation
 

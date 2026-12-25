@@ -170,7 +170,7 @@ test('every code used has a message', () => {
   for (const c of used) assert.ok(MESSAGES[c], `no message for ${c}`);
 });
 
-test('portable profile (Preset §10.4)', () => {
+test('portable profile (MORS Logic §7, Preset §10.4)', () => {
   assert.deepEqual(portableProblems('<b>([^<]*)</b>'), []);
   assert.deepEqual(portableProblems('(.*)x(.*)'), []);
   assert.equal(portableProblems('(.*)(.*)').length, 1);
@@ -180,7 +180,7 @@ test('portable profile (Preset §10.4)', () => {
   assert.deepEqual(portableProblems('{{ opt.name }}.*'), []);
 });
 
-test('logic checks (Preset §7.8)', () => {
+test('logic checks (MORS Logic §10, Preset §7.8)', () => {
   const ctx = { choiceIds: new Set(['tone']), optionIds: new Set(['tone']), chatVars: new Set(['hp']) };
   assert.deepEqual(checkLogic('{{#if opt.tone == "dry"}}x{{#else}}y{{/if}}', { kind: 'template', where: 'w', ctx }), []);
   assert.deepEqual(checkLogic('{{ choice_label("tone", opt.tone) }}', { kind: 'template', where: 'w', ctx }), []);

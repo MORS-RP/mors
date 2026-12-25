@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// MORS Logic expressions (Preset §7.2–§7.5): a parser and an evaluator for conditions.
+// MORS Logic expressions (MORS Logic §3–§6): a parser and an evaluator for conditions.
 // Values the evaluator can't know without a chat (chat state, history, random draws) are UNKNOWN, and UNKNOWN
 // spreads through operators, so a caller can tell "false" from "depends on the chat".
 
@@ -9,7 +9,7 @@ export const UNKNOWN = Symbol('unknown');
 const PUNCT = ['==', '!=', '<=', '>=', '<', '>', '(', ')', '[', ']', ',', '.', '?', ':', '+', '-', '*', '/', '%', '~'];
 const WORDS = new Set(['and', 'or', 'not', 'in', 'true', 'false', 'null']);
 
-/** A syntax error with the 0-based offset it points at (Preset §14 positions). */
+/** A syntax error with the 0-based offset it points at (MORS Logic §10 positions). */
 const syntaxError = (msg, at) => Object.assign(new SyntaxError(msg), { at });
 
 function lex(src) {
@@ -37,7 +37,7 @@ function lex(src) {
       continue;
     }
     const num = src.slice(i).match(/^\d+(\.\d+)?/);
-    // `1.` is an unfinished number: a digit must follow the dot (§7.2)
+    // `1.` is an unfinished number: a digit must follow the dot (MORS Logic §3)
     // (`1.x` is a member on a literal instead: the dot itself is rejected by the parser)
     if (num && !num[1] && src[i + num[0].length] === '.' && !/[\dA-Za-z_]/.test(src[i + num[0].length + 1] ?? '')) {
       throw syntaxError('a number cannot end with "."', i + num[0].length + 1);
@@ -121,7 +121,7 @@ export function parseExpr(src) {
   return tree;
 }
 
-// --- values (§7.4) ----------------------------------------------------------------------------------------------
+// --- values (Logic §5) ----------------------------------------------------------------------------------------------
 const NUMERIC = /^[+-]?[0-9]+(\.[0-9]+)?$/;
 const isNumeric = (v) => typeof v === 'number' || (typeof v === 'string' && NUMERIC.test(v));
 const isMap = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
