@@ -8,3 +8,4 @@
 - [0006](./0006-licensing-and-governance.md): Licensing, contributions and governance
 - [0007](./0007-conformance-formats.md): Conformance fixture formats
 - [0008](./0008-logic-module.md): MORS Logic is its own module
+- [0010](./0010-chat-module.md): MORS Chat: one portable file for a chat
