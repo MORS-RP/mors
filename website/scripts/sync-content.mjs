@@ -93,7 +93,7 @@ const NOTE = {
   preset: 'New to MORS? Read [Declare your choices](/guides/preset-options/) first; this page is for engine developers.',
   logic: 'MORS Logic is the small template language inside presets: `{{#if}}`, values, simple functions. New to MORS? Read [Conditions and values](/guides/logic/) first; this page is for engine developers.',
   trace: 'Traces explain how a turn was built: which lore, blocks and state reached the model, and why. This page is for engine developers.',
-  state: 'MORS State is how presets and lorebooks remember the story: values that follow swipes and branches, and move with a chat between apps. This is a first draft for review. New to MORS? Read [Presets that remember](/guides/chat-state/) first; this page is for engine developers.',
+  state: 'MORS State is how presets and lorebooks remember the story: values that follow swipes and branches, and move with a chat between apps. This is a draft for review (second pass). New to MORS? Read [Presets that remember](/guides/chat-state/) first; this page is for engine developers.',
 };
 let specs = 0;
 for (const module of readdirSync(join(repo, 'spec'))) {
