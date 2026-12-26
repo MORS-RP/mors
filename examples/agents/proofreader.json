@@ -1,0 +1,57 @@
+{
+  "format": "mors.agent",
+  "version": "0.1",
+  "id": "org.mors-rp.examples.proofreader",
+  "key": "proofreader",
+  "name": "Harbor Proofreader",
+  "description": "After each reply, a second model trims repeated words and stock phrases without changing what happens. The original stays one click away. One model call per reply.",
+  "details": "K8 reviser (spec Annex C). The edited text is a revision of the reply: the story model's own text is kept beside it and can be restored in one action; state and captures are always computed from the model's own text; the next prompt uses the revision. A guard drops the revision when the edit is far shorter or longer than the original, which usually means the editor cut or invented something. On impersonation it edits only the text in your message box. Synthetic example for MORS Agents 0.1; free to copy (CC0).",
+  "authors": ["MORS working group"],
+  "license": "CC0-1.0",
+  "agent_version": "0.1.0",
+  "requires": { "profiles": ["core", "revisions"] },
+  "trigger": { "phase": "after", "on": ["normal", "regenerate", "swipe", "continue", "impersonate"] },
+  "models": {
+    "editor": { "hint": "a careful writing model whose output limit is at least as long as the story's replies" }
+  },
+  "inputs": [
+    { "id": "reply", "from": "last_reply", "revised": true }
+  ],
+  "steps": [
+    {
+      "id": "edit",
+      "do": "ask",
+      "role": "editor",
+      "system": "You are a line editor for interactive fiction. You return only the edited passage, with no comments before or after it.",
+      "prompt": "Edit the passage below. In order of importance:\n1. Keep everything that happens: every action, line of dialogue, name, number and fact stays.\n2. Where a word or phrase repeats within a few sentences, keep the first and vary or cut the rest.\n3. Replace stock phrases with plain, specific wording that fits this scene.\n4. Keep the voice, tense, point of view and paragraph breaks.\n5. Add nothing: no new events, thoughts or dialogue, and do not continue the story.\n6. Leave anything inside square or angle brackets exactly as it is.\nIf the passage needs no change, return it unchanged.\n\n<passage>\n{{ input.reply }}\n</passage>",
+      "answer": "text",
+      "max_tokens": 2000
+    },
+    {
+      "id": "edited",
+      "title": "Remove a wrapper the editor may have copied",
+      "do": "compute",
+      "value": "trim(replace(replace(step.edit.text, '<passage>', ''), '</passage>', ''))"
+    },
+    {
+      "id": "guard",
+      "title": "Refuse edits that cut or add too much",
+      "do": "compute",
+      "value": "len(step.edited.value) >= len(input.reply) * 0.7 and len(step.edited.value) <= len(input.reply) * 1.3 and step.edited.value != trim(input.reply)"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "revision",
+      "kind": "revision",
+      "when": "step.guard.value",
+      "text": "step.edited.value"
+    },
+    {
+      "id": "skipped",
+      "kind": "note",
+      "when": "not step.guard.value and step.edited.value != trim(input.reply)",
+      "text": "Proofreader: the edit changed the length too much, so the reply was left as the story model wrote it."
+    }
+  ]
+}

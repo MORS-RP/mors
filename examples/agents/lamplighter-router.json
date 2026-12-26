@@ -1,0 +1,59 @@
+{
+  "format": "mors.agent",
+  "version": "0.1",
+  "id": "org.mors-rp.examples.lamplighter-router",
+  "key": "lamplighter_router",
+  "name": "Lamplighter's Router",
+  "description": "Before each reply, picks up to three lore entries the scene needs from your lorebooks and hands them to the model for that reply only. One model call per reply; the reply waits up to 8 seconds.",
+  "details": "K3 advisor/router (spec Annex C). It reads a catalog of the chat's lore entries (id, title, keys) instead of the full texts, so the call stays small, and delivers the chosen entries verbatim on the `lore_routed` channel. If it is slow or fails, the reply goes ahead without it. Synthetic example for MORS Agents 0.1; free to copy (CC0).",
+  "authors": ["MORS working group"],
+  "license": "CC0-1.0",
+  "agent_version": "0.1.0",
+  "requires": { "profiles": ["core"] },
+  "trigger": { "phase": "before", "on": ["normal", "regenerate", "swipe"], "wait_ms": 8000 },
+  "models": {
+    "fast": { "hint": "a small, fast model; reads a catalog and answers in JSON" }
+  },
+  "inputs": [
+    { "id": "user", "from": "last_user" },
+    { "id": "recent", "from": "history", "last": 4, "tokens": 1500 },
+    { "id": "catalog", "from": "lore", "max_entries": 200, "tokens": 8000 }
+  ],
+  "steps": [
+    {
+      "id": "menu",
+      "do": "template",
+      "text": "{{#each e in input.catalog}}{{ e.ref }} | {{ e.title }} | {{ join(e.keys, ', ') }}\n{{/each}}"
+    },
+    {
+      "id": "ask",
+      "do": "ask",
+      "role": "fast",
+      "system": "You choose background notes for a storyteller. You answer with one JSON object and nothing else.",
+      "prompt": "Recent story (oldest first):\n{{#each m in input.recent}}{{ m.name }}: {{ m.text }}\n\n{{/each}}\nThe player has just written:\n{{ input.user }}\n\nCatalog of notes (ref | title | keys):\n{{ step.menu.text }}\nWhich notes does the next part of the story need? Choose at most 3, only refs from the catalog. An empty list is a good answer when none is needed.\nJSON shape: {\"refs\": [\"…\"]}",
+      "answer": { "json": { "refs": ["text"] } },
+      "max_tokens": 80
+    },
+    {
+      "id": "chosen",
+      "do": "compute",
+      "value": "slice(step.ask.value.refs, 0, 3)"
+    },
+    {
+      "id": "notes",
+      "do": "template",
+      "text": "{{#each e in input.catalog}}{{#if e.ref in step.chosen.value}}{{ e.content }}\n\n{{/if}}{{/each}}"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "routed",
+      "kind": "channel",
+      "name": "lore_routed",
+      "lifetime": "this_reply",
+      "default_place": { "anchor": "after_character" },
+      "budget": 500,
+      "text": "{{ step.notes.text }}"
+    }
+  ]
+}

@@ -66,6 +66,7 @@ export default defineConfig({
             { label: 'Logic', items: [{ label: '0.1', slug: 'spec/logic/0.1' }] },
             { label: 'State', items: [{ label: '0.1', slug: 'spec/state/0.1', badge: { text: 'draft', variant: 'note' } }] },
             { label: 'Chat', items: [{ label: '0.1', slug: 'spec/chat/0.1', badge: { text: 'draft', variant: 'note' } }] },
+            { label: 'Agents', items: [{ label: '0.1', slug: 'spec/agents/0.1', badge: { text: 'first draft', variant: 'note' } }] },
             {
               label: 'Trace',
               items: [

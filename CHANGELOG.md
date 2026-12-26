@@ -3,6 +3,15 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- **MORS Agents 0.1, first draft** (`spec/agents/0.1/spec.md`, `schemas/agents/0.1/schema.json`, seven synthetic
+  examples in `examples/agents/`, draft decision [0011](decisions/0011-code-in-agents.md)): background helpers as
+  files. Triggers and phases; steps that read the chat, ask a model, compute, roll, pick or run a sandboxed pure
+  function (the optional Scripted profile); writes to declared state; outputs as channels a preset places, panels,
+  notes, choices, proposals and revisions; a capability manifest derived from the file, for consent; and the replay
+  rule (model answers are recorded inputs, so a replay never calls a model). Written on 2026-12-23, before MORS State
+  0.1, Chat 0.1 and the Logic module; published as it was, with §8 marked and the questions AG-Q1 to AG-Q6 listing
+  where it must follow State (declarations, namespaces, the agent part, refused writes, operations and proposals,
+  levels). Annex A now says which of its proposals State 0.1 took over.
 - Round 6 (2026-12-26), from the notes of the engine that implemented Preset revisions 14–16, State 0.1 and Lore 0.2
   from the text (no case disputed), its display work, and the earlier queue. No case expectation changes.
   - **Preset 0.1 revision 17.** The card's description, personality, scenario, system prompt and post-history
