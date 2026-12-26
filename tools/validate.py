@@ -114,9 +114,11 @@ def check_documents(validators):
         targets.append(path)
     for path in glob.glob(os.path.join(ROOT, "tests", "*", "presets", "*.json")):
         targets.append(path)
-    # lore fixture books (Lore §8): the static-check cases break §3.1 rules, never the schema
-    for pattern in (("tests", "lore", "books", "*.json"), ("tests", "lore", "native", "*", "books", "*.json")):
-        targets.extend(glob.glob(os.path.join(ROOT, *pattern)))
+    # lore fixture books (Lore §8): the static-check cases break §3.1 rules, never the schema. books-0.2 also holds the
+    # State members of presets that the Lore 0.2 cases bind (`*.preset-state.json`), checked with the cases
+    for pattern in (("tests", "lore", "books", "*.json"), ("tests", "lore", "books-0.2", "*.json"),
+                    ("tests", "lore", "native", "*", "books", "*.json")):
+        targets.extend(p for p in glob.glob(os.path.join(ROOT, *pattern)) if not p.endswith(".preset-state.json"))
     for path in sorted(targets):
         doc = load(path)
         if not isinstance(doc, dict):
@@ -597,6 +599,98 @@ def check_state_cases(validators):
         fail("tests/state/cases: no State cases")
 
 
+LORE02_MEMBERS = ("engine", "preset", "state", "global", "lore")
+
+
+def check_lore02_cases(validators):
+    """MORS Lore 0.2 cases (tests/FORMAT.md, `mors.lore.case`, the members marked Lore 0.2): where they live, their ids,
+    and the shape of the State claim, the preset, the snapshot, the chat inputs and the expected lore part."""
+    folder = os.path.join(ROOT, "tests", "lore", "cases-0.2")
+    seen = {}
+    for path in sorted(glob.glob(os.path.join(folder, "*"))):
+        label = rel(path)
+        if not path.endswith(".case.json"):
+            fail(f"{label}: a Lore case file is named <id>.case.json")
+            continue
+        case = load(path)
+        if not isinstance(case, dict):
+            continue
+        if case.get("format") != "mors.lore.case" or case.get("version") != "0.1":
+            fail(f"{label}: expected format 'mors.lore.case' version '0.1'")
+            continue
+        cid = case.get("id")
+        if not isinstance(cid, str) or not re.match(r"^lore02-[a-z0-9][a-z0-9-]*$", cid):
+            fail(f"{label}: a Lore 0.2 case id is a lower-case slug starting with 'lore02-'")
+        else:
+            if cid in seen:
+                fail(f"{label}: duplicate id {cid!r} (also {seen[cid]})")
+            seen[cid] = label
+            if os.path.basename(path) != f"{cid}.case.json":
+                fail(f"{label}: the file name must be the id followed by .case.json")
+        if not isinstance(case.get("description"), str) or not case["description"]:
+            fail(f"{label}: description must be a non-empty string")
+        versions = set()
+        for i, b in enumerate(case.get("books", []) if isinstance(case.get("books"), list) else []):
+            ref = b.get("book") if isinstance(b, dict) else None
+            if not isinstance(ref, dict):
+                fail(f"{label}: books/{i}/book must be {{\"path\": …}} or {{\"inline\": …}}")
+                continue
+            doc, dl = state_doc(path, ref, f"books/{i}/book")
+            if not isinstance(doc, dict):
+                continue
+            versions.add(doc.get("version"))
+            if "inline" in ref and doc.get("format") == "mors.lore" and ("lore", doc.get("version")) in validators:
+                validate_doc(validators[("lore", doc["version"])], dl, doc)
+        if "0.2" not in versions and not any(k in case for k in LORE02_MEMBERS):
+            fail(f"{label}: neither binds a Lore 0.2 book nor holds a Lore 0.2 member; it belongs in tests/lore/cases")
+        if "engine" in case:
+            engine = case["engine"]
+            if not isinstance(engine, dict) or set(engine) - {"level", "window"} or "level" not in engine:
+                fail(f"{label}: engine is {{level, window}}")
+            else:
+                check_level_claim(f"{label}: engine", engine["level"] if "window" not in engine
+                                  else {"level": engine["level"], "window": engine["window"]})
+        if "preset" in case:
+            doc, dl = state_doc(path, case["preset"], "preset")
+            if doc is not None:
+                check_state_preset(validators, doc, dl)
+        if "state" in case:
+            check_def(validators, "State", {"chat": {}, "picks": {}, **case["state"]}, f"{label} (state)")
+        if "global" in case and not isinstance(case["global"], dict):
+            fail(f"{label}: global must be an object")
+        if "lore" in case:
+            lore = case["lore"]
+            if not isinstance(lore, dict) or set(lore) - {"exclude", "budget", "entries"}:
+                fail(f"{label}: lore holds exclude, budget and entries (Lore 0.2 §6.10)")
+                lore = {}
+            if "exclude" in lore and not (isinstance(lore["exclude"], list)
+                                          and all(isinstance(x, str) and x for x in lore["exclude"])):
+                fail(f"{label}: lore/exclude lists binding ids")
+            budget = lore.get("budget", {})
+            if not isinstance(budget, dict) or set(budget) - {"tokens", "max_entries"} or any(
+                    not isinstance(v, int) or isinstance(v, bool) or v < 0 for v in budget.values()):
+                fail(f"{label}: lore/budget holds tokens and max_entries, integers >= 0")
+            switches = lore.get("entries", {})
+            if not isinstance(switches, dict) or any(
+                    "/" not in k or not isinstance(v, dict) or set(v) != {"enabled"} or not isinstance(v["enabled"], bool)
+                    for k, v in switches.items()):
+                fail(f"{label}: lore/entries maps \"binding/entry\" refs to {{enabled: true|false}}")
+        expect = case.get("expect")
+        if isinstance(expect, dict):
+            if "lore_part" in expect:
+                if not isinstance(expect["lore_part"], list):
+                    fail(f"{label}: expect/lore_part must be a list")
+                else:
+                    for i, part in enumerate(expect["lore_part"]):
+                        check_def(validators, "LorePart", part, f"{label} (expect/lore_part/{i})")
+            if "staged" in expect:
+                check_def(validators, "State", {"chat": {}, "picks": {}, **expect["staged"]}, f"{label} (expect/staged)")
+            if ("lore_part" in expect or "staged" in expect) and "engine" not in case:
+                fail(f"{label}: expect/lore_part and expect/staged need an engine with State (engine)")
+    if not seen and os.path.isdir(folder):
+        fail("tests/lore/cases-0.2: no Lore 0.2 cases")
+
+
 def check_logic_table():
     """The MORS Logic table (MORS Logic §12, tests/FORMAT.md): where it lives, its format, and unique row ids."""
     path = os.path.join(ROOT, "tests", "logic", "logic-cases.json")
@@ -642,13 +736,14 @@ def main():
     check_state_fragments(validators)
     check_fixtures()
     check_state_cases(validators)
+    check_lore02_cases(validators)
     check_links()
     if problems:
         print(f"{len(problems)} problem(s):")
         for p in problems:
             print("  -", p)
         return 1
-    print(f"ok: {len(validators)} schemas, examples, fixtures, the State cases, the Logic table and links")
+    print(f"ok: {len(validators)} schemas, examples, fixtures, the State and Lore 0.2 cases, the Logic table and links")
     return 0
 
 

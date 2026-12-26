@@ -1,0 +1,333 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore02-effects-01",
+  "description": "Lore 0.2 §6.12 and State §5.2, §5.4, §7.1: the effects of the admitted entries are staged into the lore part \"in binding order (rank, then binding id), then by entry id\", each \"applied ... to the snapshot as the effects staged before them left it, each conformed with the message's base, which is the snapshot\". `log` has no State namespace and writes the preset's `chat.log` as `lore`, which its declaration admits. `oil` (snapshot 9, `max_step` 3) goes to 7 and then 6, not 2. `cross_keeper` fails at its second effect (`not_numeric`), so none of its effects is staged (\"all or nothing per entry\") and it has no item, though it is delivered. `locked_note`'s `set` of a locked variable is skipped, staged in its item and reported with `state.locked`. `cellar_lamp` is admitted, then dropped at placement (no outlet `cellar` is placed), and its effect is staged (\"an entry later dropped at placement ... included\"). `late_tide` (priority -1) is cut by the merged `max_entries` 7 and stages nothing. Inputs written first; expectations derived from the Lore 0.2 first draft twice, blind and independently, and adjudicated (tests/README.md, Lore 0.2). Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "engine": {
+    "level": "S2"
+  },
+  "preset": {
+    "path": "../books-0.2/harbour.preset-state.json"
+  },
+  "state": {
+    "chat": {
+      "lamps_lit": 2,
+      "log": [
+        "dusk"
+      ]
+    },
+    "namespaces": {
+      "lamps": {
+        "oil": 9,
+        "lit": [
+          "south"
+        ]
+      }
+    },
+    "locked": [
+      "state.lamps.keeper_mood"
+    ]
+  },
+  "books": [
+    {
+      "binding": "log",
+      "kind": "chat",
+      "rank": 1,
+      "book": {
+        "path": "../books-0.2/keepers-log.json"
+      }
+    },
+    {
+      "binding": "lamps",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books-0.2/lamp-room.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The lamp room smells of paraffin."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Light up for the night."
+    }
+  ],
+  "greeting": 0,
+  "seed": "7",
+  "budget": {
+    "max_entries": 7
+  },
+  "placed": {
+    "outlets": []
+  },
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "log/first_light",
+        "lamps/beam",
+        "lamps/cross_keeper",
+        "lamps/locked_note",
+        "lamps/oil_store",
+        "lamps/wick"
+      ],
+      "named:cellar": []
+    },
+    "texts": {
+      "after_character": "First light is logged before the lamps go out.\nThe beam turns once every twenty seconds.\nThe keeper hates a smoking wick.\nThe keeper writes the log in pencil.\nThe oil store is below the lamp room.\nThe wicks are trimmed at every watch.",
+      "named:cellar": ""
+    },
+    "decisions": [
+      {
+        "entry": "log/first_light",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 12
+        }
+      },
+      {
+        "entry": "lamps/wick",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 10
+        }
+      },
+      {
+        "entry": "lamps/beam",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 11
+        }
+      },
+      {
+        "entry": "lamps/oil_store",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 10
+        }
+      },
+      {
+        "entry": "lamps/cross_keeper",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 8
+        }
+      },
+      {
+        "entry": "lamps/locked_note",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 9
+        }
+      },
+      {
+        "entry": "lamps/cellar_lamp",
+        "result": "stopped",
+        "stage": "placement",
+        "reason": "unbound_outlet",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 10
+        },
+        "placement": {
+          "requested": {
+            "anchor": "named",
+            "outlet": "cellar"
+          },
+          "status": "unbound"
+        }
+      },
+      {
+        "entry": "lamps/late_tide",
+        "result": "stopped",
+        "stage": "admission",
+        "reason": "budget_cut",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 9
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 70,
+    "lore_part": [
+      {
+        "ref": {
+          "binding": "log",
+          "entry": "first_light"
+        },
+        "ops": [
+          {
+            "op": "push",
+            "var": "chat.log",
+            "value": "first light"
+          }
+        ]
+      },
+      {
+        "ref": {
+          "binding": "lamps",
+          "entry": "beam"
+        },
+        "ops": [
+          {
+            "op": "add",
+            "var": "chat.lamps_lit",
+            "value": 1
+          },
+          {
+            "op": "push",
+            "var": "chat.log",
+            "value": "beam lit"
+          }
+        ]
+      },
+      {
+        "ref": {
+          "binding": "lamps",
+          "entry": "cellar_lamp"
+        },
+        "ops": [
+          {
+            "op": "push",
+            "var": "state.lamps.lit",
+            "value": "cellar"
+          }
+        ]
+      },
+      {
+        "ref": {
+          "binding": "lamps",
+          "entry": "locked_note"
+        },
+        "ops": [
+          {
+            "op": "push",
+            "var": "chat.log",
+            "value": "locked note"
+          },
+          {
+            "op": "set",
+            "var": "state.lamps.keeper_mood",
+            "value": "tired"
+          }
+        ]
+      },
+      {
+        "ref": {
+          "binding": "lamps",
+          "entry": "oil_store"
+        },
+        "ops": [
+          {
+            "op": "add",
+            "var": "state.lamps.oil",
+            "value": -2
+          }
+        ]
+      },
+      {
+        "ref": {
+          "binding": "lamps",
+          "entry": "wick"
+        },
+        "ops": [
+          {
+            "op": "add",
+            "var": "state.lamps.oil",
+            "value": -5
+          },
+          {
+            "op": "push",
+            "var": "state.lamps.lit",
+            "value": "north"
+          }
+        ]
+      }
+    ],
+    "staged": {
+      "chat": {
+        "hour": 8,
+        "tide": "low",
+        "weather": "fair",
+        "alarm": false,
+        "lamps_lit": 3,
+        "log": [
+          "dusk",
+          "first light",
+          "beam lit",
+          "locked note"
+        ]
+      },
+      "namespaces": {
+        "lamps": {
+          "oil": 6,
+          "lit": [
+            "south",
+            "cellar",
+            "north"
+          ],
+          "keeper_mood": "calm"
+        }
+      },
+      "locked": [
+        "state.lamps.keeper_mood"
+      ]
+    },
+    "diagnostics": [
+      {
+        "code": "state.effect_error",
+        "level": "warning",
+        "ref": "lamps/cross_keeper",
+        "path": "/entries/3/effects/1",
+        "op": 1,
+        "reason": "not_numeric"
+      },
+      {
+        "code": "state.locked",
+        "level": "info",
+        "ref": "lamps/locked_note",
+        "path": null,
+        "var": "state.lamps.keeper_mood",
+        "writer": "lore:lamps"
+      },
+      {
+        "code": "lore.unbound_anchor",
+        "level": "warning",
+        "slot": "named:cellar",
+        "fallback": null
+      }
+    ]
+  }
+}

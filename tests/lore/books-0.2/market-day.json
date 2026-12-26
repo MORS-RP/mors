@@ -1,0 +1,48 @@
+{
+  "format": "mors.lore",
+  "version": "0.2",
+  "book": {
+    "name": "Market day",
+    "description": "Entries a chat switches on and off, for lore02-chat-inputs-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "stalls",
+      "content": "Stalls line the quay from the fish steps to the chapel.",
+      "activation": {
+        "mode": "always",
+        "timing": {
+          "max_activations": 5
+        }
+      },
+      "priority": 5
+    },
+    {
+      "id": "fishmonger",
+      "content": "The fishmonger cries the catch at dawn.",
+      "activation": {
+        "mode": "always"
+      },
+      "priority": 2
+    },
+    {
+      "id": "cooper",
+      "content": "The cooper mends barrels behind the inn.",
+      "activation": {
+        "mode": "always"
+      },
+      "priority": 3,
+      "enabled": false
+    },
+    {
+      "id": "lantern_seller",
+      "content": "A lantern seller comes only on market days.",
+      "activation": {
+        "mode": "always"
+      },
+      "priority": 1
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore02-version-01",
+  "description": "Lore 0.2 §3.3: a 0.1 book bound beside a 0.2 book keeps its 0.1 meaning: its reserved `activation.when` (an object in the Marinara form) and its `book.state` are preserved and never interpreted, so `ledger_page` is delivered by an engine with MORS State, with no diagnostic. In the 0.2 book, `ledger_closed`'s condition `false` stops it with `state_condition`. Inputs written first; expectations derived from the Lore 0.2 first draft twice, blind and independently, and adjudicated (tests/README.md, Lore 0.2). Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "engine": {
+    "level": "S2"
+  },
+  "books": [
+    {
+      "binding": "old",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books-0.2/old-ledger.json"
+      }
+    },
+    {
+      "binding": "new",
+      "kind": "character",
+      "rank": 3,
+      "book": {
+        "path": "../books-0.2/new-ledger.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Two ledgers on the desk."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Which one is current?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "7",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "old/ledger_page",
+        "new/ledger_open"
+      ]
+    },
+    "texts": {
+      "after_character": "The old ledger lists every ship since 1790.\nThe new ledger is kept at the harbour office."
+    },
+    "decisions": [
+      {
+        "entry": "old/ledger_page",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 11
+        }
+      },
+      {
+        "entry": "new/ledger_closed",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "state_condition",
+        "via": null,
+        "pass": null,
+        "matched_keys": null
+      },
+      {
+        "entry": "new/ledger_open",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 12
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 23,
+    "lore_part": [],
+    "diagnostics": []
+  }
+}

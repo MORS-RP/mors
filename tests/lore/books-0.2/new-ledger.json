@@ -1,0 +1,27 @@
+{
+  "format": "mors.lore",
+  "version": "0.2",
+  "book": {
+    "name": "New ledger",
+    "description": "A Lore 0.2 book beside a 0.1 book, for lore02-version-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "ledger_closed",
+      "content": "The new ledger is closed on Sundays.",
+      "activation": {
+        "mode": "always",
+        "when": "false"
+      }
+    },
+    {
+      "id": "ledger_open",
+      "content": "The new ledger is kept at the harbour office.",
+      "activation": {
+        "mode": "always"
+      }
+    }
+  ]
+}

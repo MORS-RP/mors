@@ -1,0 +1,146 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore02-chat-inputs-02",
+  "description": "Lore 0.2 §6.10: the chat's budget sets `max_entries` 1 and keeps the host's `context_fraction` 0.5 of 100 (\"a member left out keeps the host's\"). `keeper` is budget-exempt and does not count, `beam` fits, `foghorn` is cut by the count. `broken`, disabled and invalid (`window_range`), is switched on and stays invalid (\"A switch changes nothing else\"). `lens`, sticky from the previous generation, is switched off and stops with `disabled`. Inputs written first; expectations derived from the Lore 0.2 first draft twice, blind and independently, and adjudicated (tests/README.md, Lore 0.2). Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "lore": {
+    "budget": {
+      "max_entries": 1
+    },
+    "entries": {
+      "light/broken": {
+        "enabled": true
+      },
+      "light/lens": {
+        "enabled": false
+      }
+    }
+  },
+  "books": [
+    {
+      "binding": "light",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books-0.2/lighthouse.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The light is lit."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "How does the lens turn?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Slowly, on mercury.",
+      "activated": [
+        "light/lens"
+      ]
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "And the foghorn?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "7",
+  "budget": {
+    "context_fraction": 0.5
+  },
+  "context": {
+    "tokens": 100
+  },
+  "cost": {
+    "kind": "fixed",
+    "costs": {
+      "light/beam": 10,
+      "light/foghorn": 10,
+      "light/keeper": 10,
+      "light/broken": 10,
+      "light/lens": 10
+    }
+  },
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "light/beam",
+        "light/keeper"
+      ]
+    },
+    "texts": {
+      "after_character": "The beam can be seen eighteen miles out.\nThe keeper never leaves the light unattended."
+    },
+    "decisions": [
+      {
+        "entry": "light/beam",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 10
+        }
+      },
+      {
+        "entry": "light/foghorn",
+        "result": "stopped",
+        "stage": "admission",
+        "reason": "budget_cut",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 10,
+          "left": 30
+        }
+      },
+      {
+        "entry": "light/keeper",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 10
+        }
+      },
+      {
+        "entry": "light/broken",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      },
+      {
+        "entry": "light/lens",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "disabled"
+      }
+    ],
+    "passes": 1,
+    "budget_used": 20,
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "light/broken",
+        "check": "window_range"
+      }
+    ]
+  }
+}

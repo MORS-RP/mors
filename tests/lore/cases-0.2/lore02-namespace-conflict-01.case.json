@@ -1,0 +1,142 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore02-namespace-conflict-01",
+  "description": "Lore 0.2 §4.2 and State §4.1: `east` and `west` both claim the State namespace `docks`; `east`, earlier in owner order, keeps it, and `west` is refused at bind (`state.namespace_conflict`, at `/book/state/namespace`). \"A book whose State namespace an engine with State refuses at bind ... runs in the same way\" as without State: `crane_west`'s condition is unsupported (`when`), `ferry_west` is delivered and its effect is not followed (`effects`), and its write target is not checked at bind. `east`'s condition reads its own default (2) and its effect is staged. Inputs written first; expectations derived from the Lore 0.2 first draft twice, blind and independently, and adjudicated (tests/README.md, Lore 0.2). Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "engine": {
+    "level": "S2"
+  },
+  "books": [
+    {
+      "binding": "east",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books-0.2/dock-east.json"
+      }
+    },
+    {
+      "binding": "west",
+      "kind": "character",
+      "rank": 3,
+      "book": {
+        "path": "../books-0.2/dock-west.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Both docks are busy."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Which cranes are working?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "7",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "east/crane_east",
+        "west/ferry_west",
+        "west/plain_west"
+      ]
+    },
+    "texts": {
+      "after_character": "The east cranes work day and night.\nThe west ferry steps flood at high water.\nThe west dock smells of tar."
+    },
+    "decisions": [
+      {
+        "entry": "east/crane_east",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 9
+        }
+      },
+      {
+        "entry": "west/crane_west",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "unsupported_condition"
+      },
+      {
+        "entry": "west/ferry_west",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 11
+        }
+      },
+      {
+        "entry": "west/plain_west",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 7
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 27,
+    "lore_part": [
+      {
+        "ref": {
+          "binding": "east",
+          "entry": "crane_east"
+        },
+        "ops": [
+          {
+            "op": "add",
+            "var": "state.docks.cranes",
+            "value": 1
+          }
+        ]
+      }
+    ],
+    "staged": {
+      "chat": {},
+      "namespaces": {
+        "docks": {
+          "cranes": 3
+        }
+      },
+      "locked": []
+    },
+    "diagnostics": [
+      {
+        "code": "state.namespace_conflict",
+        "level": "error",
+        "ref": "docks",
+        "path": "/book/state/namespace",
+        "namespace": "docks"
+      },
+      {
+        "code": "lore.unsupported",
+        "level": "warning",
+        "ref": "west/crane_west",
+        "feature": "when"
+      },
+      {
+        "code": "lore.unsupported",
+        "level": "warning",
+        "ref": "west/ferry_west",
+        "feature": "effects"
+      }
+    ]
+  }
+}

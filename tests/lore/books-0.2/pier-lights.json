@@ -1,0 +1,39 @@
+{
+  "format": "mors.lore",
+  "version": "0.2",
+  "book": {
+    "name": "Pier lights",
+    "description": "A book condition that holds, for lore02-condition-book-01.",
+    "language": "en",
+    "license": "CC0-1.0",
+    "when": "chat.hour >= 18",
+    "state": {
+      "uses": [
+        {
+          "namespace": "chat",
+          "variables": [
+            "hour",
+            "weather"
+          ]
+        }
+      ]
+    }
+  },
+  "entries": [
+    {
+      "id": "beacon",
+      "content": "The pier beacon shows green to seaward.",
+      "activation": {
+        "mode": "always"
+      }
+    },
+    {
+      "id": "gulls",
+      "content": "On fair evenings the gulls settle on the pier rail.",
+      "activation": {
+        "mode": "always",
+        "when": "chat.weather == 'fair'"
+      }
+    }
+  ]
+}

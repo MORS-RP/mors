@@ -1,0 +1,148 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore02-max-activations-01",
+  "description": "Lore 0.2 §6.4 and §6.11, with MORS State: an entry's activation count is \"the number of generations on the path whose activation history holds it\" (m2 and m4 here). `rumour` (count 2, `max_activations` 2) stops with `max_activations` although its key matched, and so does `relic`, which is sticky (\"on every route, sticky included\"; it was admitted at m4 while sticky, which \"counts like any other that admitted it\"). `omen` (count 1 of 2) and `fresh` (count 0 of 1) are delivered. `whisper` stops on its condition `activations('whisper') < 1` (count 1), with `state_condition`, and `echo` is delivered because `activations('rumour') >= 2` holds, a count read for an entry that is itself stopped. No entry has effects: the lore part is empty. Inputs written first; expectations derived from the Lore 0.2 first draft twice, blind and independently, and adjudicated (tests/README.md, Lore 0.2). Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "engine": {
+    "level": "S2"
+  },
+  "books": [
+    {
+      "binding": "omens",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books-0.2/omens.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Mist on the water again."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Any rumour from the docks? Or a relic?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Only the old one about the drowned bell.",
+      "activated": [
+        "omens/rumour",
+        "omens/relic"
+      ]
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "And the whisper about the gulls?"
+    },
+    {
+      "id": "m4",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "People talk, as they do.",
+      "activated": [
+        "omens/rumour",
+        "omens/relic",
+        "omens/whisper",
+        "omens/omen"
+      ]
+    },
+    {
+      "id": "m5",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Tell me the rumour, the whisper and the omen again."
+    }
+  ],
+  "greeting": 0,
+  "seed": "7",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "omens/echo",
+        "omens/fresh",
+        "omens/omen"
+      ]
+    },
+    "texts": {
+      "after_character": "Old stories come back in threes.\nEvery crossing season brings one new tale.\nA gull on the church vane is an omen of guests."
+    },
+    "decisions": [
+      {
+        "entry": "omens/rumour",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "max_activations",
+        "via": null,
+        "pass": null,
+        "matched_keys": null
+      },
+      {
+        "entry": "omens/omen",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "omen"
+        ],
+        "cost": {
+          "units": 12
+        }
+      },
+      {
+        "entry": "omens/relic",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "max_activations",
+        "via": null,
+        "pass": null,
+        "matched_keys": null
+      },
+      {
+        "entry": "omens/whisper",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "state_condition",
+        "via": null,
+        "pass": null,
+        "matched_keys": null
+      },
+      {
+        "entry": "omens/echo",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 8
+        }
+      },
+      {
+        "entry": "omens/fresh",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 11
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 31,
+    "lore_part": [],
+    "diagnostics": []
+  }
+}

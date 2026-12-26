@@ -1,0 +1,199 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore02-condition-entry-01",
+  "description": "Lore 0.2 §6.11, §6 step 3 and §6.9: conditions on entries, read on the snapshot (hour 20, tide `rising`, alarm on, `watch.visits` 2, `watch.bell_rung` false, `watch.mood` `uneasy`) and on `global` (season `winter`). \"Eligibility is checked for every entry, on every route\": `tide_gauge` matches its key and `noon_market` is `always`, yet both stop with `state_condition`; `night_bell` stops there although its key is not in the buffer; `lantern` is sticky (admitted one generation ago, sticky 2) and stops all the same (a sticky entry is a candidate only when it is eligible, §6 step 3). `ghost_ship` reads an undeclared variable of its own namespace, which \"gives `null`\" (§6.11), so its condition is falsy, with no diagnostic. `crowd` reads the three `history` counts (4 messages, 2 user, 2 assistant, the greeting counted). `uneasy_watch` calls `state_rank` on an ordered enum. `fog_signal` is eligible (alarm on) and its key is absent: it stops at match, and it keeps pass 1 running, since another pass runs if a triggered entry that \"is eligible (step 3)\" could be woken (§6 step 7); pass 1 activates nothing, so `passes` is 2. Inputs written first; expectations derived from the Lore 0.2 first draft twice, blind and independently, and adjudicated (tests/README.md, Lore 0.2). Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "engine": {
+    "level": "S2"
+  },
+  "preset": {
+    "path": "../books-0.2/harbour.preset-state.json"
+  },
+  "state": {
+    "chat": {
+      "hour": 20,
+      "tide": "rising",
+      "alarm": true
+    },
+    "namespaces": {
+      "watch": {
+        "visits": 2,
+        "bell_rung": false,
+        "mood": "uneasy"
+      }
+    }
+  },
+  "global": {
+    "season": "winter"
+  },
+  "books": [
+    {
+      "binding": "watch",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books-0.2/watch-entries.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The watch changes at the harbour gate."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Light the lantern, would you?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Done. It burns low, but it burns.",
+      "activated": [
+        "watch/lantern"
+      ]
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Is the tide coming in? The crowd on the harbour wall is growing."
+    }
+  ],
+  "greeting": 0,
+  "seed": "7",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "watch/crowd",
+        "watch/harbour_master",
+        "watch/quay_lamps",
+        "watch/season",
+        "watch/uneasy_watch"
+      ]
+    },
+    "texts": {
+      "after_character": "A crowd on the harbour wall means a ship is overdue.\nThe harbour master keeps the berth list in a green ledger.\nThe quay lamps are lit from dusk until the last ferry.\nIn winter the watch doubles its rounds.\nAn uneasy watch keeps its boots on."
+    },
+    "decisions": [
+      {
+        "entry": "watch/quay_lamps",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 14
+        }
+      },
+      {
+        "entry": "watch/noon_market",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "state_condition",
+        "via": null,
+        "pass": null,
+        "matched_keys": null
+      },
+      {
+        "entry": "watch/tide_gauge",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "state_condition",
+        "via": null,
+        "pass": null,
+        "matched_keys": null
+      },
+      {
+        "entry": "watch/fog_signal",
+        "result": "stopped",
+        "stage": "match",
+        "reason": "no_key_match",
+        "pass": 0,
+        "matched_keys": []
+      },
+      {
+        "entry": "watch/harbour_master",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "harbour"
+        ],
+        "cost": {
+          "units": 15
+        }
+      },
+      {
+        "entry": "watch/night_bell",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "state_condition",
+        "via": null,
+        "pass": null,
+        "matched_keys": null
+      },
+      {
+        "entry": "watch/lantern",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "state_condition",
+        "via": null,
+        "pass": null,
+        "matched_keys": null
+      },
+      {
+        "entry": "watch/crowd",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "crowd"
+        ],
+        "cost": {
+          "units": 13
+        }
+      },
+      {
+        "entry": "watch/season",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 10
+        }
+      },
+      {
+        "entry": "watch/ghost_ship",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "state_condition",
+        "via": null,
+        "pass": null,
+        "matched_keys": null
+      },
+      {
+        "entry": "watch/uneasy_watch",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 9
+        }
+      }
+    ],
+    "passes": 2,
+    "budget_used": 61,
+    "lore_part": [],
+    "diagnostics": []
+  }
+}

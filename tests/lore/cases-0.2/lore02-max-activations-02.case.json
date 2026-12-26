@@ -1,0 +1,149 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore02-max-activations-02",
+  "description": "Lore 0.2 §6.4 and §4.2: the chat and book of lore02-max-activations-01, for an Extended engine without MORS State. `max_activations` \"needs no State\", so `rumour` and `relic` stop with `max_activations` as before; the entries with a condition, `whisper` and `echo`, are suppressed (`unsupported_condition`, `lore.unsupported` with feature `when`). `omen` and `fresh` are delivered. Inputs written first; expectations derived from the Lore 0.2 first draft twice, blind and independently, and adjudicated (tests/README.md, Lore 0.2). Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "omens",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books-0.2/omens.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Mist on the water again."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Any rumour from the docks? Or a relic?"
+    },
+    {
+      "id": "m2",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Only the old one about the drowned bell.",
+      "activated": [
+        "omens/rumour",
+        "omens/relic"
+      ]
+    },
+    {
+      "id": "m3",
+      "name": "Tobin",
+      "role": "user",
+      "text": "And the whisper about the gulls?"
+    },
+    {
+      "id": "m4",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "People talk, as they do.",
+      "activated": [
+        "omens/rumour",
+        "omens/relic",
+        "omens/whisper",
+        "omens/omen"
+      ]
+    },
+    {
+      "id": "m5",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Tell me the rumour, the whisper and the omen again."
+    }
+  ],
+  "greeting": 0,
+  "seed": "7",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "omens/fresh",
+        "omens/omen"
+      ]
+    },
+    "texts": {
+      "after_character": "Every crossing season brings one new tale.\nA gull on the church vane is an omen of guests."
+    },
+    "decisions": [
+      {
+        "entry": "omens/rumour",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "max_activations",
+        "via": null,
+        "pass": null,
+        "matched_keys": null
+      },
+      {
+        "entry": "omens/omen",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "omen"
+        ],
+        "cost": {
+          "units": 12
+        }
+      },
+      {
+        "entry": "omens/relic",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "max_activations",
+        "via": null,
+        "pass": null,
+        "matched_keys": null
+      },
+      {
+        "entry": "omens/whisper",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "unsupported_condition"
+      },
+      {
+        "entry": "omens/echo",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "unsupported_condition"
+      },
+      {
+        "entry": "omens/fresh",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 11
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 23,
+    "diagnostics": [
+      {
+        "code": "lore.unsupported",
+        "level": "warning",
+        "ref": "omens/whisper",
+        "feature": "when"
+      },
+      {
+        "code": "lore.unsupported",
+        "level": "warning",
+        "ref": "omens/echo",
+        "feature": "when"
+      }
+    ]
+  }
+}

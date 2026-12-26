@@ -1,0 +1,110 @@
+{
+  "format": "mors.lore",
+  "version": "0.2",
+  "book": {
+    "name": "Tide tables",
+    "description": "State's static checks inside book.state, for lore02-static-02.",
+    "language": "en",
+    "license": "CC0-1.0",
+    "state": {
+      "namespace": "tides",
+      "uses": [
+        {
+          "namespace": "tides"
+        }
+      ],
+      "variables": [
+        {
+          "name": "height",
+          "type": "number",
+          "default": 2,
+          "min": 0,
+          "max": 9
+        },
+        {
+          "name": "height",
+          "type": "number",
+          "default": 5
+        },
+        {
+          "name": "phase",
+          "type": "number",
+          "enum": [
+            "neap",
+            "spring"
+          ]
+        },
+        {
+          "name": "range",
+          "type": "number",
+          "min": 5,
+          "max": 1
+        },
+        {
+          "name": "note",
+          "type": "text",
+          "default": ""
+        },
+        {
+          "name": "secret",
+          "type": "map",
+          "default": {
+            "password": "tide"
+          }
+        },
+        {
+          "name": "depth",
+          "type": "number",
+          "default": 20,
+          "max": 10
+        }
+      ]
+    }
+  },
+  "entries": [
+    {
+      "id": "chart",
+      "content": "The tide chart is pinned by the door.",
+      "activation": {
+        "mode": "always"
+      },
+      "effects": [
+        {
+          "op": "set",
+          "var": "state.tides.height",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "gauge",
+      "content": "The gauge reads in feet.",
+      "activation": {
+        "mode": "always"
+      },
+      "effects": [
+        {
+          "op": "set",
+          "var": "state.tides.phase",
+          "value": "neap"
+        }
+      ]
+    },
+    {
+      "id": "reserved",
+      "content": "The almanac is locked in the desk.",
+      "activation": {
+        "mode": "always"
+      },
+      "effects": [
+        {
+          "op": "set",
+          "var": "state.tides.secret",
+          "value": {
+            "api_key": "almanac"
+          }
+        }
+      ]
+    }
+  ]
+}

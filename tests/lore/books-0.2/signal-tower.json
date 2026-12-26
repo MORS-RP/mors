@@ -1,0 +1,133 @@
+{
+  "format": "mors.lore",
+  "version": "0.2",
+  "book": {
+    "name": "Signal tower",
+    "description": "Conditions, effects and captures for an engine without State, for lore02-unsupported-01.",
+    "language": "en",
+    "license": "CC0-1.0",
+    "state": {
+      "namespace": "tower",
+      "variables": [
+        {
+          "name": "flags",
+          "type": "list",
+          "default": [],
+          "max": 3,
+          "items": {
+            "type": "text"
+          }
+        }
+      ],
+      "captures": [
+        {
+          "id": "flag",
+          "pattern": "\\[FLAG:\\s{0,4}([a-z]{1,10})\\]",
+          "ops": [
+            {
+              "op": "push",
+              "var": "state.tower.flags",
+              "value": "$1"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "groups": [
+    {
+      "name": "signals",
+      "when": "len(state.tower.flags) > 0"
+    }
+  ],
+  "entries": [
+    {
+      "id": "semaphore",
+      "content": "The semaphore arms spell one letter a minute.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "semaphore"
+            ]
+          }
+        ],
+        "group": {
+          "names": [
+            "signals"
+          ]
+        }
+      }
+    },
+    {
+      "id": "keeper",
+      "content": "The tower keeper logs every flag he raises.",
+      "activation": {
+        "mode": "always"
+      },
+      "effects": [
+        {
+          "op": "push",
+          "var": "state.tower.flags",
+          "value": "red"
+        }
+      ]
+    },
+    {
+      "id": "lamp_code",
+      "content": "At night the tower signals with a shuttered lamp.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lamp"
+            ]
+          }
+        ],
+        "when": "true"
+      }
+    },
+    {
+      "id": "plain",
+      "content": "The signal tower stands on the end of the breakwater.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "tower"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "spare",
+      "content": "A spare set of flags hangs in the stair.",
+      "activation": {
+        "mode": "always"
+      },
+      "effects": []
+    },
+    {
+      "id": "bell_tower",
+      "content": "The tower bell is for fog.",
+      "activation": {
+        "mode": "always",
+        "when": "true"
+      },
+      "effects": [
+        {
+          "op": "push",
+          "var": "state.tower.flags",
+          "value": "white"
+        }
+      ]
+    }
+  ]
+}

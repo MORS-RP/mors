@@ -1,0 +1,28 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Fairground",
+    "description": "A Lore 0.1 book beside a 0.2 book, for lore02-chat-inputs-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "carousel",
+      "content": "The carousel plays the same three tunes.",
+      "activation": {
+        "mode": "always"
+      },
+      "priority": 4
+    },
+    {
+      "id": "tent",
+      "content": "The fortune teller's tent is striped red.",
+      "activation": {
+        "mode": "always"
+      },
+      "priority": 0
+    }
+  ]
+}
