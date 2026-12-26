@@ -822,8 +822,8 @@ owner holds, or of a variable that its owner does not declare (a declaration tha
 3.1), gives `null` (State §4.2).
 
 The functions are MORS Logic's built-in functions (MORS Logic §6) except the random ones (`random`, `weighted`,
-`randint`, `roll`, `pick`), whose call is a load error; State's host functions `state_label`, `state_rank` and
-`state_instructions` (State §3.7); and one host function of Lore's:
+`randint`, `roll`, `pick`), whose call is a load error; State's host functions `state_label`, `state_rank`,
+`state_instructions`, `state_locked` and `state_unlocked_keys` (State §3.7); and one host function of Lore's:
 
 | Function | Result |
 |---|---|

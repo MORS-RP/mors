@@ -435,7 +435,9 @@ export function presetProfiles(doc) {
   // captures, a non-empty `uses` or `migrations`, `pick`, and `requires.state` above S0 (an object always counts);
   // `state_version` alone does not count
   const req = doc.requires?.state;
+  // state_locked and state_unlocked_keys read the locks, so they are a use of State (Preset §13)
   if (objs(doc.variables).some(({ item }) => item.scope === 'chat') || /(?<![.\w])(chat|state)\b/.test(all) || /(?<![.\w])pick\s*\(/.test(all) ||
+      /\bstate_(locked|unlocked_keys)\s*\(/.test(all) ||
       arr(doc.captures).length || arr(doc.uses).length || arr(doc.migrations).length ||
       req === 'S1' || req === 'S2' || isObj(req)) used.add('state');
   if (arr(doc.transforms).length) used.add('transforms');

@@ -3,6 +3,16 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- **State 0.1 draft: locks on key paths into maps** (S-Q15 reversed). A user can lock one entry, such as a notebook
+  record an agent keeps rewriting, without freezing the whole variable (§10.4).
+  - An operation at or under a lock path is skipped. One above it is skipped only when it would change the locked
+    value (§5.2, new step 5; `state.locked` then carries `data.lock`).
+  - Each lock path is switched on its own; a lock through a list fails with `path`.
+  - `locked` lists lock paths (text and schemas; Trace redacts their key segments).
+  - Two host functions read the locks: `state_locked(path, key…)` and `state_unlocked_keys(path, key…)` (§3.7).
+    **Preset 0.1 revision 18** and the Lore 0.2 draft list them; the checker knows them.
+  - Four new State cases (`state-lock-key-01` to `-04`). No existing expectation changes; the MORS Playground,
+    changed for the rule, passes all 85.
 - Docs: "It started with a benchmark" in What is MORS. Many failures blamed on the model come from the app around it.
   MORS began as the groundwork for measuring that app, next to RP-Bench, which measures models. The planned benchmark
   will compare apps through an adapter, without asking them to work alike inside.

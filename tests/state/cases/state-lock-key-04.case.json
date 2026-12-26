@@ -1,0 +1,73 @@
+{
+ "format": "mors.state.case",
+ "version": "0.1",
+ "id": "state-lock-key-04",
+ "description": "State §5.2: `lock` and `unlock` \"fail … with `path` when their path steps through a type that is not `map` or `any` (§10.4)\"; §10.4: \"An item of a list has no path, so a list is locked whole\". `chat.crew` is a list, so the lock fails at operation 1 and the whole manual commit is refused (§10.2: \"When one fails, the whole manual commit is refused with `state.manual_refused`\"), the `set` of the coins included. Per §14 the diagnostic has no id and no `path`. Expectations derived from the State text once, then checked against an implementation (the MORS Playground, changed for key-path locks), which caught one mistake in the first derivation (the stored text of state-lock-key-01).",
+ "engine": {
+  "level": "S2",
+  "hosts": [
+   "preset"
+  ]
+ },
+ "preset": {
+  "path": "../documents/harbour-log.preset.json"
+ },
+ "history": [
+  {
+   "id": "m0",
+   "role": "assistant",
+   "kind": "greeting",
+   "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+  },
+  {
+   "id": "m1",
+   "role": "user",
+   "content": "Pin Tobin's post on the crew list."
+  }
+ ],
+ "step": {
+  "kind": "manual",
+  "ops": [
+   {
+    "op": "set",
+    "var": "chat.coins",
+    "value": 7
+   },
+   {
+    "op": "lock",
+    "var": "chat.crew[\"tobin\"]"
+   }
+  ]
+ },
+ "expect": {
+  "state": {
+   "chat": {
+    "clock": "Day 1 · dawn",
+    "tide": 4,
+    "weather": "calm",
+    "trust": "wary",
+    "cargo": [],
+    "moorings": [],
+    "crew": [],
+    "debts": {},
+    "coins": 10,
+    "lamp_lit": false
+   },
+   "picks": {},
+   "namespaces": {},
+   "locked": []
+  },
+  "diagnostics": [
+   {
+    "code": "state.manual_refused",
+    "level": "warning",
+    "id": null,
+    "path": null,
+    "data": {
+     "op": 1,
+     "reason": "path"
+    }
+   }
+  ]
+ }
+}

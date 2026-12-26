@@ -6,7 +6,8 @@ capture part per capture) and with MORS Preset 0.1 revision 16 (2026-12-26), the
 of State, and events for user messages, greetings, deletions, rebuilds and imports (Annex B). Changed in place again
 on 2026-12-26 with MORS Preset 0.1 revision 17: MORS Lore 0.2's eligibility reasons `max_activations` and
 `state_condition`, `display` as the text after the engine's sanitising, `role` only on anchors whose placement chooses
-one, and a key of at least 32 bytes for digests. It supersedes
+one, and a key of at least 32 bytes for digests; and again for MORS State's locks on key paths (lock paths in
+`locked`, `data.lock` on `state.locked`). It supersedes
 [MORS Trace 0.2](../0.2/spec.md) revision 6; a 0.2 document reads as a 0.3 document once its `version` changes, with
 the exceptions Annex B lists.
 Part of **MORS — Measurable Open Roleplay Standard**. A trace describes how one generation was built: which lore
@@ -1374,13 +1375,14 @@ operation values). With `includes_text: false`, each of them is replaced by a **
 
 - Inside a value, numbers, booleans and `null` stay, and a list keeps the places of its items (each item is redacted
   as a value). A map inside a value is redacted whole, as the text of its RFC 8785 form.
-- Ids stay: preset ids, variable names, owner keys and paths (without key segments: the `locked` paths, the keys of a
-  `manual` event's `before` and `after`), pick keys, option ids, history ids, refs, binding ids, agent keys and
+- Ids stay: preset ids, variable names, owner keys and paths without key segments (the keys of a `manual` event's
+  `before` and `after`), pick keys, option ids, history ids, refs, binding ids, agent keys and
   operation keys (`Op.key`). A bracket segment of an operation's path (`chat.cast["Aqua"].outfit`, State §5.1) holds
   a key that a capture took from a text, so it is a text: with `includes_text: false`, it is written `[?]` in `var`,
   and the operation carries `keys`, those keys in path order, each a text (as a read's `path` and `keys`, §2.5); a
-  `.<key>` segment is an author's id and stays. A path in a diagnostic's `data` (`state.locked`'s `var`) is written
-  the same way, its keys in `data.keys`. Choice
+  `.<key>` segment is an author's id and stays. A path in a diagnostic's `data` (`state.locked`'s `var` and `lock`)
+  is written the same way, its keys in `data.keys`. A lock path in a state's `locked` (State §10.4) is written the same
+  way too, each bracket segment `[?]`; its keys are not kept, so two redacted states compare their locks by shape. Choice
   values stay where a member holds one: in `options` and `selections` when the value is one of the option's declared
   values (for a multi-choice option, each item of the list that is one), and in a read whose path starts at
   `opt.<a choice option>`; a stored selection that is not a declared value is a text, and so is a choice value elsewhere
@@ -1899,3 +1901,5 @@ tool next to the reference viewer (§5).
   - a lore budget's `limit` is always present (§2.4; schema too), and `run.settings.budget` is `{}` without a lore
     budget (§3.4);
   - a digest key MUST be at least 32 bytes (§3.7).
+- **With MORS State's locks on key paths** (2026-12-26): a state's `locked` holds lock paths, key paths into maps
+  included, redacted like operation paths (§3.7; schema too); `state.locked` may carry `data.lock`.

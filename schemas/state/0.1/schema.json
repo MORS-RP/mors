@@ -50,7 +50,7 @@
     "VarPath": {
       "type": "string",
       "pattern": "^(chat|state\\.[a-z][a-z0-9_]{0,63})\\.[a-z][a-z0-9_]{0,63}$",
-      "description": "A path that names a variable, without key segments (spec 5.1): what a lock names (spec 10.4)."
+      "description": "A path that names a variable, without key segments (spec 5.1)."
     },
     "CaptureTarget": {
       "type": "string",
@@ -243,7 +243,7 @@
         { "if": { "properties": { "op": { "enum": ["append", "delete"] } } }, "then": { "properties": { "value": { "type": "string" } } } },
         { "if": { "properties": { "op": { "const": "upsert" } } }, "then": { "properties": { "value": { "type": "object" } } } },
         { "if": { "properties": { "op": { "const": "patch" } } }, "then": { "properties": { "value": { "type": "array" } } } },
-        { "if": { "properties": { "op": { "enum": ["lock", "unlock"] } } }, "then": { "properties": { "var": { "$ref": "#/$defs/VarPath" } } } }
+        { "if": { "properties": { "op": { "enum": ["lock", "unlock"] } } }, "then": { "properties": { "var": { "$ref": "#/$defs/Path" } } } }
       ]
     },
     "StoryOp": {
@@ -392,8 +392,8 @@
         "locked": {
           "type": "array",
           "uniqueItems": true,
-          "items": { "$ref": "#/$defs/VarPath" },
-          "description": "The locked variables (spec 10.4), in ascending order of UTF-16 code units."
+          "items": { "$ref": "#/$defs/Path" },
+          "description": "The lock paths (spec 10.4): variables, or key paths into maps under them, normalised, in ascending order of UTF-16 code units."
         }
       }
     },

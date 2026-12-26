@@ -1,0 +1,112 @@
+{
+ "format": "mors.state.case",
+ "version": "0.1",
+ "id": "state-lock-key-03",
+ "description": "State §10.4: \"Each lock path is switched on its own: unlocking a variable leaves the locks on key paths under it, and the other way round.\" §12.1: `locked` \"lists each lock path (§5.1; key segments normalised, in bracket form) once, in ascending order of UTF-16 code units\". Unlocking `chat.notes` leaves the locks on `n2` and `n7`, listed in that order. Expectations derived from the State text once, then checked against an implementation (the MORS Playground, changed for key-path locks), which caught one mistake in the first derivation (the stored text of state-lock-key-01).",
+ "engine": {
+  "level": "S2",
+  "hosts": [
+   "preset"
+  ]
+ },
+ "preset": {
+  "inline": {
+   "id": "org.mors-rp.tests.keeper-notes",
+   "name": "Keeper's notes (conformance fixture)",
+   "description": "A notebook that an agent keeps and the user can pin entry by entry. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+   "variables": [
+    {
+     "name": "notes",
+     "scope": "chat",
+     "type": "map",
+     "default": {},
+     "values": {
+      "type": "text"
+     },
+     "writers": [
+      "agent:keeper"
+     ]
+    }
+   ]
+  }
+ },
+ "agents": [
+  {
+   "key": "keeper",
+   "declarations": {
+    "uses": [
+     {
+      "namespace": "chat"
+     }
+    ]
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": "m0",
+   "role": "assistant",
+   "kind": "greeting",
+   "content": "The lamp room smells of oil and cold tea."
+  },
+  {
+   "id": "m1",
+   "role": "user",
+   "content": "Pin the whole notebook, and these two lines.",
+   "manual": [
+    {
+     "ops": [
+      {
+       "op": "set",
+       "var": "chat.notes[\"n7\"]",
+       "value": "Maren suspects someone took the key."
+      },
+      {
+       "op": "set",
+       "var": "chat.notes[\"n2\"]",
+       "value": "The toll hut was unlocked at dawn."
+      },
+      {
+       "op": "lock",
+       "var": "chat.notes"
+      },
+      {
+       "op": "lock",
+       "var": "chat.notes[\"n7\"]"
+      },
+      {
+       "op": "lock",
+       "var": "chat.notes[\"n2\"]"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "step": {
+  "kind": "manual",
+  "ops": [
+   {
+    "op": "unlock",
+    "var": "chat.notes"
+   }
+  ]
+ },
+ "expect": {
+  "state": {
+   "chat": {
+    "notes": {
+     "n2": "The toll hut was unlocked at dawn.",
+     "n7": "Maren suspects someone took the key."
+    }
+   },
+   "picks": {},
+   "namespaces": {},
+   "locked": [
+    "chat.notes[\"n2\"]",
+    "chat.notes[\"n7\"]"
+   ]
+  },
+  "diagnostics": []
+ }
+}
