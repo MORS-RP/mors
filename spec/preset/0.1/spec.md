@@ -1,8 +1,11 @@
 # MORS Preset 0.1 — draft
 
 `format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision
-16, 2026-12-26: the host revision that adopts [MORS State 0.1](../../state/0.1/spec.md); §9 points to State and keeps
-its numbers, and a write whose value does not fit the declared type is refused instead of stored with a warning (9.2).
+17, 2026-12-26: answers the notes of the engine that implemented revisions 14–16 from the text. The card's and the
+persona's text fields are trimmed (6.4), a prefill sent as one message is joined with a blank line (8.1), and the
+sanitising of display output has a defined minimum (11.4); §4.3 no longer contradicts 7.8 about `(opt).a`. Revision
+16 is the host revision that adopts [MORS State 0.1](../../state/0.1/spec.md): §9 points to State and keeps its
+numbers, and a write whose value does not fit the declared type is refused instead of stored with a warning (9.2).
 Revision 15 made each capture all or nothing on its own, revision 14 let templates read the card's system prompt and
 post-history instructions (7.3), revision 13 gave the host sentences of MORS Logic revision 2, revision 12 those of
 revision 1, revision 10 moved MORS Logic to its own module; see the changelog.
@@ -220,8 +223,8 @@ An option whose `when` is false is inactive: the UI SHOULD show it disabled, and
 Options are resolved in dependency order. An option `when` reads other options only as `opt.<id>`; any other use
 of `opt` (a computed member `opt[x]`, or `opt` alone, as in `len(opt)`) is a load error, because the order must be
 known before anything runs. It points at the token after `opt` (just after `opt` when `opt` ends the expression);
-each such use is one error. Parentheses around `opt` do not change what it is: `(opt).a` reads `opt.a`, and `(opt)`
-alone is a bare use. An option `when` sees the effective values of the options it reads, inactive ones included. The
+each such use is one error. Parentheses around `opt` do not make a member read: in `(opt).a` the token after `opt` is
+`)`, so the error points there (7.8), and `(opt)` alone is a bare use. Write `opt.a`. An option `when` sees the effective values of the options it reads, inactive ones included. The
 graph of these reads MUST be acyclic: a cycle is `preset.invalid`, and every option on it is inactive. Run-time
 problems in an option `when` are reported as in 7.8, with the option id.
 
@@ -452,6 +455,11 @@ prompt and override fields; persona description; lore entry text. It is not appl
 channel text, option text, example separators or chat history. A greeting gets name substitution once, when it
 becomes a chat message.
 
+Before name substitution, the card's description, personality, scenario, system prompt, post-history instructions
+and depth prompt, and the persona's description, are trimmed of leading and trailing whitespace (as everywhere in this
+spec, what ECMAScript `String.prototype.trim` removes), as SillyTavern does; a field that holds only whitespace
+becomes `""`. Example messages are laid out as section 5 says, and lore entry text is not trimmed.
+
 Name tokens: `{{char}}` and `{{user}}` with no inner whitespace, ASCII case-insensitive (`{{Char}}` works,
 `{{ char }}` stays literal); `<BOT>`, `<CHAR>`, `<USER>`, case-sensitive. They are replaced by the character's and
 the persona's names; in card override fields `{{original}}` is replaced as in 5.3 when the field replaces a block,
@@ -643,7 +651,9 @@ For one generation of type `T`:
 The trailing `assistant` messages of the list are the **prefill**: the messages of prefill blocks and, on a continue,
 the partial text after them (8.2). Presets SHOULD guard prefill blocks with `when: "model.prefill"`; an adapter that
 receives a prefill for a model without prefill support reports `assembly.prefill_unsupported` and decides (drop it, or
-convert it); the canonical list itself is not changed.
+convert it); the canonical list itself is not changed. An adapter that sends the prefill as one message, because its
+provider takes only one, SHOULD join the trailing messages with a blank line (`\n\n`) between them: on a continue
+with a prefill block, the block's text, a blank line, then the partial text.
 
 ### 8.2 Generation types
 
@@ -823,8 +833,9 @@ as MORS Logic, now or when read later.
   `not_bool` (`bool`). `as` is allowed on `set`, `push`, `remove`, `replace` and `upsert` (State §6.1). Without `as`,
   typed resolution uses the same words for `bool` and the same numeric strings for `number` (State §6.3).
 - `merge` is a JSON deep merge: maps merge recursively; `null` in the source sets `null`; lists of maps are merged
-  by `key` when every element on both sides is a map: an element whose key matches an existing one is merged into it
-  in place, the others (also those without the key) are appended in order; other lists inside the maps are
+  by `key` when every element on both sides is a map: an element whose `key` member equals an existing element's
+  (as JSON values: the same type and contents, whatever the order of map members) is merged into the first such
+  element in place, the others (also those without the key) are appended in order; other lists inside the maps are
   replaced. Both the variable and the source must be maps; `null` on either side counts as `{}`, so a `null` source
   merges nothing, and a `null` variable becomes a map. Anything else fails (`not_a_map`).
 - `patch` is JSON Patch (RFC 6902) on the variable's value, all or nothing, `null` included (a JSON document like
@@ -1091,7 +1102,8 @@ The profile is a lint, not a performance bound (MORS Logic §7). Engines MUST ru
 a **time budget**: for each transform per message and effect, and for each capture's matching (9.4 step 3). A
 transform that exceeds it is skipped for that message even if it completes late, with `transform.timeout`. Engines SHOULD allow at least 50 ms. A timeout makes output machine-dependent, so conformance
 tests never rely on one. An engine MAY also skip a transform whose output exceeds a size limit, with
-`transform.timeout`.
+`transform.timeout`. Both limits are the engine's; one engine, for example, allows 100 ms for each matching job and
+treats an intermediate result above 16 Mi UTF-16 code units as a timeout.
 
 Validators report `transform.not_portable` for every transform that fails the portable checks, valid or not,
 whatever its `profile` says, except one whose `find` cannot be checked: a tag where an atom may not stand, a control,
@@ -1123,9 +1135,25 @@ L-Q1).
    of MORS State, each declared (State §4.3): the effects and captures of lorebooks, agent parts, recorded fallbacks,
    a card's seeds and the user's manual commits. Text in a chat message, a card or a lore entry can't change state:
    a capture matches it as data, through a pattern its author wrote, and never runs it.
-4. **Display output is untrusted HTML.** Engines MUST sanitise transform output before display: no `<script>`, no
-   event-handler attributes, no `javascript:` URLs, no frames, no forms. CSS is allowed. The full rendering contract
-   is a later module.
+4. **Display output is untrusted HTML.** Engines MUST sanitise transform output before display, and MUST remove at
+   least:
+   - `script` elements, frames and embedded documents (`iframe`, `frame`, `frameset`, `object`, `embed`), and
+     forms with their controls (`form`, `input`, `button`, `select`, `textarea`; the text of a button or a label may
+     stay);
+   - `meta`, `base` and `link` elements, SVG `foreignObject`, the SVG animation elements `set`, `animate`,
+     `animateMotion` and `animateTransform` (they can change an attribute after sanitising), and comments;
+   - every event-handler attribute (`on…`), and every URL attribute (`href`, `src`, `xlink:href` and the like)
+     whose value, after decoding character references and removing whitespace and control characters, is not a
+     relative URL, a `#fragment`, an `http:`, `https:` or `mailto:` URL, or, on an `img` element's `src` only, a
+     `data:image/…` URL. In SVG, `href` and `xlink:href` may only point to a `#fragment`.
+
+   CSS is allowed. Engines SHOULD keep the rest of what formatting needs: HTML formatting and structure (headings,
+   lists, tables, `details` and `summary`, images), `style` elements and attributes with their text unchanged, and
+   SVG drawing content. An element that is neither removed nor kept SHOULD be shown as text (its `<` escaped) rather
+   than dropped, so model output such as `<thinking>` stays visible. The engine does not scope CSS or filter the
+   resources it loads: that is the host's policy. A host that changes the output again before display (Markdown,
+   its own regex scripts, plugins) MUST sanitise its final result too. Isolating CSS, the resources a display may
+   load and the full rendering contract are a later module.
 5. **Connection data is forbidden** (§12).
 
 Why: presets, lorebooks and cards travel through hubs and chat servers and are opened casually, like documents.

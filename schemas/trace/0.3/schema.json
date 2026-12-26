@@ -785,6 +785,7 @@
         "budget": {
           "type": "object",
           "required": [
+            "limit",
             "used",
             "overflowed"
           ],
@@ -1164,6 +1165,8 @@
             "manual_not_requested",
             "unsupported_condition",
             "routed",
+            "max_activations",
+            "state_condition",
             "no_key_match",
             "secondary_logic",
             "regex_error",
@@ -1448,7 +1451,9 @@
                   "greeting",
                   "manual_not_requested",
                   "unsupported_condition",
-                  "routed"
+                  "routed",
+                  "max_activations",
+                  "state_condition"
                 ]
               }
             },

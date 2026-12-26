@@ -161,7 +161,9 @@ any constraint on `any` or on a variable without `type`) fails `constraint_type`
 - on a number, a label has no `value`; on a text, every label has a `value` from `enum` and no `min` or `max`.
 
 A **default** is the variable's starting value (§9.1). A default that does not fit its type is a load warning
-(`logic.type`, as MORS Preset §9.2 has it) and the default is still used as written. A default that fits its type
+(`logic.type`, as MORS Preset §9.2 has it) and the default is still used as written. The type test comes before any
+conversion: a `number` whose default is the string `"3"` warns once and starts as `"3"`, while a later write of
+`"3"` stores `3`, because a write is conformed (§3.4). A default that fits its type
 but not its other constraints (outside the enum, the bounds, the cap or the length) is a load warning too (`state.lint`,
 check `default`) and is conformed (§3.4) where it is used. Where that fails (such as for a default off its enum), the
 default as written is used (§9.1), and nothing is reported beyond the load warning.
@@ -202,7 +204,8 @@ recursively, in this order:
    and `ignore_new` keeps the first m.
 7. `map`: `v` must be a map, else the write fails (`not_a_map`). Every key is normalised: with `keys: "lower"`,
    `lower()` is applied; then a key equal to a key of `aliases` (compared after the same normalisation) is replaced by
-   its target. Two keys that normalise to the same key fail (`key_collision`). The value of a key named in `fields` is
+   its target. Two keys that normalise to the same key fail (`key_collision`), and so do two keys of a structured value that expand
+to the same text (§6.3). The value of a key named in `fields` is
    conformed to that field's type; the value of any other key to `values`; each with the value at the same key of
    `b` as its base when `b` is a map, else no base. A key outside `fields`, when `fields` is given and `values` is not,
    fails (`unknown_key`). Then every key of `fields` that is absent and whose type has a non-null `default` is added,
@@ -487,7 +490,7 @@ and with `path` when their path has key segments.
 | `pop`, `shift` | removes the last or the first element; an empty list stays empty | `not_a_list` |
 | `replace` | replaces every element equal to `value` with `with`, in place; with none equal, nothing changes | `not_a_list` |
 | `upsert` | on a list whose type has `key` k: the first item whose k equals `value`'s k takes every member of `value` (its other members stay, its position stays); with none, `value` is appended | `not_keyed` (no `key` declared, or `value` not a map with a non-null k), `not_a_list` |
-| `delete` | on a map: removes the key `value`, normalised as in step 1; on a list whose type has `key` k: removes every item whose k equals `value`; on `null`: nothing | `not_keyed` |
+| `delete` | on a map: removes the key `value`, normalised as in step 1; on a list whose type has `key` k: removes every item whose k equals `value`; on `null`: nothing; on any other value (a text, a number, a boolean, a list without `key`) it fails; to clear a value, `set` it to `null` | `not_keyed` |
 | `merge` | JSON deep merge, as MORS Preset §9.4 defines it | `not_a_map` |
 | `patch` | JSON Patch, all or nothing, as MORS Preset §9.4 defines it | `patch` |
 | `lock`, `unlock` | adds the variable to the set of locked variables, or removes it; one already in (or not in) the set stays so | `denied`, `path` |
@@ -570,7 +573,8 @@ capture that is not is invalid (`capture_not_portable`).
 `var` is a path (§5.1) whose key segments may also be `[<capture template>]`: `chat.cast[$1].outfit`,
 `state.reach.tolls[$<who>]`. The template inside the brackets holds no `[` or `]`. When the operation is resolved, it
 is expanded (§6.3) and trimmed (MORS Logic §2 whitespace), and the result is the key, written as a JSON string
-segment in the resolved operation (`chat.cast["Aqua"].outfit`). An empty key, or one longer than 256 code points,
+segment in the resolved operation (`chat.cast["Aqua"].outfit`). A segment already written as a JSON string (§5.1),
+such as `chat.cast["$1"]`, is a literal key and is not expanded. An empty key, or one longer than 256 code points,
 fails the operation (`path`). The key is normalised when the operation is applied (§5.2 step 1), so the resolved
 operation keeps the text as captured. A bracket segment is allowed only where the type at that place is `map` or
 `any` (check `bracket_target`). The namespace and the variable are always literal.
@@ -587,7 +591,9 @@ operation keeps the text as captured. A bracket segment is allowed only where th
 - a string is a **capture template**: `$0` (the whole match), `$1`…`$99`, `$<name>` and `$$`, exactly as MORS Preset
   §9.4 defines them; nothing else is interpreted;
 - a list or a map is a **structured value**: every string in it, map keys included, is a capture template, and
-  numbers, booleans and `null` stay as written. No JSON is built from captured text, so a quote or a backslash in a
+  numbers, booleans and `null` stay as written. Two map keys that expand to the same text fail the operation
+  (`key_collision`) instead of one silently replacing the other: in `{"$1": "first", "$2": "second"}` with both
+  groups `Aqua`, neither is written. No JSON is built from captured text, so a quote or a backslash in a
   name cannot break it;
 - a number, a boolean or `null` is a literal.
 
@@ -665,7 +671,8 @@ order (§6.6):
    (§10.1).
 4. **Strip.** Remove from the text the matched text of every match, applying or not, of every capture that applied
    and has `strip: true` (the union of their ranges), except any such range that overlaps the range of a match of a
-   capture that failed: a failed capture's matched text stays whole. Then tidy as MORS Preset §9.4 step 4 says.
+   capture that failed, by as little as one code unit; such a range is left out whole before the union is taken, so a
+   failed capture's matched text stays whole while the other ranges are still removed. Then tidy as MORS Preset §9.4 step 4 says.
 5. The host stores the result (MORS Preset: `stored` transforms, its §9.4 step 5).
 
 Positions and ranges are counted in UTF-16 code units of the text, start inclusive, end exclusive; two ranges overlap
@@ -803,7 +810,8 @@ holds is skipped without a diagnostic (§4.4) and does not skip its record eithe
 - **S0, no state.** Every read gives the variable's default, conformed with no base (as written, when that fails),
   also inside an assembly. Writes, picks, effects, seeds, capture operations, recorded fallbacks and manual commits
   (locks included) are ignored with `state.unsupported`, once per item that tried: per block and per capture, as MORS
-  Preset §9.6 counts them, and likewise per lore entry, per seed part, per fallbacks part and per manual commit;
+  Preset §9.6 counts them (a capture tries when its pattern matches, even if it resolves to no operation; one that
+  does not match does not try), and likewise per lore entry, per seed part, per fallbacks part and per manual commit;
   captures still match and strip, except a capture whose matching fails (`timeout`, `regex_error`), which strips
   nothing and reports `capture.error` (MORS Preset §9.6); `pick` draws on every call. A message's commit is MORS
   Preset §9.6's empty commit, `{template: [], picks: {}, captures: []}`, with `capture_errors` when a capture's
@@ -867,7 +875,7 @@ Editing the card later does not change the seeds a chat recorded; a rebuild reco
 
 **Group chats (a provisional 0.1 rule).** In a group chat the chat's start seeds are the `seeds` of every member's
 card, in the group's member order, one `set` per seed. When two cards seed the same path (§5.1), the first member's
-seed is kept and the later one is not recorded. Greeting seeds stay with their greeting: each member's greeting swipe
+seed is kept and the later one is not recorded; within one card, seeds keep their listed order, as above. Greeting seeds stay with their greeting: each member's greeting swipe
 records the `greetings` of that member's card, and the opening greetings replay in path order (§8.1 step 3), a later
 one overwriting an earlier one as any later message does. This rule is provisional: it is to be replaced by a more
 deliberate one (S-Q17).
@@ -1136,7 +1144,8 @@ An importer compares the document with the chat it imports into: the number of m
 last message's active swipe (`position.last.swipe`), and every `sha256` it can check against the stored texts.
 
 1. **Log.** An importer at S2 uses `log` when it is present, the counts are equal, the last message's active swipe
-   matches and every `sha256` given for an active swipe matches. It attaches each commit and manual commit to its
+   matches and every `sha256` given for an active swipe matches. Messages and swipes are aligned by position, and
+   the active swipes are the receiving chat's; a `sha256` given for another swipe is not compared. It attaches each commit and manual commit to its
    message and swipe (a swipe the chat does not have is left out, and a swipe whose entry is `null` keeps the commit
    and the manual commits the chat holds for it), records `log.start` as the chat's start, and derives the state
    (§8.1), migrating operations (§11.2).
