@@ -68,7 +68,8 @@ One JSON file holds every input of one generation and, optionally, what the run 
 - **History** carries per-message commits (resolved ops), swipes with the active one, manual commits, and the raw
   reply text where a message can still be continued or reprocessed. The snapshot (§9.6) and the baseline of
   `regenerate` / `swipe` / `continue` (§8.2) are derived from it, never given. History messages are given as stored: a
-  greeting's name tokens are already substituted (Preset §6.4).
+  greeting's name tokens are already substituted (Preset §6.4). `hidden: true` on a history message: the host
+  excludes it from the prompt (Preset §6.2); it stays on the path and keeps its commit (§9.6).
 - **`state`** is the state before the commits of the history and of `start`: it stands in for the initial values of
   MORS State §8.1 step 1 (the runner replays `start` and the history's commits on top of it, in the order of State
   §8.1). It exists for cases whose start state can't be derived from their history. A partial `state.chat` is
@@ -215,7 +216,9 @@ One JSON file holds every input of one generation and, optionally, what the run 
   (for example `lore.unbound_anchor`'s `data.fallback`, Preset §14; an operation's or a write's `value`; a draw's
   `result`; a pick's `value`; a block's `reason`).
   `expect.commit: null` means no commit (a stopped, failed, `quiet` or `impersonate` generation). For a stopped reply,
-  `stored` and `display` are compared, and there are no `captures`.
+  `stored` and `display` are compared, and there are no `captures`. On a continue, `display` is the display text of
+  the whole continued message, the target's text followed by the continuation (MORS Trace 0.3 §2.6); a prefill
+  block's text appears in it only when the block has `starts_reply` (Preset §9.4).
 - Prose fields (`message`) are compared only when listed.
 - `reading` on any expected item and the top-level `readings` map (keys are JSON pointers from the case root,
   such as `/expect/blocks/1`) are annotations and are never compared. A `readings` key may also point at a member
@@ -437,6 +440,8 @@ applies to each. `evidence` keeps the object form of Lore §6.3.
   Only assistant messages carry it. Timers count only messages that carry it. Absent: the message is not a
   generation (a greeting, an imported or hand-written message). The list is an input taken as given; a runner does
   not recompute it.
+- **`seed`**: as in `mors.preset.case`. Absent: the case makes no random draw; a runner that would need one reports a
+  case error.
 - **`message_count`**: the message count of the Lore §6 input, read by `window`. Absent: the number of messages in
   `chat`.
 - **`profile`**: the Lore profile the case is written for (§4.1), `keyword` or `extended`.

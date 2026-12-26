@@ -2,7 +2,7 @@
 
 Part of **MORS — Measurable Open Roleplay Standard**.
 
-Status: **draft for discussion**, revision 9 of 2026-12-25. First draft 2026-12-22; revision 1 (2026-12-23) folded
+Status: **draft for discussion**, revision 10 of 2026-12-26. First draft 2026-12-22; revision 1 (2026-12-23) folded
 in two independent reviews, an engine comparison and the decisions recorded in the changelog; revision 2 answers the
 notes of the first independent implementation; revision 3 (2026-12-23) answers the implementation's notes on
 revision 2; revision 4 (2026-12-24) answers its notes on revision 3; revision 5 (2026-12-24) answers its notes on
@@ -10,7 +10,7 @@ revision 4; revision 6 (2026-12-24) adds the sentences that MORS Trace 0.3 needs
 its notes on revisions 5 and 6; revision 8 (2026-12-25) points to MORS Logic, now its own module, for the regex
 rules and `mix64`; revision 9 (2026-12-25) corrects the informative mappings of other engines (section 7, Annex A)
 after a check against their code, and applies the section 7 rule to decorators that restrict activation (see the
-changelog).
+changelog); revision 10 (2026-12-26) says how books without a rank are ranked when other books have one (6.5).
 Machine-readable schema: [`schemas/lore/0.1/schema.json`](../../../schemas/lore/0.1/schema.json).
 Companion documents: [MORS Logic 0.1](../../logic/0.1/spec.md) (portable patterns and `matches()`, the SplitMix64
 mixing function), [MORS Preset 0.1](../../preset/0.1/spec.md) (places the slots, defines name substitution),
@@ -503,6 +503,9 @@ timers by construction, and nothing is stored outside the chat.
 A run binds one or more books, each with a **binding id**, a **kind** and a **rank**. A binding's kind is `chat`,
 `persona`, `character` or `global` (Trace scope `card` is `character`). Ranks are integers; a lower rank comes first.
 Without explicit ranks, books are ranked by kind in that order (the usual insertion order), then in the order bound.
+When only some books have an explicit rank, each book without one takes as its rank its position in that usual order
+among all bound books, counted from 0; explicit ranks stay as given. With a chat book and a global book without ranks
+and a persona book of rank `0`, the chat book ranks `0` (first in the usual order) and the global book `2`.
 Binding ids are unique within a run; books of equal rank are ordered by binding id (code point order). All bound
 books form one candidate pool. Entry identity is `(binding id, entry id)`: two books may both contain `mill`. Ties
 in budget and placement are broken by rank (sections 5 and 6).

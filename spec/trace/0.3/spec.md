@@ -3,7 +3,10 @@
 Status: **draft**, 2026-12-24, changed in place with MORS Preset 0.1 revision 15 (2026-12-25: commits record their
 capture part per capture) and with MORS Preset 0.1 revision 16 (2026-12-26), the host revision that adopts
 [MORS State 0.1](../../state/0.1/spec.md): states with every owner's namespace and the locks, commits with every part
-of State, and events for user messages, greetings, deletions, rebuilds and imports (Annex B). It supersedes
+of State, and events for user messages, greetings, deletions, rebuilds and imports (Annex B). Changed in place again
+on 2026-12-26 with MORS Preset 0.1 revision 17: MORS Lore 0.2's eligibility reasons `max_activations` and
+`state_condition`, `display` as the text after the engine's sanitising, `role` only on anchors whose placement chooses
+one, and a key of at least 32 bytes for digests. It supersedes
 [MORS Trace 0.2](../0.2/spec.md) revision 6; a 0.2 document reads as a 0.3 document once its `version` changes, with
 the exceptions Annex B lists.
 Part of **MORS — Measurable Open Roleplay Standard**. A trace describes how one generation was built: which lore
@@ -86,12 +89,15 @@ eligibility ─▶ match ─▶ selection ─▶ admission ─▶ placement ─�
 
 | Stage | Reasons it can stop here |
 |---|---|
-| `eligibility` | `disabled`, `invalid`, `delay`, `cooldown`, `window`, `generation_type`, `character_filter`, `greeting`, `manual_not_requested`, `unsupported_condition`, `routed` |
+| `eligibility` | `disabled`, `invalid`, `delay`, `cooldown`, `window`, `generation_type`, `character_filter`, `greeting`, `manual_not_requested`, `unsupported_condition`, `routed`, `max_activations`, `state_condition` |
 | `match` | `no_key_match`, `secondary_logic`, `regex_error`, `exclude_recursion`, `recursion_limit` |
 | `selection` | `chance`, `group_lost` |
 | `admission` | `budget_cut` (tried, did not fit), `budget_overflowed` (not tried: the policy stops after the first overflow) |
 | `placement` | `unbound_outlet`, `unbound_slot`, `disallowed_role`, `dropped` |
 
+- `max_activations`, `state_condition` (MORS Lore 0.2 §6.4, §6.11): the entry has been activated as many times on
+  the path as its `timing.max_activations` allows, or a condition that covers it (its book's, a group's or its own)
+  is falsy. A MORS Lore 0.1 book never stops with either.
 - `invalid`: the schema or a static check made the entry invalid (MORS Lore §3.1), so it never runs. If it failed
   the `regex_pattern` check, `regex_errors` lists the failing patterns. `regex_error` (match) is for a policy
   that finds a broken pattern only when it evaluates it.
@@ -268,7 +274,7 @@ type Turn = {
   generation: "normal"|"continue"|"swipe"|"regenerate"|"impersonate"|"quiet"|"preview";
   greeting_index?: number; seed?: string; recomputed?: boolean;
   passes?: number; cost_scale?: number; message_count?: number;
-  budget?: { limit?: number | null; used: number; overflowed: boolean };   // the lore budget (2.4)
+  budget?: { limit: number | null; used: number; overflowed: boolean };    // the lore budget (2.4)
   entries?: Decision[]; deliveries?: Delivery[];         // kind "lore"
   diagnostics?: Diagnostic[];
   id?: string; seq?: number;                             // 2.3, 3.2
@@ -667,7 +673,9 @@ present on a turn with `status: "ok"` when `lore` is claimed (§2.1). The field 
   after trimming adds nothing (Preset §6.3). An `at_depth` entry of whitespace is its own message and is delivered
   (Preset §6.2).
 - **Author's note anchors** in `at` carry `depth` and `role` (the note's place in the chat); in `requested` they
-  carry neither.
+  carry neither. `role` appears only where the placement chooses a role, on `at_depth` and on these anchors: a lore
+  entry at `before_character`, `after_character` or another plain anchor has no `role`, whatever the role of the
+  message its text ends up in.
 - **`Delivery.units`** is the cost of the bucket's joined text as the request carries it (after name substitution
   and a preset's prompt transforms, Preset §6.3), separators included, wrappers (format strings, example headers, the
   note's own text) excluded. There is no sum rule between `budget.used` and the deliveries.
@@ -928,7 +936,9 @@ The commit stage's member names and item shapes are those of the `mors.preset.ca
 - **`stored`**, **`display`**: the stored message and its display text (Preset §9.3, §9.4, §10.1); `null` when
   nothing is stored. For a committed continue, the target's whole stored text after it and its display text; for a
   kept stopped continue, `stored` is the continuation as stored (Preset §9.3) and `display` is the display text of
-  the whole message once the host has appended it.
+  the whole message once the host has appended it. `display` is the text the engine hands to the host: after the
+  `display` transforms and the engine's sanitising (Preset §11.4), before anything the host does to show it
+  (Markdown, its own rules, its own sanitising). Redaction (§3.7) applies to that same text.
 - **`reasoning`**: the reasoning part of the reply (Preset §10.1), or `null` when the model returned none; when present,
   its `R` is not `null`. `R` is the reasoning text as returned, an input like `R`; `stored` and `display` are the texts
   that the `stored` and `display` transforms with input `reasoning` made of it, `null` when nothing is stored (on a
@@ -1221,7 +1231,7 @@ second axis, not a refinement of the turn mode:
 
 `run.settings` holds, by name, the settings the run used. With `lore`, a replay MUST hold the context window as `window`
 and the lore budget as `budget`, in MORS Lore's shape (`{tokens, context_fraction, max_entries}`, Lore §3; a number is
-`tokens`, as 0.2 producers write it). It SHOULD hold `time_zone` (the IANA zone used for date macros), `include_names`
+`tokens`, as 0.2 producers write it; `{}` when the run has no lore budget, never `null`). It SHOULD hold `time_zone` (the IANA zone used for date macros), `include_names`
 (whether the scan buffer prefixes messages with the speaker's name, Lore §3), `author_note` (whether the chat's author's
 note was read) and `chat_books` (whether chat-bound books were read). With `assembly`, a trace MUST hold the engine
 settings the assembly used: `state_level` (`"S0"`, `"S1"` or `"S2"`), `allow_overrides` (`true` unless the host turned
@@ -1396,8 +1406,8 @@ operation values). With `includes_text: false`, each of them is replaced by a **
   The key never appears in a trace. A plain hash of a short value ("yes", a name) can be guessed by trying values; a
   keyed digest cannot be guessed without the key. `run.redaction.key_id` is the first 16 hex digits of HMAC-SHA256 of
   the ASCII string `mors.trace.key_id` under the key: two traces with the same `key_id` used the same key, and their
-  digests compare (§6.3). With `hmac-sha256`, `key_id` is REQUIRED: without it no digest compares (§6.3). A key is at
-  least 32 random bytes. A producer SHOULD use a fresh key for each report, unless the user wants its digests to compare
+  digests compare (§6.3). With `hmac-sha256`, `key_id` is REQUIRED: without it no digest compares (§6.3). A key MUST be
+  at least 32 bytes long and SHOULD be random. A producer SHOULD use a fresh key for each report, unless the user wants its digests to compare
   with another report's: equal texts give equal digests under one key, and `key_id` names the key, so reports under one
   key can be linked. The published test key is for examples and tests only: a producer MUST NOT use it on a real chat, a
   validator SHOULD report it (§7 `test_key`, a warning) when `key_id` is `1a7d6d4517c9b9fa`, and a tool warns before it
@@ -1881,3 +1891,11 @@ tool next to the reference viewer (§5).
     `capture_mismatch`, `stripped_mismatch`, `state_drift` and `redaction` follow (§7).
   - State §17.3 item 6 (the lore part's `state_condition` reason and the reads of lore conditions) belongs with MORS
     Lore 0.2 and is not part of this change.
+- **With MORS Preset 0.1 revision 17** (2026-12-26, round 6):
+  - the eligibility reasons `max_activations` and `state_condition` of MORS Lore 0.2 (§1.2 table; schema `Decision`);
+    the reads of lore conditions and the lore part of State §17.3 item 6, and the chat's lore inputs, still wait;
+  - `display` is the text after the engine's sanitising (Preset §11.4), before the host renders it (§2.6);
+  - `role` only on anchors whose placement chooses one (§2.4);
+  - a lore budget's `limit` is always present (§2.4; schema too), and `run.settings.budget` is `{}` without a lore
+    budget (§3.4);
+  - a digest key MUST be at least 32 bytes (§3.7).

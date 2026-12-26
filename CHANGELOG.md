@@ -3,6 +3,36 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- Round 6 (2026-12-26), from the notes of the engine that implemented Preset revisions 14–16, State 0.1 and Lore 0.2
+  from the text (no case disputed), its display work, and the earlier queue. No case expectation changes.
+  - **Preset 0.1 revision 17.** The card's description, personality, scenario, system prompt, post-history
+    instructions and depth prompt, and the persona's description, are trimmed before name substitution, as
+    SillyTavern does (6.4). An adapter that sends a prefill as one message SHOULD join the trailing messages with a
+    blank line (8.1). §11.4 gives the minimum that display sanitising removes (scripts, frames and embedded documents,
+    forms, `meta`/`base`/`link`, SVG `foreignObject` and animation elements, comments, event handlers, URLs outside
+    relative, `#`, `http(s)`, `mailto` and `data:image/` on `img`), what it SHOULD keep (formatting HTML, CSS, `details`,
+    SVG drawing), that unknown tags SHOULD show as text, and that a host which changes the output again MUST sanitise
+    its own result. §4.3 no longer says that `(opt).a` reads `opt.a` (it is an error at `)`, as 7.8 and the Logic row
+    say). Merge-by-key compares keys as JSON values and merges into the first match (9.4); §10.4 gives an example of
+    the engine's limits.
+  - **State 0.1 draft.** Two keys of a structured capture value that expand to the same text fail with
+    `key_collision` (§3.4, §6.3); `delete` on a value that is not a map, a keyed list or `null` fails with `not_keyed`
+    (§5.2). Clarified: a default of the wrong type is kept as written and a later write still converts (§3.2); a
+    bracket segment already written as a JSON string is a literal key (§6.2); a strip range that overlaps a failed
+    match by one code unit is left out whole (§6.5); at S0 a capture tries when its pattern matches (§8.2); seeds of
+    one card keep their order (§9.2); imports align swipes by position and compare the receiving chat's active
+    swipes (§12.3).
+  - **Lore 0.1 revision 10** and the **Lore 0.2 draft**: when only some books have an explicit rank, a book without
+    one takes its position in the usual order among all bound books (6.5). Lore 0.2 L2-Q2 is partly decided.
+  - **Trace 0.3 draft.** The eligibility reasons `max_activations` and `state_condition` (MORS Lore 0.2), in the
+    text and the schema. `display` is the text after the engine's sanitising, before the host's rendering (§2.6).
+    `role` appears only on anchors whose placement chooses one (`at_depth`, the Author's Note anchors). A digest key
+    MUST be at least 32 bytes. A lore budget's `limit` is always present (`null` without a merged budget; schema
+    too), and a replay's `run.settings.budget` is `{}`, never `null`, without a lore budget (§3.4).
+  - **FORMAT.** `hidden: true` on a history message; `display` on a continue; an omitted lore case `seed` means no
+    random draw.
+  - **Tools.** The trace viewer explains the two new reasons; the checker README says how its refusal codes relate
+    to the codes cases expect.
 - Docs: [MORS for SillyTavern](https://github.com/MORS-RP/SillyTavern-MORS), the SillyTavern extension built on
   `@mors-rp/engine` (0.12.1 with the engine 0.2.1), in the README (built on the implementations, for players), in
   "What is MORS" (the tools, and a step for creators: try the MORS version in SillyTavern and open a reply's trace),

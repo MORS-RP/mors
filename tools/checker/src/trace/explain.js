@@ -369,6 +369,8 @@ export function loreSentence(ctx, e) {
     case 'greeting': return say('only for another greeting');
     case 'manual_not_requested': return say('only fires when someone asks for it by hand');
     case 'routed': return say('sent another way');
+    case 'max_activations': return say('already fired as many times as it may in this chat');
+    case 'state_condition': return say('its condition on the story state is false right now');
     case 'no_key_match': {
       const depth = scanDepth(ctx, e.ref);
       return say('its key didn’t match in ', typeof depth === 'number' ? `the last ${plural(depth, 'message', 'messages')}` : 'the messages', ' the app scanned');

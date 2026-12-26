@@ -3,7 +3,7 @@
 Part of **MORS — Measurable Open Roleplay Standard**.
 
 Status: **first draft**, 2026-12-26. Not for implementation commitments yet. MORS Lore 0.2 is
-[MORS Lore 0.1](../0.1/spec.md) revision 9 with two additions: it hosts [MORS State 0.1](../../state/0.1/spec.md)
+[MORS Lore 0.1](../0.1/spec.md) revision 10 with two additions: it hosts [MORS State 0.1](../../state/0.1/spec.md)
 for lorebooks, as State §15.2 describes and State §17.2 lists (declarations and captures in `book.state`, conditions
 on books, groups and entries, entry effects, and `timing.max_activations`, which needs no State), and it takes what a
 chat says about its lore (books left out, the budget, entries switched on or off) as inputs of the run, as decided
@@ -611,6 +611,9 @@ the same generations, with different reasons.
 A run binds one or more books, each with a **binding id**, a **kind** and a **rank**. A binding's kind is `chat`,
 `persona`, `character` or `global` (Trace scope `card` is `character`). Ranks are integers; a lower rank comes first.
 Without explicit ranks, books are ranked by kind in that order (the usual insertion order), then in the order bound.
+When only some books have an explicit rank, each book without one takes as its rank its position in that usual order
+among all bound books, counted from 0; explicit ranks stay as given. With a chat book and a global book without ranks
+and a persona book of rank `0`, the chat book ranks `0` (first in the usual order) and the global book `2`.
 Binding ids are unique within a run; books of equal rank are ordered by binding id (code point order). A binding the
 chat leaves out (6.10) is not bound. All bound books form one candidate pool. Entry identity is `(binding id, entry
 id)`: two books may both contain `mill`. Ties in budget and placement are broken by rank (sections 5 and 6).
@@ -1124,9 +1127,9 @@ Raised by this draft:
   inclusion group, of which at most one member is activated (step 6), so a switch shared by chapters that may all fire
   can't be a group: a chapter's switch maps to its entries' `activation.when` (7.2). A later version may still let a
   group hold a condition without selection (a set, or `select: "all"`) if authors ask for one.
-- **L2-Q2. Trace.** MORS Trace 0.3 lists neither `state_condition` nor `max_activations` among its reasons, records
-  neither the reads of conditions nor the lore part (State §17.3 item 6 proposes both), and has no place for the chat
-  inputs (6.10). A Trace revision is needed before Lore 0.2 runs can be traced.
+- **L2-Q2. Trace.** *Partly decided (2026-12-26):* MORS Trace 0.3 now lists `max_activations` and `state_condition`
+  among its eligibility reasons. It still records neither the reads of conditions nor the lore part (State §17.3 item
+  6 proposes both), and has no place for the chat inputs (6.10): those wait for a later Trace revision.
 - **L2-Q3. Checks without State.** 0.2 asks an engine without State to find a condition's load errors and State's
   static checks (6.8), so that the same entries are invalid in every engine, as Lore 0.1 does for profiles. That asks
   a Keyword engine to parse MORS Logic and State declarations. The other way, an engine without State would suppress
@@ -1178,6 +1181,9 @@ Value codes, for converters: `position` 0–7 is `before_character`, `after_char
 
 ## Changelog
 
+- **2026-12-26, round 6.** Based on MORS Lore 0.1 revision 10: books without a rank among books with one take their
+  position in the usual order (6.5). MORS Trace 0.3 now has the reasons `max_activations` and `state_condition`
+  (L2-Q2, partly decided).
 - **2026-12-26, first draft.** MORS Lore 0.1 revision 9, with what MORS State 0.1 §17.2 asks of Lore 0.2 (the host
   that State §15.2 describes) and the chat inputs decided with the MORS Chat 0.1 draft (C-Q10):
   - `version: "0.2"`; 0.1 books are still read, with their 0.1 meaning (3.3);

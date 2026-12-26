@@ -46,7 +46,10 @@ What it checks:
   checks inside `book.state` and the targets of entry effects): shared ids, groups, choice ranges and defaults, placement
   switches, history blocks, declared variables, MORS Logic tags and roots (§7.8, MORS Logic §10), regex validity and
   the portable profile (§10.4, MORS Logic §7), foreign templates (§11), connection fields (§12). `spec` and `check` on each finding give the
-  diagnostic code and check name used by the specifications.
+  diagnostic code and check name used by the specifications. A file the checker refuses before any static check
+  reports its own codes (`format.unknown`, `format.version`, `connection_field`) where a conformance case expects the
+  engine's (`preset.invalid` with check `schema` or `reserved_name`); the substance is the same. Diagnostics that
+  come from running a preset (assembly, commit) are outside a static check.
 - **MORS State in a preset** (Preset 0.1 revision 16, State 0.1): State's static checks on the preset's
   `variables`, `uses`, `migrations` and capture targets (`scope`, `constraint_type`, `constraint_range`, `fallback`,
   `writer`, `uses`, `migration`, `capture_var` with the `state.<key>` namespaces, `bracket_target`), each a
