@@ -110,6 +110,11 @@ These are directions, not dates. Each will start as a draft that anyone can comm
 
 You don't have to write MORS by hand, and nothing has to change in your app first.
 
+- **MORS in SillyTavern**: the [MORS for SillyTavern](https://github.com/MORS-RP/SillyTavern-MORS) extension
+  (Apache-2.0, SillyTavern 1.20.1 or later) runs MORS presets and lorebooks inside SillyTavern on the engine below.
+  Import a file, edit it in Prompt Manager and World Info, keep chat state across swipes and edits, open the trace of
+  any reply, and export MORS files again. Install it from **Extensions → Install extension** with the repository's
+  address. To bring your own SillyTavern files, convert them in the checker first.
 - **An engine your app can embed**: [`@mors-rp/engine`](https://www.npmjs.com/package/@mors-rp/engine)
   ([source](https://github.com/MORS-RP/mors-js), Apache-2.0), a TypeScript library that reads lorebooks and presets,
   builds the prompt for a turn, commits the reply with its chat state, and writes traces. Its template language runs
@@ -126,7 +131,7 @@ You don't have to write MORS by hand, and nothing has to change in your app firs
   See [Work with an AI agent](/agents/).
 - **Conformance tests** in the [repository](https://github.com/MORS-RP/mors/tree/main/tests): inputs with the
   expected result, for app developers to run against their code. Three independent implementations, written from the
-  specifications, pass them: the two engines above and one inside an app.
+  specifications, pass them: the engine and the Playground above, and one inside an app.
 - **JSON Schemas** for every module, for editors and validators.
 
 **Package versions are not specification versions.** A package's number counts releases of its code; the table says
@@ -147,10 +152,13 @@ Each package's README names the exact specification revisions and the MORS commi
 
 1. Drop a file you already have into the [checker](/check/). It points out the settings that behave differently from
    app to app, and offers a MORS version.
-2. Read the guide for your kind of file: [lorebooks](/guides/lorebooks/), [preset options](/guides/preset-options/),
+2. Try the MORS version in SillyTavern with the [MORS for SillyTavern](https://github.com/MORS-RP/SillyTavern-MORS)
+   extension: import it, play a few turns, and open the trace of a reply to see which blocks ran and which lore
+   entries matched.
+3. Read the guide for your kind of file: [lorebooks](/guides/lorebooks/), [preset options](/guides/preset-options/),
    [chat state](/guides/chat-state/).
-3. If your preset has many switches, let an [AI agent](/agents/creator/) help you turn them into questions.
-4. Keep sharing the version your readers' app understands, and the MORS file next to it. When their app reads MORS,
+4. If your preset has many switches, let an [AI agent](/agents/creator/) help you turn them into questions.
+5. Keep sharing the version your readers' app understands, and the MORS file next to it. When their app reads MORS,
    they won't need the copy.
 
 ### If you build an app

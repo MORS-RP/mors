@@ -3,6 +3,10 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- Docs: [MORS for SillyTavern](https://github.com/MORS-RP/SillyTavern-MORS), the SillyTavern extension built on
+  `@mors-rp/engine` (0.12.1 with the engine 0.2.1), in the README (built on the implementations, for players), in
+  "What is MORS" (the tools, and a step for creators: try the MORS version in SillyTavern and open a reply's trace),
+  in the traces guide and on the home page. The creators' agent instructions name it for testing.
 - Packages `@mors-rp/tools` and `@mors-rp/schemas` 0.3.1: the regex-script notes (`no_regex`, `format.st_regex`) and
   the checker page's preset-with-regex-export drop; the schemas are unchanged.
 - Checker: SillyTavern presets carry only the regex scripts bound to them, so a conversion without any now says so

@@ -186,7 +186,8 @@ Write a short report in the creator's language:
    literal macros with the blocks they sit in.
 4. Settings to set in the other app: from the converter's notes and from the README (samplers, role handling,
    extensions), and what you put into `sampling`.
-5. How to test: try the defaults, then one other answer of each choice, in an app that reads MORS.
+5. How to test: try the defaults, then one other answer of each choice, in an app that reads MORS (in SillyTavern,
+   the MORS for SillyTavern extension: https://github.com/MORS-RP/SillyTavern-MORS).
 
 ## MORS in a nutshell, for editing
 

@@ -78,6 +78,10 @@ on an open model, and open the trace of any turn: the prompt with the origin of 
 and why, what the reply changed. *Regenerate with the same seed* shows the point above in practice: with the same
 model, the same seed brings back the same reply, word for word.
 
+In SillyTavern, the [MORS for SillyTavern](https://github.com/MORS-RP/SillyTavern-MORS) extension records a trace for
+every reply made with a MORS preset or lorebook. Open it from the message's actions to see which blocks ran, which
+lore entries matched and how the chat state changed, or download it and open it in the [trace viewer](/trace/).
+
 ## Where traces stand
 
 - [Trace 0.3](/spec/trace/0.3/) records the whole turn: lore, preset blocks, transforms and chat state (agents are

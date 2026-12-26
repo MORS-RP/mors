@@ -78,6 +78,13 @@ tag `preview-2026-12`: 775 Logic rows, 135 Preset, 83 Lore 0.1, 16 Lore 0.2 and 
   trace of every turn next to the chat.
 - An engine inside an app.
 
+Built on them, for players:
+
+- [MORS for SillyTavern](https://github.com/MORS-RP/SillyTavern-MORS) (Apache-2.0): a SillyTavern extension that
+  runs MORS presets and lorebooks with `@mors-rp/engine`. Import them, edit them in Prompt Manager and World Info,
+  keep chat state across swipes and edits, open the trace of any reply, and export MORS files again. Needs
+  SillyTavern 1.20.1 or later.
+
 Package numbers count releases of the code and are independent of the specification versions: `@mors-rp/logic` 0.3,
 for example, implements MORS Logic 0.1 (revision 2). Each package's README names the revisions and the MORS commit it
 was tested against.
