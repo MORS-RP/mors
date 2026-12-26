@@ -3,6 +3,10 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- Packages `@mors-rp/tools` and `@mors-rp/schemas` 0.3.0. The tools carry what main holds at `preview-2026-12`: MORS
+  Chat files and the SillyTavern chat converter, Lore 0.2 books, State 0.1 checks and Preset 0.1 revision 16. The
+  schemas package now exports `lore/0.2`, `state/0.1`, `chat/0.1` and `trace/0.3` as well; the Preset and Lore 0.2
+  schemas reference the State schema by its `$id`, so register it first (the package README says how).
 - Lore 0.2, first draft (`spec/lore/0.2/spec.md`, `schemas/lore/0.2/schema.json`): MORS Lore 0.1 revision 9 as the
   host of MORS State 0.1 for lorebooks (State §15.2, §17.2) and with the chat's lore settings as inputs (decided with
   the MORS Chat 0.1 draft, C-Q10). `book.state` (State's declarations and captures, `level` with the window form)

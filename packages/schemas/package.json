@@ -1,7 +1,7 @@
 {
   "name": "@mors-rp/schemas",
-  "version": "0.2.0",
-  "description": "JSON Schemas of MORS, the Measurable Open Roleplay Standard (Lore, Preset, Trace).",
+  "version": "0.3.0",
+  "description": "JSON Schemas of MORS, the Measurable Open Roleplay Standard (Lore, Preset, State, Chat, Trace).",
   "license": "CC0-1.0",
   "homepage": "https://mors-rp.org",
   "repository": {
@@ -16,19 +16,27 @@
     "world-info",
     "preset",
     "json-schema",
-    "sillytavern"
+    "sillytavern",
+    "chat",
+    "state"
   ],
   "files": [
     "lore",
     "preset",
+    "state",
+    "chat",
     "trace",
     "README.md",
     "LICENSE"
   ],
   "exports": {
     "./lore/0.1": "./lore/0.1/schema.json",
+    "./lore/0.2": "./lore/0.2/schema.json",
     "./preset/0.1": "./preset/0.1/schema.json",
+    "./state/0.1": "./state/0.1/schema.json",
+    "./chat/0.1": "./chat/0.1/schema.json",
     "./trace/0.2": "./trace/0.2/schema.json",
+    "./trace/0.3": "./trace/0.3/schema.json",
     "./package.json": "./package.json"
   },
   "scripts": {
