@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "lantern-normal-01",
-  "description": "The Lantern example (CC0) for a normal generation. The snapshot is pinned with \"state\" because the state before the history (visits 2, mood busy, one rumour) is not derivable from the four history messages. Empty source blocks (lore_after, summary) report source_empty (§6.1). state_after also holds the staged pick (§7.7, §9.5). The captures list the matches per capture in document order, with their UTF-16 ranges in the raw reply (counted by hand). Expectations derived by hand from the spec text.",
+  "description": "The Lantern example (CC0) for a normal generation. The snapshot is pinned with \"state\" because the state before the history (visits 2, mood busy, one rumour) is not derivable from the four history messages. Empty source blocks (lore_after, summary) report source_empty (§6.1). state_after also holds the staged pick (§7.7, §9.5). The captures list the matches per capture in document order, with their UTF-16 ranges in the raw reply (counted by hand). Expectations derived by hand from the spec text. Preset revision 16 (§9.2): \"State's lints are load warnings of the preset (`state.lint`, State §3.5): among them `unbounded`, once for each `list` chat variable without `max` that a capture writes.\" `rumours` (`/variables/1`) is such a variable, so the case lists one `state.lint` with check `unbounded` at its declaration; nothing else changes (re-derived from the revision 16 text, two blind derivations, adjudicated).",
   "preset": {
     "path": "../../../examples/preset/lantern.json"
   },
@@ -406,7 +406,17 @@
         "barkeep_name_for_user": "friend"
       }
     },
-    "diagnostics": [],
+    "diagnostics": [
+      {
+        "code": "state.lint",
+        "level": "warning",
+        "id": "rumours",
+        "path": "/variables/1",
+        "data": {
+          "check": "unbounded"
+        }
+      }
+    ],
     "commit": {
       "template": [
         {

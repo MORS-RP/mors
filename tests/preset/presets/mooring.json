@@ -1,0 +1,162 @@
+{
+  "format": "mors.preset",
+  "version": "0.1",
+  "id": "org.mors-rp.tests.mooring",
+  "name": "Mooring (conformance fixture)",
+  "description": "A harbour tracker for the Preset revision 16 cases: a greeting capture, a user capture and reply captures, and a tracker block built from the declarations with State's host functions. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+  "authors": [
+    "MORS contributors"
+  ],
+  "license": "CC0-1.0",
+  "preset_version": "0.1.0",
+  "requires": {
+    "state": "S2"
+  },
+  "state_version": "1",
+  "variables": [
+    {
+      "name": "clock",
+      "scope": "chat",
+      "type": "text",
+      "default": "Day 1 · 06:00",
+      "max_length": 40,
+      "instructions": "When time passes, end the reply with the new time as [CLOCK: Day N · HH:MM].",
+      "examples": [
+        "[CLOCK: Day 1 · 06:40]",
+        "[CLOCK: Day 2 · 21:15]"
+      ]
+    },
+    {
+      "name": "tide",
+      "scope": "chat",
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "max": 12,
+      "integer": true,
+      "labels": [
+        {
+          "max": 3,
+          "label": "low water"
+        },
+        {
+          "min": 4,
+          "max": 8,
+          "label": "half tide"
+        },
+        {
+          "min": 9,
+          "label": "high water"
+        }
+      ]
+    },
+    {
+      "name": "sea",
+      "scope": "chat",
+      "type": "text",
+      "default": "calm",
+      "enum": [
+        "calm",
+        "uneasy",
+        "stormy"
+      ],
+      "ordered": true,
+      "labels": [
+        {
+          "value": "calm",
+          "label": "flat calm"
+        },
+        {
+          "value": "uneasy",
+          "label": "a long swell"
+        },
+        {
+          "value": "stormy",
+          "label": "breaking seas"
+        }
+      ],
+      "instructions": "End the reply with the state of the sea as [SEA: calm], [SEA: uneasy] or [SEA: stormy].",
+      "examples": [
+        "[SEA: calm]",
+        "[SEA: stormy]"
+      ]
+    },
+    {
+      "name": "knots",
+      "scope": "chat",
+      "type": "number",
+      "default": 0
+    }
+  ],
+  "captures": [
+    {
+      "id": "greet_clock",
+      "source": "greeting",
+      "pattern": "\\[CLOCK:\\s{0,4}([^\\]\\n]{1,40}?)\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "set",
+          "var": "chat.clock",
+          "value": "$1"
+        }
+      ]
+    },
+    {
+      "id": "user_clock",
+      "source": "user",
+      "pattern": "\\[CLOCK=\\s{0,4}([^\\]\\n]{1,40}?)\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "set",
+          "var": "chat.clock",
+          "value": "$1"
+        }
+      ]
+    },
+    {
+      "id": "tide",
+      "pattern": "\\[TIDE:\\s{0,4}([^\\]\\n]{1,12}?)\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "set",
+          "var": "chat.tide",
+          "value": "$1"
+        }
+      ]
+    },
+    {
+      "id": "sea",
+      "pattern": "\\[SEA:\\s{0,4}([a-z]{1,12})\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "set",
+          "var": "chat.sea",
+          "value": "$1"
+        }
+      ]
+    }
+  ],
+  "blocks": [
+    {
+      "id": "tracker",
+      "content": "{{ state_instructions('chat.clock').instructions }} {{ state_instructions('chat.sea').instructions }} Examples: {{ join(state_instructions('chat.sea').examples, ' or ') }}."
+    },
+    {
+      "id": "main",
+      "content": "Clock: {{ chat.clock }}. Tide: {{ chat.tide }}, {{ state_label('chat.tide', chat.tide) }}. Sea: {{ state_label('chat.sea', chat.sea) }} (rank {{ state_rank('chat.sea', chat.sea) }})."
+    },
+    {
+      "id": "history",
+      "source": {
+        "from": "history"
+      }
+    },
+    {
+      "id": "lore_after",
+      "source": {
+        "from": "lore",
+        "anchor": "after_character"
+      }
+    }
+  ]
+}

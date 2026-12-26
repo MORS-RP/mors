@@ -1,0 +1,331 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "mooring-state-root-01",
+  "description": "Preset revision 16, §7.3, §8.1 step 3 and §9.3: the `state` root in templates, with the lorebook `reach` bound and its entry `ford` admitted. §9.3: \"block content reads the snapshot, then the lore part, then the template writes staged so far (State §15.1 item 3); block `when` reads the snapshot only (8.1 step 4)\": `gate`'s `when` sees the river `low` and is false, while `main` reads `high` from the lore part. `#set state.reach.crossed` is staged (its `writers` lists `preset`); `#set state.reach.tolls` is skipped with `state.denied` \"each time it runs\", since `tolls` has no `writers` (a run-time problem of the block, so it carries the block's id and points at the target, §7.8, §14); `#set state.ferry.fare`, in a namespace no bound owner holds (`ferry` is an optional dependency), \"is recorded and has no effect (State §4.4), so later reads in the assembly still give `null`\". The commit holds the lore part and both recorded template writes. Expectations derived by hand from the revision 16 text (two blind derivations, adjudicated).",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.mooring-reach",
+      "name": "Mooring reach (conformance fixture)",
+      "description": "A preset that reads and writes a lorebook's namespace through the `state` root, and writes a namespace no bound owner holds. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "requires": {
+        "state": "S2"
+      },
+      "uses": [
+        {
+          "namespace": "reach",
+          "variables": [
+            "river",
+            "crossed",
+            "tolls"
+          ]
+        },
+        {
+          "namespace": "ferry",
+          "optional": true
+        }
+      ],
+      "blocks": [
+        {
+          "id": "gate",
+          "when": "state.reach.river == 'high'",
+          "content": "The ford is closed."
+        },
+        {
+          "id": "main",
+          "content": "River: {{ state.reach.river }}. {{#set state.reach.crossed = true}}Crossed: {{ state.reach.crossed }}. {{#set state.reach.tolls = 2}}Tolls: {{ state.reach.tolls }}. {{#set state.ferry.fare = 3}}Fare: {{ state.ferry.fare }}."
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "books": [
+    {
+      "binding": "reach",
+      "kind": "chat",
+      "rank": 1,
+      "book": {
+        "inline": {
+          "book": {
+            "id": "org.mors-rp.tests.reach-ford",
+            "name": "Reach ford (conformance fixture)",
+            "description": "The river crossing above the harbour. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+            "state": {
+              "namespace": "reach",
+              "variables": [
+                {
+                  "name": "river",
+                  "type": "text",
+                  "enum": [
+                    "low",
+                    "high",
+                    "flood"
+                  ],
+                  "default": "low"
+                },
+                {
+                  "name": "crossed",
+                  "type": "bool",
+                  "default": false,
+                  "writers": [
+                    "preset"
+                  ]
+                },
+                {
+                  "name": "tolls",
+                  "type": "number",
+                  "default": 0
+                }
+              ]
+            }
+          },
+          "entries": [
+            {
+              "id": "ford",
+              "content": "The ford runs deep after rain.",
+              "effects": [
+                {
+                  "op": "set",
+                  "var": "state.reach.river",
+                  "value": "high"
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "card": {
+    "name": "Maren",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {
+      "after_character": [
+        {
+          "id": "ford",
+          "binding": "reach",
+          "content": "The ford runs deep after rain.",
+          "order": 100
+        }
+      ]
+    },
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Rain drums on the ferry shed."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Can we cross the ford?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Maren",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-26T06:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "The ferryman waves you across.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "snapshot": {
+      "chat": {},
+      "picks": {},
+      "namespaces": {
+        "reach": {
+          "river": "low",
+          "crossed": false,
+          "tolls": 0
+        }
+      }
+    },
+    "blocks": [
+      {
+        "id": "gate",
+        "ran": false,
+        "reason": "when_false"
+      },
+      {
+        "id": "main",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "lore_after",
+        "ran": true,
+        "reason": null
+      },
+      {
+        "id": "history",
+        "ran": true,
+        "reason": null
+      }
+    ],
+    "messages": [
+      {
+        "role": "system",
+        "content": "River: high. Crossed: true. Tolls: 0. Fare: ."
+      },
+      {
+        "role": "system",
+        "content": "The ford runs deep after rain."
+      },
+      {
+        "role": "assistant",
+        "content": "Rain drums on the ferry shed."
+      },
+      {
+        "role": "user",
+        "content": "Can we cross the ford?"
+      }
+    ],
+    "writes": [
+      {
+        "block": "main",
+        "target": "state.reach.crossed",
+        "value": true,
+        "staged": true
+      },
+      {
+        "block": "main",
+        "target": "state.ferry.fare",
+        "value": 3,
+        "staged": true
+      }
+    ],
+    "staged": {
+      "chat": {},
+      "picks": {},
+      "namespaces": {
+        "reach": {
+          "crossed": true
+        }
+      }
+    },
+    "commit": {
+      "lore": [
+        {
+          "ref": {
+            "binding": "reach",
+            "entry": "ford"
+          },
+          "ops": [
+            {
+              "op": "set",
+              "var": "state.reach.river",
+              "value": "high"
+            }
+          ]
+        }
+      ],
+      "template": [
+        {
+          "op": "set",
+          "var": "state.reach.crossed",
+          "value": true
+        },
+        {
+          "op": "set",
+          "var": "state.ferry.fare",
+          "value": 3
+        }
+      ],
+      "picks": {},
+      "captures": []
+    },
+    "state_after": {
+      "chat": {},
+      "picks": {},
+      "namespaces": {
+        "reach": {
+          "river": "high",
+          "crossed": true,
+          "tolls": 0
+        }
+      }
+    },
+    "stored": "The ferryman waves you across.",
+    "diagnostics": [
+      {
+        "code": "state.denied",
+        "level": "warning",
+        "id": "main",
+        "path": "/blocks/1/content",
+        "pos": {
+          "line": 1,
+          "col": 111
+        },
+        "data": {
+          "var": "state.reach.tolls",
+          "writer": "preset"
+        }
+      }
+    ]
+  }
+}

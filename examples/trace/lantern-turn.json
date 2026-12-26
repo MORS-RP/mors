@@ -41,7 +41,18 @@
     },
     "includes_text": true,
     "includes_titles": true,
-    "diagnostics": [],
+    "diagnostics": [
+      {
+        "code": "state.lint",
+        "severity": "warning",
+        "id": "rumours",
+        "path": "/variables/1",
+        "message": "rumours is a list that a capture writes, with no max: it grows with every reply (MORS State 3.5, Preset 9.2).",
+        "data": {
+          "check": "unbounded"
+        }
+      }
+    ],
     "preset": {
       "id": "org.mors-rp.examples.lantern",
       "preset_version": "0.1.0",

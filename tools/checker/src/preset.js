@@ -3,6 +3,25 @@
 import { arr, objs, isObj, walk, pointer, CONNECTION_NAMES, foreignTemplateAt, placeholdersIn } from './common.js';
 import { checkLogic, position, tagHeads } from './logic.js';
 import { portableProblems, misplacedTags } from './regex.js';
+import { checkVariable, checkUses, checkMigrations, parseTarget, badBracket, typeOf } from './state.js';
+
+// MORS State's static checks on the preset's State members (State §3.5, Preset §3 and §9.2): `preset.invalid` with
+// State's check name, and the lints, `state.lint` with the check in `data.check`. Each entry gives the checker's code.
+const STATE_CHECKS = {
+  scope: { code: 'state_scope' },
+  constraint_type: { code: 'constraint_type' },
+  constraint_range: { code: 'constraint_range' },
+  fallback: { code: 'state_fallback' },
+  writer: { code: 'state_writer' },
+  uses: { code: 'state_uses' },
+  migration: { code: 'state_migration' },
+};
+const STATE_LINTS = {
+  default: { code: 'default_constraint' },
+  unbounded: { code: 'unbounded_list' },
+  enum_alias: { code: 'enum_alias' },
+  migration_value: { code: 'migration_value' },
+};
 
 const SKIP_FOREIGN = new Set(['native', 'extensions', 'when', 'find', 'pattern']);
 
@@ -74,9 +93,15 @@ export function presetFindings(doc) {
   }
   if (inCycle.size) add('group_cycle', 'groups', `these groups contain each other: ${[...inCycle].map((g) => `"${g}"`).join(', ')}`, { spec: 'preset.invalid', check: 'group_cycle' });
 
-  // --- variables (§9.2)
+  // --- variables (§9.2): MORS State variables (State §3), with State's static checks (State §3.5)
+  const stateError = ({ check, parts, detail }) => add(STATE_CHECKS[check].code, describeParts(doc, parts), detail, { spec: 'preset.invalid', check, path: pointer(parts) });
+  const stateLint = ({ check, parts, detail }) => add(STATE_LINTS[check].code, describeParts(doc, parts), detail, { spec: 'state.lint', check, data: { check }, path: pointer(parts) });
   const varKeys = new Set();
-  const chatVars = new Set();
+  // the chat variables that pass State's checks: a declaration that fails one is skipped, so its namespace has no such
+  // variable (State §3.5, Preset §7.8)
+  const chatDecls = new Map();
+  const chatIndex = new Map();
+  const brokenChat = new Set(); // chat variables whose declaration fails a check: named in the findings that use them
   for (const { item, index } of variables) {
     const key = `${item.scope}.${item.name}`;
     if (varKeys.has(key)) {
@@ -85,19 +110,34 @@ export function presetFindings(doc) {
       continue;
     }
     varKeys.add(key);
-    if (item.scope === 'chat') chatVars.add(item.name);
     // §9.2: a default must match the declared type (null always does); a mismatch warns at load
     const actual = jsonKind(item.default);
     if (item.default !== undefined && actual !== 'null' && typeof item.type === 'string' && item.type !== 'any' && actual !== item.type) {
       add('default_type', `variable "${item.name}" › default`, `the default is ${KIND_WORD[actual]}, but the type is "${item.type}"`, { spec: 'logic.type', path: `/variables/${index}/default` });
     }
+    const r = checkVariable(item, ['variables', index], { ownWriter: 'preset' });
+    r.errors.forEach(stateError);
+    r.lints.forEach(stateLint);
+    if (!r.errors.length && item.scope === 'chat' && typeof item.name === 'string') {
+      chatDecls.set(item.name, item);
+      chatIndex.set(item.name, index);
+    } else if (item.scope === 'chat') brokenChat.add(item.name);
   }
+  const chatVars = new Set(chatDecls.keys());
+
+  // --- uses and migrations (State §4.2, §11.1)
+  const uses = checkUses(doc.uses, { ownKey: 'chat' });
+  uses.errors.forEach(stateError);
+  const deps = uses.deps;
+  const migrations = checkMigrations(doc.migrations, chatDecls);
+  migrations.errors.forEach(stateError);
+  migrations.lints.forEach(stateLint);
 
   // --- options (§4)
   const choiceIds = new Set(options.filter(({ item }) => item.type === 'choice').map(({ item }) => item.id));
   const optionIds = new Set([...options.map(({ item }) => item.id), ...blocks.filter(({ item }) => isObj(item.toggle)).map(({ item }) => item.id)]);
   const multiIds = new Set(options.filter(({ item }) => item.type === 'choice' && choiceRange(item).max > 1).map(({ item }) => item.id));
-  const ctxBase = { choiceIds, optionIds, chatVars, multiIds };
+  const ctxBase = { choiceIds, optionIds, chatVars, multiIds, deps, chatDecls, brokenChat };
   const optionDeps = new Map();
   for (const { item: o, index: oi } of options) {
     const at = `option "${o.id}"`;
@@ -227,6 +267,7 @@ export function presetFindings(doc) {
   }
 
   // --- captures (§9.4)
+  const unbounded = new Set();
   for (const { item: c, index: ci } of captures) {
     const at = `capture "${c.id}"`;
     if (typeof c.pattern === 'string') {
@@ -243,10 +284,33 @@ export function presetFindings(doc) {
       }
     }
     if (typeof c.when === 'string') out.push(...checkLogic(c.when, { kind: 'capture-when', where: `${at} › when`, ctx: ctxBase }).map(spec('logic.parse')).map(pathAt(`/captures/${ci}/when`)));
+    // State §3.5, §6.2, Preset §9.4: every operation writes a declared chat variable, or a namespace listed in "uses"
+    // (and one of its "variables" when they are given); a bracket segment stands only where the type is map or any
     objs(c.ops).forEach(({ item: op, index }) => {
-      const m = typeof op.var === 'string' && op.var.match(/^chat\.([a-z][a-z0-9_]*)/);
-      if (m && !chatVars.has(m[1])) add('capture_var', `${at} › operation ${index + 1}`, `chat.${m[1]} is not declared in "variables"`, { spec: 'preset.invalid', check: 'capture_var', path: `/captures/${ci}/ops/${index}/var` });
+      const t = parseTarget(op.var);
+      if (!t) return; // not a capture target: the schema refuses it
+      const where = `${at} › operation ${index + 1}`;
+      const path = `/captures/${ci}/ops/${index}/var`;
+      const undeclared = (detail) => add('capture_var', where, detail, { spec: 'preset.invalid', check: 'capture_var', path });
+      if (t.root === 'chat') {
+        const decl = chatDecls.get(t.name);
+        if (!decl) { undeclared(brokenChat.has(t.name) ? `chat.${t.name} has a mistake in its declaration, so it counts as not declared` : `chat.${t.name} is not declared in "variables"`); return; }
+        const i = badBracket(decl, t.segments);
+        if (i >= 0) {
+          const place = `chat.${t.name}${t.segments.slice(0, i).map((s) => s.raw).join('')}`;
+          add('bracket_target', where, `${place} is ${typeAtWord(decl, t.segments.slice(0, i))}, so a [key] can't stand after it (only maps and "any" take one)`, { spec: 'preset.invalid', check: 'bracket_target', path });
+        }
+        if (typeOf(decl) === 'list' && decl.max === undefined) unbounded.add(t.name);
+      } else if (t.key === 'chat') undeclared(`state.chat is not a path: the preset's own variables are written as chat.${t.name}`);
+      else if (!deps.has(t.key)) undeclared(`the namespace "${t.key}" is not listed in "uses"`);
+      else if (deps.get(t.key).variables && !deps.get(t.key).variables.has(t.name)) {
+        undeclared(`"${t.name}" is not among the variables that "uses" lists for "${t.key}" (${[...deps.get(t.key).variables].map((v) => `"${v}"`).join(', ') || 'none'})`);
+      }
     });
+  }
+  // State §3.5: a list chat variable without "max" that a capture writes, once per variable, at its declaration
+  for (const name of [...unbounded].sort((a, b) => chatIndex.get(a) - chatIndex.get(b))) {
+    stateLint({ check: 'unbounded', parts: ['variables', chatIndex.get(name)], detail: `captures write chat.${name}, and the list has no "max", so it can grow without end` });
   }
 
   // --- transforms (§10)
@@ -309,12 +373,26 @@ export function presetFindings(doc) {
 // §14: a finding in an expression or template points at the string that holds it
 const pathAt = (path) => (f) => ({ ...f, path: f.path ?? path });
 
+/** What the type at a path is (State §5.2), in words, for `bracket_target`. */
+function typeAtWord(decl, segments) {
+  let t = decl;
+  for (const s of segments) {
+    const type = typeOf(t);
+    if (type === 'any') return 'of type "any"';
+    if (type !== 'map') return 'inside a value that is not a map';
+    t = isObj(t.fields) && s.key !== null && Object.hasOwn(t.fields, s.key) ? t.fields[s.key] : isObj(t.values) ? t.values : {};
+  }
+  const type = typeOf(t);
+  return type === 'list' ? 'a list' : type === 'any' ? 'of type "any"' : `a ${type}`;
+}
+
 function spec(code) {
   return (f) => ({ ...f, spec: f.code === 'unknown_option' ? undefined : f.code === 'logic.type' ? 'logic.type' : code });
 }
 
 const SINGULAR = { blocks: 'block', options: 'option', captures: 'capture', transforms: 'transform', variables: 'variable',
-  groups: 'group', choices: 'answer', ops: 'operation' };
+  groups: 'group', choices: 'answer', ops: 'operation', uses: 'dependency', migrations: 'migration', labels: 'label',
+  writers: 'writer', enum: 'enum value' };
 
 export function describeParts(doc, parts) {
   const labels = [];
@@ -322,7 +400,7 @@ export function describeParts(doc, parts) {
   for (const key of parts) {
     const next = node?.[key];
     if (Array.isArray(node)) {
-      const name = isObj(next) ? next.id ?? next.name ?? next.value : undefined;
+      const name = isObj(next) ? next.id ?? next.name ?? next.value ?? next.namespace : undefined;
       const prev = labels.pop() ?? 'item';
       labels.push(name !== undefined ? `${SINGULAR[prev] ?? prev} "${name}"` : `${SINGULAR[prev] ?? prev} ${key + 1}`);
     } else labels.push(String(key));
@@ -352,8 +430,14 @@ export function presetProfiles(doc) {
   const used = new Set(['core']);
   if (/^#set\s+turn\./m.test(all) || /^#each\s/m.test(all) || /\b(random|weighted|randint|roll)\s*\(/.test(all) ||
       objs(doc.blocks).some(({ item }) => item.evaluate !== undefined && item.evaluate !== 'normal')) used.add('logic');
-  if (objs(doc.variables).some(({ item }) => item.scope === 'chat') || /\bchat\.[a-z]/.test(all) || /\bpick\s*\(/.test(all) ||
-      arr(doc.captures).length || ['S1', 'S2'].includes(doc.requires?.state)) used.add('state');
+  // §13: chat variables, any read or write of `chat` or `state` (a root name, not a member such as opt.state, and not
+  // the path in quotes that state_label, state_rank and state_instructions take: those read declarations, 7.5),
+  // captures, a non-empty `uses` or `migrations`, `pick`, and `requires.state` above S0 (an object always counts);
+  // `state_version` alone does not count
+  const req = doc.requires?.state;
+  if (objs(doc.variables).some(({ item }) => item.scope === 'chat') || /(?<![.\w])(chat|state)\b/.test(all) || /(?<![.\w])pick\s*\(/.test(all) ||
+      arr(doc.captures).length || arr(doc.uses).length || arr(doc.migrations).length ||
+      req === 'S1' || req === 'S2' || isObj(req)) used.add('state');
   if (arr(doc.transforms).length) used.add('transforms');
   if (used.has('state')) used.add('logic'); // State brings Logic
   return ['core', 'logic', 'state', 'transforms'].filter((p) => used.has(p));

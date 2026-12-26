@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "beacon-bool-fail-02",
-  "description": "Preset revision 15 (§9.4): `as: \"bool\"` on `yeſ` (U+017F) in a remove: Unicode case mapping would turn it into YES, ASCII case-insensitive matching does not (§9.4), so the remove fails and the `drop` capture fails (`not_bool`). \"Each capture is all or nothing on its own. One capture's failure cancels that capture only: none of its operations is applied and its matched text is not stripped, so its tags stay visible.\" \"The reply's other captures still apply, in document order, and strip their text.\" `signal` pushes `true` (its record) and strips its tag, while `drop`'s tag stays and `drop` is listed in `capture_errors`.",
+  "description": "Preset revision 15 (§9.4): `as: \"bool\"` on `yeſ` (U+017F) in a remove: Unicode case mapping would turn it into YES, ASCII case-insensitive matching does not (§9.4), so the remove fails and the `drop` capture fails (`not_bool`). \"Each capture is all or nothing on its own. One capture's failure cancels that capture only: none of its operations is applied and its matched text is not stripped, so its tags stay visible.\" \"The reply's other captures still apply, in document order, and strip their text.\" `signal` pushes `true` (its record) and strips its tag, while `drop`'s tag stays and `drop` is listed in `capture_errors`. Preset revision 16 (§9.2): \"State's lints are load warnings of the preset (`state.lint`, State §3.5): among them `unbounded`, once for each `list` chat variable without `max` that a capture writes.\" `signals` (`/variables/1`) is such a variable, so the case lists one `state.lint` with check `unbounded` at its declaration; nothing else changes (re-derived from the revision 16 text, two blind derivations, adjudicated).",
   "preset": {
     "path": "../presets/beacon.json"
   },
@@ -141,6 +141,15 @@
           "match": 0,
           "op": 0,
           "reason": "not_bool"
+        }
+      },
+      {
+        "code": "state.lint",
+        "level": "warning",
+        "id": "signals",
+        "path": "/variables/1",
+        "data": {
+          "check": "unbounded"
         }
       }
     ]

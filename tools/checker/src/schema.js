@@ -13,8 +13,9 @@ import trace02Schema from '../schemas/trace/0.2/schema.json' with { type: 'json'
 import trace03Schema from '../schemas/trace/0.3/schema.json' with { type: 'json' };
 import chatSchema from '../schemas/chat/0.1/schema.json' with { type: 'json' };
 
-// `date-time` (MORS State's `created`) is accepted as written: the checker reads documents, it doesn't validate clocks
-const ajv = new Ajv2020({ allErrors: true, strict: false, verbose: true, formats: { 'date-time': true } });
+// formats (MORS State's `date-time` among them) are not validated: the checker reads documents, it doesn't validate
+// clocks, and no format plugin is loaded
+const ajv = new Ajv2020({ allErrors: true, strict: false, verbose: true, validateFormats: false });
 // One schema per format and version. A format's first entry is used when a file names a version we don't know.
 const versions = {
   'mors.preset': { '0.1': presetSchema },
@@ -22,11 +23,12 @@ const versions = {
   'mors.trace': { '0.2': trace02Schema, '0.3': trace03Schema },
   'mors.chat': { '0.1': chatSchema },
 };
-// Schemas that others reference by $id without being a file format the checker checks on its own: Lore 0.2 reuses the
-// $defs of MORS State 0.1 (variables, captures, operations).
+// Schemas that others reference by $id without being a file format the checker checks on its own: the Preset schema
+// and Lore 0.2 reuse the $defs of MORS State 0.1 (variables, captures, dependencies, migrations, operations).
 const referenced = [stateSchema];
 const roots = [...Object.values(versions).flatMap((byVersion) => Object.values(byVersion)), ...referenced];
 for (const s of roots) ajv.addSchema(s);
+const byId = new Map(roots.map((s) => [s.$id, s]));
 
 /** The schema for a document's format and version, or null. */
 function rootFor(doc) {
@@ -35,7 +37,7 @@ function rootFor(doc) {
   return byVersion[doc.version] ?? Object.values(byVersion)[0];
 }
 
-const DISCRIMINATORS = ['type', 'from', 'slot', 'op', 'position', 'mode'];
+const DISCRIMINATORS = ['type', 'from', 'slot', 'op', 'position', 'mode', 'level'];
 
 // --- schema walking -----------------------------------------------------------------------------------------------
 
@@ -55,28 +57,42 @@ function resolve(root, pointer) {
   return node;
 }
 
+/**
+ * Where a `$ref` written in `root` leads, as {schema, pointer, root}: a local ref ("#/$defs/X") stays in `root`; a
+ * ref to another registered schema ("https://…/state/0.1/schema.json#/$defs/X") continues in that schema, whose own
+ * local refs then resolve against it. Null for a ref we can't follow.
+ */
+function follow(root, ref) {
+  if (typeof ref !== 'string') return null;
+  const hash = ref.indexOf('#');
+  const id = hash < 0 ? ref : ref.slice(0, hash);
+  const pointer = hash < 0 ? '' : ref.slice(hash + 1);
+  const target = id === '' ? root : byId.get(id);
+  if (!target) return null;
+  return { schema: resolve(target, pointer), pointer, root: target };
+}
+
 /** The branches of a oneOf/anyOf error as {schema, pointer, root}. */
 function branchesOf(err) {
   const at = pointers.get(err.schema);
   if (!at) return [];
   return err.schema.map((b, i) => {
-    if (b && typeof b.$ref === 'string' && b.$ref.startsWith('#')) {
-      const pointer = b.$ref.slice(1);
-      return { schema: resolve(at.root, pointer), pointer, root: at.root };
-    }
+    const to = b && typeof b.$ref === 'string' ? follow(at.root, b.$ref) : null;
+    if (to) return to;
     return { schema: b, pointer: `${at.pointer}/${i}`, root: at.root };
   });
 }
 
-/** Every schema object reachable from a branch, following local $refs. */
+/** Every schema object reachable from a branch, following $refs (local, and into other registered schemas). */
 function reach(branch, seen = new Set()) {
-  const visit = (node) => {
+  const visit = (node, root) => {
     if (node === null || typeof node !== 'object' || seen.has(node)) return;
     seen.add(node);
-    if (typeof node.$ref === 'string' && node.$ref.startsWith('#')) visit(resolve(branch.root, node.$ref.slice(1)));
-    for (const v of Object.values(node)) visit(v);
+    const to = typeof node.$ref === 'string' ? follow(root, node.$ref) : null;
+    if (to) visit(to.schema, to.root);
+    for (const v of Object.values(node)) visit(v, root);
   };
-  visit(branch.schema);
+  visit(branch.schema, branch.root);
   return seen;
 }
 
@@ -95,7 +111,9 @@ const SINGULAR = { blocks: 'block', options: 'option', captures: 'capture', tran
   variables: 'variable', groups: 'group', choices: 'answer', triggers: 'trigger', ops: 'operation', keys: 'key',
   inputs: 'input', effects: 'effect', authors: 'author', emits: 'tag', stop: 'stop text',
   messages: 'message', swipes: 'swipe', members: 'member', attachments: 'attachment', tool_calls: 'tool call', owners: 'owner',
-  manual: 'manual commit', template: 'operation', seeds: 'operation', fallbacks: 'operation' };
+  manual: 'manual commit', template: 'operation', seeds: 'operation', fallbacks: 'operation',
+  // MORS State members of a preset (Preset §3)
+  uses: 'dependency', migrations: 'migration', labels: 'label', writers: 'writer', examples: 'example' };
 
 /** Human label of a JSON pointer inside a document, e.g. `option "tone" › default`. */
 export function describePath(doc, pointer) {
@@ -106,7 +124,7 @@ export function describePath(doc, pointer) {
   for (const key of parts) {
     const next = node?.[key];
     if (Array.isArray(node) && /^\d+$/.test(key)) {
-      const name = next && typeof next === 'object' ? next.id ?? next.name ?? next.value : undefined;
+      const name = next && typeof next === 'object' ? next.id ?? next.name ?? next.value ?? next.namespace : undefined;
       const prev = labels.pop() ?? 'item';
       const noun = SINGULAR[prev] ?? prev;
       labels.push(name !== undefined && typeof name !== 'object' ? `${noun} "${name}"` : `${noun} ${Number(key) + 1}`);
@@ -125,6 +143,8 @@ function phrase(err, data) {
   switch (err.keyword) {
     case 'required': return `the field "${p.missingProperty}" is missing`;
     case 'additionalProperties': return `the field "${p.additionalProperty}" is not part of the standard (a typo?)`;
+    // MORS State closes its variables with unevaluatedProperties (State schema, Variable and ValueType)
+    case 'unevaluatedProperties': return `the field "${p.unevaluatedProperty}" is not part of the standard (a typo?)`;
     case 'enum': return `must be one of: ${quoteList(p.allowedValues)}`;
     case 'const': return `must be ${JSON.stringify(p.allowedValue)}`;
     case 'type': return `should be ${[].concat(p.type).map(typeWord).join(' or ')}`;
@@ -247,6 +267,7 @@ function explainAlternatives(doc, path, data, branches, children) {
     if (e.instancePath !== children.at(-1).instancePath) continue;
     if (e.keyword === 'type') shapes.push(...[].concat(e.params.type).map(typeWord));
     if (e.keyword === 'const') shapes.push(JSON.stringify(e.params.allowedValue));
+    if (e.keyword === 'enum') shapes.push(...e.params.allowedValues.map((v) => JSON.stringify(v)));
   }
   if (shapes.length) return [{ path, detail: `should be ${[...new Set(shapes)].join(' or ')}` }];
   return [{ path, detail: 'is not in any of the allowed forms' }];

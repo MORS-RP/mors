@@ -56,8 +56,14 @@ function lex(src) {
 }
 
 // --- parser -----------------------------------------------------------------------------------------------------
-export function parseExpr(src) {
+/**
+ * Parse an expression into a tree. With `positions`, name, call and literal nodes also carry `at` (the 0-based offset
+ * of their first character) and calls `close` (the offset of their ")"), for checks that point at a token; without
+ * it the tree holds no offsets, so trees of the same expression written with other spacing are equal.
+ */
+export function parseExpr(src, { positions = false } = {}) {
   const toks = lex(src);
+  const pos = (node, extra) => (positions ? Object.assign(node, extra) : node);
   let k = 0;
   const peek = () => toks[k];
   const eat = (t) => { if (toks[k].t !== t) throw syntaxError(`expected ${t}`, toks[k].at); return toks[k++]; };
@@ -87,17 +93,17 @@ export function parseExpr(src) {
   const postfix = () => {
     const t = peek();
     let node;
-    if (t.t === 'str' || t.t === 'num') { k++; return { op: 'lit', v: t.v }; }
-    if (t.t === 'true' || t.t === 'false' || t.t === 'null') { k++; return { op: 'lit', v: t.t === 'null' ? null : t.t === 'true' }; }
+    if (t.t === 'str' || t.t === 'num') { k++; return pos({ op: 'lit', v: t.v }, { at: t.at }); }
+    if (t.t === 'true' || t.t === 'false' || t.t === 'null') { k++; return pos({ op: 'lit', v: t.t === 'null' ? null : t.t === 'true' }, { at: t.at }); }
     if (t.t === 'name') {
       k++;
       if (peek().t === '(') {
         k++;
         const args = [];
         if (peek().t !== ')') { args.push(expr()); while (peek().t === ',') { k++; args.push(expr()); } }
-        eat(')');
-        node = { op: 'call', f: t.v, args };
-      } else node = { op: 'name', v: t.v };
+        const close = eat(')');
+        node = pos({ op: 'call', f: t.v, args }, { at: t.at, close: close.at });
+      } else node = pos({ op: 'name', v: t.v }, { at: t.at });
     } else if (t.t === '[') {
       k++;
       const items = [];

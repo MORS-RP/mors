@@ -47,10 +47,20 @@ What it checks:
   switches, history blocks, declared variables, MORS Logic tags and roots (§7.8, MORS Logic §10), regex validity and
   the portable profile (§10.4, MORS Logic §7), foreign templates (§11), connection fields (§12). `spec` and `check` on each finding give the
   diagnostic code and check name used by the specifications.
+- **MORS State in a preset** (Preset 0.1 revision 16, State 0.1): State's static checks on the preset's
+  `variables`, `uses`, `migrations` and capture targets (`scope`, `constraint_type`, `constraint_range`, `fallback`,
+  `writer`, `uses`, `migration`, `capture_var` with the `state.<key>` namespaces, `bracket_target`), each a
+  `preset.invalid` at the member that breaks it; a declaration that fails one counts as not declared. State's lints
+  (`state.lint`: `default`, `unbounded`, `enum_alias`, `migration_value`). In templates and expressions: reads and
+  `#set` targets of the `state` root (only namespaces listed in `uses`, never the whole root or `state.chat`), and the
+  first argument of `state_label`, `state_rank` and `state_instructions`. Declarations of other owners (lorebooks,
+  agents) are not in the preset, so their variables are checked only against `uses`; bind-time findings
+  (`state.missing_dependency`, `state.denied`) need the bound documents and are not reported.
 - **Notes for creators**: settings that apps read differently (scan depth, whole-word matching, recursion 0,
   SillyTavern `delay`, chance inside groups, macros in entry text).
-- **Where it works**: the profiles a preset needs (§13), the lowest Lore profile for a book (§4.1; "+ State" for a
-  Lore 0.2 book with conditions, effects or captures), and which apps can
+- **Where it works**: the profiles a preset needs (§13) and the lowest state level it supports ("S2 within window 20"
+  for `{ "level": "S2", "window": 20 }`), the lowest Lore profile for a book (§4.1; "+ State" for a Lore 0.2 book
+  with conditions, effects or captures), and which apps can
   express each lorebook feature it uses. The app table in [`src/engines.js`](src/engines.js) comes from the mapping
   tables in Lore 0.1 §7, which cite each app's public documentation; it has not been tested against the apps yet.
   Corrections are welcome.

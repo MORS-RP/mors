@@ -1,0 +1,349 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "mooring-fold-01",
+  "description": "Preset revision 16, §9.7 and §9.5: a fold. A message after `m2` was deleted, and its commit was folded into `m2` as one manual commit, \"whose `picks` carry the picks that the deleted messages added (State §10.3)\"; §9.5: \"Manual commits are `{ops, picks?}`, with `picks` only in a fold (9.7)\". The manual commit replays after `m2`'s own commit (§9.6), so the snapshot holds `tide` 4 and the pick `pilot`. §7.7: \"A call that it answers stages nothing\": the `crew` block's `pick` is answered by the folded pick, so the generation makes no draw and stages no pick. Expectations derived by hand from the revision 16 text (two blind derivations, adjudicated).",
+  "preset": {
+    "inline": {
+      "format": "mors.preset",
+      "version": "0.1",
+      "id": "org.mors-rp.tests.mooring-crew",
+      "name": "Mooring crew (conformance fixture)",
+      "description": "The Mooring tracker with a block that picks the pilot once per chat. Written for the MORS Preset 0.1 conformance cases; free to copy (CC0).",
+      "authors": [
+        "MORS contributors"
+      ],
+      "license": "CC0-1.0",
+      "preset_version": "0.1.0",
+      "requires": {
+        "state": "S2"
+      },
+      "state_version": "1",
+      "variables": [
+        {
+          "name": "clock",
+          "scope": "chat",
+          "type": "text",
+          "default": "Day 1 · 06:00",
+          "max_length": 40,
+          "instructions": "When time passes, end the reply with the new time as [CLOCK: Day N · HH:MM].",
+          "examples": [
+            "[CLOCK: Day 1 · 06:40]",
+            "[CLOCK: Day 2 · 21:15]"
+          ]
+        },
+        {
+          "name": "tide",
+          "scope": "chat",
+          "type": "number",
+          "default": 0,
+          "min": 0,
+          "max": 12,
+          "integer": true,
+          "labels": [
+            {
+              "max": 3,
+              "label": "low water"
+            },
+            {
+              "min": 4,
+              "max": 8,
+              "label": "half tide"
+            },
+            {
+              "min": 9,
+              "label": "high water"
+            }
+          ]
+        },
+        {
+          "name": "sea",
+          "scope": "chat",
+          "type": "text",
+          "default": "calm",
+          "enum": [
+            "calm",
+            "uneasy",
+            "stormy"
+          ],
+          "ordered": true,
+          "labels": [
+            {
+              "value": "calm",
+              "label": "flat calm"
+            },
+            {
+              "value": "uneasy",
+              "label": "a long swell"
+            },
+            {
+              "value": "stormy",
+              "label": "breaking seas"
+            }
+          ],
+          "instructions": "End the reply with the state of the sea as [SEA: calm], [SEA: uneasy] or [SEA: stormy].",
+          "examples": [
+            "[SEA: calm]",
+            "[SEA: stormy]"
+          ]
+        },
+        {
+          "name": "knots",
+          "scope": "chat",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "captures": [
+        {
+          "id": "greet_clock",
+          "source": "greeting",
+          "pattern": "\\[CLOCK:\\s{0,4}([^\\]\\n]{1,40}?)\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.clock",
+              "value": "$1"
+            }
+          ]
+        },
+        {
+          "id": "user_clock",
+          "source": "user",
+          "pattern": "\\[CLOCK=\\s{0,4}([^\\]\\n]{1,40}?)\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.clock",
+              "value": "$1"
+            }
+          ]
+        },
+        {
+          "id": "tide",
+          "pattern": "\\[TIDE:\\s{0,4}([^\\]\\n]{1,12}?)\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.tide",
+              "value": "$1"
+            }
+          ]
+        },
+        {
+          "id": "sea",
+          "pattern": "\\[SEA:\\s{0,4}([a-z]{1,12})\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.sea",
+              "value": "$1"
+            }
+          ]
+        }
+      ],
+      "blocks": [
+        {
+          "id": "tracker",
+          "content": "{{ state_instructions('chat.clock').instructions }} {{ state_instructions('chat.sea').instructions }} Examples: {{ join(state_instructions('chat.sea').examples, ' or ') }}."
+        },
+        {
+          "id": "main",
+          "content": "Clock: {{ chat.clock }}. Tide: {{ chat.tide }}, {{ state_label('chat.tide', chat.tide) }}. Sea: {{ state_label('chat.sea', chat.sea) }} (rank {{ state_rank('chat.sea', chat.sea) }})."
+        },
+        {
+          "id": "crew",
+          "content": "Pilot: {{ pick(['Odile', 'Maren', 'Sef'], 'pilot') }}."
+        },
+        {
+          "id": "history",
+          "source": {
+            "from": "history"
+          }
+        },
+        {
+          "id": "lore_after",
+          "source": {
+            "from": "lore",
+            "anchor": "after_character"
+          }
+        }
+      ]
+    }
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Maren",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The pilot boat waits."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Who takes us out?"
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "The harbour master points at the boat.",
+      "commit": {
+        "template": [],
+        "picks": {},
+        "captures": [
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.tide",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      },
+      "manual": [
+        {
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.tide",
+              "value": 4
+            }
+          ],
+          "picks": {
+            "pilot": "Sef"
+          }
+        }
+      ]
+    },
+    {
+      "id": "m3",
+      "role": "user",
+      "content": "Then let's go."
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Maren",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-26T06:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "Sef casts off the bow line.",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "snapshot": {
+      "chat": {
+        "clock": "Day 1 · 06:00",
+        "tide": 4,
+        "sea": "calm",
+        "knots": 0
+      },
+      "picks": {
+        "pilot": "Sef"
+      }
+    },
+    "messages": [
+      {
+        "role": "system",
+        "content": "When time passes, end the reply with the new time as [CLOCK: Day N · HH:MM]. End the reply with the state of the sea as [SEA: calm], [SEA: uneasy] or [SEA: stormy]. Examples: [SEA: calm] or [SEA: stormy]."
+      },
+      {
+        "role": "system",
+        "content": "Clock: Day 1 · 06:00. Tide: 4, half tide. Sea: flat calm (rank 0)."
+      },
+      {
+        "role": "system",
+        "content": "Pilot: Sef."
+      },
+      {
+        "role": "assistant",
+        "content": "The pilot boat waits."
+      },
+      {
+        "role": "user",
+        "content": "Who takes us out?"
+      },
+      {
+        "role": "assistant",
+        "content": "The harbour master points at the boat."
+      },
+      {
+        "role": "user",
+        "content": "Then let's go."
+      }
+    ],
+    "draws": [],
+    "picks": [],
+    "staged": {
+      "chat": {},
+      "picks": {}
+    },
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": []
+    },
+    "state_after": {
+      "chat": {
+        "clock": "Day 1 · 06:00",
+        "tide": 4,
+        "sea": "calm",
+        "knots": 0
+      },
+      "picks": {
+        "pilot": "Sef"
+      }
+    },
+    "diagnostics": []
+  }
+}

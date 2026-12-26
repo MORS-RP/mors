@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "lock-capture-fail-01",
-  "description": "Preset revision 15 (§9.4 steps 2 to 5): 'level' adds the non-numeric text 'high' (an impossible add) and fails (`not_numeric`). \"Each capture is all or nothing on its own. One capture's failure cancels that capture only: none of its operations is applied and its matched text is not stripped, so its tags stay visible.\" 'boat' still applies (the push of 'barge' is its record in the commit) and strips its tag, while [LEVEL high] stays. The stored transform runs on the partly stripped text (step 5) and collapses '!!!'. The template write passes = 2 still commits. The display badge reads the state after the commit (level 3). Expectations derived by hand from the spec text.",
+  "description": "Preset revision 15 (§9.4 steps 2 to 5): 'level' adds the non-numeric text 'high' (an impossible add) and fails (`not_numeric`). \"Each capture is all or nothing on its own. One capture's failure cancels that capture only: none of its operations is applied and its matched text is not stripped, so its tags stay visible.\" 'boat' still applies (the push of 'barge' is its record in the commit) and strips its tag, while [LEVEL high] stays. The stored transform runs on the partly stripped text (step 5) and collapses '!!!'. The template write passes = 2 still commits. The display badge reads the state after the commit (level 3). Expectations derived by hand from the spec text. Preset revision 16 (§9.2): \"State's lints are load warnings of the preset (`state.lint`, State §3.5): among them `unbounded`, once for each `list` chat variable without `max` that a capture writes.\" `boats` (`/variables/1`) is such a variable, so the case lists one `state.lint` with check `unbounded` at its declaration; nothing else changes (re-derived from the revision 16 text, two blind derivations, adjudicated).",
   "preset": {
     "path": "../presets/lock.json"
   },
@@ -266,6 +266,15 @@
           "match": 0,
           "op": 0,
           "reason": "not_numeric"
+        }
+      },
+      {
+        "code": "state.lint",
+        "level": "warning",
+        "id": "boats",
+        "path": "/variables/1",
+        "data": {
+          "check": "unbounded"
         }
       }
     ]

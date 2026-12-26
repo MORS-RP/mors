@@ -121,8 +121,80 @@ export const MESSAGES = {
   'capture_var': {
     level: 'error',
     title: 'A capture writes a variable that is not declared',
-    explain: 'Captures may only write chat variables listed in "variables" with scope "chat".',
-    fix: 'Declare the variable, or fix its name.',
+    explain: 'Captures may only write chat variables listed in "variables" with scope "chat", or variables of another namespace (state.<key>.<name>) that the preset lists in "uses". A declaration with a mistake of its own does not count as declared. Apps switch the capture off.',
+    fix: 'Declare the variable (or fix its declaration), add the namespace to "uses", or fix the name.',
+  },
+  'bracket_target': {
+    level: 'error',
+    title: 'A capture puts a [key] where there is no map',
+    explain: 'A capture target like chat.cast[$1].outfit picks a key with the part in brackets. That only works where the value is a map (or of type "any"); a text, a number or a list has no keys. Apps switch the capture off.',
+    fix: 'Declare the variable (or the field) as a map, or write the target without the brackets.',
+  },
+  'state_scope': {
+    level: 'error',
+    title: 'A rule that only chat variables can have',
+    explain: 'Constraints (enum, min, max, items and the like), "writers" and "fallback" belong to chat variables, the ones that follow the chat. A turn or global variable can\'t have them, so apps skip the whole declaration.',
+    fix: 'Remove the member, or make the variable a chat variable ("scope": "chat").',
+  },
+  'constraint_type': {
+    level: 'error',
+    title: 'A constraint that does not fit the variable\'s type',
+    explain: 'Each type takes its own constraints: a text takes enum, ordered, aliases, max_length and labels; a number min, max, integer, max_step and labels; a list items, max, when_full, unique and key; a map keys, aliases, fields and values. A variable without a "type", or of type "any" or "bool", takes none. Apps skip the whole declaration.',
+    fix: 'Give the variable the type the constraint belongs to, or remove the constraint.',
+  },
+  'constraint_range': {
+    level: 'error',
+    title: 'Constraints that contradict each other',
+    explain: 'The constraints can\'t all hold: "min" above "max", an alias that points outside the enum, "ordered" without an enum, "when_full" without "max", a label that names a value the enum does not have, and the like. Apps skip the whole declaration.',
+    fix: 'Fix the member named in the finding.',
+  },
+  'state_fallback': {
+    level: 'error',
+    title: 'A fallback that can\'t be used',
+    explain: 'A "fallback" is the value of a verdict while no agent decides it, so the variable\'s "writers" must name an agent ("agents" or "agent:<key>"), and the fallback must fit the variable\'s type and constraints. Apps skip the whole declaration.',
+    fix: 'Add the agent to "writers", fix the fallback, or remove it.',
+  },
+  'state_writer': {
+    level: 'error',
+    title: 'The preset lists itself as a writer',
+    explain: '"writers" lets other documents (lorebooks, agents) write a variable. The preset always writes its own variables, so "preset" does not belong in the list. Apps skip the whole declaration.',
+    fix: 'Remove "preset" from "writers".',
+  },
+  'state_uses': {
+    level: 'error',
+    title: 'A dependency that can\'t be used',
+    explain: 'Each entry in "uses" names another namespace the preset reads or writes, once. The preset\'s own namespace, "chat", needs no entry: its variables are read and written as chat.<name>. Apps ignore the entry.',
+    fix: 'Remove the entry for "chat", or the second entry for the same namespace.',
+  },
+  'state_migration': {
+    level: 'error',
+    title: 'A migration that does not match the declarations',
+    explain: 'A rename moves an old variable that is no longer declared to a new one that is; a drop removes a variable that is no longer declared; a map changes the values of a variable that is declared now. "to" belongs to renames only, and "values" to maps only.',
+    fix: 'Check the variable names against "variables", and the members against the kind of migration.',
+  },
+  'default_constraint': {
+    level: 'warning',
+    title: 'A variable starts outside its own rules',
+    explain: 'The default has the right type, but breaks the variable\'s constraints: it is outside the enum, the bounds, the length or the size of the list. Apps bring it within the rules where they can (a number below "min" starts at "min"), and use it as written where they can\'t.',
+    fix: 'Change the default so it follows the constraints, or change the constraints.',
+  },
+  'unbounded_list': {
+    level: 'warning',
+    title: 'A list that captures can grow without end',
+    explain: 'Captures write this list, and it has no "max". In a long chat it can keep growing, and so does every prompt that shows it.',
+    fix: 'Give the list a "max" (and a "when_full" if the oldest items should stay).',
+  },
+  'enum_alias': {
+    level: 'warning',
+    title: 'An alias that is never used',
+    explain: 'The alias is also one of the enum values. Values are compared with the enum first, so the alias never applies.',
+    fix: 'Remove the alias.',
+  },
+  'migration_value': {
+    level: 'warning',
+    title: 'A migration that also changes current values',
+    explain: 'A map migration changes old values into new ones. This old value is still one of the variable\'s enum values, so values written under the current version change too.',
+    fix: 'Check that the mapping is meant; remove it if the value is in use again.',
   },
   'regex_pattern': {
     level: 'error',
@@ -139,7 +211,7 @@ export const MESSAGES = {
   'logic.parse': {
     level: 'error',
     title: 'A template does not make sense to the app',
-    explain: 'A {{ }} tag is unbalanced, names something that does not exist, or writes where it may not. The app skips the whole block rather than sending broken text to the model.',
+    explain: 'A {{ }} tag is unbalanced, names something that does not exist, or reads or writes where it may not (another document\'s state.<key> needs an entry in "uses"). The app skips the whole block rather than sending broken text to the model.',
     fix: 'Fix the tag named in the finding.',
   },
   'native_but_portable': {

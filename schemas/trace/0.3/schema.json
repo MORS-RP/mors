@@ -126,7 +126,7 @@
     "Implements": {
       "type": "object",
       "additionalProperties": false,
-      "description": "What the producer's engine implements (spec §2.1): MORS Lore §4.3, MORS Preset §13 and §9.6.",
+      "description": "What the producer's engine implements (spec §2.1): MORS Lore §4.3, MORS Preset §13 and §9.6, MORS State §8.2.",
       "properties": {
         "lore": {
           "type": "object",
@@ -182,6 +182,61 @@
                 "portable",
                 "native"
               ]
+            }
+          }
+        },
+        "state": {
+          "type": "object",
+          "required": [
+            "level",
+            "hosts"
+          ],
+          "additionalProperties": false,
+          "description": "The claim of MORS State 0.1 (State §8.2; spec §2.1), with MORS Preset 0.1 revision 16: the level, its window for \"S2 within window N\", \"library only\", and the host parts.",
+          "properties": {
+            "level": {
+              "enum": [
+                "S0",
+                "S1",
+                "S2"
+              ],
+              "description": "The state level the engine claims (State §8.2)."
+            },
+            "window": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Only with level S2: the N of \"S2 within window N\" (State §8.2)."
+            },
+            "library_only": {
+              "type": "boolean",
+              "default": false,
+              "description": "\"S2, library only\": history-correct for whatever history it is given, not yet wired into a product's chats (State §8.2)."
+            },
+            "hosts": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "enum": [
+                  "preset",
+                  "lore.conditions",
+                  "lore.effects",
+                  "lore.captures"
+                ]
+              },
+              "description": "The host parts the engine implements (State §15): preset (MORS Preset 0.1, State §15.1), and the parts of a MORS Lore 0.2 host (State §15.2)."
+            }
+          },
+          "if": {
+            "required": [
+              "window"
+            ]
+          },
+          "then": {
+            "properties": {
+              "level": {
+                "const": "S2"
+              }
             }
           }
         },
@@ -280,7 +335,7 @@
         },
         "settings": {
           "type": "object",
-          "description": "The settings the run used, by name (spec §3.4). With lore, a replay holds window and budget (MORS Lore's budget shape; a number is tokens) and SHOULD hold time_zone, include_names, author_note and chat_books; with assembly, state_level, allow_overrides and context_limit (null: no limit) are required (spec §7 records), and transform_timeout_ms is optional and informative. Other members are free.",
+          "description": "The settings the run used, by name (spec §3.4). With lore, a replay holds window and budget (MORS Lore's budget shape; a number is tokens) and SHOULD hold time_zone, include_names, author_note and chat_books; with assembly, state_level, allow_overrides and context_limit (null: no limit) are required (spec §7 records), state_window is written for an engine at \"S2 within window N\", agents_enabled says whether the host ran agents, and transform_timeout_ms is optional and informative. Other members are free.",
           "properties": {
             "state_level": {
               "enum": [
@@ -289,6 +344,11 @@
                 "S2"
               ],
               "description": "The state level the run used (spec §3.4, §3.6)."
+            },
+            "state_window": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Only with state_level S2: the run's engine is at \"S2 within window N\" (Preset §9.6, State §8.2; spec §3.4, §3.6)."
             },
             "allow_overrides": {
               "type": "boolean",
@@ -302,10 +362,30 @@
               "minimum": 0,
               "description": "The host's context limit in cost units (spec §3.8); null when there is none (Preset §8.3)."
             },
+            "agents_enabled": {
+              "type": "boolean",
+              "default": false,
+              "description": "Whether the host ran agents (MORS Agents): an input, since a reply's recorded fallbacks depend on it (State §3.6). Absent: false, so every verdict's fallback is recorded (spec §3.4)."
+            },
             "transform_timeout_ms": {
               "type": "number",
               "minimum": 0,
               "description": "The time budget of Preset §10.4. Informative (spec §6.1)."
+            }
+          },
+          "if": {
+            "required": [
+              "state_window"
+            ]
+          },
+          "then": {
+            "required": [
+              "state_level"
+            ],
+            "properties": {
+              "state_level": {
+                "const": "S2"
+              }
             }
           }
         },
@@ -388,6 +468,13 @@
             }
           }
         },
+        "owners": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Owner"
+          },
+          "description": "The bound owners of MORS State (State §4.1, §12.1), in owner order: the preset (key chat), then lorebooks in binding order, then agents (spec §2.2). Absent: not recorded."
+        },
         "inputs": {
           "type": "object",
           "propertyNames": {
@@ -401,7 +488,7 @@
         },
         "start_state": {
           "$ref": "#/$defs/State",
-          "description": "The state before the first message of the chat, as it stands when the recording begins (spec §3.6). REQUIRED when assembly is claimed."
+          "description": "The state before the first message of the chat (State §8.1 steps 1 and 2): the initial values, or an import's base, and the chat start's seeds (spec §3.6). REQUIRED when assembly is claimed."
         },
         "replayable": {
           "type": "boolean",
@@ -481,6 +568,95 @@
             "required": [
               "seed"
             ]
+          }
+        }
+      ]
+    },
+    "Owner": {
+      "type": "object",
+      "required": [
+        "key",
+        "kind",
+        "id"
+      ],
+      "additionalProperties": false,
+      "description": "A bound owner (MORS State §4.1, §12.1 `Owner`; spec §2.2), with a lorebook's binding id. A document refused at bind (state.namespace_conflict) and a document that declares no variables are not owners.",
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "description": "The key of its namespace; chat for the preset."
+        },
+        "kind": {
+          "enum": [
+            "preset",
+            "lore",
+            "agent"
+          ]
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "$ref": "#/$defs/Redacted"
+            }
+          ],
+          "description": "The document's own identifier: the preset's id, the book's book.id (else its name, a book string: a redaction object with includes_keys false, spec §3.7), the agent's key (State §12.1)."
+        },
+        "binding": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A lorebook's binding id (MORS Lore §6.5), which lore parts, capture records and capture errors name; only for kind lore, and required there."
+        },
+        "state_version": {
+          "type": "string",
+          "description": "Its state_version (State §3.8); absent: \"\"."
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[a-z0-9-]+:[0-9a-f]+$",
+          "description": "<algorithm>:<hex> over the document's RFC 8785 form, like Book.digest."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "preset"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "key": {
+                "const": "chat"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "lore"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "binding"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "binding"
+              ]
+            }
           }
         }
       ]
@@ -1602,7 +1778,7 @@
         "id": {
           "type": "string",
           "minLength": 1,
-          "description": "The id of the item the finding is about: a block, option, capture or transform; a history message for state.replay (Preset §14)."
+          "description": "The id of the item the finding is about: a block, option, capture or transform; a history message for state.replay (Preset §14); for MORS State's codes, the id State §14 gives (a namespace key for a bind diagnostic and state.migrate, a lorebook capture's binding id); a lore entry is named by ref instead (spec §2.8, §2.9)."
         },
         "path": {
           "type": "string",
@@ -1700,13 +1876,41 @@
         "picks"
       ],
       "additionalProperties": false,
-      "description": "Chat variables and the pick map (Preset §9.6; spec §3.6). Values may hold redaction objects.",
+      "description": "A state in the shape of a mors.state head (MORS State §12.1; spec §3.6): the preset's namespace, the other owners' namespaces by key, the pick map and the locked variables. Values may hold redaction objects.",
       "properties": {
         "chat": {
           "type": "object"
         },
         "picks": {
           "type": "object"
+        },
+        "namespaces": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,63}$",
+            "not": {
+              "enum": [
+                "chat",
+                "global",
+                "turn",
+                "state",
+                "picks"
+              ]
+            }
+          },
+          "additionalProperties": {
+            "type": "object"
+          },
+          "description": "Every other owner's namespace, by key, one member per bound owner other than the preset (State §12.1); absent: none. {} equals an absent namespaces (spec §6.3)."
+        },
+        "locked": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(chat|state\\.[a-z][a-z0-9_]{0,63})\\.[A-Za-z0-9_]+$"
+          },
+          "description": "The locked variables (State §10.4), each a path without key segments, in ascending order of UTF-16 code units; absent: none. [] equals an absent locked (spec §6.3)."
         },
         "agents": {
           "type": "object",
@@ -2391,7 +2595,7 @@
             },
             "path": {
               "type": "string",
-              "pattern": "^(opt|turn|chat|global|char|user|card|persona|gen|model|history|time|group|source)([.\\[].*)?$",
+              "pattern": "^(opt|turn|chat|state|global|char|user|card|persona|gen|model|history|time|group|source)([.\\[].*)?$",
               "description": "The access chain as evaluated, from any root of Preset §7.3; a bare root is its name (spec §2.5)."
             },
             "keys": {
@@ -2477,7 +2681,7 @@
                 "properties": {
                   "path": {
                     "type": "string",
-                    "pattern": "^(opt|chat|global|char|user|card|persona|gen|model|history|time|group)([.\\[].*)?$"
+                    "pattern": "^(opt|chat|state|global|char|user|card|persona|gen|model|history|time|group)([.\\[].*)?$"
                   }
                 }
               },
@@ -2499,13 +2703,18 @@
             "capture": {
               "$ref": "#/$defs/Id"
             },
+            "binding": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A lorebook's capture: its book's binding id (State §6.6); absent for the preset's."
+            },
             "unit": {
               "const": "when"
             },
             "path": {
               "type": "string",
-              "pattern": "^(opt|chat)([.\\[].*)?$",
-              "description": "The access chain as evaluated; a capture when reads opt and chat (Preset §7.8; spec §2.5)."
+              "pattern": "^(opt|chat|state|global|history)([.\\[].*)?$",
+              "description": "The access chain as evaluated; a preset's capture when reads opt, chat and state (Preset §7.8), a lorebook's chat, state, global and history (State §15.2 item 3; spec §2.5, §7 read_root)."
             },
             "keys": {
               "type": "array",
@@ -2570,8 +2779,8 @@
             },
             "path": {
               "type": "string",
-              "pattern": "^(opt|chat|global|char|user)([.\\[].*)?$",
-              "description": "The access chain as evaluated; transform tags read opt, chat, global, char and user, a transform when only opt and chat (Preset §7.8; spec §2.5)."
+              "pattern": "^(opt|chat|state|global|char|user)([.\\[].*)?$",
+              "description": "The access chain as evaluated; transform tags read opt, chat, state, global, char and user, a transform when only opt, chat and state (Preset §7.8; spec §2.5)."
             },
             "keys": {
               "type": "array",
@@ -2616,7 +2825,7 @@
                 "properties": {
                   "path": {
                     "type": "string",
-                    "pattern": "^(opt|chat)([.\\[].*)?$"
+                    "pattern": "^(opt|chat|state)([.\\[].*)?$"
                   }
                 }
               }
@@ -2636,18 +2845,19 @@
         "pos"
       ],
       "additionalProperties": false,
-      "description": "A #set (Preset §7.1, §9.3; spec §2.5). Writes a limit undid are not listed.",
+      "description": "A #set (Preset §7.1, §9.3; spec §2.5). Writes a limit undid, and writes that failed, are not listed.",
       "properties": {
         "block": {
           "$ref": "#/$defs/Id"
         },
         "target": {
           "type": "string",
-          "pattern": "^(turn|chat)\\.[A-Za-z0-9_]+(\\.[A-Za-z0-9_]{1,64})*$"
+          "pattern": "^((turn|chat)\\.[A-Za-z0-9_]+|state\\.[a-z][a-z0-9_]{0,63}\\.[A-Za-z0-9_]+)(\\.[A-Za-z0-9_]{1,64})*$"
         },
         "value": {},
         "staged": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "true for a write of chat or state, which is staged (Preset §9.3)."
         },
         "pos": {
           "$ref": "#/$defs/Pos"
@@ -2664,7 +2874,7 @@
         "properties": {
           "target": {
             "type": "string",
-            "pattern": "^chat\\."
+            "pattern": "^(chat|state)\\."
           }
         }
       },
@@ -3010,7 +3220,7 @@
           "items": {
             "$ref": "#/$defs/CaptureRecord"
           },
-          "description": "One record per capture in document order, invalid ones included; [] when status is not committed (spec §2.6)."
+          "description": "One record per capture of every document, in capture order (State §6.6: the preset's, then each lorebook's in owner order, with binding), invalid, disabled and other sources' included; [] when status is not committed (spec §2.6)."
         },
         "stripped": {
           "type": "array",
@@ -3155,7 +3365,12 @@
                 "$ref": "#/$defs/Text"
               },
               "commit": {
-                "$ref": "#/$defs/Commit"
+                "$ref": "#/$defs/Commit",
+                "required": [
+                  "template",
+                  "picks",
+                  "captures"
+                ]
               },
               "stored": {
                 "$ref": "#/$defs/Text"
@@ -3247,10 +3462,15 @@
         "ops"
       ],
       "additionalProperties": false,
-      "description": "A capture (Preset §9.4; spec §2.6).",
+      "description": "A capture of the preset or of a lorebook, in a commit stage or an event (Preset §9.4, State §6.6; spec §2.6).",
       "properties": {
         "id": {
           "$ref": "#/$defs/Id"
+        },
+        "binding": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A lorebook's capture: its book's binding id (State §6.6); absent for the preset's."
         },
         "ran": {
           "type": "boolean"
@@ -3273,7 +3493,7 @@
         "ops": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Op"
+            "$ref": "#/$defs/StoryOp"
           },
           "description": "The resolved operations of its matches, in text order (Preset §9.5), as its record in the commit's `captures` holds them; [] when it has no match, at S0, or when the capture failed (Preset §9.4 step 3), because none of its operations was applied (spec §2.6)."
         },
@@ -3284,18 +3504,27 @@
     },
     "Commit": {
       "type": "object",
-      "required": [
-        "template",
-        "picks",
-        "captures"
-      ],
       "additionalProperties": false,
-      "description": "A commit (Preset §9.5): the capture part is recorded per capture, one record in `captures` for each capture that applied and one item of `capture_errors` for each capture that failed.",
+      "description": "A commit, in the parts of MORS State §7.1 (Preset §9.5; spec §2.6). An absent part is an empty part. An assistant message's commit writes template, picks and captures, as every commit before Preset revision 16 does, and the other parts only when they are not empty; the commit of a greeting swipe or a user message writes only the parts that are not empty ({} when nothing wrote). The capture part is recorded per capture: one record in captures for each capture that applied, and one item of capture_errors for each capture that failed.",
       "properties": {
+        "seeds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StoryOp"
+          },
+          "description": "A greeting swipe: the card's seeds for its greeting (State §9.2)."
+        },
+        "lore": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LorePart"
+          },
+          "description": "An assistant message: the effects of the admitted lore entries, one item per entry that staged an operation, by binding in owner order, then by entry id in code point order (State §15.2)."
+        },
         "template": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Op"
+            "$ref": "#/$defs/StoryOp"
           }
         },
         "picks": {
@@ -3306,7 +3535,7 @@
           "items": {
             "$ref": "#/$defs/CommitCapture"
           },
-          "description": "The captures that applied, in document order; [] when none (Preset §9.5)."
+          "description": "The captures that applied, in capture order (State §6.6); [] when none (Preset §9.5)."
         },
         "capture_errors": {
           "type": "array",
@@ -3314,7 +3543,21 @@
           "items": {
             "$ref": "#/$defs/CaptureError"
           },
-          "description": "The captures that failed, in document order; absent when none (Preset §9.4 step 3, §9.5)."
+          "description": "The captures that failed, in capture order; absent when none (State §6.5 step 3, Preset §9.5)."
+        },
+        "fallbacks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StoryOp"
+          },
+          "description": "A greeting swipe or an assistant message: the recorded fallbacks of verdicts, one set each (State §3.6)."
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AgentPart"
+          },
+          "description": "An assistant message: the agent parts, in the order made (State §7.1, §15.3)."
         },
         "info": {
           "$ref": "#/$defs/Info"
@@ -3328,16 +3571,21 @@
         "ops"
       ],
       "additionalProperties": false,
-      "description": "One capture that applied, with its resolved operations in the order they were applied (Preset §9.5 `CaptureRecord`). A capture that applied with no operation has no record.",
+      "description": "One capture that applied, with its resolved operations in the order they were applied (State §7.1 `CaptureRecord`); binding names a lorebook's capture. A capture that applied with no operation has no record.",
       "properties": {
         "capture": {
           "$ref": "#/$defs/Id"
+        },
+        "binding": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A lorebook's capture: its book's binding id (State §6.6); absent for the preset's."
         },
         "ops": {
           "type": "array",
           "minItems": 1,
           "items": {
-            "$ref": "#/$defs/Op"
+            "$ref": "#/$defs/StoryOp"
           }
         }
       }
@@ -3349,10 +3597,15 @@
         "reason"
       ],
       "additionalProperties": false,
-      "description": "A capture that failed (Preset §9.4 step 3, §9.5): `match` and `op` are absent for a matching failure.",
+      "description": "A capture that failed (State §6.5 step 3, Preset §9.4 step 3): match and op are absent for a matching failure; binding names a lorebook's capture.",
       "properties": {
         "capture": {
           "$ref": "#/$defs/Id"
+        },
+        "binding": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A lorebook's capture: its book's binding id (State §6.5 step 3)."
         },
         "match": {
           "type": "integer",
@@ -3373,7 +3626,12 @@
             "patch",
             "path",
             "timeout",
-            "regex_error"
+            "regex_error",
+            "not_in_enum",
+            "not_keyed",
+            "unknown_key",
+            "key_collision",
+            "size"
           ]
         }
       }
@@ -3385,7 +3643,7 @@
         "var"
       ],
       "additionalProperties": false,
-      "description": "A resolved operation (Preset §9.4, §9.5, §9.7). MORS Agents adds its operations and variables.",
+      "description": "A resolved operation (MORS State §5.1; Preset §9.5). lock and unlock appear in manual commits only (State §10.4). MORS Agents adds its variables.",
       "properties": {
         "op": {
           "enum": [
@@ -3398,14 +3656,31 @@
             "pop",
             "shift",
             "merge",
-            "patch"
+            "patch",
+            "replace",
+            "upsert",
+            "delete",
+            "lock",
+            "unlock"
           ]
         },
         "var": {
           "type": "string",
-          "pattern": "^chat\\.[A-Za-z0-9_]+(\\.[A-Za-z0-9_]{1,64})*$"
+          "pattern": "^(chat|state\\.[a-z][a-z0-9_]{0,63})\\.[A-Za-z0-9_]+(\\.[A-Za-z0-9_]{1,64}|\\[\"([^\"\\\\]|\\\\.)+\"\\]|\\[\\?\\])*$",
+          "description": "A path (State §5.1): chat.<name> or state.<key>.<name>, then .<key> segments or [\"<key>\"] segments holding a JSON string. With includes_text false, each bracket segment is written [?] and its key is in keys (spec §3.7). The rest of the path is ids."
+        },
+        "keys": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Text"
+          },
+          "description": "Only with includes_text false: the keys of var's bracket segments, in path order, each a text (spec §3.7), one per [?] (spec §7 redaction)."
         },
         "value": {},
+        "with": {
+          "description": "replace only, and required there: the value that takes the place of each element equal to value (State §5.2)."
+        },
         "key": {
           "type": "string"
         }
@@ -3418,15 +3693,26 @@
                 "enum": [
                   "unset",
                   "pop",
-                  "shift"
+                  "shift",
+                  "lock",
+                  "unlock"
                 ]
               }
             }
           },
           "then": {
             "not": {
-              "required": [
-                "value"
+              "anyOf": [
+                {
+                  "required": [
+                    "value"
+                  ]
+                },
+                {
+                  "required": [
+                    "with"
+                  ]
+                }
               ]
             }
           },
@@ -3434,6 +3720,27 @@
             "required": [
               "value"
             ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "op": {
+                "const": "replace"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "with"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "with"
+              ]
+            }
           }
         },
         {
@@ -3455,6 +3762,87 @@
         }
       ]
     },
+    "StoryOp": {
+      "$ref": "#/$defs/Op",
+      "properties": {
+        "op": {
+          "not": {
+            "enum": [
+              "lock",
+              "unlock"
+            ]
+          }
+        }
+      },
+      "description": "An operation of the story's writers or of seeds: any resolved operation except lock and unlock (State §5.1, §10.4)."
+    },
+    "LorePart": {
+      "type": "object",
+      "required": [
+        "ref",
+        "ops"
+      ],
+      "additionalProperties": false,
+      "description": "The effects of one admitted lore entry (State §7.1 `LorePart`, §15.2); no item has empty ops.",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/Ref"
+        },
+        "ops": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/StoryOp"
+          }
+        }
+      }
+    },
+    "AgentPart": {
+      "type": "object",
+      "required": [
+        "agent",
+        "ops"
+      ],
+      "additionalProperties": false,
+      "description": "An agent part (State §7.1 `AgentPart`, §15.3; its runs belong to MORS Agents, spec §2.11).",
+      "properties": {
+        "agent": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "description": "The agent's key."
+        },
+        "phase": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$",
+          "description": "The phase of the agent's run, as MORS Agents names it."
+        },
+        "ops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/StoryOp"
+          }
+        }
+      }
+    },
+    "ManualCommit": {
+      "type": "object",
+      "required": [
+        "ops"
+      ],
+      "additionalProperties": false,
+      "description": "A manual commit (State §7.1 `ManualCommit`, §10.2): the user's changes, locks included; picks only in a fold (State §10.3).",
+      "properties": {
+        "ops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Op"
+          }
+        },
+        "picks": {
+          "type": "object"
+        }
+      }
+    },
     "Event": {
       "oneOf": [
         {
@@ -3469,7 +3857,7 @@
             "diagnostics"
           ],
           "additionalProperties": false,
-          "description": "Reprocess (Preset §9.7; spec §2.7).",
+          "description": "Reprocess (Preset §9.7, State §10.1; spec §2.7): of an assistant message, a user message or a greeting swipe.",
           "properties": {
             "seq": {
               "type": "integer",
@@ -3578,11 +3966,11 @@
             },
             "before": {
               "type": "object",
-              "description": "Keyed by variable name as in State.chat: each written variable's whole value before (spec §2.7)."
+              "description": "Keyed by path (chat.mood, state.reach.crossed): each written variable's whole value before; a key without a dot, as traces before Preset revision 16 write it, is the name of a chat variable (spec §2.7)."
             },
             "after": {
               "type": "object",
-              "description": "Keyed by variable name as in State.chat: each written variable's whole value after; equal to before when the commit was refused (spec §2.7)."
+              "description": "Keyed as before: each written variable's whole value after; equal to before when the commit was refused (spec §2.7)."
             },
             "diagnostics": {
               "type": "array",
@@ -3683,7 +4071,7 @@
             "diagnostics"
           ],
           "additionalProperties": false,
-          "description": "A user message as the host stored it, with the stored transforms that ran on it (Preset §10.1; spec §2.7).",
+          "description": "A user message as the host stored it, with its captures and its commit and the stored transforms that ran on it (Preset §9.4, §10.1; spec §2.7).",
           "properties": {
             "seq": {
               "type": "integer",
@@ -3702,7 +4090,19 @@
               "description": "The text the user sent."
             },
             "stored": {
-              "$ref": "#/$defs/Text"
+              "$ref": "#/$defs/Text",
+              "description": "The stored message: the captures' strip (State §6.5 step 4), then the stored transforms."
+            },
+            "captures": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/CaptureRecord"
+              },
+              "description": "Every capture of every document in capture order, over sent; those of another source than user with ran false (spec §2.7). Written by a producer of MORS Preset 0.1 revision 16."
+            },
+            "commit": {
+              "$ref": "#/$defs/Commit",
+              "description": "The user message's commit (State §7.1: its capture part; {} when no capture applied or failed)."
             },
             "reads": {
               "type": "array",
@@ -3739,6 +4139,302 @@
             },
             "info": {
               "$ref": "#/$defs/Info"
+            }
+          },
+          "dependentRequired": {
+            "captures": [
+              "commit"
+            ],
+            "commit": [
+              "captures"
+            ]
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "seq",
+            "kind",
+            "message_id",
+            "text",
+            "captures",
+            "commit",
+            "stored",
+            "diagnostics"
+          ],
+          "additionalProperties": false,
+          "description": "A greeting swipe made: its text, its captures and its commit (State §9.3; spec §2.7).",
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "kind": {
+              "const": "greeting"
+            },
+            "message_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "A message id."
+            },
+            "swipe": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "card_greeting": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "The card greeting it shows: 0 the card's first message, 1, 2… its alternate greetings (State §9.2)."
+            },
+            "text": {
+              "$ref": "#/$defs/Text",
+              "description": "The greeting's text after name substitution, which its captures read; an input (spec §2.7)."
+            },
+            "captures": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/CaptureRecord"
+              },
+              "description": "Every capture of every document in capture order, over text; those of another source than greeting with ran false (spec §2.7)."
+            },
+            "commit": {
+              "$ref": "#/$defs/Commit",
+              "description": "The swipe's commit: its seeds, its capture part and its recorded fallbacks (State §9.3)."
+            },
+            "stored": {
+              "$ref": "#/$defs/Text",
+              "description": "The greeting as stored: text after the captures' strip (State §6.5 step 4)."
+            },
+            "reads": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ReadRecord"
+              }
+            },
+            "diagnostics": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Diagnostic"
+              }
+            },
+            "info": {
+              "$ref": "#/$defs/Info"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "seq",
+            "kind",
+            "seeds",
+            "start_state",
+            "messages",
+            "diagnostics"
+          ],
+          "additionalProperties": false,
+          "description": "A rebuild of the current path (State §9.4; spec §2.7).",
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "kind": {
+              "const": "rebuild"
+            },
+            "seeds": {
+              "type": "object",
+              "required": [
+                "before",
+                "after"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "before": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/StoryOp"
+                  }
+                },
+                "after": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/StoryOp"
+                  }
+                }
+              },
+              "description": "The chat start's seeds before and after the rebuild (State §9.4 step 1)."
+            },
+            "start_state": {
+              "$ref": "#/$defs/State",
+              "description": "The state before the first message after the rebuild: the initial values (an import's base is removed) and the start seeds it recorded (spec §3.6)."
+            },
+            "messages": {
+              "type": "array",
+              "description": "One item per greeting, user message and assistant message of the path, in path order (State §9.4 step 2; spec §2.7).",
+              "items": {
+                "type": "object",
+                "required": [
+                  "message_id",
+                  "captures",
+                  "before",
+                  "after"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "message_id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A message id."
+                  },
+                  "swipe": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "captures": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/$defs/CaptureRecord"
+                    },
+                    "description": "Every capture of every document in capture order, over the message's raw text, else its stored text (State §9.4)."
+                  },
+                  "before": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/$defs/Commit"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The active swipe's commit before; null when it had none."
+                  },
+                  "after": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/$defs/Commit"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "The active swipe's commit after."
+                  },
+                  "info": {
+                    "$ref": "#/$defs/Info"
+                  }
+                }
+              }
+            },
+            "diagnostics": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Diagnostic"
+              }
+            },
+            "info": {
+              "$ref": "#/$defs/Info"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "seq",
+            "kind",
+            "result",
+            "diagnostics"
+          ],
+          "additionalProperties": false,
+          "description": "A mors.state document imported into the chat (State §12.3; spec §2.7).",
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "kind": {
+              "const": "import"
+            },
+            "result": {
+              "enum": [
+                "log",
+                "head",
+                "refused"
+              ],
+              "description": "Whether the log was used: log (State §12.3 step 1), head (step 2), or refused (the document was not imported, step 3)."
+            },
+            "position": {
+              "type": "object",
+              "required": [
+                "messages"
+              ],
+              "additionalProperties": false,
+              "description": "The document's position, as it came (State §12.1).",
+              "properties": {
+                "messages": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "last": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "swipe": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "sha256": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    }
+                  }
+                }
+              }
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+:[0-9a-f]+$",
+              "description": "<algorithm>:<hex> over the document's RFC 8785 form; an input (spec §2.7)."
+            },
+            "start_state": {
+              "$ref": "#/$defs/State",
+              "description": "The state before the first message after the import: the base normalised against the current declarations (head), or the initial values and the log's start seeds (log) (spec §3.6)."
+            },
+            "diagnostics": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Diagnostic"
+              }
+            },
+            "info": {
+              "$ref": "#/$defs/Info"
+            }
+          },
+          "if": {
+            "properties": {
+              "result": {
+                "enum": [
+                  "log",
+                  "head"
+                ]
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "position",
+              "start_state"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "start_state"
+              ]
             }
           }
         },
@@ -3840,7 +4536,7 @@
             "message_id"
           ],
           "additionalProperties": false,
-          "description": "The user deleted a message (spec §2.7).",
+          "description": "The user deleted messages (State §10.3; spec §2.7): the folds it made and the messages it rolled back.",
           "properties": {
             "seq": {
               "type": "integer",
@@ -3852,7 +4548,124 @@
             "message_id": {
               "type": "string",
               "minLength": 1,
-              "description": "A message id."
+              "description": "The deleted message; when the action deleted several, the first of them in path order."
+            },
+            "ids": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "Every message the action deleted, in path order, message_id first."
+            },
+            "folds": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "deleted",
+                  "message_id",
+                  "commit"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "deleted": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": "The run of consecutive deleted messages the fold folds, in path order."
+                  },
+                  "message_id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "description": "The message whose active swipe the fold is attached to; null: the chat's start."
+                  },
+                  "swipe": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "first": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "true: the fold goes first among the chat start's manual commits (a run of opening greetings that a kept greeting follows); else it is appended."
+                  },
+                  "commit": {
+                    "$ref": "#/$defs/ManualCommit",
+                    "description": "The fold (State §10.3)."
+                  },
+                  "info": {
+                    "$ref": "#/$defs/Info"
+                  }
+                },
+                "if": {
+                  "properties": {
+                    "first": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "first"
+                  ]
+                },
+                "then": {
+                  "properties": {
+                    "message_id": {
+                      "type": "null"
+                    }
+                  }
+                }
+              },
+              "description": "Each fold the deletion made, in path order of the runs it folds (State §10.3)."
+            },
+            "rolled_back": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "The deleted messages that ended the path and left it with their commits, in path order."
+            },
+            "moved": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "A deleted greeting."
+                  },
+                  "to": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "minLength": 1,
+                    "description": "The greeting before the run; null: the chat's start."
+                  }
+                }
+              },
+              "description": "The deleted greetings whose manual commits moved, in order, to the end of the manual commits of to (State §10.3)."
+            },
+            "diagnostics": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/Diagnostic"
+              }
             },
             "info": {
               "$ref": "#/$defs/Info"
