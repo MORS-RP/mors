@@ -218,6 +218,62 @@ Each module is versioned separately. Drafts change without notice until publishe
   0.3 review). Preset §8.3 says the same. The seven budget cases that remove history list it that way; their outcomes
   are the same.
 
+## Preset 0.1 revision 16 — 2026-12-26 (the host revision that adopts State 0.1)
+- §9 is MORS State 0.1 with MORS Preset as its reference host (State §15.1): each subsection keeps its number,
+  points to the sections of State that hold the rules and gives only what the preset adds. A preset's variables,
+  captures, `uses`, `migrations` and `state_version` are State's (§3, §9.2, §9.4); the `state` root reads and writes
+  other owners' namespaces where the preset's `uses` and their `writers` allow (§7.1, §7.3, §9.3); the host functions
+  `state_label`, `state_rank` and `state_instructions` (§7.5) read declarations, at every level.
+- Behaviour change (K2, decided 2026-12-25): a write whose value does not fit the declared type is refused. A
+  template write is skipped with `logic.type` at its target, is not staged and is not recorded; a capture operation
+  fails its capture. Conforming normalises (a numeric string into a `number` gives its number), and captures without
+  `as` resolve by type, so `"$1"` into a number keeps working and a non-numeric text fails `not_numeric` (§9.2,
+  §9.4). A template write is recorded as the value the block computed.
+- Captures of the sources `reply`, `user` and `greeting`, `matches`, bracket targets, structured values and the
+  operations `replace`, `upsert` and `delete` (§9.4); commits for greeting swipes (seeds, captures, fallbacks) and
+  user messages, and on replies the lore part, recorded fallbacks and agent parts; an absent part is an empty part
+  (§9.5). The state for a history is State §8.1: start seeds, the opening greetings' commits, the start-state manual
+  commits, then each message's commit and manual commits, with owners, writers, migrations and locks (§9.6).
+- `requires.state` takes `"S0"`, `"S1"`, `"S2"` or `{ "level": "S2", "window": N }`, and an engine may claim "S2
+  within window N" (§9.6, §13). Lore 0.2 conditions read the snapshot; the lore part is staged after activation and
+  read by block content, never by block `when` (§8.1 step 3, §9.3). A continue replaces its lore part and the agent
+  parts of the agents that run again (§9.4). Reprocess runs on user messages and greetings too; deleting a message
+  that is not the last folds its commit into the message before, with its picks (§9.7).
+- §13: State covers `chat` variables, reads and writes of `chat` or `state`, captures, `uses`, `migrations`, `pick`
+  and `requires.state` above S0 (the object form always counts); `state_version` alone and calls of the three State
+  functions do not. §14: State's codes and checks, with their ids and paths; a template write's `state.denied` carries
+  its block's id. `state` is now a root, so it can no longer name a loop. Open questions Q12 and Q13.
+- Schema: `variables`, `captures`, `uses` and `migrations` reuse the State schema's `$defs` across files (so the
+  capture target pattern is State's), `state_version`, and `requires.state` as a level or the window object
+  (`$defs/StateRequirement`). `tools/validate.py` resolves the cross-file references locally.
+- Tests: `tests/FORMAT.md` (`mors.preset.case`) gains `start`, `books` and `engine.state_window`, states with
+  `namespaces` and `locked`, history commits with every State part (greetings and user messages included), stage
+  capture records with `binding`, commit parts compared with an absent part equal to an empty one, and `writes` of
+  `state`. Seven cases gain their `state.lint` `unbounded` warnings (`beacon-bool-01`, `-fail-01`, `-fail-02`,
+  `kettle-null-ops-01`, `lantern-normal-01`, `lock-capture-fail-01`, `lock-stopped-01`); every case K2 or typed
+  resolution could touch was derived again, twice and blind, and nothing else changes. Twelve new cases
+  (`mooring-sources-01`, `mooring-start-01`, `mooring-typed-01`, `mooring-state-root-01`, `mooring-window-01` to
+  `-03`, `mooring-instructions-01`, `mooring-fold-01`, `tide-profiles-10` to `-12`) and the shared preset
+  `mooring.json`: 135 preset cases. `tests/README.md` updates the count and the pins.
+- Checker: the State schema is registered, so the Preset schema's cross-file references resolve; State's static
+  checks and lints on a preset's State members (`scope`, `constraint_type`, `constraint_range`, `fallback`, `writer`,
+  `uses`, `migration`, the widened `capture_var`, `bracket_target`; `default`, `unbounded`, `enum_alias`,
+  `migration_value`); the `state` root, its reads and `#set` targets; the three State functions; a loop named after a
+  root; profiles and the summary with "S2 within window N". The SillyTavern converter already declares its variables
+  `any`, so K2 changes nothing it emits; a test asserts it. Sixteen new tests.
+- Trace 0.3 (draft), changed in place for the Preset host (State §17.3, all but item 6, which MORS Lore 0.2 owns):
+  states gain `namespaces` and `locked`; `Commit` gains `seeds`, `lore`, `fallbacks` and `agents`, capture records
+  and errors `binding`, a fold's manual commit `picks`, and `Op` the operations `replace`, `upsert`, `delete`, `lock`
+  and `unlock`, `with`, and `state.` paths with bracket segments; an absent part equals an empty one, and the commit
+  stage still writes `template`, `picks` and `captures`. The `send` event gains the user message's captures and
+  commit; new events `greeting`, `rebuild` and `import`, and `delete` records its folds and the messages rolled back;
+  `reprocess` covers user messages and greetings; `manual` keys `before` and `after` by path (a key without a dot is a
+  `chat` variable). `run.start_state` is the state before the first message, start-state manual commits are `manual`
+  events with `message_id: null`, and the S2 check of §3.6 follows State §8.1, the window level included.
+  `run.owners`, `implements.state` and `settings.agents_enabled`; State's bind diagnostics in `run.diagnostics`;
+  reads and writes of the `state` root; §7's checks and Annexes A and B follow, and a new check `owners`. Every change
+  is additive. The Lantern trace examples gain the `state.lint` (`unbounded`) load diagnostic in `run.diagnostics`.
+
 ## Preset 0.1 revision 15 — 2026-12-25 (each capture on its own, per-capture records)
 - Each capture is all or nothing on its own (§9.4, an editors' decision of 2026-12-25): a capture whose operation
   fails, or whose matching runs over its time budget or cannot run, applies none of its operations and keeps its
