@@ -1,0 +1,156 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-replay-delete-02",
+  "description": "State §10.3: \"Deleting the last messages of the path **rolls their state back**: they leave the path with their commits (§8.1).\" No fold is made; the head is the state after m2. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We tie up wherever there is room."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Maren gives you the east quay and takes four coins.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "clock",
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.clock",
+                "value": "Day 1 · 08:00"
+              }
+            ]
+          },
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.tide",
+                "value": 3
+              }
+            ]
+          },
+          {
+            "capture": "moor",
+            "ops": [
+              {
+                "op": "push",
+                "var": "chat.moorings",
+                "value": "Kestrel"
+              }
+            ]
+          }
+        ]
+      },
+      "manual": [
+        {
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.coins",
+              "value": 6
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m3",
+      "role": "user",
+      "content": "We will stay until nine.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "user_clock",
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.clock",
+                "value": "Day 1 · 09:00"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "m4",
+      "role": "assistant",
+      "content": "The water starts to fall.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.tide",
+                "value": -1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "step": {
+    "kind": "delete",
+    "ids": [
+      "m3",
+      "m4"
+    ]
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · 08:00",
+        "tide": 7,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [
+          "Kestrel"
+        ],
+        "crew": [],
+        "debts": {},
+        "coins": 6,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "path": [
+      {
+        "id": "m0"
+      },
+      {
+        "id": "m1"
+      },
+      {
+        "id": "m2"
+      }
+    ],
+    "diagnostics": []
+  }
+}

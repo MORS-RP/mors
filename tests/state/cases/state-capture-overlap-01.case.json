@@ -1,0 +1,141 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-capture-overlap-01",
+  "description": "State §6.5 step 1: \"All captures read the same text: one capture's `strip` never hides text from another.\" `weather` fails (`not_in_enum`); `log_sky` applies. Step 4 strips `log_sky`'s matches \"except any such range that overlaps the range of a match of a capture that failed: a failed capture's matched text stays whole.\" Its `[WEATHER: fog]` match shares its range with the failed match and stays; `[SKY: grey]` is stripped. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "inline": {
+      "id": "org.mors-rp.tests.harbour-weather-log",
+      "name": "Harbour weather log (conformance fixture)",
+      "description": "Two captures that read the same tag. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+      "variables": [
+        {
+          "name": "weather",
+          "scope": "chat",
+          "type": "text",
+          "default": "calm",
+          "enum": [
+            "calm",
+            "breezy",
+            "squall"
+          ]
+        },
+        {
+          "name": "logbook",
+          "scope": "chat",
+          "type": "list",
+          "default": [],
+          "items": {
+            "type": "text"
+          },
+          "max": 6
+        }
+      ],
+      "captures": [
+        {
+          "id": "weather",
+          "pattern": "\\[WEATHER:\\s{0,4}([a-z]{1,10})\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.weather",
+              "value": "$1"
+            }
+          ]
+        },
+        {
+          "id": "log_sky",
+          "pattern": "\\[(?:WEATHER|SKY):\\s{0,4}([a-z]{1,10})\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "push",
+              "var": "chat.logbook",
+              "value": "$1"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "text": "Mist lies on the water. [WEATHER: fog]\nAbove it the sky stays grey. [SKY: grey]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "weather": "calm",
+        "logbook": [
+          "fog",
+          "grey"
+        ]
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "captures": [
+        {
+          "capture": "log_sky",
+          "ops": [
+            {
+              "op": "push",
+              "var": "chat.logbook",
+              "value": "fog"
+            },
+            {
+              "op": "push",
+              "var": "chat.logbook",
+              "value": "grey"
+            }
+          ]
+        }
+      ],
+      "capture_errors": [
+        {
+          "capture": "weather",
+          "match": 0,
+          "op": 0,
+          "reason": "not_in_enum"
+        }
+      ]
+    },
+    "stored": "Mist lies on the water. [WEATHER: fog]\nAbove it the sky stays grey.",
+    "diagnostics": [
+      {
+        "code": "capture.error",
+        "level": "error",
+        "id": "weather",
+        "path": "/captures/0/ops/0",
+        "data": {
+          "capture": "weather",
+          "match": 0,
+          "op": 0,
+          "reason": "not_in_enum"
+        }
+      }
+    ]
+  }
+}

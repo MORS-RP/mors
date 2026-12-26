@@ -1,0 +1,107 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-capture-as-02",
+  "description": "State §6.3 step 2: \"With `as` (a string value only), as MORS Preset §9.4 defines it: `text`, `number`, `bool`, `json`, failing `not_numeric`, `not_bool` or `json`; on a `replace`, `as` converts `with` too, when it is a string.\" `soundings` is a list without `items`, so typed resolution alone would keep both texts; with `as: \"number\"` the resolved `replace` holds 5 and 6, and the item 5 becomes 6 (§5.2). The capture writes a list without `max`, so the `unbounded` lint (§3.5) is reported at \"the variable's declaration\" (§14). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "inline": {
+      "id": "org.mors-rp.tests.soundings",
+      "name": "Soundings (conformance fixture)",
+      "description": "A leadsman's soundings, a list without an item type, corrected by a capture with `as`. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+      "state_version": "1",
+      "variables": [
+        {
+          "name": "soundings",
+          "scope": "chat",
+          "type": "list",
+          "default": [
+            3,
+            5,
+            7
+          ]
+        }
+      ],
+      "captures": [
+        {
+          "id": "resound",
+          "pattern": "\\[SOUNDING\\s{1,4}([0-9]{1,2})\\s{1,4}TO\\s{1,4}([0-9]{1,2})\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "replace",
+              "var": "chat.soundings",
+              "value": "$1",
+              "with": "$2",
+              "as": "number"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The leadsman swings the lead."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Sound again at the second mark."
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "text": "The leadsman calls the mark again. [SOUNDING 5 TO 6]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "soundings": [
+          3,
+          6,
+          7
+        ]
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "captures": [
+        {
+          "capture": "resound",
+          "ops": [
+            {
+              "op": "replace",
+              "var": "chat.soundings",
+              "value": 5,
+              "with": 6
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "The leadsman calls the mark again.",
+    "diagnostics": [
+      {
+        "code": "state.lint",
+        "level": "warning",
+        "id": "soundings",
+        "path": "/variables/0",
+        "data": {
+          "check": "unbounded"
+        }
+      }
+    ]
+  }
+}

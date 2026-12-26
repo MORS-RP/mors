@@ -1,0 +1,102 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-capture-greeting-01",
+  "description": "State §9.2: the host records the card's `seeds` as the chat's start seeds, and \"When it creates a greeting swipe for greeting `i`, it records `greetings[\"i\"]` as that swipe's seed part.\" §6.4: `greeting` captures read \"the greeting's baseline (§9: initial values and start seeds), then its seed part\". `greeting_cargo` pushes the cargo; the reply capture `cargo` does not run on a greeting. Greeting commits conform with no base (§5.4). No verdicts, so no `fallbacks`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "card": {
+    "mors_state": {
+      "seeds": [
+        {
+          "var": "chat.clock",
+          "value": "Day 1 · 05:40"
+        }
+      ],
+      "greetings": {
+        "1": [
+          {
+            "var": "chat.tide",
+            "value": 6
+          },
+          {
+            "var": "chat.weather",
+            "value": "breezy"
+          }
+        ]
+      }
+    }
+  },
+  "start": {
+    "seeds": [
+      {
+        "op": "set",
+        "var": "chat.clock",
+        "value": "Day 1 · 05:40"
+      }
+    ]
+  },
+  "history": [],
+  "step": {
+    "kind": "greeting",
+    "id": "m0",
+    "card_greeting": 1,
+    "text": "Fog sits on the outer mole. Ansel hauls a crate aboard. [CARGO+ lamp oil]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · 05:40",
+        "tide": 6,
+        "weather": "breezy",
+        "trust": "wary",
+        "cargo": [
+          "lamp oil"
+        ],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "seeds": [
+        {
+          "op": "set",
+          "var": "chat.tide",
+          "value": 6
+        },
+        {
+          "op": "set",
+          "var": "chat.weather",
+          "value": "breezy"
+        }
+      ],
+      "captures": [
+        {
+          "capture": "greeting_cargo",
+          "ops": [
+            {
+              "op": "push",
+              "var": "chat.cargo",
+              "value": "lamp oil"
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "Fog sits on the outer mole. Ansel hauls a crate aboard.",
+    "diagnostics": []
+  }
+}

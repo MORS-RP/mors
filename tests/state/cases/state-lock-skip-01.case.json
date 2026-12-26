@@ -1,0 +1,191 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-lock-skip-01",
+  "description": "State §10.4: \"Their operations on the variable, or on any key path under it, are skipped (§5.2 step 2), with `state.locked` when they are made.\" §7.2: \"an operation that a lock skipped is recorded like any other (a capture's, in its capture record)\". The lore effect on `chat.lamp_lit`, the template write to it and the capture's write to `chat.debts[\"Maren\"]` are skipped and recorded, each with `state.locked`; `beacon` is written. Per §14 the lore effect's item carries the entry's ref, and the capture's `data.var` is \"the path of the skipped operation with its key segments normalised\", `chat.debts[\"maren\"]` under `keys: \"lower\"`; none has a `path`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset",
+      "lore"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "books": [
+    {
+      "binding": "breakwater",
+      "kind": "chat",
+      "rank": 1,
+      "book": {
+        "path": "../documents/breakwater.book.json"
+      }
+    }
+  ],
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Maren chalks your debt on the slate.",
+      "manual": [
+        {
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.debts",
+              "value": {
+                "maren": 2
+              }
+            },
+            {
+              "op": "lock",
+              "var": "chat.debts"
+            },
+            {
+              "op": "lock",
+              "var": "chat.lamp_lit"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m3",
+      "role": "user",
+      "content": "Light the lamp, please."
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m4",
+    "writes": [
+      {
+        "block": "harbour_state",
+        "target": "chat.lamp_lit",
+        "value": true
+      }
+    ],
+    "lore": [
+      "breakwater/lamp_room"
+    ],
+    "text": "Maren chalks another line on the slate. [DEBT Maren: 5]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {
+          "maren": 2
+        },
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {
+        "breakwater": {
+          "tolls": 0,
+          "beacon": "lit",
+          "sightings": 0
+        }
+      },
+      "locked": [
+        "chat.debts",
+        "chat.lamp_lit"
+      ]
+    },
+    "commit": {
+      "lore": [
+        {
+          "ref": {
+            "binding": "breakwater",
+            "entry": "lamp_room"
+          },
+          "ops": [
+            {
+              "op": "set",
+              "var": "state.breakwater.beacon",
+              "value": "lit"
+            },
+            {
+              "op": "set",
+              "var": "chat.lamp_lit",
+              "value": true
+            }
+          ]
+        }
+      ],
+      "template": [
+        {
+          "op": "set",
+          "var": "chat.lamp_lit",
+          "value": true
+        }
+      ],
+      "picks": {},
+      "captures": [
+        {
+          "capture": "debt",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.debts[\"Maren\"]",
+              "value": 5
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "Maren chalks another line on the slate.",
+    "diagnostics": [
+      {
+        "code": "state.locked",
+        "level": "info",
+        "id": "breakwater/lamp_room",
+        "path": null,
+        "data": {
+          "var": "chat.lamp_lit",
+          "writer": "lore:breakwater"
+        }
+      },
+      {
+        "code": "state.locked",
+        "level": "info",
+        "id": "harbour_state",
+        "path": null,
+        "data": {
+          "var": "chat.lamp_lit",
+          "writer": "preset"
+        }
+      },
+      {
+        "code": "state.locked",
+        "level": "info",
+        "id": "debt",
+        "path": null,
+        "data": {
+          "writer": "preset",
+          "var": "chat.debts[\"maren\"]"
+        }
+      }
+    ]
+  }
+}

@@ -9,7 +9,7 @@ how thirteen apps and exports store chats.
 Companion documents: [MORS Preset 0.1](../../preset/0.1/spec.md) (§6.2 history, §9 state, §12 forbidden fields),
 [MORS Lore 0.1](../../lore/0.1/spec.md) (§6.4 activation history), the [MORS Trace 0.3](../../trace/0.3/spec.md)
 draft (§2.9 ids, §3.7 privacy), [MORS Logic 0.1](../../logic/0.1/spec.md) (§4: the RFC 8785 form), and MORS State 0.1
-(draft, in review as [pull request 14](https://github.com/MORS-RP/mors/pull/14)), whose commit parts and snapshot a
+([draft](../../state/0.1/spec.md)), whose commit parts and snapshot a
 chat carries. Everything in this text works with MORS Preset 0.1 §9 alone; MORS State adds parts.
 Schema: [`schemas/chat/0.1/schema.json`](../../../schemas/chat/0.1/schema.json): the header line, the message line,
 and the JSON equivalent.

@@ -1,0 +1,184 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-import-06",
+  "description": "State §12.3 step 3: \"A document that fails the schema, or whose `head` does not match its `owners`, is not imported (`state.import`, `data.reason` `format` or `owners`).\" `level` \"S3\" fails the State schema, so the chat keeps its start, its commits and its manual commits, and its head is unchanged. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "start": {
+    "seeds": [
+      {
+        "op": "set",
+        "var": "chat.clock",
+        "value": "Day 1 · 05:40"
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We arrive at six."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Maren waves you in.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.tide",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "manual": [
+        {
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.coins",
+              "value": 9
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "step": {
+    "kind": "import",
+    "document": {
+      "inline": {
+        "format": "mors.state",
+        "version": "0.1",
+        "owners": [
+          {
+            "key": "chat",
+            "kind": "preset",
+            "id": "org.mors-rp.tests.harbour-log",
+            "state_version": "1"
+          }
+        ],
+        "level": "S3",
+        "position": {
+          "messages": 3
+        },
+        "head": {
+          "chat": {
+            "clock": "Day 1 · dawn",
+            "tide": 6,
+            "weather": "calm",
+            "trust": "wary",
+            "cargo": [],
+            "moorings": [],
+            "crew": [],
+            "debts": {},
+            "coins": 8,
+            "lamp_lit": false
+          },
+          "picks": {}
+        }
+      }
+    }
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · 05:40",
+        "tide": 5,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 9,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "start": {
+      "base": null,
+      "seeds": [
+        {
+          "op": "set",
+          "var": "chat.clock",
+          "value": "Day 1 · 05:40"
+        }
+      ],
+      "manual": []
+    },
+    "path": [
+      {
+        "id": "m0",
+        "commit": {},
+        "manual": []
+      },
+      {
+        "id": "m1",
+        "commit": {},
+        "manual": []
+      },
+      {
+        "id": "m2",
+        "commit": {
+          "captures": [
+            {
+              "capture": "tide",
+              "ops": [
+                {
+                  "op": "add",
+                  "var": "chat.tide",
+                  "value": 1
+                }
+              ]
+            }
+          ]
+        },
+        "manual": [
+          {
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.coins",
+                "value": 9
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "diagnostics": [
+      {
+        "code": "state.import",
+        "level": "warning",
+        "id": null,
+        "path": null,
+        "data": {
+          "reason": "format"
+        }
+      }
+    ]
+  }
+}

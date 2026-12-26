@@ -1,0 +1,110 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-conform-step-01",
+  "description": "State §5.4: \"The **base** of a variable for a commit is its value in the baseline of the commit's message\", here 9 (the greeting's seed, conformed with no base). \"Each of their writes is conformed with the base, so after any number of writes in those parts the variable is within `max_step` of its baseline value.\" §3.4 step 4: \"with `max_step` s and a number base `b`, it is clamped to [`b` − s, `b` + s]\". The template write 7 lies in [6, 12] and stays 7; the capture's -3 gives 4, clamped to 6, and its -2 gives 4 again, clamped to 6. The template part records the write and the capture record both operations, as requested (§7.2). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "card": {
+    "mors_state": {
+      "greetings": {
+        "0": [
+          {
+            "var": "chat.tide",
+            "value": 9
+          }
+        ]
+      }
+    }
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut.",
+      "card_greeting": 0,
+      "commit": {
+        "seeds": [
+          {
+            "op": "set",
+            "var": "chat.tide",
+            "value": 9
+          }
+        ]
+      }
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "The swell is up. Can we still come in?"
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "writes": [
+      {
+        "block": "harbour_state",
+        "target": "chat.tide",
+        "value": 7
+      }
+    ],
+    "text": "The water drops away from the quay wall. [TIDE -3]\nBy noon the mud shows. [TIDE -2]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 6,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "template": [
+        {
+          "op": "set",
+          "var": "chat.tide",
+          "value": 7
+        }
+      ],
+      "captures": [
+        {
+          "capture": "tide",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.tide",
+              "value": -3
+            },
+            {
+              "op": "add",
+              "var": "chat.tide",
+              "value": -2
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "The water drops away from the quay wall.\nBy noon the mud shows.",
+    "diagnostics": []
+  }
+}

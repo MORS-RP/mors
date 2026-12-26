@@ -1,0 +1,103 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-lock-continue-01",
+  "description": "State §15.1 item 5: a continue's \"template writes themselves meet locks where they replay, in the target's template part before the target's manual commits (§7.1): a lock switched on in those manual commits does not skip them, and no `state.locked` is reported for them (§10.4).\" The continue appends its write of 6 to m2's template part (§7.3), which replays before m2's manual commit that locks `coins`, so coins is 6 and stays locked. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "What is the toll?"
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Maren names the toll.",
+      "raw": "Maren names the toll.",
+      "commit": {
+        "template": [
+          {
+            "op": "set",
+            "var": "chat.coins",
+            "value": 8
+          }
+        ]
+      },
+      "manual": [
+        {
+          "ops": [
+            {
+              "op": "lock",
+              "var": "chat.coins"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "continue",
+    "target": "m2",
+    "text": " She counts out your change.",
+    "writes": [
+      {
+        "block": "harbour_state",
+        "target": "chat.coins",
+        "value": 6
+      }
+    ]
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 6,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": [
+        "chat.coins"
+      ]
+    },
+    "commit": {
+      "template": [
+        {
+          "op": "set",
+          "var": "chat.coins",
+          "value": 8
+        },
+        {
+          "op": "set",
+          "var": "chat.coins",
+          "value": 6
+        }
+      ]
+    },
+    "stored": "Maren names the toll. She counts out your change.",
+    "diagnostics": []
+  }
+}

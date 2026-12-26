@@ -1,0 +1,208 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-owner-missing-01",
+  "description": "State §4.2: \"a dependency that is not `optional` on a key that no bound owner holds is `state.missing_dependency` (warning, `data.namespace`); so is a listed variable that its owner does not declare (`data.namespace`, `data.var`), optional or not.\" §4.3: \"A target whose owner is bound but does not declare the variable is `state.missing_dependency` (with `var`)\", which disables `fare_board`'s effects whole, and \"A write to a namespace that no bound owner holds is not an error: its operation is recorded and has no effect\", so `customs_stamp` keeps its lore item. Ids and paths as §14 gives them for bind diagnostics. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset",
+      "lore"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "books": [
+    {
+      "binding": "ferry",
+      "kind": "chat",
+      "rank": 1,
+      "book": {
+        "inline": {
+          "book": {
+            "id": "org.mors-rp.tests.ferry-office",
+            "name": "Ferry office (conformance fixture)",
+            "description": "The ferry office on the quay. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+            "state": {
+              "namespace": "ferry",
+              "uses": [
+                {
+                  "namespace": "chat",
+                  "variables": [
+                    "coins",
+                    "ferry_fee"
+                  ]
+                },
+                {
+                  "namespace": "customs"
+                }
+              ],
+              "variables": [
+                {
+                  "name": "crossings",
+                  "type": "number",
+                  "default": 0,
+                  "min": 0,
+                  "integer": true
+                }
+              ]
+            }
+          },
+          "entries": [
+            {
+              "id": "fare_board",
+              "content": "The fare board by the hatch lists the crossing fee.",
+              "effects": [
+                {
+                  "op": "add",
+                  "var": "state.ferry.crossings",
+                  "value": 1
+                },
+                {
+                  "op": "set",
+                  "var": "chat.ferry_fee",
+                  "value": 3
+                }
+              ]
+            },
+            {
+              "id": "gangway",
+              "content": "The gangway is lowered for every crossing.",
+              "effects": [
+                {
+                  "op": "add",
+                  "var": "state.ferry.crossings",
+                  "value": 1
+                }
+              ]
+            },
+            {
+              "id": "customs_stamp",
+              "content": "Customs stamps the papers of every passenger.",
+              "effects": [
+                {
+                  "op": "set",
+                  "var": "state.customs.stamped",
+                  "value": true
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "When does the ferry leave?"
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "lore": [
+      "ferry/fare_board",
+      "ferry/gangway",
+      "ferry/customs_stamp"
+    ],
+    "text": "The ferry office opens its hatch."
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {
+        "ferry": {
+          "crossings": 1
+        }
+      },
+      "locked": []
+    },
+    "commit": {
+      "lore": [
+        {
+          "ref": {
+            "binding": "ferry",
+            "entry": "customs_stamp"
+          },
+          "ops": [
+            {
+              "op": "set",
+              "var": "state.customs.stamped",
+              "value": true
+            }
+          ]
+        },
+        {
+          "ref": {
+            "binding": "ferry",
+            "entry": "gangway"
+          },
+          "ops": [
+            {
+              "op": "add",
+              "var": "state.ferry.crossings",
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "template": [],
+      "picks": {},
+      "captures": []
+    },
+    "stored": "The ferry office opens its hatch.",
+    "diagnostics": [
+      {
+        "code": "state.missing_dependency",
+        "level": "warning",
+        "id": "chat",
+        "path": "/book/state/uses/0/variables/1",
+        "data": {
+          "namespace": "chat",
+          "var": "ferry_fee"
+        }
+      },
+      {
+        "code": "state.missing_dependency",
+        "level": "warning",
+        "id": "customs",
+        "path": "/book/state/uses/1",
+        "data": {
+          "namespace": "customs"
+        }
+      },
+      {
+        "code": "state.missing_dependency",
+        "level": "warning",
+        "id": "chat",
+        "path": "/entries/0/effects/1",
+        "data": {
+          "namespace": "chat",
+          "var": "chat.ferry_fee"
+        }
+      }
+    ]
+  }
+}

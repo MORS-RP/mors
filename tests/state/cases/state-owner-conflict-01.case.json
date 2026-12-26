@@ -1,0 +1,126 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-owner-conflict-01",
+  "description": "State §4.1: \"When two owners of a chat claim one key, the earlier in owner order keeps it. The later is refused at bind with `state.namespace_conflict` (error): its declarations are not used\". `tidewater` (rank 1) keeps `harbour`; `anchorage` (rank 2) is refused, so neither its `gulls` default nor `boats` appears. The item carries \"the contested key\" and points at \"the member of the refused document that claims the key\" (§14), in `anchorage`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset",
+      "lore"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "books": [
+    {
+      "binding": "anchorage",
+      "kind": "chat",
+      "rank": 2,
+      "book": {
+        "inline": {
+          "book": {
+            "id": "org.mors-rp.tests.anchorage",
+            "name": "Anchorage (conformance fixture)",
+            "state": {
+              "namespace": "harbour",
+              "variables": [
+                {
+                  "name": "gulls",
+                  "type": "number",
+                  "default": 9
+                },
+                {
+                  "name": "boats",
+                  "type": "number",
+                  "default": 2
+                }
+              ]
+            }
+          },
+          "entries": []
+        }
+      }
+    },
+    {
+      "binding": "tidewater",
+      "kind": "chat",
+      "rank": 1,
+      "book": {
+        "inline": {
+          "book": {
+            "id": "org.mors-rp.tests.tidewater",
+            "name": "Tidewater (conformance fixture)",
+            "state": {
+              "namespace": "harbour",
+              "variables": [
+                {
+                  "name": "gulls",
+                  "type": "number",
+                  "default": 3
+                }
+              ]
+            }
+          },
+          "entries": []
+        }
+      }
+    }
+  ],
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "text": "Gulls wheel over the harbour."
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {
+        "harbour": {
+          "gulls": 3
+        }
+      },
+      "locked": []
+    },
+    "commit": {},
+    "stored": "Gulls wheel over the harbour.",
+    "diagnostics": [
+      {
+        "code": "state.namespace_conflict",
+        "level": "error",
+        "id": "harbour",
+        "path": "/book/state/namespace",
+        "data": {
+          "namespace": "harbour"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,215 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-import-02",
+  "description": "State §12.3 step 2 (the second pass's import fix): without `log` the importer \"records `head`, as it came, as the chat start's `base`\", \"undeclared values and their locks included\", and normalises the base each time it derives a state from it, so `bell_rung` stays in the base and tide 12 and weather \"fog\" stay as they came. \"The base already holds the effect of the chat's start and of the imported messages, so the importer removes the start's seeds and manual commits and any commits and manual commits those messages had.\" §11.3 step 2: tide 12 is conformed to 10; \"if that fails (a wrong type, a value outside the enum), the variable takes its initial value\", so `weather` becomes \"calm\"; the lock is kept. The head is not changed by the removed seeds and commits, which are not applied a second time. Each `state.migrate` carries the owner's key and no `path` (§14). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "start": {
+    "seeds": [
+      {
+        "op": "set",
+        "var": "chat.clock",
+        "value": "Day 1 · 05:40"
+      }
+    ],
+    "manual": [
+      {
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.weather",
+            "value": "breezy"
+          }
+        ]
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We arrive at six."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Maren waves you in.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.tide",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "manual": [
+        {
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.coins",
+              "value": 9
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "step": {
+    "kind": "import",
+    "document": {
+      "inline": {
+        "format": "mors.state",
+        "version": "0.1",
+        "owners": [
+          {
+            "key": "chat",
+            "kind": "preset",
+            "id": "org.mors-rp.tests.harbour-log",
+            "state_version": "1"
+          }
+        ],
+        "level": "S1",
+        "position": {
+          "messages": 3
+        },
+        "head": {
+          "chat": {
+            "clock": "Day 3 · 11:00",
+            "tide": 12,
+            "weather": "fog",
+            "trust": "easy",
+            "cargo": [
+              "salt"
+            ],
+            "moorings": [],
+            "crew": [],
+            "debts": {
+              "maren": 2
+            },
+            "coins": 4,
+            "lamp_lit": true,
+            "bell_rung": true
+          },
+          "picks": {},
+          "locked": [
+            "chat.coins"
+          ]
+        }
+      }
+    }
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 3 · 11:00",
+        "tide": 10,
+        "weather": "calm",
+        "trust": "easy",
+        "cargo": [
+          "salt"
+        ],
+        "moorings": [],
+        "crew": [],
+        "debts": {
+          "maren": 2
+        },
+        "coins": 4,
+        "lamp_lit": true
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": [
+        "chat.coins"
+      ]
+    },
+    "start": {
+      "base": {
+        "chat": {
+          "clock": "Day 3 · 11:00",
+          "tide": 12,
+          "weather": "fog",
+          "trust": "easy",
+          "cargo": [
+            "salt"
+          ],
+          "moorings": [],
+          "crew": [],
+          "debts": {
+            "maren": 2
+          },
+          "coins": 4,
+          "lamp_lit": true,
+          "bell_rung": true
+        },
+        "picks": {},
+        "locked": [
+          "chat.coins"
+        ]
+      },
+      "seeds": [],
+      "manual": []
+    },
+    "path": [
+      {
+        "id": "m0",
+        "commit": {},
+        "manual": []
+      },
+      {
+        "id": "m1",
+        "commit": {},
+        "manual": []
+      },
+      {
+        "id": "m2",
+        "commit": {},
+        "manual": []
+      }
+    ],
+    "diagnostics": [
+      {
+        "code": "state.migrate",
+        "level": "info",
+        "id": "chat",
+        "path": null,
+        "data": {
+          "namespace": "chat",
+          "kind": "normalise",
+          "var": "chat.tide"
+        }
+      },
+      {
+        "code": "state.migrate",
+        "level": "info",
+        "id": "chat",
+        "path": null,
+        "data": {
+          "namespace": "chat",
+          "kind": "default",
+          "var": "chat.weather"
+        }
+      }
+    ]
+  }
+}

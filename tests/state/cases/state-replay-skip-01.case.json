@@ -1,0 +1,231 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-replay-skip-01",
+  "description": "State §8.1: \"the operations of one capture record, one lore entry, an agent part and a manual commit are skipped whole (the path names the first operation that does not apply, such as `…/captures/<i>/ops/<j>` for operation j of capture record i)\". Under version 2, Ivo's post \"galley\" is off the new enum, so the `crew` record is skipped whole, Ansel's upsert included, while the `clock` record applies. §11.4: \"When a bound owner's `state_version` differs from the recorded one, the engine reports `state.migrate` with `data.kind` `version`\". The `state.migrate` item carries the owner's key and no `path` (§14). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "inline": {
+      "id": "org.mors-rp.tests.crew-roster",
+      "name": "Crew roster (conformance fixture)",
+      "description": "A keyed crew list. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+      "state_version": "1",
+      "variables": [
+        {
+          "name": "clock",
+          "scope": "chat",
+          "type": "text",
+          "default": "Day 1 · dawn",
+          "max_length": 24
+        },
+        {
+          "name": "crew",
+          "scope": "chat",
+          "type": "list",
+          "default": [],
+          "key": "name",
+          "max": 4,
+          "items": {
+            "type": "map",
+            "fields": {
+              "name": {
+                "type": "text"
+              },
+              "post": {
+                "type": "text"
+              }
+            }
+          }
+        }
+      ],
+      "captures": [
+        {
+          "id": "clock",
+          "matches": "last",
+          "pattern": "\\[CLOCK:\\s{0,4}([^\\]\\n]{1,40}?)\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.clock",
+              "value": "$1"
+            }
+          ]
+        },
+        {
+          "id": "crew",
+          "pattern": "\\[CREW\\s{1,4}([^|\\]\\n]{1,20}?)\\s{0,4}\\|\\s{0,4}([^\\]\\n]{1,20}?)\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "upsert",
+              "var": "chat.crew",
+              "value": {
+                "name": "$1",
+                "post": "$2"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Who is on the roster?"
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Two hands sign on before eight.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "clock",
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.clock",
+                "value": "Day 1 · 08:00"
+              }
+            ]
+          },
+          {
+            "capture": "crew",
+            "ops": [
+              {
+                "op": "upsert",
+                "var": "chat.crew",
+                "value": {
+                  "name": "Ansel",
+                  "post": "deck"
+                }
+              },
+              {
+                "op": "upsert",
+                "var": "chat.crew",
+                "value": {
+                  "name": "Ivo",
+                  "post": "galley"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "step": {
+    "kind": "bind",
+    "preset": {
+      "inline": {
+        "id": "org.mors-rp.tests.crew-roster",
+        "name": "Crew roster (conformance fixture)",
+        "description": "A keyed crew list. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+        "state_version": "2",
+        "variables": [
+          {
+            "name": "clock",
+            "scope": "chat",
+            "type": "text",
+            "default": "Day 1 · dawn",
+            "max_length": 24
+          },
+          {
+            "name": "crew",
+            "scope": "chat",
+            "type": "list",
+            "default": [],
+            "key": "name",
+            "max": 4,
+            "items": {
+              "type": "map",
+              "fields": {
+                "name": {
+                  "type": "text"
+                },
+                "post": {
+                  "type": "text",
+                  "enum": [
+                    "deck",
+                    "helm"
+                  ]
+                }
+              }
+            }
+          }
+        ],
+        "captures": [
+          {
+            "id": "clock",
+            "matches": "last",
+            "pattern": "\\[CLOCK:\\s{0,4}([^\\]\\n]{1,40}?)\\s{0,4}\\]",
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.clock",
+                "value": "$1"
+              }
+            ]
+          },
+          {
+            "id": "crew",
+            "pattern": "\\[CREW\\s{1,4}([^|\\]\\n]{1,20}?)\\s{0,4}\\|\\s{0,4}([^\\]\\n]{1,20}?)\\s{0,4}\\]",
+            "ops": [
+              {
+                "op": "upsert",
+                "var": "chat.crew",
+                "value": {
+                  "name": "$1",
+                  "post": "$2"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · 08:00",
+        "crew": []
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "diagnostics": [
+      {
+        "code": "state.migrate",
+        "level": "info",
+        "id": "chat",
+        "path": null,
+        "data": {
+          "namespace": "chat",
+          "kind": "version",
+          "from": "1",
+          "to": "2"
+        }
+      },
+      {
+        "code": "state.replay",
+        "level": "warning",
+        "id": "m2",
+        "path": "/history/2/commit/captures/1/ops/1"
+      }
+    ]
+  }
+}

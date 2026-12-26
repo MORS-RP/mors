@@ -1,0 +1,125 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-manual-refused-01",
+  "description": "State §10.2: \"Each change is a manual commit: resolved operations, all or nothing\"; \"When one fails, the whole manual commit is refused with `state.manual_refused` (warning, `data.op` and `data.reason`).\" \"fog\" fails at operation 1 (`not_in_enum`), so nothing is attached to m2, the lock included. Per §14, \"`state.manual_refused` and `state.import` carry none\" (no id), and the diagnostic has no `path`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "How is the tide?"
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Running, and rising.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.tide",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "step": {
+    "kind": "manual",
+    "ops": [
+      {
+        "op": "set",
+        "var": "chat.coins",
+        "value": 3
+      },
+      {
+        "op": "set",
+        "var": "chat.weather",
+        "value": "fog"
+      },
+      {
+        "op": "lock",
+        "var": "chat.coins"
+      }
+    ]
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 6,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "path": [
+      {
+        "id": "m0",
+        "commit": {}
+      },
+      {
+        "id": "m1",
+        "commit": {}
+      },
+      {
+        "id": "m2",
+        "commit": {
+          "captures": [
+            {
+              "capture": "tide",
+              "ops": [
+                {
+                  "op": "add",
+                  "var": "chat.tide",
+                  "value": 2
+                }
+              ]
+            }
+          ]
+        },
+        "manual": []
+      }
+    ],
+    "diagnostics": [
+      {
+        "code": "state.manual_refused",
+        "level": "warning",
+        "id": null,
+        "path": null,
+        "data": {
+          "op": 1,
+          "reason": "not_in_enum"
+        }
+      }
+    ]
+  }
+}

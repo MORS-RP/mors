@@ -1,0 +1,87 @@
+{
+  "book": {
+    "id": "org.mors-rp.examples.the-reach",
+    "name": "The Reach (MORS State example)",
+    "language": "en",
+    "license": "CC0-1.0",
+    "state": {
+      "namespace": "reach",
+      "level": "S2",
+      "state_version": "1",
+      "uses": [ { "namespace": "chat", "variables": ["clock", "heron_seen", "odile_trust", "tension"] } ],
+      "variables": [
+        { "name": "crossed", "type": "bool", "default": false, "description": "The first crossing has happened." },
+        { "name": "heron_revealed", "type": "bool", "default": false, "description": "The Heron's secret has been told." },
+        {
+          "name": "tolls_paid", "type": "number", "default": 0, "min": 0, "integer": true, "writers": ["preset"],
+          "description": "Tolls paid at Brann's post; the preset's [TOLL: +1] capture counts them.",
+          "display": { "label": "Tolls paid", "widget": "number" }
+        },
+        {
+          "name": "river", "type": "text", "default": "running",
+          "enum": ["slack", "running", "flood"], "ignore_case": true,
+          "description": "How the Reach runs; the book's own [RIVER: …] capture moves it.",
+          "instructions": "When the river changes, write [RIVER: slack], [RIVER: running] or [RIVER: flood].",
+          "display": { "label": "The river", "widget": "badge" }
+        }
+      ],
+      "captures": [
+        {
+          "id": "river",
+          "pattern": "\\[RIVER:\\s{0,4}([A-Za-z]{1,10})\\s{0,4}\\]",
+          "ops": [ { "op": "set", "var": "state.reach.river", "value": "$1" } ]
+        }
+      ]
+    }
+  },
+  "groups": [
+    { "name": "toll_scenes", "when": "chat.tension >= 4" }
+  ],
+  "entries": [
+    {
+      "id": "first_crossing",
+      "content": "The Wren has never carried a passenger who paid in full. Odile keeps the first crossing of every stranger in her head like a debt.",
+      "activation": { "mode": "always", "when": "not state.reach.crossed" },
+      "effects": [ { "op": "set", "var": "state.reach.crossed", "value": true } ]
+    },
+    {
+      "id": "heron_rumour",
+      "content": "River folk say the carved heron on the Wren's bow turns its head toward drowned things.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [ { "type": "keyword", "keys": ["heron"] } ],
+        "when": "not state.reach.heron_revealed"
+      }
+    },
+    {
+      "id": "heron_truth",
+      "content": "The heron on the bow is carved from the door of the old toll house, the night Brann's father let the river take it.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [ { "type": "keyword", "keys": ["heron"] } ],
+        "when": "state_rank('chat.odile_trust', chat.odile_trust) >= 2"
+      },
+      "effects": [
+        { "op": "set", "var": "state.reach.heron_revealed", "value": true },
+        { "op": "set", "var": "chat.heron_seen", "value": true }
+      ]
+    },
+    {
+      "id": "toll_brann",
+      "content": "Brann weighs every coin on a brass scale and keeps the copper ones in a jar he never empties.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [ { "type": "keyword", "keys": ["toll", "Brann"] } ],
+        "group": { "names": ["toll_scenes"] }
+      }
+    },
+    {
+      "id": "night_crossing",
+      "content": "At night the Reach runs faster than it looks, and the far bank lights its lamps one by one.",
+      "activation": {
+        "mode": "always",
+        "when": "activations('night_crossing') < 2 and contains(chat.clock, 'night')"
+      }
+    }
+  ]
+}

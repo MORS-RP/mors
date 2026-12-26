@@ -1,0 +1,108 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-lock-message-01",
+  "description": "State §10.4: \"A lock switched on a message holds from its manual commit on: the message's own parts replay before its manual commits (§7.1), also after a continue or a reprocess\". The reprocess gives m2 its `[TIDE +2]` record, which applies before m2's lock; m4's +1 replays under the lock and is skipped, without a diagnostic on replay (§5.2 step 2). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Maren marks the tide board. [TIDE +2]",
+      "manual": [
+        {
+          "ops": [
+            {
+              "op": "lock",
+              "var": "chat.tide"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m3",
+      "role": "user",
+      "content": "And now?"
+    },
+    {
+      "id": "m4",
+      "role": "assistant",
+      "content": "The water keeps rising.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.tide",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "step": {
+    "kind": "reprocess",
+    "target": "m2"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 6,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": [
+        "chat.tide"
+      ]
+    },
+    "commit": {
+      "captures": [
+        {
+          "capture": "tide",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.tide",
+              "value": 2
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "Maren marks the tide board. [TIDE +2]",
+    "diagnostics": []
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-conform-keyed-01",
+  "description": "State §5.2 (`upsert`): \"on a list whose type has `key` k: the first item whose k equals `value`'s k takes every member of `value` (its other members stay, its position stays); with none, `value` is appended\". §6.3: \"every string in it, map keys included, is a capture template\". Ansel's post changes in place; Ivo is appended. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Ansel signs on as deckhand.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "crew",
+            "ops": [
+              {
+                "op": "upsert",
+                "var": "chat.crew",
+                "value": {
+                  "name": "Ansel",
+                  "post": "deck"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "m3",
+      "role": "user",
+      "content": "Who is cooking tonight?"
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m4",
+    "text": "Ansel takes the helm and Ivo lights the galley stove. [CREW Ansel | helm] [CREW Ivo | galley]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [
+          {
+            "name": "Ansel",
+            "post": "helm"
+          },
+          {
+            "name": "Ivo",
+            "post": "galley"
+          }
+        ],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "captures": [
+        {
+          "capture": "crew",
+          "ops": [
+            {
+              "op": "upsert",
+              "var": "chat.crew",
+              "value": {
+                "name": "Ansel",
+                "post": "helm"
+              }
+            },
+            {
+              "op": "upsert",
+              "var": "chat.crew",
+              "value": {
+                "name": "Ivo",
+                "post": "galley"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "Ansel takes the helm and Ivo lights the galley stove.",
+    "diagnostics": []
+  }
+}

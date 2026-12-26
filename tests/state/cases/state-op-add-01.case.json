@@ -1,0 +1,126 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-op-add-01",
+  "description": "State §5.2, the `add` row, fails with \"`not_numeric` (a current value that is not a number, a numeric string included, such as `\"5\"` held by an `any` variable; a step that is not an integer; a sum that is not finite)\". `tally` has no `type` and holds its default \"5\", so the `tally` capture fails alone, \"its matched text is not stripped\", and the `coins` capture applies (§5.3, §6.5). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "inline": {
+      "id": "org.mors-rp.tests.purser",
+      "name": "Purser (conformance fixture)",
+      "description": "A purser's tally, kept as text in an `any` variable, beside a number. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+      "state_version": "1",
+      "variables": [
+        {
+          "name": "tally",
+          "scope": "chat",
+          "default": "5"
+        },
+        {
+          "name": "coins",
+          "scope": "chat",
+          "type": "number",
+          "default": 10,
+          "min": 0,
+          "integer": true
+        }
+      ],
+      "captures": [
+        {
+          "id": "tally",
+          "pattern": "\\[TALLY\\s{0,4}([+-][0-9]{1,2})\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.tally",
+              "value": "$1"
+            }
+          ]
+        },
+        {
+          "id": "coins",
+          "pattern": "\\[COINS\\s{0,4}([+-][0-9]{1,2})\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.coins",
+              "value": "$1"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The purser unlocks the chest."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Pay the boy three coins."
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "text": "The purser counts the chest twice. [TALLY +2] [COINS -3]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "tally": "5",
+        "coins": 7
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "captures": [
+        {
+          "capture": "coins",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.coins",
+              "value": -3
+            }
+          ]
+        }
+      ],
+      "capture_errors": [
+        {
+          "capture": "tally",
+          "match": 0,
+          "op": 0,
+          "reason": "not_numeric"
+        }
+      ]
+    },
+    "stored": "The purser counts the chest twice. [TALLY +2]",
+    "diagnostics": [
+      {
+        "code": "capture.error",
+        "level": "error",
+        "id": "tally",
+        "path": "/captures/0/ops/0",
+        "data": {
+          "capture": "tally",
+          "match": 0,
+          "op": 0,
+          "reason": "not_numeric"
+        }
+      }
+    ]
+  }
+}

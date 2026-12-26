@@ -1,0 +1,244 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-import-08",
+  "description": "State §12.3 step 3: \"Each reason found gives its own `state.import` (`swipe` and `hash` both, when both differ; `hash` once, however many hashes differ)\". The document's last swipe is 0 while m2 shows swipe 1, and the hashes it gives for m0 and m1 are not those of their stored texts, so one `swipe` and one `hash`. The importer falls back to the head, which becomes the start's `base`, and \"each of those messages keeps the empty commit `{}`\"; m2 keeps its active swipe. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We arrive at six."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "active": 1,
+      "swipes": [
+        {
+          "content": "Maren waves you in.",
+          "commit": {
+            "captures": [
+              {
+                "capture": "tide",
+                "ops": [
+                  {
+                    "op": "add",
+                    "var": "chat.tide",
+                    "value": 1
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "content": "Maren waves you past the toll hut.",
+          "commit": {
+            "captures": [
+              {
+                "capture": "tide",
+                "ops": [
+                  {
+                    "op": "add",
+                    "var": "chat.tide",
+                    "value": 2
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "step": {
+    "kind": "import",
+    "document": {
+      "inline": {
+        "format": "mors.state",
+        "version": "0.1",
+        "owners": [
+          {
+            "key": "chat",
+            "kind": "preset",
+            "id": "org.mors-rp.tests.harbour-log",
+            "state_version": "1"
+          }
+        ],
+        "level": "S2",
+        "position": {
+          "messages": 3,
+          "last": {
+            "swipe": 0
+          }
+        },
+        "head": {
+          "chat": {
+            "clock": "Day 1 · 07:30",
+            "tide": 6,
+            "weather": "breezy",
+            "trust": "easy",
+            "cargo": [
+              "rope"
+            ],
+            "moorings": [],
+            "crew": [],
+            "debts": {},
+            "coins": 8,
+            "lamp_lit": false
+          },
+          "picks": {}
+        },
+        "log": {
+          "messages": [
+            {
+              "role": "assistant",
+              "greeting": true,
+              "swipes": [
+                {
+                  "sha256": "e389c1d1e602e96f48a1a72a0e20792bb9323f63df5dbfa2a9e001d3a7cd7813"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "swipes": [
+                {
+                  "sha256": "d84dba8944223235612af23d2d318dba50666a86f0f51151328412f1f1f043cd"
+                }
+              ]
+            },
+            {
+              "role": "assistant",
+              "active": 0,
+              "swipes": [
+                {
+                  "commit": {
+                    "captures": [
+                      {
+                        "capture": "tide",
+                        "ops": [
+                          {
+                            "op": "add",
+                            "var": "chat.tide",
+                            "value": 2
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "manual": [
+                    {
+                      "ops": [
+                        {
+                          "op": "set",
+                          "var": "chat.coins",
+                          "value": 8
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    }
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · 07:30",
+        "tide": 6,
+        "weather": "breezy",
+        "trust": "easy",
+        "cargo": [
+          "rope"
+        ],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 8,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "start": {
+      "base": {
+        "chat": {
+          "clock": "Day 1 · 07:30",
+          "tide": 6,
+          "weather": "breezy",
+          "trust": "easy",
+          "cargo": [
+            "rope"
+          ],
+          "moorings": [],
+          "crew": [],
+          "debts": {},
+          "coins": 8,
+          "lamp_lit": false
+        },
+        "picks": {}
+      },
+      "seeds": [],
+      "manual": []
+    },
+    "path": [
+      {
+        "id": "m0",
+        "commit": {},
+        "manual": []
+      },
+      {
+        "id": "m1",
+        "commit": {},
+        "manual": []
+      },
+      {
+        "id": "m2",
+        "active": 1,
+        "commit": {},
+        "manual": []
+      }
+    ],
+    "diagnostics": [
+      {
+        "code": "state.import",
+        "level": "warning",
+        "id": null,
+        "path": null,
+        "data": {
+          "reason": "swipe"
+        }
+      },
+      {
+        "code": "state.import",
+        "level": "warning",
+        "id": null,
+        "path": null,
+        "data": {
+          "reason": "hash"
+        }
+      }
+    ]
+  }
+}

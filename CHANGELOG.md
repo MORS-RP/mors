@@ -3,6 +3,54 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- State 0.1, the questions its first implementation raised (`spec/state/0.1/spec.md`, `tests/state/`): the
+  editors' answers to eleven questions that implementing the draft in the MORS Playground raised. A lorebook that
+  names a namespace but declares no variables writes as `lore`, never as `lore:<key>`; a greeting's captures read its
+  baseline like any message's, the earlier greetings and the start's manual commits included; the place of a `merge`
+  value is the target, and `as` converts a `replace`'s `with` too; `add` on a numeric string fails; normalising
+  reports neither a variable that the snapshot lacks nor a `rename` that moves nothing; an import reports one
+  `state.import` per reason, compares nothing more after a count difference, and keeps the chat's own commit for a
+  `null` swipe entry; a bind reports one diagnostic per operation whose target fails; a continue's template writes
+  meet locks where they replay; a template write to an undeclared variable is skipped with `logic.type`. Eleven new
+  cases, eighty-one in all; the `null` swipe entry has none, since one step cannot show an inactive swipe's commit.
+- State 0.1, the questions the second round of cases left open (`spec/state/0.1/spec.md`, `tests/state/`): a failed
+  agent part is not recorded in `agents` and State reports nothing of its own; `state.lint` paths for `unbounded`,
+  `enum_alias` and `migration_value`, a lorebook's lint carrying its binding id; an import records the document's
+  versions; `null` counts as `0` for `add` on a number only; the log is used only when the last message's active swipe
+  matches; `unbounded` counts every list write, once per variable; a lorebook that names a namespace but declares no
+  variables is not an owner; entry ids in code point order; a denied template write is reported each time it runs.
+  The readings these settle are gone from six cases, and `state-owner-agents-01` now expects its commit and no
+  diagnostic.
+- State 0.1 conformance cases, second round (`tests/state/`, `tests/FORMAT.md`, `tools/validate.py`): nineteen new
+  cases, seventy in all. They cover two captures failing in one message, `state.missing_dependency`,
+  `state.effect_error`, `state.manual_refused`, manual commits skipped on replay, the operations `replace`, `remove`,
+  `pop`, `shift`, `merge`, `patch`, `delete` and `add` on an ordered enum, capture `when` and `as`, a stopped and a
+  failed generation, imports with a hash or swipe mismatch and imports refused for their format or owners, agent
+  parts refused by `writers`, a normalisation migration, and the group seeds rule. The first cases follow the
+  editors' answers: the readings those answers settle are gone, and the members they fix (an export's log, an
+  import's base, and the ids, paths and `data.var` of State's diagnostics) are now expected, derived from the new
+  text twice, blind. FORMAT gains `cards` for a group chat, compares an exported `log` by its parts, and says what a
+  stopped or failed generation keeps.
+- State 0.1, answers to the conformance cases' questions (`spec/state/0.1/spec.md`): a template write that fails is
+  not recorded, and one that applies keeps the value the block computed; the lore part lists only entries that
+  staged an operation; a re-made agent part keeps its position; a first bind reports no version change; an agent
+  that declares only `uses` is not an owner; an import without a usable log keeps its head as it came and normalises
+  it on each use; an engine at S2 MUST write `log`; a message accepted with nothing to record has the empty commit.
+  §14 gives every State diagnostic its id, `path` and `data.var`. New and provisional: in a group chat the start
+  seeds are every member card's seeds in member order, the first member's seed kept where two cards seed the same
+  path (S-Q17 asks for a better rule).
+- State 0.1 conformance cases (`tests/state/`, `tests/FORMAT.md`): the `mors.state.case` 0.1 format, one step on one
+  chat (documents, the engine's claim, the chat's start and path, and one action: a reply, a send, a greeting, a
+  swipe, an edit, a reprocess, a manual commit, a deletion, a fork, a rebuild, a bind, an import, an export or a read),
+  with what a runner compares; `tools/validate.py` checks every case against the format and the State schema's
+  `$defs`. Fifty-one cases cover conforming and refused writes, the three capture sources and lorebook captures,
+  owners and namespaces, the layers of initial values, replay over swipes, continues, edits, rebuilds, forks and
+  deletions, locks, the levels with a window, migrations, export and import. Their expectations were derived from the
+  State text twice, blind, and adjudicated; five rest on a reading the cases record, for the editors.
+- State 0.1, group greetings (`spec/state/0.1/spec.md`, decision 0009): every greeting that opens the chat, one per
+  member that greets in a group chat, replays before the start-state manual commits, not only the first message
+  (§8.1 step 3, §9.3, §9.5). Deleting greetings that a kept greeting follows folds them before the start's manual
+  commits (§10.3). Decided with the MORS Chat 0.1 draft (C-Q1).
 - Chat 0.1, second pass (`spec/chat/0.1/spec.md`, decision 0010): the editors' answers to the first draft's
   questions. Every greeting that opens a chat replays before the start-state manual commits (the State 0.1 draft says
   so in its §8.1). A swipe may name its own `speaker`, for a group regenerate that picked another member. An imported
@@ -65,6 +113,26 @@ Each module is versioned separately. Drafts change without notice until publishe
   - `@mors-rp/tools` and `@mors-rp/schemas` 0.2.0 (the schemas are unchanged; the two packages share a version).
 - Trace viewer: book settings outside Lore's ScanSettings (such as `rank`) are no longer compared, and settings that
   hold none count as absent (Trace 0.3 §6.4). Found by comparing two independent engines' traces of one run.
+- State 0.1, per-capture records (`spec/state/0.1/spec.md`, decision 0009): a commit's capture part is a list of
+  capture records `{capture, binding?, ops}`, one per capture that applied, in capture order, with a lorebook's
+  capture carrying its `binding` (the separate `lore_captures` part is gone), and the failed captures in
+  `capture_errors`. On replay each record applies all or nothing, and an operation that fails skips its record
+  (`state.replay` at `…/captures/<i>/ops/<j>`); reprocess and rebuild replace both lists whole. Locks name whole
+  variables only. Open questions S-Q14 and S-Q15 are closed. The schema and the Ferry Ledger example follow (same
+  operations, grouped by capture). MORS Preset 0.1 revision 15 adopts the same shape.
+- State 0.1, second pass (`spec/state/0.1/spec.md`, decision 0009): the editors' answers to the first draft's
+  questions. Each capture is all or nothing on its own (a failed capture keeps its tags and is listed in
+  `capture_errors`; the others apply); deleting a message that is not the last folds its commit into the message
+  before; locks, as `lock` and `unlock` manual operations; the level "S2 within window N"; captures in lorebooks; a
+  continue runs agents again; a verdict's fallback is recorded in the commit; size limits are the host's; variables
+  may carry `instructions` and `examples`, read with `state_instructions`. The schema and the Ferry Ledger example
+  follow. Preset, Lore and Trace are still unchanged: section 17 lists what they need, Preset's per-capture rule
+  among them.
+- State 0.1, first draft for review (`spec/state/0.1/spec.md`, decision 0009): story state as a module of its own,
+  with MORS Preset 0.1 as the reference host and Lore 0.2 to follow; the schema `schemas/state/0.1/schema.json`
+  (declarations as reusable `$defs`, and the `mors.state` snapshot document); the Ferry Ledger example in
+  `examples/state/`; `tools/validate.py` checks the new schema and examples. Nothing in Preset, Lore or Trace changes
+  yet: the spec's section 17 lists what they would need. On the website, State 0.1 is in the sidebar with a draft badge.
 - Converter, SillyTavern -> MORS: Character Card V3 decorators (leading `@@` lines) are read as SillyTavern 1.20.1
   reads them: the lines are taken out of the entry's text (they used to reach the model), `@@activate` makes the entry
   always active and `@@dont_activate` writes it disabled (it wins over constant, as in SillyTavern); every decorator
