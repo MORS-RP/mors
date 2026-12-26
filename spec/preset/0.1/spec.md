@@ -1,8 +1,9 @@
 # MORS Preset 0.1 — draft
 
 `format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision
-17, 2026-12-26: answers the notes of the engine that implemented revisions 14–16 from the text. The card's and the
-persona's text fields are trimmed (6.4), a prefill sent as one message is joined with a blank line (8.1), and the
+17, 2026-12-26: answers the notes of the engine that implemented revisions 14–16 from the text. The card's text
+fields that templates read as `card.*` are trimmed (6.4; corrected the same day: the depth prompt and the persona's
+description are not, since 6.2 keeps a depth prompt's whitespace), a prefill sent as one message is joined with a blank line (8.1), and the
 sanitising of display output has a defined minimum (11.4); §4.3 no longer contradicts 7.8 about `(opt).a`. Revision
 16 is the host revision that adopts [MORS State 0.1](../../state/0.1/spec.md): §9 points to State and keeps its
 numbers, and a write whose value does not fit the declared type is refused instead of stored with a warning (9.2).
@@ -455,10 +456,11 @@ prompt and override fields; persona description; lore entry text. It is not appl
 channel text, option text, example separators or chat history. A greeting gets name substitution once, when it
 becomes a chat message.
 
-Before name substitution, the card's description, personality, scenario, system prompt, post-history instructions
-and depth prompt, and the persona's description, are trimmed of leading and trailing whitespace (as everywhere in this
-spec, what ECMAScript `String.prototype.trim` removes), as SillyTavern does; a field that holds only whitespace
-becomes `""`. Example messages are laid out as section 5 says, and lore entry text is not trimmed.
+Before name substitution, the card's description, personality, scenario, system prompt and post-history
+instructions (the text members of the `card` root, 7.3) are trimmed of leading and trailing whitespace (as everywhere
+in this spec, what ECMAScript `String.prototype.trim` removes), as SillyTavern does; a field that holds only
+whitespace becomes `""`. Nothing else is trimmed: not the card's depth prompt (6.2: whitespace is text), the persona's
+description, example messages (laid out as section 5 says) or lore entry text.
 
 Name tokens: `{{char}}` and `{{user}}` with no inner whitespace, ASCII case-insensitive (`{{Char}}` works,
 `{{ char }}` stays literal); `<BOT>`, `<CHAR>`, `<USER>`, case-sensitive. They are replaced by the character's and

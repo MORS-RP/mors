@@ -193,13 +193,14 @@ then compared with that implementation and with an earlier sketch), and released
 
 ### Status
 
-The fixtures follow the spec revision 17 text of 2026-12-26 (Preset spec sha256 `feb13256…`, Preset schema
+The fixtures follow the spec revision 17 text of 2026-12-26 (Preset spec sha256 `e4e90129…`, Preset schema
 `57a65431…`, with the strict root; with MORS State spec `6b7b68e4…` and schema `730b8b7a…`, MORS Logic spec
 `5b91c622…` (revision 2) and the Logic table `5b566884…`, Lore spec `b7fca6f8…` (revision 10) and schema
 `cb00fa94…`, Trace 0.2 spec `a0c16f19…` (revision 6) and schema `f81debe6…`, Trace 0.3 spec `29d94b90…` (draft)
 and schema `5bd06473…`, and FORMAT.md `a8cc6c69…`). Preset revision 17, Lore revision 10 and the round 6 changes to the State,
 Lore 0.2 and Trace 0.3 drafts and to FORMAT (2026-12-26) change no expectation: no case trims a card field it reads
-mid-text (the one whose `scenario` holds only whitespace is `source_empty` either way), sends a prefill of several
+mid-text (the one whose `scenario` holds only whitespace is `source_empty` either way), and the card's depth prompt,
+which `hawser-depth-space-01` keeps as a space, is not trimmed (§6.4, §6.2), sends a prefill of several
 messages to an adapter, mixes explicit and omitted ranks, writes two capture keys that expand alike, deletes from a
 plain value, or records a lore anchor with a `role`; the FORMAT sentences on `hidden`, a continue's `display` and an
 omitted `seed` state what the cases already do. Preset revision 16 adopts MORS State 0.1: §9 points to
@@ -608,7 +609,7 @@ quotes their sentences, and every quote was checked word for word against the te
 and the answers to the questions its first implementation raised (State spec sha256 `dd7d6fee…`, State schema
 `cb2c66b1…`) and FORMAT.md `dfe06810…` (Preset revision 16 changed only its `mors.preset.case` section). Of the other
 modules they read MORS Preset 0.1 §9 and §14, then revision 16 (spec `d1ab29a9…`), which changes none of their
-expectations. The round 6 texts of 2026-12-26 (State spec `6b7b68e4…`, schema `730b8b7a…`; Preset revision 17, spec `feb13256…`;
+expectations. The round 6 texts of 2026-12-26 (State spec `6b7b68e4…`, schema `730b8b7a…`; Preset revision 17, spec `e4e90129…`;
 FORMAT.md `a8cc6c69…`) change none either.
 
 ## Trace

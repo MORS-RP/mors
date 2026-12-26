@@ -5,9 +5,11 @@ Each module is versioned separately. Drafts change without notice until publishe
 ## Unreleased
 - Round 6 (2026-12-26), from the notes of the engine that implemented Preset revisions 14–16, State 0.1 and Lore 0.2
   from the text (no case disputed), its display work, and the earlier queue. No case expectation changes.
-  - **Preset 0.1 revision 17.** The card's description, personality, scenario, system prompt, post-history
-    instructions and depth prompt, and the persona's description, are trimmed before name substitution, as
-    SillyTavern does (6.4). An adapter that sends a prefill as one message SHOULD join the trailing messages with a
+  - **Preset 0.1 revision 17.** The card's description, personality, scenario, system prompt and post-history
+    instructions (the text members of `card`) are trimmed before name substitution, as SillyTavern does (6.4).
+    Corrected the same day: the first text also trimmed the depth prompt and the persona's description, which
+    contradicted §6.2 ("whitespace is text") and the case `hawser-depth-space-01`; an implementation found it (134 of
+    135 cases under the first text). An adapter that sends a prefill as one message SHOULD join the trailing messages with a
     blank line (8.1). §11.4 gives the minimum that display sanitising removes (scripts, frames and embedded documents,
     forms, `meta`/`base`/`link`, SVG `foreignObject` and animation elements, comments, event handlers, URLs outside
     relative, `#`, `http(s)`, `mailto` and `data:image/` on `img`), what it SHOULD keep (formatting HTML, CSS, `details`,
