@@ -19,10 +19,12 @@ One JSON file holds every input of one generation and, optionally, what the run 
   "id": "lantern-normal-01",
   "description": "…",
   "preset": { "path": "../../../examples/preset/lantern.json" },   // relative to the case file, or { "inline": {…} }
-  "engine": { "state_level": "S2", "allow_overrides": true, "transform_timeout_ms": 100 },
+  "engine": { "state_level": "S2", "allow_overrides": true, "transform_timeout_ms": 100 },   // "state_window": N
   "options": { "muses": ["cartographer", "cook"] },   // stored selections, raw: invalid ones are allowed on purpose
   "global": {},
   "state": { "chat": { "visits": 2 }, "picks": {} },  // optional: the state before the first history message
+  "start": { "seeds": [], "manual": [] },             // optional: the chat start's seeds and manual commits (MORS State)
+  "books": [{ "binding": "reach", "kind": "chat", "rank": 1, "book": { "path": "../books/reach.book.json" } }],
   "card": {
     "name": "Mara", "description": "…", "personality": "…", "scenario": "…", "tags": [],
     "system_prompt": "", "post_history_instructions": "{{original}} …",
@@ -39,7 +41,8 @@ One JSON file holds every input of one generation and, optionally, what the run 
   },
   "channels": { "summary": "" }, "author_note": "", "memory": "",   // author_note: text, or null when left out
   "history": [
-    { "id": "m0", "role": "assistant", "kind": "greeting", "content": "…" },
+    { "id": "m0", "role": "assistant", "kind": "greeting", "content": "…",
+      "commit": { "seeds": [{ "op": "set", "var": "chat.visits", "value": 0 }] } },
     { "id": "m1", "role": "user", "content": "…" },
     { "id": "m2", "role": "assistant", "content": "…", "raw": "… [TAG] …",
       "commit": { "template": [{ "op": "set", "var": "chat.visits", "value": 1 }], "picks": { "clerk": "Sef" },
@@ -66,14 +69,34 @@ One JSON file holds every input of one generation and, optionally, what the run 
   reply text where a message can still be continued or reprocessed. The snapshot (§9.6) and the baseline of
   `regenerate` / `swipe` / `continue` (§8.2) are derived from it, never given. History messages are given as stored: a
   greeting's name tokens are already substituted (Preset §6.4).
-- **`state`** is the state before the first history message; the runner replays the history's commits on top of it.
-  It exists for cases whose start state can't be derived from their history. A partial `state.chat` is completed
-  from the preset's declared defaults.
+- **`state`** is the state before the commits of the history and of `start`: it stands in for the initial values of
+  MORS State §8.1 step 1 (the runner replays `start` and the history's commits on top of it, in the order of State
+  §8.1). It exists for cases whose start state can't be derived from their history. A partial `state.chat` is
+  completed from the preset's declared defaults, and each book's namespace from its declared defaults; `state` may
+  also give `namespaces` (by key, for the books' namespaces) and `locked` (State §12.1). Its values are taken as
+  given, without conforming them.
+- **`start`** (optional, Preset revision 16): the chat start's record, a MORS State `StartCommit` without `base`:
+  `seeds` (the start seeds) and `manual` (the start-state manual commits, in the order made). State §8.1 replays the
+  start seeds before the opening greetings' commits and the start-state manual commits after them. Absent: an empty
+  start.
+- **`books`** (optional, Preset revision 16): the bound lorebooks that declare state, written as in
+  `mors.state.case` (`{binding, kind, rank, book}`, `book` a MORS Lore 0.2 fragment as State §15.2 draws it: `id`,
+  `name`, `state` and `entries` with `effects`). Owner order follows `rank`, then binding id; each book owns the
+  namespace its `book.state.namespace` names (State §4.1), and its captures join the capture order after the preset's
+  (State §6.6). An entry of `lore` (any slot) whose `binding` names a book and whose `id` names one of that book's
+  entries is an **admitted** entry of that book (State §15.2 item 2: an entry that placement then drops included); the
+  runner stages the effects of the admitted entries into the lore part (Preset §8.1 step 3). Other entries of `lore`
+  are text only. Diagnostic paths into a book are pointers into that document, as in `mors.state.case`.
 - **History commits**: a commit that no longer applies (§9.6) is replayed with `state.replay`, as an engine would; a
-  malformed commit (not the shape of §9.5, such as a capture part written as one list of operations, or `null`) makes
-  the case invalid. A capture record or a manual commit that no longer applies is skipped whole and reported at its
-  first operation that does not apply. In a case the host's record is the case file: the `path` of `state.replay` is
-  a JSON pointer into it (`/history/3/commit/captures/1/ops/0`, `/history/2/manual/0/ops/0`).
+  malformed commit (not the shape of a MORS State `Commit`, such as a capture part written as one list of operations,
+  or `null`) makes the case invalid. Since Preset revision 16 a history commit may hold every part of State §7.1
+  (`seeds`, `lore`, `template`, `picks`, `captures` with `binding` on a book's records, `capture_errors`, `fallbacks`,
+  `agents`), a greeting may carry a commit (its seeds, its greeting captures and its recorded fallbacks), a user message
+  its user captures, and a manual commit `lock` and `unlock` operations and, for a fold, `picks`. A message without a
+  commit has the empty commit. A capture record, a lore entry's operations, an agent part or a manual commit that no
+  longer applies is skipped whole and reported at its first operation that does not apply. In a case the host's
+  record is the case file: the `path` of `state.replay` is a JSON pointer into it
+  (`/history/3/commit/captures/1/ops/0`, `/history/2/manual/0/ops/0`, `/start/manual/0/ops/1`).
 - **History ids** are required. `gen.target` names the message being replaced or extended; without it, the last
   message if it is an assistant message.
 - **Seed**: a decimal string up to 2^64−1, or `0x` with up to 16 hex digits (JSON numbers lose precision above
@@ -101,8 +124,9 @@ One JSON file holds every input of one generation and, optionally, what the run 
 - **`card.examples`** is a list of dialogues, each a list of `{role, content}` messages (Preset §6.2), never one text
   (a case that gives one is a case error); `removed` and trace origins index it.
 - **Card override fields** use their usual card names (`system_prompt`, `post_history_instructions`).
-- **`engine`**: `state_level` (REQUIRED: the level to run at) and `allow_overrides` (default `true`), which a trace
-  writes in `run.settings`; `transform_timeout_ms`, the time budget of Preset §10.4, which no case relies on (a trace
+- **`engine`**: `state_level` (REQUIRED: the level to run at), `state_window` (an integer ≥ 1, only with
+  `state_level` `S2`: the engine is at "S2 within window N", Preset §9.6) and `allow_overrides` (default `true`), which
+  a trace writes in `run.settings`; `transform_timeout_ms`, the time budget of Preset §10.4, which no case relies on (a trace
   writes it as informative, if at all).
 - **`model`**: the `model` root of the generation (Preset §7.3). A runner reports `assembly.prefill_unsupported`
   (Preset §8.1) when the list ends with an assistant message and `model.prefill` is false, as an adapter would; it
@@ -138,32 +162,43 @@ One JSON file holds every input of one generation and, optionally, what the run 
   ranges in UTF-16 code units of the text the captures read (Preset §9.4: the reply text, which is `R` unless a
   prefill starts the reply; on a continue, the target's raw reply followed by `R`), and the resolved operations
   (Preset §9.5). `draws`: `{index, fn, block, u,
-  result}`. `writes`: `{block, target, value, staged}` (`staged` is true for a `chat` write, Preset §9.3). `picks`:
+  result}`. `writes`: `{block, target, value, staged}` (`value` is the value the block computed, as the template part
+  records it, and `staged` is true for a `chat` or `state` write, Preset §9.3). `picks`:
   `{block, key, value}`. `removed`: the budget removals (Preset §8.3), in removal order: one item
   `{kind: "history", from, to, count}` for the history messages removed, which are always the oldest (their first and
   last `id` in the case, and how many: `count` counts the messages removed, and a hidden message between `from` and
   `to` is not one, Preset §6.2), and one item `{kind: "examples", index}` per example dialogue (its 0-based
-  index in `card.examples`). `snapshot`, `staged` and `state_after`: `{chat, picks}`, the chat variables and the pick map.
-  `snapshot` is the snapshot the assembly starts from. `staged` holds, for each `chat` variable the assembly wrote, its
-  value after its last write (the whole variable, for a write into a key path), and every pick it staged, not the rest
-  of the working state (also when Preset §9.3 discards them). `state_after` is the state after the commit. For a
-  continue, `commit` is the commit the target holds afterwards (Preset §9.4 Continue).
+  index in `card.examples`). `snapshot`, `staged` and `state_after`: `{chat, picks}`, the chat variables and the pick map,
+  with `namespaces` (by key) for the books' namespaces and `locked` (State §12.1) where a case has them.
+  `snapshot` is the snapshot the assembly starts from. `staged` holds, for each variable the assembly wrote (a `chat`
+  variable, or under `namespaces` another owner's), its value after its last write (the whole variable, for a write
+  into a key path; the conformed value, Preset §9.3), and every pick it staged, not the lore part or the rest of the
+  working state (also when Preset §9.3 discards them). `state_after` is the state after the commit. For a continue,
+  `commit` is the commit the target holds afterwards (Preset §9.4 Continue). A write that fails (Preset §9.2, §9.3) is
+  not one of the `writes`.
   `options`: the effective value of every option (Preset §4.1, §4.3), block toggles (Preset §4.4) included, compared by
   JSON equality. `pos`: `{line, col, offset}` as Preset §14 defines them; each of its three members compares only when
   the expected item lists it (the fixtures list `line` and `col`). `snapshot`, `staged` and `state_after` compare as
-  wholes, by JSON equality.
-- `captures` has one record per capture of the preset, in document order, invalid ones included. A capture that did
-  not run (its `when` false, or skipped as invalid) has `ran: false` and empty `matches`, `ranges` and `ops`.
+  wholes, by JSON equality, except that `namespaces: {}` equals an absent `namespaces`, and `locked: []` an absent
+  `locked`.
+- `captures` has one record per capture of the preset, in document order, invalid ones included, then one per capture
+  of each book, in owner order (State §6.6), with `binding` (its book's binding id). A capture that did not run (its
+  `when` false, skipped as invalid or disabled, or of a source other than `reply`, Preset §9.4) has `ran: false` and
+  empty `matches`, `ranges` and `ops`.
   `no_match` is `true` exactly when the capture has no match, whether it ran or not, and `false` otherwise. A capture
   that failed (Preset §9.4 step 3) lists the matches it found with `ops: []`; the others keep their `ops`, since each
   capture is all or nothing on its own.
-- `commit` compares by JSON equality, except `capture_errors`. Its `captures` (Preset §9.5) are the capture records of
-  the captures that applied, compared in order, each with its `capture` and its `ops`; `[]` when none applied.
-  `capture_errors` compares item by item, in order, on the members each expected item lists, and the two lists must
-  have the same length; an expected commit without `capture_errors` asserts that no capture failed.
+- `commit` compares its parts one by one by JSON equality (since Preset revision 16, an absent part equals an empty
+  one: `[]` or `{}`, State §7.1), except `capture_errors`. Its `captures` (Preset §9.5) are the capture records of
+  the captures that applied, compared in order, each with its `capture`, its `binding` (a book's capture) and its
+  `ops`; `[]` when none applied. `capture_errors` compares item by item, in order, on the members each expected item
+  lists, and the two lists must have the same length; an expected commit without `capture_errors` asserts that no
+  capture failed.
 - `diagnostics` compares as a multiset of the listed fields; no extra diagnostic is allowed. Each item compares
-  `code`, `level`, `id`, `path`, `pos` and the normative `data` members of Preset §14, each only when the expected
-  item lists it. A listed informative `data` member is an annotation and is not compared.
+  `code`, `level`, `id`, `path`, `pos` and the normative `data` members of Preset §14 (for State's codes, of State
+  §14), each only when the expected item lists it. A listed informative `data` member is an annotation and is not
+  compared. The bind diagnostics (State §4.5) of the case's documents are reported once, and the replay diagnostics of
+  each state the run derives as Preset §9.6 says.
 - A load error compares its `code`, its position (`path` and `pos`) and the normative `data` members of Preset §14,
   as the expected item lists them; `level` and `id` compare when listed, as for any diagnostic.
 - Warnings that the spec requires validators to give are diagnostics like any other: a case that does not list one

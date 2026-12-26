@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "kettle-null-ops-01",
-  "description": "Capture operations on chat variables declared without a default (§9.2: their value is null), expectations derived by hand from the spec text. §9.4: null counts as 0 for add (a signed numeric string, \"+2\"), {} for merge, [] for list operations (push, remove, pop, shift) and \"\" for append, so no operation fails. All four captures strip; the tidy removes trailing spaces on the lines that lost text; the stored transform then runs on the stripped text (§9.4 step 5). The template counter commits with the captures. The state of remove, pop and shift on null rests on a reading (top-level readings).",
+  "description": "Capture operations on chat variables declared without a default (§9.2: their value is null), expectations derived by hand from the spec text. §9.4: null counts as 0 for add (a signed numeric string, \"+2\"), {} for merge, [] for list operations (push, remove, pop, shift) and \"\" for append, so no operation fails. All four captures strip; the tidy removes trailing spaces on the lines that lost text; the stored transform then runs on the stripped text (§9.4 step 5). The template counter commits with the captures. The state of remove, pop and shift on null rests on a reading (top-level readings). Preset revision 16 (§9.2): \"State's lints are load warnings of the preset (`state.lint`, State §3.5): among them `unbounded`, once for each `list` chat variable without `max` that a capture writes.\" `guests` (`/variables/3`), `spoons` (`/variables/5`), `plates` (`/variables/6`) and `forks` (`/variables/7`) are such variables, so the case lists four `state.lint` items with check `unbounded`, one at each declaration; nothing else changes (re-derived from the revision 16 text, two blind derivations, adjudicated).",
   "preset": {
     "path": "../presets/kettle.json"
   },
@@ -330,6 +330,43 @@
     },
     "stored": "The kettle sings!\n\nShe sets out cups.",
     "display": "The kettle sings!\n\nShe sets out cups.",
-    "diagnostics": []
+    "diagnostics": [
+      {
+        "code": "state.lint",
+        "level": "warning",
+        "id": "guests",
+        "path": "/variables/3",
+        "data": {
+          "check": "unbounded"
+        }
+      },
+      {
+        "code": "state.lint",
+        "level": "warning",
+        "id": "spoons",
+        "path": "/variables/5",
+        "data": {
+          "check": "unbounded"
+        }
+      },
+      {
+        "code": "state.lint",
+        "level": "warning",
+        "id": "plates",
+        "path": "/variables/6",
+        "data": {
+          "check": "unbounded"
+        }
+      },
+      {
+        "code": "state.lint",
+        "level": "warning",
+        "id": "forks",
+        "path": "/variables/7",
+        "data": {
+          "check": "unbounded"
+        }
+      }
+    ]
   }
 }

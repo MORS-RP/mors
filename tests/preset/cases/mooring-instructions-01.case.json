@@ -1,0 +1,142 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "mooring-instructions-01",
+  "description": "Preset revision 16, §7.5: `state_instructions` in a block, with `state_label` and `state_rank`, at S0. \"They look up declarations, not state, so they read nothing and are available at every level, S0 included\": the `tracker` block builds the model's instructions from the declarations of `clock` and `sea` (their `instructions`, and `sea`'s `examples` joined), and `main` labels the defaults that S0 reads (§9.6: \"reads give the declared defaults, conformed\"). At S0 the reply captures still match and strip, and each that tried to write is ignored with one `state.unsupported`; the commit is \"`{template: [], picks: {}, captures: []}`\". `greet_clock` does not run on a reply, so the `[CLOCK: …]` tag stays. Expectations derived by hand from the revision 16 text (two blind derivations, adjudicated).",
+  "preset": {
+    "path": "../presets/mooring.json"
+  },
+  "engine": {
+    "state_level": "S0",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Maren",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Gulls wheel over the harbour."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Anything moving out there?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Maren",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-26T06:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "[CLOCK: Day 1 · 08:00] Gulls on the breakwater. [TIDE: 4] [SEA: uneasy]",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "snapshot": {
+      "chat": {
+        "clock": "Day 1 · 06:00",
+        "tide": 0,
+        "sea": "calm",
+        "knots": 0
+      },
+      "picks": {}
+    },
+    "messages": [
+      {
+        "role": "system",
+        "content": "When time passes, end the reply with the new time as [CLOCK: Day N · HH:MM]. End the reply with the state of the sea as [SEA: calm], [SEA: uneasy] or [SEA: stormy]. Examples: [SEA: calm] or [SEA: stormy]."
+      },
+      {
+        "role": "system",
+        "content": "Clock: Day 1 · 06:00. Tide: 0, low water. Sea: flat calm (rank 0)."
+      },
+      {
+        "role": "assistant",
+        "content": "Gulls wheel over the harbour."
+      },
+      {
+        "role": "user",
+        "content": "Anything moving out there?"
+      }
+    ],
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": []
+    },
+    "state_after": {
+      "chat": {
+        "clock": "Day 1 · 06:00",
+        "tide": 0,
+        "sea": "calm",
+        "knots": 0
+      },
+      "picks": {}
+    },
+    "stored": "[CLOCK: Day 1 · 08:00] Gulls on the breakwater.",
+    "diagnostics": [
+      {
+        "code": "state.level",
+        "level": "warning",
+        "id": null,
+        "path": null
+      },
+      {
+        "code": "state.unsupported",
+        "level": "warning",
+        "id": "tide",
+        "path": null
+      },
+      {
+        "code": "state.unsupported",
+        "level": "warning",
+        "id": "sea",
+        "path": null
+      }
+    ]
+  }
+}

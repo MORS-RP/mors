@@ -4,7 +4,7 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
 
 ## Preset
 
-- `preset/cases/*.case.json`: one hundred and twenty-three generation cases:
+- `preset/cases/*.case.json`: one hundred and thirty-five generation cases:
   - Lantern (a normal generation);
   - options (`ferry-options-01`);
   - layout (`lighthouse-layout-01`, wrappers over empty sources);
@@ -159,11 +159,33 @@ Fixtures every implementation runs. Formats: [FORMAT.md](FORMAT.md). All fixture
       (`pier-capture-split-01`);
     - an applied capture whose tag overlaps a failed capture's match: that tag stays, its other tag is stripped
       (§9.4 step 4) (`pier-capture-split-02`, with its preset inline).
+  - added for the spec revision 16 text (2026-12-26), the host revision that adopts MORS State 0.1:
+    - greeting and user captures inside a generation: the greeting's and the user message's commits in the history,
+      read by the snapshot, and both captures listed with `ran: false` on the reply, whose `[CLOCK: …]` tag they
+      leave alone (§9.4, §9.5) (`mooring-sources-01`);
+    - the start-state order: start seeds, the greeting's active swipe (its seeds and greeting capture), then the
+      start-state manual commit (§9.6) (`mooring-start-01`);
+    - a template write of the wrong type refused with `logic.type`, a numeric string conformed (staged 8, recorded
+      as written), and typed resolution of captures without `as`, one storing a number and one failing
+      `not_numeric` (§9.2, §9.3, §9.4) (`mooring-typed-01`);
+    - the `state` root in templates with a bound lorebook: block `when` reads the snapshot, block content the lore
+      part; a write the owner allows, one it denies (`state.denied` at its target, with the block's id), and one to
+      a namespace no bound owner holds (§7.3, §8.1 step 3, §9.3) (`mooring-state-root-01`);
+    - `requires.state` with a window: S2 within window 10 against 20, within 20 against 20, and within 50 against
+      plain `"S2"` (§9.6) (`mooring-window-01` to `-03`);
+    - `state_instructions`, `state_label` and `state_rank` in blocks at S0, where they still work, with
+      `state.unsupported` for the captures (§7.5, §9.6) (`mooring-instructions-01`);
+    - a fold's manual commit whose `picks` answer a `pick` without a draw (§7.7, §9.7) (`mooring-fold-01`);
+    - profiles: `requires.state` as an object counts as State, `state_version` alone does not, a non-empty `uses`
+      does (§13) (`tide-profiles-10` to `-12`).
 - `preset/presets/`: the presets they use (Lantern lives in `examples/preset/`); a preset with load errors is written
   inline in its case instead, so that every file here loads without load errors (some give warnings, such as
   `transform.not_portable` in `buoy.json`). The cases added for revisions 6, 7, 8 and 14 carry their presets inline;
   of those added for revision 9, the three `prefill-start-*` cases share `prefill-start.json` (a prefill block with
-  `starts_reply`), and the others carry theirs inline.
+  `starts_reply`), and the others carry theirs inline. Of those added for revision 16, `mooring-sources-01`,
+  `mooring-start-01` and `mooring-instructions-01` share `mooring.json` (a tracker with a greeting, a user and two
+  reply captures, and declarations read with State's host functions); the others carry theirs inline, and
+  `mooring-state-root-01` its lorebook in `books`.
 - The MORS Logic table moved to [`logic/`](#logic) with MORS Logic 0.1.
 
 First written by the first independent implementation from the Preset 0.1 draft text (expectations derived by hand,
@@ -171,11 +193,24 @@ then compared with that implementation and with an earlier sketch), and released
 
 ### Status
 
-The fixtures follow the spec revision 15 text of 2026-12-25 (Preset spec sha256 `a5d37a6d…`, Preset schema
-`3930157e…`, with the strict root; with MORS Logic spec `5b91c622…` (revision 2) and the Logic table `5b566884…`,
-Lore spec `ec20f667…` (revision 9) and schema `cb00fa94…`, Trace 0.2 spec `a0c16f19…` (revision 6) and schema
-`f81debe6…`, Trace 0.3 spec `97f61834…` (draft) and schema `93069ae3…`, and FORMAT.md
-`4e9825dd…`). Preset revision 15 makes each capture all or nothing on its own and records a commit's capture part
+The fixtures follow the spec revision 16 text of 2026-12-26 (Preset spec sha256 `d1ab29a9…`, Preset schema
+`57a65431…`, with the strict root; with MORS State spec `dd7d6fee…` and schema `cb2c66b1…`, MORS Logic spec
+`5b91c622…` (revision 2) and the Logic table `5b566884…`, Lore spec `ec20f667…` (revision 9) and schema
+`cb00fa94…`, Trace 0.2 spec `a0c16f19…` (revision 6) and schema `f81debe6…`, Trace 0.3 spec `68f4e59a…` (draft)
+and schema `a4639947…`, and FORMAT.md `dfe06810…`). Preset revision 16 adopts MORS State 0.1: §9 points to
+State, and a write whose value does not fit the declared type is refused instead of stored with a warning. Seven
+cases change, each only by load warnings: their presets hold a `list` chat variable without `max` that a capture
+writes, so each lists one `state.lint` with check `unbounded` per such variable (§9.2) at its declaration
+(`beacon-bool-01`, `-fail-01`, `-fail-02`, `lantern-normal-01` and `lock-capture-fail-01`, `lock-stopped-01` one
+each, `kettle-null-ops-01` four). Every case whose expectations K2 or typed resolution could touch (the five `pier-*`
+cases with a `merge` into a number, `hawser-default-type-01`, `brine-dropped-01`, `pilings-quiet-find-01`,
+`tally-multi-01`, and the seven above) was derived again from the revision 16 text, twice and blind, and adjudicated:
+no other expectation changes, since no case writes a value of the wrong type with a template and no capture without
+`as` sets a number or a boolean. The changed descriptions quote §9.2. The twelve new cases were made as before:
+inputs first, a first derivation, two blind derivations from the text, adjudication item by item (the blind
+derivations settled the id of a template write's `state.denied`, which §14 now states). The MORS Playground, run on
+them, changed no expectation; it needed fixes of its own (run-time diagnostics of block content, the profiles of
+§13, the id of that `state.denied`). Preset revision 15 makes each capture all or nothing on its own and records a commit's capture part
 per capture: `captures` holds one capture record `{capture, ops}` per capture that applied, and `capture_errors` the
 captures that failed. Every commit in the cases is reshaped into records, with the same operations grouped by the
 capture that made them, in document order: the expected commits of eighteen cases and the history commits of
@@ -496,8 +531,9 @@ quotes their sentences, and every quote was checked word for word against the te
 
 **Pins.** The cases follow the State 0.1 draft text of 2026-12-25 with both rounds of answers to the cases' questions
 and the answers to the questions its first implementation raised (State spec sha256 `dd7d6fee…`, State schema
-`cb2c66b1…`) and FORMAT.md `ed1aae46…`. Of the other modules they read MORS Preset 0.1 revision 15 §9 and §14 (spec
-`a5d37a6d…`, as pinned above).
+`cb2c66b1…`) and FORMAT.md `dfe06810…` (Preset revision 16 changed only its `mors.preset.case` section). Of the other
+modules they read MORS Preset 0.1 §9 and §14, now revision 16 (spec `d1ab29a9…`, as pinned above), which changes
+none of their expectations.
 
 ## Trace
 

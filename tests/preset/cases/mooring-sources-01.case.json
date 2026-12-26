@@ -1,0 +1,240 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "mooring-sources-01",
+  "description": "Preset revision 16, §9.4 and §9.5: captures of the sources `greeting` and `user` inside a generation. The greeting `m0` holds its commit (a seed part and the record of the greeting capture `greet_clock`), the user message `m1` the record of the user capture `user_clock`; §9.5: \"Each greeting swipe, user message and accepted reply has a commit\", and §9.6 replays them in path order, so the snapshot holds the user's clock and the seeded tide, which the `main` block reads. §9.4: \"A capture of another source does not run on a reply: a trace of the reply lists it with `ran: false`\": `greet_clock` and `user_clock` are listed with `ran: false` and no match, and the reply's `[CLOCK: …]` tag, which `greet_clock`'s pattern would match, is neither captured nor stripped. The reply captures `tide` and `sea` apply; `tide` writes `\"$1\"` to a number without `as`, which typed resolution stores as the number 5 (§9.4). Expectations derived by hand from the revision 16 text (two blind derivations, adjudicated).",
+  "preset": {
+    "path": "../presets/mooring.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "card": {
+    "name": "Maren",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "Mooring lines creak in the dawn.",
+      "commit": {
+        "seeds": [
+          {
+            "op": "set",
+            "var": "chat.tide",
+            "value": 3
+          }
+        ],
+        "captures": [
+          {
+            "capture": "greet_clock",
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.clock",
+                "value": "Day 1 · 06:40"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We cast off at nine.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "user_clock",
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.clock",
+                "value": "Day 1 · 09:00"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Maren",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-26T06:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "[CLOCK: Day 1 · 10:00] The hull swings clear of the quay. [TIDE: 5] [SEA: uneasy]",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "snapshot": {
+      "chat": {
+        "clock": "Day 1 · 09:00",
+        "tide": 3,
+        "sea": "calm",
+        "knots": 0
+      },
+      "picks": {}
+    },
+    "messages": [
+      {
+        "role": "system",
+        "content": "When time passes, end the reply with the new time as [CLOCK: Day N · HH:MM]. End the reply with the state of the sea as [SEA: calm], [SEA: uneasy] or [SEA: stormy]. Examples: [SEA: calm] or [SEA: stormy]."
+      },
+      {
+        "role": "system",
+        "content": "Clock: Day 1 · 09:00. Tide: 3, low water. Sea: flat calm (rank 0)."
+      },
+      {
+        "role": "assistant",
+        "content": "Mooring lines creak in the dawn."
+      },
+      {
+        "role": "user",
+        "content": "We cast off at nine."
+      }
+    ],
+    "captures": [
+      {
+        "id": "greet_clock",
+        "ran": false,
+        "no_match": true,
+        "matches": [],
+        "ranges": [],
+        "ops": []
+      },
+      {
+        "id": "user_clock",
+        "ran": false,
+        "no_match": true,
+        "matches": [],
+        "ranges": [],
+        "ops": []
+      },
+      {
+        "id": "tide",
+        "ran": true,
+        "no_match": false,
+        "matches": [
+          "[TIDE: 5]"
+        ],
+        "ranges": [
+          [
+            58,
+            67
+          ]
+        ],
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.tide",
+            "value": 5
+          }
+        ]
+      },
+      {
+        "id": "sea",
+        "ran": true,
+        "no_match": false,
+        "matches": [
+          "[SEA: uneasy]"
+        ],
+        "ranges": [
+          [
+            68,
+            81
+          ]
+        ],
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.sea",
+            "value": "uneasy"
+          }
+        ]
+      }
+    ],
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": [
+        {
+          "capture": "tide",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.tide",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "capture": "sea",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.sea",
+              "value": "uneasy"
+            }
+          ]
+        }
+      ]
+    },
+    "state_after": {
+      "chat": {
+        "clock": "Day 1 · 09:00",
+        "tide": 5,
+        "sea": "uneasy",
+        "knots": 0
+      },
+      "picks": {}
+    },
+    "stored": "[CLOCK: Day 1 · 10:00] The hull swings clear of the quay.",
+    "display": "[CLOCK: Day 1 · 10:00] The hull swings clear of the quay.",
+    "diagnostics": []
+  }
+}

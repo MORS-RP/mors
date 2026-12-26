@@ -1,0 +1,244 @@
+{
+  "format": "mors.preset.case",
+  "version": "0.1",
+  "id": "mooring-start-01",
+  "description": "Preset revision 16, §9.6: the start-state order. \"The state for a history is State §8.1: the initial values (State §9), the chat's start seeds, the commits of the opening greetings (…), the chat's start-state manual commits, then the opening greetings' manual commits and, for each following message in path order, its commit (the active swipe's, for messages with swipes …)\". The start seeds set `knots` to 4; the greeting's active swipe (1) seeds `tide` 2 and its greeting capture sets the clock to 07:15 (swipe 0's commit does not count); the start-state manual commit, made before the greeting was chosen, then sets the clock to 05:30, so it has the last word over the greeting's capture. The reply capture `tide` applies; `greet_clock` and `user_clock` do not run on a reply. Expectations derived by hand from the revision 16 text (two blind derivations, adjudicated).",
+  "preset": {
+    "path": "../presets/mooring.json"
+  },
+  "engine": {
+    "state_level": "S2",
+    "allow_overrides": true,
+    "transform_timeout_ms": 1000
+  },
+  "options": {},
+  "global": {},
+  "start": {
+    "seeds": [
+      {
+        "op": "set",
+        "var": "chat.knots",
+        "value": 4
+      }
+    ],
+    "manual": [
+      {
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.clock",
+            "value": "Day 1 · 05:30"
+          }
+        ]
+      }
+    ]
+  },
+  "card": {
+    "name": "Maren",
+    "description": "",
+    "personality": "",
+    "scenario": "",
+    "tags": [],
+    "system_prompt": "",
+    "post_history_instructions": "",
+    "examples": []
+  },
+  "persona": {
+    "name": "Wren",
+    "description": "",
+    "pronouns": null
+  },
+  "group": null,
+  "lore": {
+    "anchors": {},
+    "named": {},
+    "at_depth": [],
+    "joiner": "\n"
+  },
+  "channels": {},
+  "author_note": "",
+  "memory": "",
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "active": 1,
+      "swipes": [
+        {
+          "content": "Mooring lines creak in the dawn.",
+          "commit": {
+            "captures": [
+              {
+                "capture": "greet_clock",
+                "ops": [
+                  {
+                    "op": "set",
+                    "var": "chat.clock",
+                    "value": "Day 1 · 06:40"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "content": "Fog lies on the harbour.",
+          "commit": {
+            "seeds": [
+              {
+                "op": "set",
+                "var": "chat.tide",
+                "value": 2
+              }
+            ],
+            "captures": [
+              {
+                "capture": "greet_clock",
+                "ops": [
+                  {
+                    "op": "set",
+                    "var": "chat.clock",
+                    "value": "Day 1 · 07:15"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is the channel clear?"
+    }
+  ],
+  "model": {
+    "id": "example-model",
+    "context": 32000,
+    "prefill": true,
+    "system_role": true,
+    "reasoning": false
+  },
+  "gen": {
+    "type": "normal",
+    "group": false,
+    "speaker": "Maren",
+    "target": null
+  },
+  "seed": "7",
+  "clock": {
+    "instant": "2026-12-26T06:30:00Z",
+    "zone": "Asia/Nicosia"
+  },
+  "reply": {
+    "text": "The fog lifts by noon. [TIDE: 6]",
+    "includes_prefill": false,
+    "status": "completed",
+    "reasoning": null
+  },
+  "expect": {
+    "snapshot": {
+      "chat": {
+        "clock": "Day 1 · 05:30",
+        "tide": 2,
+        "sea": "calm",
+        "knots": 4
+      },
+      "picks": {}
+    },
+    "messages": [
+      {
+        "role": "system",
+        "content": "When time passes, end the reply with the new time as [CLOCK: Day N · HH:MM]. End the reply with the state of the sea as [SEA: calm], [SEA: uneasy] or [SEA: stormy]. Examples: [SEA: calm] or [SEA: stormy]."
+      },
+      {
+        "role": "system",
+        "content": "Clock: Day 1 · 05:30. Tide: 2, low water. Sea: flat calm (rank 0)."
+      },
+      {
+        "role": "assistant",
+        "content": "Fog lies on the harbour."
+      },
+      {
+        "role": "user",
+        "content": "Is the channel clear?"
+      }
+    ],
+    "captures": [
+      {
+        "id": "greet_clock",
+        "ran": false,
+        "no_match": true,
+        "matches": [],
+        "ranges": [],
+        "ops": []
+      },
+      {
+        "id": "user_clock",
+        "ran": false,
+        "no_match": true,
+        "matches": [],
+        "ranges": [],
+        "ops": []
+      },
+      {
+        "id": "tide",
+        "ran": true,
+        "no_match": false,
+        "matches": [
+          "[TIDE: 6]"
+        ],
+        "ranges": [
+          [
+            23,
+            32
+          ]
+        ],
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.tide",
+            "value": 6
+          }
+        ]
+      },
+      {
+        "id": "sea",
+        "ran": true,
+        "no_match": true,
+        "matches": [],
+        "ranges": [],
+        "ops": []
+      }
+    ],
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": [
+        {
+          "capture": "tide",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.tide",
+              "value": 6
+            }
+          ]
+        }
+      ]
+    },
+    "state_after": {
+      "chat": {
+        "clock": "Day 1 · 05:30",
+        "tide": 6,
+        "sea": "calm",
+        "knots": 4
+      },
+      "picks": {}
+    },
+    "stored": "The fog lifts by noon.",
+    "diagnostics": []
+  }
+}

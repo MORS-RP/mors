@@ -2,7 +2,7 @@
   "format": "mors.preset.case",
   "version": "0.1",
   "id": "beacon-bool-01",
-  "description": "Capture conversion `as: \"bool\"` (§9.4 Operations) on set, push and remove: `yes`, `OFF` (ASCII case), ` 1 ` (trimmed), `No` on a remove, and a lamp value padded with U+00A0 and U+3000 (whitespace is what String.prototype.trim removes, §5.2). Every value is in the list, so the capture set applies.",
+  "description": "Capture conversion `as: \"bool\"` (§9.4 Operations) on set, push and remove: `yes`, `OFF` (ASCII case), ` 1 ` (trimmed), `No` on a remove, and a lamp value padded with U+00A0 and U+3000 (whitespace is what String.prototype.trim removes, §5.2). Every value is in the list, so the capture set applies. Preset revision 16 (§9.2): \"State's lints are load warnings of the preset (`state.lint`, State §3.5): among them `unbounded`, once for each `list` chat variable without `max` that a capture writes.\" `signals` (`/variables/1`) is such a variable, so the case lists one `state.lint` with check `unbounded` at its declaration; nothing else changes (re-derived from the revision 16 text, two blind derivations, adjudicated).",
   "preset": {
     "path": "../presets/beacon.json"
   },
@@ -240,6 +240,16 @@
     },
     "stored": "Two hulls on the horizon.",
     "display": "Two hulls on the horizon.",
-    "diagnostics": []
+    "diagnostics": [
+      {
+        "code": "state.lint",
+        "level": "warning",
+        "id": "signals",
+        "path": "/variables/1",
+        "data": {
+          "check": "unbounded"
+        }
+      }
+    ]
   }
 }
