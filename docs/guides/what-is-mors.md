@@ -102,8 +102,8 @@ These are directions, not dates. Each will start as a draft that anyone can comm
 - **Instruct and text completion**: the formats used with local models (templates, stop strings, sequences).
 - **Display and interactive output**: how a reply can show trackers, cards or choices without code in the file.
 - **An agent interface**: how background helpers (summarisers, chroniclers, memory keepers) read and write a chat in a
-  way any app can host. Its [first draft](/spec/agents/0.1/) is out for review; it was written before MORS State and
-  will be aligned with it.
+  way any app can host. Its [first draft](/spec/agents/0.1/) is out for review; agents keep their memory in MORS
+  State, like presets and lorebooks.
 - **Character cards**: how cards, lorebooks and presets fit together, building on Character Card V3 rather than
   replacing it.
 - **A benchmark** that measures the app (how it builds prompts and uses lore) separately from the model.

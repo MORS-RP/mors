@@ -30,65 +30,78 @@
   "depends": [
     {
       "agent": "org.mors-rp.examples.tide-clock",
-      "key": "tide_clock",
-      "fields": [
-        "clock"
-      ]
+      "key": "tide_clock"
     }
   ],
-  "state": [
-    {
-      "name": "height",
-      "type": "number",
-      "min": 0,
-      "max": 60,
-      "integer": true,
-      "default": 10,
-      "description": "Water height at the quay, in decimetres."
-    },
-    {
-      "name": "rising",
-      "type": "bool",
-      "default": true
-    },
-    {
-      "name": "next_turn",
-      "type": "number",
-      "min": 0,
-      "integer": true,
-      "default": 373,
-      "description": "Clock minute of the next high or low water."
-    },
-    {
-      "name": "next_kind",
-      "type": "ordinal",
-      "scale": [
-        "low",
-        "high"
-      ],
-      "default": "high"
-    },
-    {
-      "name": "ford_open",
-      "type": "bool",
-      "default": true
-    },
-    {
-      "name": "ford_opens",
-      "type": "number",
-      "min": -1,
-      "integer": true,
-      "default": -1,
-      "description": "Clock minute when the flooded ford is next passable; -1 while it is open."
-    }
-  ],
+  "state": {
+    "variables": [
+      {
+        "name": "height",
+        "scope": "chat",
+        "type": "number",
+        "min": 0,
+        "max": 60,
+        "integer": true,
+        "default": 10,
+        "description": "Water height at the quay, in decimetres."
+      },
+      {
+        "name": "rising",
+        "scope": "chat",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "name": "next_turn",
+        "scope": "chat",
+        "type": "number",
+        "min": 0,
+        "integer": true,
+        "default": 373,
+        "description": "Clock minute of the next high or low water."
+      },
+      {
+        "name": "next_kind",
+        "scope": "chat",
+        "type": "text",
+        "enum": [
+          "low",
+          "high"
+        ],
+        "default": "high"
+      },
+      {
+        "name": "ford_open",
+        "scope": "chat",
+        "type": "bool",
+        "default": true
+      },
+      {
+        "name": "ford_opens",
+        "scope": "chat",
+        "type": "number",
+        "min": -1,
+        "integer": true,
+        "default": -1,
+        "description": "Clock minute when the flooded ford is next passable; -1 while it is open."
+      }
+    ],
+    "uses": [
+      {
+        "namespace": "tide_clock",
+        "variables": [
+          "clock"
+        ]
+      }
+    ]
+  },
   "steps": [
     {
       "id": "tides",
       "do": "script",
       "inputs": {
         "clock": {
-          "from": "agent.tide_clock.clock",
+          "from": "state.tide_clock.clock",
           "type": "number"
         }
       },
@@ -105,37 +118,37 @@
     {
       "id": "set_height",
       "do": "set",
-      "target": "agent.tide_table.height",
+      "target": "state.tide_table.height",
       "value": "step.tides.height_dm"
     },
     {
       "id": "set_rising",
       "do": "set",
-      "target": "agent.tide_table.rising",
+      "target": "state.tide_table.rising",
       "value": "step.tides.rising"
     },
     {
       "id": "set_turn",
       "do": "set",
-      "target": "agent.tide_table.next_turn",
+      "target": "state.tide_table.next_turn",
       "value": "step.tides.next_turn"
     },
     {
       "id": "set_kind",
       "do": "set",
-      "target": "agent.tide_table.next_kind",
+      "target": "state.tide_table.next_kind",
       "value": "step.tides.next_kind"
     },
     {
       "id": "set_ford",
       "do": "set",
-      "target": "agent.tide_table.ford_open",
+      "target": "state.tide_table.ford_open",
       "value": "step.tides.ford_open"
     },
     {
       "id": "set_opens",
       "do": "set",
-      "target": "agent.tide_table.ford_opens",
+      "target": "state.tide_table.ford_opens",
       "value": "default(step.tides.ford_opens, -1)"
     }
   ],
@@ -150,7 +163,7 @@
         "role": "system"
       },
       "budget": 80,
-      "text": "[Tide: {{ agent.tide_table.height / 10 }} m and {{ agent.tide_table.rising ? 'rising' : 'falling' }}; {{ agent.tide_table.next_kind }} water at {{ text((agent.tide_table.next_turn) % 1440 / 60 - (agent.tide_table.next_turn) % 60 / 60) ~ ':' ~ ((agent.tide_table.next_turn) % 60 < 10 ? '0' : '') ~ text((agent.tide_table.next_turn) % 60) }}. {{#if agent.tide_table.ford_open}}The mill ford can be crossed on foot.{{#else}}The mill ford is flooded{{#if agent.tide_table.ford_opens >= 0}} until about {{ text((agent.tide_table.ford_opens) % 1440 / 60 - (agent.tide_table.ford_opens) % 60 / 60) ~ ':' ~ ((agent.tide_table.ford_opens) % 60 < 10 ? '0' : '') ~ text((agent.tide_table.ford_opens) % 60) }}{{/if}}; while the race runs, the miller's ghost keeps to the far bank.{{/if}}]"
+      "text": "[Tide: {{ state.tide_table.height / 10 }} m and {{ state.tide_table.rising ? 'rising' : 'falling' }}; {{ state.tide_table.next_kind }} water at {{ text((state.tide_table.next_turn) % 1440 / 60 - (state.tide_table.next_turn) % 60 / 60) ~ ':' ~ ((state.tide_table.next_turn) % 60 < 10 ? '0' : '') ~ text((state.tide_table.next_turn) % 60) }}. {{#if state.tide_table.ford_open}}The mill ford can be crossed on foot.{{#else}}The mill ford is flooded{{#if state.tide_table.ford_opens >= 0}} until about {{ text((state.tide_table.ford_opens) % 1440 / 60 - (state.tide_table.ford_opens) % 60 / 60) ~ ':' ~ ((state.tide_table.ford_opens) % 60 < 10 ? '0' : '') ~ text((state.tide_table.ford_opens) % 60) }}{{/if}}; while the race runs, the miller's ghost keeps to the far bank.{{/if}}]"
     },
     {
       "id": "panel",
@@ -161,19 +174,19 @@
         {
           "type": "meter",
           "label": "Water (dm)",
-          "value": "agent.tide_table.height",
+          "value": "state.tide_table.height",
           "min": 0,
           "max": 60
         },
         {
           "type": "text",
           "label": "Next",
-          "value": "agent.tide_table.next_kind ~ ' water at ' ~ text((agent.tide_table.next_turn) % 1440 / 60 - (agent.tide_table.next_turn) % 60 / 60) ~ ':' ~ ((agent.tide_table.next_turn) % 60 < 10 ? '0' : '') ~ text((agent.tide_table.next_turn) % 60)"
+          "value": "state.tide_table.next_kind ~ ' water at ' ~ text((state.tide_table.next_turn) % 1440 / 60 - (state.tide_table.next_turn) % 60 / 60) ~ ':' ~ ((state.tide_table.next_turn) % 60 < 10 ? '0' : '') ~ text((state.tide_table.next_turn) % 60)"
         },
         {
           "type": "badge",
           "label": "Mill ford",
-          "value": "agent.tide_table.ford_open ? 'open' : 'flooded'"
+          "value": "state.tide_table.ford_open ? 'open' : 'flooded'"
         }
       ]
     }
@@ -181,19 +194,19 @@
   "derived": {
     "capabilities": [
       "prompt:agent.tide_table.tides",
-      "read:agent.tide_clock.clock",
+      "read:state.tide_clock.clock",
       "script",
       "show:panel",
-      "write:own.ford_open",
-      "write:own.ford_opens",
-      "write:own.height",
-      "write:own.next_kind",
-      "write:own.next_turn",
-      "write:own.rising"
+      "write:state.tide_table.ford_open",
+      "write:state.tide_table.ford_opens",
+      "write:state.tide_table.height",
+      "write:state.tide_table.next_kind",
+      "write:state.tide_table.next_turn",
+      "write:state.tide_table.rising"
     ],
     "max_calls": 0,
     "rounds": 0,
-    "digest": "sha256:771084f8d65ae60949382a3866163783be6bcad8c159a17552b355daa6727671",
+    "digest": "sha256:856ad3bd4d04ae660a2fc4588d231fce7215a91f18b21abbebddc20ccd4cf93a",
     "code_digest": "sha256:2342b5bfbb16f5116db024705132f7654e42e4a1bdea88cdfa97e98bf7174613"
   }
 }

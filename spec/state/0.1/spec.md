@@ -6,7 +6,8 @@ Status: **draft for review**, second pass of 2026-12-25 (the first draft of the 
 to its questions applied), with commits that record their capture part per capture (S-Q14, decided the same day),
 and with the editors' answers to the questions that its first conformance cases raised (the same day), to those
 that the second round of cases left open (the same day) and to the eleven that its first implementation raised (the
-same day).
+same day), and with what the first draft of MORS Agents decided (2026-12-26): an agent part applies operation by
+operation, and a seeding run's part is not limited by `max_step`.
 Not for implementation commitments yet. It generalises the state model of
 [MORS Preset 0.1](../../preset/0.1/spec.md) §9 (declarations, staged writes, captures, commits, state levels, edits
 and reprocessing, as of revision 15) into a module of its own, and adds what the editors decided on
@@ -512,7 +513,7 @@ writing there fails at step 1 (`path`) or step 4.
 | capture | that capture fails alone: none of its operations is applied and its matched text is not stripped, `capture.error`; the message's other captures still apply (§6.5) |
 | template (MORS Preset `#set`) | the write is skipped, and is not recorded in the template part (§7.1): `logic.type` at its target (MORS Logic §10), also for a variable that the target's owner does not declare (`undeclared`), `logic.limit` (`size`), or `state.denied` |
 | lore effect | the entry's effects are skipped whole, `state.effect_error` (§15.2) |
-| agent | the agent's part is skipped whole and is not recorded in `agents` (§7.1); its diagnostic is MORS Agents' (in preparation), and State reports nothing of its own |
+| agent | that operation alone is skipped and is not recorded in the agent part (§7.1), as a template write is; the agent's other operations still apply; its diagnostic is MORS Agents' (§15.3), and State reports nothing of its own |
 | recorded fallback | the `set` is skipped with `state.replay`, as on replay (a fallback fits its declaration, so only a host limit can refuse it) |
 | manual commit | the whole manual commit is refused, `state.manual_refused` (§10.2) |
 
@@ -533,7 +534,9 @@ step limit applies.
 fallback and agent parts of an assistant message, and the capture part of a user message. Each of their writes is
 conformed with the base, so after any number of writes in those parts the variable is within `max_step` of its
 baseline value. Seeds, greeting commits, manual commits (folds included, §10.3), migrations and imports conform with
-no base. During an assembly, a host conforms staged writes with the same base, which is the snapshot's value (MORS
+no base, and so do the operations of an agent part marked `seed` (§7.1): a first run that sets values from the
+earlier history (MORS Agents §8.5), which `max_step` would otherwise hold back. During an assembly, a host conforms
+staged writes with the same base, which is the snapshot's value (MORS
 Preset §9.3).
 
 ## 6. Captures
@@ -707,7 +710,7 @@ type Commit = {
 type LorePart = { ref: { binding: string; entry: string }; ops: Op[] };
 type CaptureRecord = { capture: Id; binding?: string; ops: Op[] };   // `binding`: a lorebook's capture only
 type CaptureError = { capture: Id; binding?: string; match?: number; op?: number; reason: string };
-type AgentPart = { agent: Id; phase?: Id; ops: Op[] };     // `phase`: as MORS Agents names it
+type AgentPart = { agent: Id; phase?: Id; seed?: true; ops: Op[] };   // `phase`: as MORS Agents names it; `seed`: §5.4
 type ManualCommit = { ops: Op[]; picks?: { [key: string]: unknown } };   // `picks`: a fold's only (§10.3)
 type StartCommit = { base?: State; seeds?: Op[]; manual?: ManualCommit[] };   // the chat's start (§9, §12.3)
 ```
@@ -796,8 +799,8 @@ starts from the state at the fork point.
 
 **Operations that no longer apply.** An operation that fails on replay (the declarations changed, the history was
 edited) is skipped and reported as `state.replay`, which carries the message's id (none for the chat's start) and a
-`path` to the operation in the host's record. Template operations, recorded fallbacks and seeds are skipped one by
-one; the operations of one capture record, one lore entry, an agent part and a manual commit are skipped whole (the
+`path` to the operation in the host's record. Template operations, the operations of an agent part, recorded fallbacks and seeds are skipped
+one by one; the operations of one capture record, one lore entry and a manual commit are skipped whole (the
 path names the first operation that does not apply, such as `…/captures/<i>/ops/<j>` for operation j of capture
 record i). So each capture record replays as its capture applied, all or nothing on its own: the other records of the
 message still apply, in order, and a declaration change never splits one capture's operations. An operation that a
@@ -1387,12 +1390,15 @@ Counting activations needs no stored state: an entry that may fire at most N tim
 `when: "activations('<its id>') < N"`. Lore 0.2 also adds `timing.max_activations`, the same limit as a field that an
 engine without State can honour (§17.2).
 
-### 15.3 Agents (reserved for MORS Agents)
+### 15.3 MORS Agents
 
-MORS Agents (in preparation) will define: namespaces owned by agents (the agent's key); the **agent part**: resolved
-operations an agent makes for a message, attached to that message and swipe even when they arrive later, one per
-agent and phase (`phase`), replayed after the capture part and the recorded fallbacks and before manual commits, all
-or nothing per agent part; which agents run again for a continue (§7.3); when an assembly waits for pending agent
+[MORS Agents 0.1](../../agents/0.1/spec.md) (first draft) is the host for agents. An agent declares State's members in
+its `state` (variables, `uses`, `migrations`, `state_version`) and owns the namespace named by its `key` (§4.1). It
+defines: the **agent part**: resolved operations an agent makes for a message, attached to that message and swipe
+even when they arrive later, one per agent and phase (`phase`), replayed after the capture part and the recorded
+fallbacks and before manual commits, operation by operation (§5.3, §8.1), with `seed` on the part of a first run that
+sets values from the earlier history (§5.4); everything else a run produces (channels, notes, proposals) is kept
+outside State, in the agent's record (MORS Agents §8.3); which agents run again for a continue (§7.3); when an assembly waits for pending agent
 parts; and **verdicts** (§3.6): a judge's answer is written to an ordinary typed variable (a `bool`, an `enum`, or a
 `number` from 0 to 1 that conditions compare with a threshold), so conditions read it deterministically and replay
 never calls a model, with the `fallback` recorded in the commit while judges are off. An agent's output enters state
@@ -1581,8 +1587,9 @@ For converters. Compiled from the research behind this draft (December 2026); co
   that adopts State applies it (§17.1 item 2); typed resolution keeps `"$1"` into a number working (§6.3).
 - ~~**S-Q14. A capture's operations on replay** (§8.1).~~ **Decided (2026-12-25): per capture.** The capture part is
   a list of capture records, `{capture, binding?, ops}`, one per capture that applied, in capture order, with the
-  failed captures in `capture_errors` (§7.1). On replay each record applies all or nothing, as lore entries and agent
-  parts do, so a declaration change never splits a capture's operations (§8.1). MORS Preset 0.1 revision 15 records
+  failed captures in `capture_errors` (§7.1). On replay each record applies all or nothing, as lore entries do (agent
+  parts did too until 2026-12-26; they now apply operation by operation, §5.3), so a declaration change never splits a
+  capture's operations (§8.1). MORS Preset 0.1 revision 15 records
   its commits the same way.
 - ~~**S-Q15. Locks on key paths** (§10.4).~~ **Decided (2026-12-25): whole variables only.** A lock names a variable,
   never a key path, and stops writes to any key path under it; there are no key-path locks in 0.1.

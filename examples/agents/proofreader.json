@@ -6,16 +6,38 @@
   "name": "Harbor Proofreader",
   "description": "After each reply, a second model trims repeated words and stock phrases without changing what happens. The original stays one click away. One model call per reply.",
   "details": "K8 reviser (spec Annex C). The edited text is a revision of the reply: the story model's own text is kept beside it and can be restored in one action; state and captures are always computed from the model's own text; the next prompt uses the revision. A guard drops the revision when the edit is far shorter or longer than the original, which usually means the editor cut or invented something. On impersonation it edits only the text in your message box. Synthetic example for MORS Agents 0.1; free to copy (CC0).",
-  "authors": ["MORS working group"],
+  "authors": [
+    "MORS working group"
+  ],
   "license": "CC0-1.0",
   "agent_version": "0.1.0",
-  "requires": { "profiles": ["core", "revisions"] },
-  "trigger": { "phase": "after", "on": ["normal", "regenerate", "swipe", "continue", "impersonate"] },
+  "requires": {
+    "profiles": [
+      "core",
+      "revisions"
+    ]
+  },
+  "trigger": {
+    "phase": "after",
+    "on": [
+      "normal",
+      "regenerate",
+      "swipe",
+      "continue",
+      "impersonate"
+    ]
+  },
   "models": {
-    "editor": { "hint": "a careful writing model whose output limit is at least as long as the story's replies" }
+    "editor": {
+      "hint": "a careful writing model whose output limit is at least as long as the story's replies"
+    }
   },
   "inputs": [
-    { "id": "reply", "from": "last_reply", "revised": true }
+    {
+      "id": "reply",
+      "from": "last_reply",
+      "revised": true
+    }
   ],
   "steps": [
     {

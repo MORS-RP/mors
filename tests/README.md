@@ -194,7 +194,7 @@ then compared with that implementation and with an earlier sketch), and released
 ### Status
 
 The fixtures follow the spec revision 17 text of 2026-12-26 (Preset spec sha256 `e4e90129…`, Preset schema
-`57a65431…`, with the strict root; with MORS State spec `6b7b68e4…` and schema `730b8b7a…`, MORS Logic spec
+`57a65431…`, with the strict root; with MORS State spec `f0097cfd…` and schema `6c4c249c…`, MORS Logic spec
 `5b91c622…` (revision 2) and the Logic table `5b566884…`, Lore spec `b7fca6f8…` (revision 10) and schema
 `cb00fa94…`, Trace 0.2 spec `a0c16f19…` (revision 6) and schema `f81debe6…`, Trace 0.3 spec `29d94b90…` (draft)
 and schema `5bd06473…`, and FORMAT.md `a8cc6c69…`). Preset revision 17, Lore revision 10 and the round 6 changes to the State,
@@ -203,7 +203,8 @@ mid-text (the one whose `scenario` holds only whitespace is `source_empty` eithe
 which `hawser-depth-space-01` keeps as a space, is not trimmed (§6.4, §6.2), sends a prefill of several
 messages to an adapter, mixes explicit and omitted ranks, writes two capture keys that expand alike, deletes from a
 plain value, or records a lore anchor with a `role`; the FORMAT sentences on `hidden`, a continue's `display` and an
-omitted `seed` state what the cases already do. Preset revision 16 adopts MORS State 0.1: §9 points to
+omitted `seed` state what the cases already do. (The State text pinned here also carries MORS Agents' AG-Q4, an
+agent part applied operation by operation, which changes one State case and no Preset case: see [State](#state).) Preset revision 16 adopts MORS State 0.1: §9 points to
 State, and a write whose value does not fit the declared type is refused instead of stored with a warning. Seven
 cases change, each only by load warnings: their presets hold a `list` chat variable without `max` that a capture
 writes, so each lists one `state.lint` with check `unbounded` per such variable (§9.2) at its declaration
@@ -494,7 +495,7 @@ engine was not changed for these cases.
 `61ebb1d7…`, which changes only the `mors.lore.case` section (the State cases' pin above names the text they follow;
 their section did not change). Of the other modules they read MORS State 0.1 (spec `dd7d6fee…`, schema `cb2c66b1…`, as
 pinned above) and MORS Logic 0.1 (spec `5b91c622…`). The round 6 texts of 2026-12-26 (Lore 0.2 spec `996dd9b6…`,
-schema `09148b50…`; State spec `6b7b68e4…`, schema `730b8b7a…`; FORMAT.md `a8cc6c69…`) change none of their expectations.
+schema `09148b50…`; State spec `f0097cfd…`, schema `6c4c249c…`; FORMAT.md `a8cc6c69…`) change none of their expectations.
 
 ## State
 
@@ -609,8 +610,11 @@ quotes their sentences, and every quote was checked word for word against the te
 and the answers to the questions its first implementation raised (State spec sha256 `dd7d6fee…`, State schema
 `cb2c66b1…`) and FORMAT.md `dfe06810…` (Preset revision 16 changed only its `mors.preset.case` section). Of the other
 modules they read MORS Preset 0.1 §9 and §14, then revision 16 (spec `d1ab29a9…`), which changes none of their
-expectations. The round 6 texts of 2026-12-26 (State spec `6b7b68e4…`, schema `730b8b7a…`; Preset revision 17, spec `e4e90129…`;
-FORMAT.md `a8cc6c69…`) change none either.
+expectations. The round 6 texts of 2026-12-26 (State spec `f0097cfd…`, schema `6c4c249c…`; Preset revision 17, spec `e4e90129…`;
+FORMAT.md `a8cc6c69…`) change none either. With the first draft of MORS Agents (2026-12-26, its AG-Q4), an agent part applies
+operation by operation (State §5.3, §8.1): `state-owner-agents-01` was derived again, blind, from that text (its
+`lookout` part now keeps the allowed `sighted` write), and the MORS Playground, changed for the rule, agrees on all 81
+cases.
 
 ## Trace
 

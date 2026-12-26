@@ -32,40 +32,66 @@
       "hint": "a model good at faithful, short summaries; answers in JSON"
     }
   },
-  "state": [
-    {
-      "name": "chapter_no",
-      "type": "number",
-      "min": 0,
-      "integer": true,
-      "default": 0
-    },
-    {
-      "name": "chapters",
-      "type": "list",
-      "item": "text",
-      "max": 40,
-      "default": [],
-      "description": "One short chapter per 8 replies, oldest first. The oldest leave when there are 40.",
-      "covers": "history"
-    },
-    {
-      "name": "facts",
-      "type": "list",
-      "item": {
-        "text": "text",
-        "about": "text",
-        "known_by": "text",
-        "weight": "number",
-        "pinned": "bool",
-        "secret": "bool"
+  "state": {
+    "variables": [
+      {
+        "name": "chapter_no",
+        "scope": "chat",
+        "type": "number",
+        "min": 0,
+        "integer": true,
+        "default": 0
       },
-      "key": "text",
-      "max": 200,
-      "default": [],
-      "visibility": "narrator",
-      "description": "Facts worth keeping. Hidden from the player by default because some are secrets; the player can reveal them."
-    }
+      {
+        "name": "chapters",
+        "scope": "chat",
+        "type": "list",
+        "items": {
+          "type": "text"
+        },
+        "max": 40,
+        "default": [],
+        "description": "One short chapter per 8 replies, oldest first. The oldest leave when there are 40."
+      },
+      {
+        "name": "facts",
+        "scope": "chat",
+        "type": "list",
+        "items": {
+          "type": "map",
+          "fields": {
+            "text": {
+              "type": "text"
+            },
+            "about": {
+              "type": "text"
+            },
+            "known_by": {
+              "type": "text"
+            },
+            "weight": {
+              "type": "number"
+            },
+            "pinned": {
+              "type": "bool"
+            },
+            "secret": {
+              "type": "bool"
+            }
+          }
+        },
+        "key": "text",
+        "max": 200,
+        "default": [],
+        "description": "Facts worth keeping. Hidden from the player by default because some are secrets; the player can reveal them.",
+        "display": {
+          "hidden": true
+        }
+      }
+    ]
+  },
+  "covers": [
+    "chapters"
   ],
   "inputs": [
     {
@@ -81,7 +107,7 @@
       "do": "ask",
       "role": "writer",
       "system": "You keep the chronicle of a long story. You answer with one JSON object and nothing else.",
-      "prompt": "{{#if len(agent.harbor_chronicle.chapters) > 0}}The previous chapter:\n{{ slice(agent.harbor_chronicle.chapters, -1)[0] }}\n\n{{/if}}Facts already recorded:\n{{#each f in slice(agent.harbor_chronicle.facts, -30)}}- {{ f.text }}\n{{/each}}\nNew messages (oldest first):\n{{#each m in input.span}}{{ m.name }}: {{ m.text }}\n\n{{/each}}\nWrite chapter {{ agent.harbor_chronicle.chapter_no + 1 }}: what happened in these messages, in at most 120 words, past tense, no quotes. Then list at most 6 facts that are new or changed. A changed fact repeats the old fact's text exactly and adds the change after it.\nJSON shape: {\"chapter\": \"…\", \"facts\": [{\"text\": \"one sentence\", \"about\": \"who or what\", \"known_by\": \"names separated by commas, or all\", \"weight\": 1 to 5, \"pinned\": true only if the story breaks without it, \"secret\": true if the player's character does not know it}]}",
+      "prompt": "{{#if len(state.harbor_chronicle.chapters) > 0}}The previous chapter:\n{{ slice(state.harbor_chronicle.chapters, -1)[0] }}\n\n{{/if}}Facts already recorded:\n{{#each f in slice(state.harbor_chronicle.facts, -30)}}- {{ f.text }}\n{{/each}}\nNew messages (oldest first):\n{{#each m in input.span}}{{ m.name }}: {{ m.text }}\n\n{{/each}}\nWrite chapter {{ state.harbor_chronicle.chapter_no + 1 }}: what happened in these messages, in at most 120 words, past tense, no quotes. Then list at most 6 facts that are new or changed. A changed fact repeats the old fact's text exactly and adds the change after it.\nJSON shape: {\"chapter\": \"…\", \"facts\": [{\"text\": \"one sentence\", \"about\": \"who or what\", \"known_by\": \"names separated by commas, or all\", \"weight\": 1 to 5, \"pinned\": true only if the story breaks without it, \"secret\": true if the player's character does not know it}]}",
       "answer": {
         "json": {
           "chapter": "text",
@@ -102,20 +128,20 @@
     {
       "id": "number",
       "do": "add",
-      "target": "agent.harbor_chronicle.chapter_no",
+      "target": "state.harbor_chronicle.chapter_no",
       "when": "ran('ask')",
       "value": "1"
     },
     {
       "id": "chapter",
       "do": "push",
-      "target": "agent.harbor_chronicle.chapters",
+      "target": "state.harbor_chronicle.chapters",
       "value": "trim(step.ask.value.chapter)"
     },
     {
       "id": "facts",
       "do": "upsert",
-      "target": "agent.harbor_chronicle.facts",
+      "target": "state.harbor_chronicle.facts",
       "each": "step.ask.value.facts",
       "value": "item"
     }
@@ -131,7 +157,7 @@
       },
       "budget": 600,
       "items": {
-        "each": "agent.harbor_chronicle.facts",
+        "each": "state.harbor_chronicle.facts",
         "text": "{{#if not item.secret}}- {{ item.text }}{{/if}}",
         "rank": "item.weight",
         "pinned": "item.pinned"
@@ -150,7 +176,7 @@
       },
       "budget": 200,
       "items": {
-        "each": "agent.harbor_chronicle.facts",
+        "each": "state.harbor_chronicle.facts",
         "text": "{{#if item.secret}}- {{ item.text }} (known by: {{ item.known_by }}){{/if}}",
         "rank": "item.weight",
         "pinned": "item.pinned"
@@ -167,14 +193,14 @@
         "anchor": "before_chat"
       },
       "budget": 400,
-      "text": "{{#each c in slice(agent.harbor_chronicle.chapters, -2)}}{{ c }}\n\n{{/each}}",
+      "text": "{{#each c in slice(state.harbor_chronicle.chapters, -2)}}{{ c }}\n\n{{/each}}",
       "wrap": "The story so far:\n{{ source }}"
     },
     {
       "id": "written",
       "kind": "note",
       "when": "ran('chapter')",
-      "text": "Chronicle: chapter {{ agent.harbor_chronicle.chapter_no }} written."
+      "text": "Chronicle: chapter {{ state.harbor_chronicle.chapter_no }} written."
     }
   ]
 }

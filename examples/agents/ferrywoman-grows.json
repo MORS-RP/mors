@@ -6,18 +6,58 @@
   "name": "Ferrywoman Grows",
   "description": "Every 10 replies, may suggest one change to how the character is described in this chat, for example that she now trusts you. Nothing changes until you accept it; the card file is never edited. One model call every 10 replies.",
   "details": "K6 proposer (spec Annex C). Proposals are card overlays kept in this chat's state. Accepting or declining one is your own action, recorded with the message where you made it, so it follows swipes and branches. Accepted overlays reach the prompt on the engine's `growth` channel, after the character by default. Written for a card such as Maren, the Harbor Town ferrywoman. Synthetic example for MORS Agents 0.1; free to copy (CC0).",
-  "authors": ["MORS working group"],
+  "authors": [
+    "MORS working group"
+  ],
   "license": "CC0-1.0",
   "agent_version": "0.1.0",
-  "requires": { "profiles": ["core", "proposals"], "state": "S2" },
-  "trigger": { "phase": "after", "every": 10, "on": ["normal", "regenerate", "swipe"] },
+  "requires": {
+    "profiles": [
+      "core",
+      "proposals"
+    ],
+    "state": "S2"
+  },
+  "trigger": {
+    "phase": "after",
+    "every": 10,
+    "on": [
+      "normal",
+      "regenerate",
+      "swipe"
+    ]
+  },
   "models": {
-    "careful": { "hint": "a careful model that keeps the card's voice; answers in JSON" }
+    "careful": {
+      "hint": "a careful model that keeps the card's voice; answers in JSON"
+    }
   },
   "inputs": [
-    { "id": "card", "from": "card", "fields": ["name", "description", "personality"] },
-    { "id": "recent", "from": "history", "last": 30, "tokens": 8000 },
-    { "id": "known", "from": "overlays", "states": ["proposed", "accepted", "declined"], "optional": true }
+    {
+      "id": "card",
+      "from": "card",
+      "fields": [
+        "name",
+        "description",
+        "personality"
+      ]
+    },
+    {
+      "id": "recent",
+      "from": "history",
+      "last": 30,
+      "tokens": 8000
+    },
+    {
+      "id": "known",
+      "from": "overlays",
+      "states": [
+        "proposed",
+        "accepted",
+        "declined"
+      ],
+      "optional": true
+    }
   ],
   "steps": [
     {

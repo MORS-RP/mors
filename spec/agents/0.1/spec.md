@@ -1,10 +1,11 @@
 # MORS Agents 0.1 — draft
 
 `format: "mors.agent"`, `version: "0.1"`. Status: **first draft for review**, 2026-12-26. Not for implementation
-commitments yet. The text was written on 2026-12-23 from the editors' decisions of December 2026, before MORS State 0.1,
-MORS Chat 0.1 and the MORS Logic module existed. It is published as it was, with the places where it must now follow
-those modules marked: **MORS State 0.1 hosts agents' state** (State §15.3) **and wins wherever the two differ** (§8, and
-the questions AG-Q1 to AG-Q6). A second pass will align the text.
+commitments yet. Written on 2026-12-23 from the editors' decisions of December 2026, before MORS State 0.1, MORS Chat
+0.1 and the MORS Logic module existed; this second pass (the same day as its publication) makes it a host of MORS
+State 0.1, as the editors decided on the questions AG-Q1 to AG-Q6: an agent declares State's members, reads and
+writes through State's roots, keeps its operations in State's agent part (applied one by one) and the rest of what it
+produces in an agent record (§8).
 Companion documents: [MORS Logic 0.1](../../logic/0.1/spec.md) (the language of steps and templates),
 [MORS State 0.1](../../state/0.1/spec.md) (agents' chat variables, agent parts and verdicts; its §15.3 describes this
 host), [MORS Preset 0.1](../../preset/0.1/spec.md) (the channels a preset places, the security floor),
@@ -51,11 +52,11 @@ Non-goals for 0.1:
 
 An agent is a separate file that the user installs and enables. It declares a **trigger** (before the reply, after
 the reply, or by hand), **inputs** (the last reply, history, card, lore…), an ordered list of **steps** with named
-results, its own **state** fields, and **outputs** (prompt channels, panels, notes, choices, proposals, a revision).
+results, its own **state** (MORS State variables), and **outputs** (prompt channels, panels, notes, choices, proposals, a revision).
 For one message, the engine reads the inputs, runs the steps in order (each step may read only the results of
 earlier steps, so the steps form a graph without cycles), asks a model where a step says `ask`, and collects the
-writes. The writes form the **agent part** of that message's commit, so they follow the message's swipe like
-captured state. Outputs reach the prompt through channels that the preset places, the screen through display data,
+writes. The writes form the **agent part** of that message's commit, and the rest of what the run produced its
+**agent record**, so both follow the message's swipe like captured state. Outputs reach the prompt through channels that the preset places, the screen through display data,
 and the character card through overlays the user accepts.
 
 ```
@@ -80,7 +81,7 @@ A run is a function of:
 
 - the agent file;
 - its inputs (§6): the messages, card, persona, lore catalog, channel texts and chat variables it declared;
-- the state snapshot it starts from (§8): its own fields and the fields of agents it depends on;
+- the state snapshot it starts from (§8): its own variables and those of the namespaces its `uses` lists;
 - the run's seed (§7.8) and trigger context (phase, generation type, reply number, first run);
 - the **model answers**: one text per `ask` step that ran;
 - under the Scripted profile, nothing else: scripts have no clock, no I/O and a seeded random source (§12).
@@ -154,7 +155,7 @@ type Agent = {
   format: "mors.agent";
   version: "0.1";
   id: string;                    // stable identifier chosen by the author (URL or reverse-DNS recommended)
-  key: Id;                       // namespace in state and channels: agent.<key>.*
+  key: Id;                       // the agent's State namespace (state.<key>.*) and channel prefix (agent.<key>.*)
   name: string;
   description: string;           // what the user reads when enabling the agent: one or two plain sentences
   details?: string;              // Markdown, for people
@@ -162,12 +163,14 @@ type Agent = {
   license?: string;              // SPDX identifier or URL
   homepage?: string;
   agent_version?: string;        // the author's own version string
-  requires?: { profiles?: Array<"core" | "proposals" | "revisions" | "scripted">; state?: "S1" | "S2" };
+  requires?: { profiles?: Array<"core" | "proposals" | "revisions" | "scripted">;
+              state?: "S0" | "S1" | "S2" | { level: "S2"; window: number } };   // State §8.2
   trigger: Trigger;              // §5
   models?: { [role: Id]: { hint: string } };    // §10: roles, never connection data
-  depends?: Dependency[];        // §8.2: other agents whose fields this agent reads
+  depends?: Dependency[];        // §5.3, §8.2: other agents this agent runs after
   aliases?: { [table: Id]: AliasTable };        // §7.5: text → key tables, shared by read steps
-  state?: Field[];               // §8.1: own fields, agent.<key>.<name>
+  state?: AgentState;            // §8.1: MORS State declarations; the namespace is `key`
+  covers?: Id[];                 // §8.1: list variables whose items record the messages they cover
   inputs?: Input[];              // §6
   steps: Step[];                 // §7: ordered; a step reads only results of earlier steps
   outputs?: Output[];            // §9
@@ -177,11 +180,11 @@ type Agent = {
 };
 
 type AliasTable = { [key: string]: string[] };        // key → the texts that mean it
-type Dependency = { agent: string; key: Id; fields?: Id[]; optional?: boolean };
+type Dependency = { agent: string; key: Id; optional?: boolean };
 type Derived = { capabilities: string[]; max_calls: number; rounds: number; digest: string; code_digest?: string };
 ```
 
-`Trigger` is defined in §5, `Input` in §6, `Step` in §7, `Field` in §8.1 and `Output` in §9. Members not defined in
+`Trigger` is defined in §5, `Input` in §6, `Step` in §7, `AgentState` in §8.1 and `Output` in §9. Members not defined in
 this document are not allowed, except under `native` and `extensions`. Engines MUST preserve `native` and
 `extensions` on re-export.
 
@@ -218,21 +221,21 @@ These rules are checked when an agent is loaded. A violation makes the file **in
 | Check | Rule |
 |---|---|
 | `schema` | the file is JSON and matches the schema |
-| `duplicate_id` | step ids are unique; input ids are unique; output ids are unique; field names are unique |
+| `duplicate_id` | step ids are unique; input ids are unique; output ids are unique |
 | `step_order` | every `step.<id>` and `ran('<id>')` in a step names an earlier step |
 | `unknown_result` | every `step.<id>.<result>` names a result the step has (§7) |
 | `unknown_input` | every `input.<id>` names a declared input |
-| `unknown_field` | every `agent.<key>.<field>` names a declared field of this agent, or a declared dependency field |
+| `state` | State's static checks on `state` (State §3.5); every `chat.<name>` and `state.<key>.<name>` an expression reads names a variable of the agent's own namespace or of a namespace its `uses` lists (State §4.2) |
 | `root` | an expression reads only the roots allowed where it stands (§7.2) |
-| `write_target` | a write step targets `agent.<own key>.<field>` (a declared field) or `chat.<name>` |
-| `write_op` | the operation fits the field: `key` for, and only for, map fields; `push` and `upsert` on lists, `upsert` on lists with a `key`; `add` on numbers, ordinals and maps of those; `remove` on lists |
+| `write_target` | a write step targets a declared variable of the agent's own namespace, or a variable of a namespace its `uses` lists (whether `writers` allow it is decided at bind, State §4.3) |
+| `write_op` | the operation fits the variable's declared type as State §5.2 says (`key` only on maps; `upsert` only on lists with a `key`; `add` on numbers and ordered enums), where the type is known |
+| `covers` | `covers` names list variables of the agent's own namespace |
 | `role` | every `ask` step names a role declared in `models` |
 | `alias_table` | a named alias table exists; every pattern of a `read` step with `key` contains the named group `(?<group>…)` |
 | `regex_pattern`, `pattern_not_portable` | every `read` pattern compiles and is portable (Preset §10.4) |
 | `dependency` | `depends` does not name the agent's own key; keys are unique |
 | `channel_name` | a channel output is not `growth` and not another agent's `agent.<key>.…` name (§9.1) |
 | `revision` | at most one revision output, and only with phase `after` |
-| `field_default` | a field's `default` fits its type and bounds (§8.1) |
 | `limits` | at most 16 `ask` steps, at most 8 rounds (§10.2), at most 16 `script` steps of at most 16,000 code units each (§12.4) |
 | `derived_mismatch` | a `derived` block, if present, equals the derived manifest (§11.1) |
 | `reserved_name` | no member named as Preset §12 forbids, at any depth (§13) |
@@ -299,7 +302,7 @@ Runs of one phase for one message are ordered by the chat's **binding order** (t
 the chat's enabled agents), changed only so that every agent comes after the agents it depends on (a stable
 topological sort). Agents in a dependency cycle do not run (`dependency_cycle`). An engine MAY run independent
 agents at the same time, but their results are recorded and applied in this order. A failed or skipped dependency
-does not stop its dependents; they read the dependency's fields as they stand.
+does not stop its dependents; they read the dependency's variables as they stand.
 
 ### 5.4 Agents and the rest of a turn
 
@@ -309,7 +312,7 @@ For one turn the order is:
 2. `before` runs (5.3 order), the generation waiting as in 5.5;
 3. prompt assembly (Preset §8) with the channels of 2 and of earlier messages, and the state snapshot;
 4. the model replies; captures, the commit and stored transforms run (Preset §9.4–9.5);
-5. the `before` runs' agent parts are attached to the reply;
+5. the `before` runs' agent parts and records are attached to the reply;
 6. `after` runs (5.3 order), each seeing the state left by the ones before it;
 7. revisions apply to the reply's text (§9.5).
 
@@ -356,7 +359,6 @@ type Input = { id: Id; optional?: boolean; first_run_only?: boolean; description
   | { from: "persona" }
   | { from: "lore"; max_entries?: number; tokens?: number }
   | { from: "overlays"; states?: Array<"proposed" | "accepted" | "declined"> }
-  | { from: "chat"; name: Id }
   | { from: "channel"; name: string }
   | { from: `native:${string}`; name: string; params?: object }
 );
@@ -381,7 +383,6 @@ prompt are not part of it.
 | `persona` | map of `name`, `description` |
 | `lore` | the **lore catalog**: list of `{ref, book, id, title, keys, content}` for the enabled entries with non-empty content of the books bound to the chat, in binding order then book order; `ref` is `<book position>/<entry id>` (position from 0), `keys` are the texts of the entry's keyword triggers in order, `content` is name-substituted; at most `max_entries` entries (default 200, at most 1000) and, with `tokens`, entries taken in order while their contents together fit |
 | `overlays` | list of the card overlays (§9.4) of the active character on the run's path, in path order, with the listed `states` (default all) |
-| `chat` | the value of the active preset's chat variable `name` in the run's snapshot |
 | `channel` | the text the channel `name` would deliver to the next assembly on the run's history, before this run |
 | `native:<engine>` | defined by that engine (6.3) |
 
@@ -423,8 +424,7 @@ type Step = { id: Id; title?: string; description?: string; when?: Expr; needs?:
   | { do: "read"; in: Expr; patterns: string[]; flags?: string;
       key?: { group: Id; aliases: Id | AliasTable }; max_matches?: number }
   | { do: "ask"; role: Id; system?: Template; prompt: Template; answer: Answer; max_tokens?: number }
-  | { do: "set" | "add" | "push" | "upsert" | "remove"; target: string; key?: Expr; value: Expr; each?: Expr;
-      ignore_max_step?: boolean }
+  | { do: OpName; target: string; key?: Expr; value?: Expr; with?: Expr; each?: Expr }   // OpName: State §5.2 (7.7)
   | { do: "roll"; dice: Expr }
   | { do: "pick"; items: Expr; weights?: Expr }
   | { do: "script"; code: string; inputs?: { [name: Id]: { from: Expr; type: ScriptType } };
@@ -491,7 +491,7 @@ Agent expressions and templates are MORS Logic (Preset §7) with these roots ins
 |---|---|
 | `input` | declared inputs (§6), by id |
 | `step` | results of earlier steps: `step.<id>.<result>` |
-| `agent` | `agent.<own key>.<field>`: this agent's fields in the run's working copy (§8.3), writes of earlier steps included; `agent.<key>.<field>` for a declared dependency (§8.2), as in the snapshot |
+| `chat`, `state` | MORS State's roots (State §4.2): `chat.<name>` for the preset's variables, `state.<key>.<name>` for any other namespace; only the agent's own namespace and those its `uses` lists (§8.2); in steps and run-time outputs the run's working copy (§8.3), elsewhere the snapshot |
 | `item`, `index` | the current element and its 0-based position, inside `each` (write steps, proposals, channel items) |
 | `run` | `phase`, `generation` (GenerationType), `reply` (the reply number, 5.2), `first` (true on the first run on the path, §8.5) |
 | `char`, `user` | character and persona names |
@@ -503,11 +503,11 @@ Which roots each place may read:
 | Expression | May read |
 |---|---|
 | step members, run-time outputs (notes, choices, proposals, revision, channels with lifetime `this_reply` or `until_replaced`) | every root above except `source` (`source` in `wrap` only) |
-| `trigger.when` | `agent`, `run`, `gen`, `history`, `char`, `user` |
-| live outputs (panels, channels with lifetime `live`) | `agent`, `item`, `index`, `gen`, `history`, `char`, `user`, `source` in `wrap` |
+| `trigger.when` | `chat`, `state`, `run`, `gen`, `history`, `char`, `user` |
+| live outputs (panels, channels with lifetime `live`) | `chat`, `state`, `item`, `index`, `gen`, `history`, `char`, `user`, `source` in `wrap` |
 
-Agents have no `opt`, `turn`, `chat`, `global`, `time`, `card` or `persona` roots: the chat variables, card and
-persona an agent reads are declared inputs, and there is no clock. Templates in agents MUST NOT contain `#set`; state
+Agents have no `opt`, `turn`, `global`, `time`, `card` or `persona` roots: the card and the persona an agent reads
+are declared inputs, the state it reads is declared in `uses`, and there is no clock. Templates in agents MUST NOT contain `#set`; state
 changes only through write steps. Random functions (`random`, `weighted`, `randint`, `roll`, `pick`) are not
 available in agent expressions; randomness comes from `roll` and `pick` steps (7.8).
 
@@ -594,54 +594,31 @@ The trace records the request and the answer (§16). In replayed mode the answer
 ### 7.7 Writes
 
 ```ts
-{ do: "set" | "add" | "push" | "upsert" | "remove"; target: string; key?: Expr; value: Expr; each?: Expr;
-  ignore_max_step?: boolean }
+{ do: OpName; target: string; key?: Expr; value?: Expr; with?: Expr; each?: Expr }
 ```
 
-`target` is `agent.<own key>.<field>` or `chat.<name>`. It is a plain path, never computed, so the fields an agent
-writes are known from the file (§11.1). For a map field, `key` picks the entry. With `each`, the write happens once
-per element of the evaluated list, in order, with `item` and `index` bound; a value that is not a list gives no
-writes and `logic.type`. Without `each`, the write happens once.
+`do` is an operation of MORS State §5.2 (`set`, `unset`, `add`, `append`, `push`, `remove`, `pop`, `shift`,
+`replace`, `upsert`, `delete`, `merge`, `patch`), and `value` (and `with`, for `replace`) are expressions that give its
+members. `target` is a plain path (State §5.1), never computed: a variable of the agent's own namespace,
+`state.<key>.<name>`, or a variable of a namespace its `uses` lists (`chat.<name>` for the preset's, `state.<k>.<name>`
+for another owner's). So the variables an agent writes are known from the file (§11.1). `key` adds one key segment,
+evaluated when the write is made, for an entry of a map: the resolved operation carries it as a bracket segment
+(State §6.2: `state.harbor.bonds["Maren"]`). With `each`, the write happens once per element of the evaluated list,
+in order, with `item` and `index` bound; a value that is not a list gives no writes and `logic.type`. Without `each`,
+the write happens once.
 
-Each write is applied at once to the run's working copy (§8.3), so later steps and run-time outputs see it. A write
-is either **applied**, possibly with an **adjustment**, or **refused**. A refused write changes nothing and is
-recorded with its reason; the other writes of the run still apply. A refusal is not a failure.
+Each write is applied at once to the run's working copy (§8.3), so later steps and run-time outputs see it. It is
+applied as State §5.2 applies an operation: the variable's new value is conformed to its declaration (State §3.4),
+so it is clamped to its bounds and to `max_step`, cut to `max_length`, and a list keeps its last `max` items. A write
+that fails there (with State's reason, such as `not_in_enum`, `not_numeric`, `not_keyed`, `unknown_key` or
+`denied`), or that a lock skips (State §5.2), is **refused**: it changes nothing, is not recorded in the agent part,
+and the run's trace lists it with its reason (`agent.write_refused`, §16). The agent's other writes still apply, as
+template writes do (State §5.3). A refusal is not a failure: the run still ends with result `ran`.
 
-**Writes to the agent's own fields.** The value is converted to the field's type (§8.1, Annex A):
-
-| Field type | `set` takes | Adjustments and refusals |
-|---|---|---|
-| `text` | a string; a number or boolean as its output text | longer than `max_length`: cut to `max_length` code points (`truncated`); `null`, a list or a map: refused (`type`) |
-| `number` | a number or a numeric string | with `integer`, rounded half away from zero; the change from the current value limited to `max_step` (`stepped`) unless `ignore_max_step`; then clamped to `min`/`max` (`clamped`); anything else refused (`not_numeric`) |
-| `bool` | `true`/`false`, a string `as: "bool"` accepts, `0` or `1` | anything else refused (`not_bool`) |
-| `ordinal` | a string equal to a scale value | the move limited to `max_step` scale steps (`stepped`) unless `ignore_max_step`; anything else refused (`not_in_scale`) |
-| `list` | a list whose elements fit `item` | longer than `max`: only the last `max` kept (`evicted`) |
-| `map` (with `key`) | for the entry `key`: a value of the `values` type, as above | a key that is not one of `keys` (strings, or numbers as their output text): refused (`unknown_key`) |
-
-- `add` adds a number (a number or numeric string, else `not_numeric`) to a number, or moves an ordinal by that
-  many scale steps (an integer, else `not_numeric`), clamped at both ends of the scale (`clamped`); `max_step` and
-  bounds apply to the result as for `set`.
-- `push` appends an element to a list. A scalar `item` type converts the value as the table does. A map `item` shape
-  needs a map: each declared member is converted (an absent or `null` member takes `""`, `0` or `false`), members
-  not declared are dropped (`shaped`); a value that is not a map, or a member that does not convert, is refused
-  (`item_shape`). When the list is longer than `max`, its oldest elements are removed (`evicted`).
-- `upsert`, on a list with a `key`, converts the element as `push` does; if an element with an equal key member
-  (Preset §7.4 equality) exists, the first such element is replaced in place, otherwise the element is pushed. An
-  element whose key member is `""` is refused (`no_key`).
-- `remove`, on a list, removes every element equal to the converted value; on a list with a `key`, a scalar value
-  removes the elements whose key member equals it. Removing nothing is applied, not refused.
-- A `null` value is refused (`type`) for every operation except `remove`.
-
-**Writes to chat variables.** A write to `chat.<name>` is allowed only when the active preset declares that
-variable writable by this agent (Annex A.10); otherwise it is refused (`not_writable`). It follows the preset
-operation rules (Preset §9.4 "Operations", and Annex A for bounds, ordinals and keyed lists); an operation that
-would fail there is refused with the same reason.
-
-The resolved operation (§8.3) records the converted value before adjustments; bounds, steps and list limits are
-applied again whenever the operation is replayed, against the state it is replayed on. So a manual correction to an
-earlier value carries forward correctly.
-
-`applied` and `refused` count the step's writes.
+A write to a variable of another owner is allowed only when that variable's `writers` name `agents` or
+`agent:<key>` (State §4.3); otherwise it fails with `denied`. The resolved operation (State §5.1) records the value
+before conforming; constraints apply again whenever it replays, against the state it replays on, so a manual
+correction to an earlier value carries forward.
 
 ### 7.8 Seeds, `roll` and `pick`
 
@@ -672,138 +649,119 @@ Per run: the MORS Logic limits of Preset §7.8 (loop iterations, nesting, output
 run; at most 10,000 writes; at most 100,000 elements over all `each` lists. Exceeding a limit fails the run
 (`limit`, with `data.limit` as in Preset §14).
 
-## 8. State and commits
+## 8. State, agent parts and agent records
 
-**Second pass pending.** This section predates MORS State 0.1, which now defines the agents' side of state (State
-§15.3): an enabled agent that declares chat variables owns the namespace named by its key (State §4.1); its
-declarations are State declarations (State §3); its agent part is `{agent, phase?, ops}` (State §7.1), applied all or
-nothing (State §5.3); and its parts replay after the capture part and the recorded fallbacks and before manual commits
-(State §8.1). Where the text below differs, State wins. AG-Q1 to AG-Q6 (Open questions) list the differences and how
-the second pass resolves them.
+An agent's state is MORS State 0.1's, with this module as its host (State §15.3). This section says what the host
+adds.
 
-### 8.1 Fields
+### 8.1 Declarations
 
 ```ts
-type Field = { name: Id; description?: string; visibility?: "player" | "narrator" } & (
-  | { type: "text"; default?: string; max_length?: number }
-  | { type: "number"; default?: number; min?: number; max?: number; max_step?: number; integer?: boolean }
-  | { type: "bool"; default?: boolean }
-  | { type: "ordinal"; scale: string[]; default?: string; max_step?: number }
-  | { type: "list"; item: ItemType | { [member: Id]: ItemType }; key?: Id; max: number; default?: unknown[];
-      covers?: "history" }   // range records: track the covered messages (8.1)
-  | { type: "map"; keys: string[]; values: ValueType; default?: { [key: string]: unknown } }
-);
-type ItemType = "text" | "number" | "bool";
-type ValueType =
-  | { type: "text"; max_length?: number }
-  | { type: "number"; min?: number; max?: number; max_step?: number; integer?: boolean }
-  | { type: "bool" }
-  | { type: "ordinal"; scale: string[]; max_step?: number };
+type AgentState = {               // State's members (State §15.3)
+  state_version?: string;          // State §3.8
+  variables?: Variable[];          // State §3.1: the agent's own chat variables
+  uses?: Dependency[];             // State §4.2: the other namespaces it reads or writes
+  migrations?: Migration[];        // State §11.1
+};
 ```
 
-An agent's fields live in chat state under `agent.<key>.<name>`. They are declared, typed and bounded. The types and
-their bounds are the proposed additions to preset state (Annex A.1–A.4), so agents and presets share one model of
-state. Implicit defaults: `""`, `min` (else `0`), `false`, the first scale value, `[]`, and for a map every key at
-its value type's default. A declared `default` must fit the field; a misfit is `agent.invalid` (check
-`field_default`).
+An agent that declares variables owns the namespace named by its `key` (State §4.1): its variables are
+`state.<key>.<name>`. Their types, constraints, labels and defaults are State's (State §3.2–§3.4): a scale is a
+`text` with `enum` and `ordered: true` (moved with `add`, compared with `state_rank`), a bounded number has `min`,
+`max`, `integer` and `max_step`, "four bonds, 0–100 each" is a `map` with `fields`, and a keyed log is a `list` with
+`item`, `key` and `max`. State's static checks and lints apply to them and are reported as State reports them (State
+§3.5). An agent that declares no variables has no namespace; it may still write the variables of other owners that
+its `uses` lists and whose `writers` allow it (State §4.3). A variable that an agent may write and that has a
+`fallback` is a verdict (State §3.6). A variable whose display hints say `hidden` (State §13) is narrator content
+(9.6).
 
-A field's `visibility` is `player` (default) or `narrator`; see 9.6.
+**Range records.** `covers` names list variables of the agent's own namespace. For every item a run pushes or upserts
+to one of them, the engine keeps in the run's agent record (8.3) the ids of the first and the last message of the
+run's `history` input (§6.1), with the item's key (or its position, for a list without `key`). When a covered message
+is later edited or deleted, the engine marks the item **stale**: it shows the mark wherever it shows the item
+(panels, state viewers, the trace) and offers to run the agent again for the message that made it. An engine MUST
+NOT rewrite or drop a stale item on its own; a stale item keeps being delivered until the user acts. Swipes and
+branches need no mark: they already select other agent parts and records (8.3).
 
-**Range records.** A list field may declare `covers: "history"`: the engine then stores with every item the run
-pushes or upserts the ids of the first and the last message of the run's `history` input (§6.1), outside the item's
-own members. When a covered message is later edited or deleted, the engine marks the item **stale**: it shows the
-mark wherever it shows the item (panels, state viewers, the trace) and offers to run the agent again for the message
-that made it. An engine MUST NOT rewrite or drop a stale item on its own; a stale item keeps being delivered until
-the user acts. Swipes and branches need no mark: they already select other agent parts (8.3).
+### 8.2 Reading
 
-### 8.2 Reading other state
+Agent expressions read state through State's roots (State §4.2): `chat.<name>` for the preset's variables and
+`state.<key>.<name>` for any other namespace, the agent's own included. An agent reads its own namespace and the
+namespaces its `uses` lists. In steps and run-time outputs it reads the run's working copy (8.3), its own writes
+included; elsewhere (`trigger.when`, live outputs) it reads the snapshot. A dependency that no bound owner holds reads
+`null`, and one that is not `optional` is `state.missing_dependency` at bind (State §4.2, §4.5).
 
-An agent always reads its own fields. It reads another agent's fields only through `depends`, naming the other
-agent's `id` and `key` and, optionally, the fields it reads; then `agent.<key>.<field>` is available, as in the
-snapshot the run started from. A dependency on an agent that is not enabled in the chat reads the other agent's
-declared defaults if the engine knows its file, else `null`; unless the dependency is `optional`, the engine reports
-`agent.dependency`. Dependencies also order runs (5.3).
+`depends` orders runs (5.3): an agent names there the agents it runs after. It reads their variables through `uses`,
+like any other namespace.
 
-Chat variables of the active preset are read through `chat` inputs (§6.1). Presets read agent fields only through a
-declared dependency of their own (Annex A.10).
+### 8.3 The agent part and the agent record
 
-### 8.3 The agent part of a commit
+A run that ends with result `ran` leaves two things on the message (and swipe) it belongs to:
 
-A run that ends with result `ran` produces an **agent part**, attached to the message (and swipe) it belongs to:
+- its **agent part**, in the message's commit (State §7.1): `{agent, phase, seed?, ops}`, where `agent` is the agent's
+  `key` and `ops` are the resolved operations of the writes that applied, in the order they were made; `seed` marks a
+  first run that sets values from the earlier history (8.5);
+- its **agent record**: everything else the run produced.
 
 ```ts
-type AgentPart = {
-  agent: string;                 // agent id
-  key: Id;
+type AgentRecord = {
+  agent: Id;                     // the agent's key, as in its agent part
+  id: string;                    // the agent's id
   digest: string;                // §11.1, of the file that ran
   phase: "before" | "after" | "manual";
-  ops: Op[];                     // resolved writes, in the order they were made (proposals included, §9.4)
   channels?: { [name: string]: { text: string | null } };   // values of this_reply / until_replaced outputs
   notes?: Array<{ output: Id; text: string; visibility: "player" | "narrator" }>;
   choices?: Array<{ output: Id; label?: string; items: string[]; visibility: "player" | "narrator" }>;
+  proposals?: Proposal[];        // §9.4
   revision?: { text: string };   // §9.5
+  covers?: Array<{ var: Id; item: string | number; first: string; last: string }>;   // 8.1
 };
-
-type Op =
-  | { op: "set" | "add" | "push" | "upsert" | "remove"; var: string; key?: string; value: unknown;
-      ignore_max_step?: boolean }
-  | { op: "decide"; var: "card.overlays" | "lore.proposals"; id: string; value: "accepted" | "declined";
-      text?: string };          // in manual commits only (9.4)
 ```
 
-`var` is `agent.<key>.<field>`, `chat.<name>`, `card.overlays` or `lore.proposals`. Operations are stored
-**resolved**: expressions evaluated, values converted to the target type (7.7). Replaying an agent part never runs a
-step, never calls a model and never runs a script.
+A chat file keeps the records on the alternative they belong to, in its `agents` member (MORS Chat 0.1 §6.2), and a
+trace keeps them with the run (§16). State never reads a record, so an engine with State but without Agents still
+derives a chat's state from the agent parts alone, and an engine without State still shows the records.
 
-The **working copy** of a run is the snapshot it starts from (8.4), with each write applied as it is made. Run-time
-outputs are evaluated after the last step, against the working copy.
+Operations are stored **resolved** (State §5.1). Replaying an agent part never runs a step, never calls a model and
+never runs a script. The **working copy** of a run is the snapshot it starts from (8.4), with each write applied as it
+is made. Run-time outputs are evaluated after the last step, against the working copy.
 
-A run with result `failed`, `timeout` or `skipped` produces no agent part. A run that wrote nothing and produced no
-output still produces an (empty) agent part: it marks that the agent ran on that message (8.5).
+A run with result `failed`, `timeout` or `skipped` leaves neither. A run that wrote nothing and produced no output
+still leaves an (empty) agent part and record: they mark that the agent ran on that message (8.5).
 
-There is at most one agent part per agent and phase on a message and swipe. A new run of the same agent and phase on
-the same message (a `manual` run repeated, a `continue`, an explicit re-run) replaces it.
+There is at most one agent part and one agent record per agent and phase on a message and swipe. A new run of the
+same agent and phase on the same message (a `manual` run repeated, a `continue`, an explicit re-run) replaces both;
+the part keeps its position in the commit's `agents` (State §7.3).
 
-### 8.4 Replay order
+### 8.4 Replay and levels
 
-The state for a history is defined by Preset §9.6, with agent parts added. For each message in path order:
+The state for a history is State's (State §8.1). A message's agent parts replay after its capture part and recorded
+fallbacks and before its manual commits, operation by operation: an operation that no longer applies (the agent's
+declarations changed in an update, an earlier value changed) is skipped and reported as `state.replay`, and
+constraints conform again as each operation replays (State §3.4, §5.4). Among one message's agent parts, `before`
+parts come first, then `after` parts in the order they were recorded (5.3), then `manual` parts in the order they
+were made. Manual changes keep the last word on their message, also over a `manual` run made after them.
 
-1. the message's commit (Preset §9.5: template part and picks, then capture part);
-2. its agent parts: `before` parts, then `after` parts, each in the order they were recorded (5.3), then `manual`
-   parts in the order they were made;
-3. its manual commits (Preset §9.7).
+**Levels** (State §8.2). At **S2** (history-correct state), an agent's memory follows every history the user can
+reach. At **S1**, agent writes persist but may survive discarded replies; engines at S1 MUST say so. At **S0**, an
+agent still runs and its channels, notes and other outputs are delivered and recorded, but its writes are ignored with
+`state.unsupported`, once per agent part. An agent declares the level it needs in `requires.state`, in State's form
+(a level, or `{"level": "S2", "window": N}`); an engine below it still runs the agent and reports `state.level`.
 
-Manual changes thus keep the last word on their message, also over a `manual` run made after them. An operation that
-no longer applies on replay (the agent's fields changed in an update, or an earlier value changed) is skipped and
-reported as `state.replay`, as Preset §9.6 says; bounds and list limits are applied again as each operation replays
-(7.7).
-
-**Levels.** At **S2** (history-correct state), an engine's agent memory follows every history the user can reach,
-by this definition; S2 engines get it from the replay rule they already have. At **S1**, agent writes persist but
-may survive discarded replies; engines at S1 MUST say so. An agent declares the level it needs in
-`requires.state`; an engine below it runs the agent and reports `state.level`, as for presets. There is no S0 for
-agents: an engine without chat state does not support agents that declare state.
-
-### 8.5 First runs, reprocessing and manual changes
+### 8.5 First runs, seeding, re-runs and manual changes
 
 - The **first run** of an agent on a path is a run on a message such that no earlier message on the path carries an
   agent part of that agent. `run.first` is true, and `first_run_only` inputs are read (6.2).
+- **Seeding.** The agent part of a first run that reads a `first_run_only` input is marked `seed`: its operations
+  conform with no base, so `max_step` does not hold back the values it sets from a long history (State §5.4). Later
+  runs are limited by `max_step` as usual.
 - **Re-running** an agent on a message is an explicit user action. It runs the agent again as a new live run and
-  replaces its part (8.3). It is the agents' equivalent of reprocess (Preset §9.7), and the only way besides a new
-  reply that a model or a script runs again.
-- Editing a message's text does not change its agent parts, as edits do not change commits (Preset §9.7).
-- The user MAY change agent fields directly. Such a change is a manual commit (Preset §9.7) on `agent.<key>.*`,
-  attached to the last message; bounds apply, `max_step` does not.
-
-### 8.6 Reserved state
-
-Two lists in chat state are reserved for proposals (§9.4). Agents write them only through `propose` outputs; only
-manual commits change a record's `state`.
-
-- `card.overlays`: card overlay records, keyed by `id`.
-- `lore.proposals`: proposed lore entries, keyed by `id`.
-
-They follow the replay order of 8.4 like any other state.
+  replaces its part and record (8.3). It is the agents' equivalent of reprocess (State §10.1), and the only way besides
+  a new reply that a model or a script runs again.
+- Editing a message's text does not change its agent parts or records, as edits do not change commits (State
+  §10.1).
+- The user MAY change an agent's variables directly. Such a change is a manual commit (State §10.2) on
+  `state.<key>.*`, attached to the last message; constraints apply, `max_step` does not (State §5.4).
 
 ## 9. Outputs
 
@@ -826,7 +784,7 @@ type Widget = { type: "meter" | "number" | "text" | "badge" | "list" | "table"; 
 ```
 
 **Run-time outputs** (notes, choices, proposals, revisions, and channels with lifetime `this_reply` or
-`until_replaced`) are evaluated once, at the end of a run, and stored in the agent part. **Live outputs** (panels,
+`until_replaced`) are evaluated once, at the end of a run, and stored in the agent record (8.3). **Live outputs** (panels,
 and channels with lifetime `live`) are evaluated from state whenever they are needed: at each assembly, or each time
 the screen shows state. Live outputs cost nothing and need no run; they read only state (7.2).
 
@@ -890,7 +848,7 @@ Channel text is **data**: it is never parsed as MORS Logic, by the agent or by t
 - `this_reply`: the value reaches one generation only. For a `before` run, the generation it ran for. For an `after`
   or `manual` run, the generation that directly follows its message (and that generation's regenerations and
   swipes, which follow the same message).
-- `until_replaced`: the value reaches every later generation on the path, until a later agent part of the same agent
+- `until_replaced`: the value reaches every later generation on the path, until a later agent record of the same agent
   on the path sets the same channel. A run whose output produced no value (its `when` was false, or a reference was
   not available) does not replace the previous value; an output that evaluated to empty text replaces it with no
   value.
@@ -934,7 +892,7 @@ MUST NOT load remote resources for a panel (§13).
 A **note** is a short text shown with the message the run belongs to (under a reply, in a log). A **choices** output
 evaluates `items` to a list of strings (other values as their output text; empty strings dropped; at most 8, the
 rest dropped with `agent.output_dropped`). Choosing one **fills the user's message box**; it never sends a message
-and never starts a generation. Notes and choices are stored in the agent part and follow the message's swipe.
+and never starts a generation. Notes and choices are stored in the agent record and follow the message's swipe.
 
 ### 9.4 Proposals: card overlays and lore entries
 
@@ -946,17 +904,26 @@ per element with `each`) to a map:
 | `card.overlay` | `section`: `description`, `personality`, `scenario` or `other`; `kind`: `changed` or `added`; `text` (1–2,000 code points); optional `title` (≤ 120), `replaces` (the card's own sentence this one replaces), `basis` (≤ 1,000: what in the story shows it) |
 | `lore.entry` | `title` (≤ 120); `content` (1–4,000 code points); `keys`: 1–20 non-empty strings of at most 100 code points |
 
-The engine completes the record with `id`, `agent` (the agent's id), `state: "proposed"` and, for overlays, `card`
-(the active character, as the host identifies it). `id` is the first 16 hex digits of SHA-256 over the RFC 8785 form
-of `[agent key, target, value]`, so the same proposal always has the same id. The record is stored by an operation
-in the agent part: `{op: "push", var: "card.overlays" | "lore.proposals", value: record}`. A value that does not fit
-the table is refused (`proposal_shape`); a proposal whose `id` is already on the path, in any state, is refused
-(`duplicate_proposal`), so a declined idea is not offered again.
+```ts
+type Proposal = {
+  id: string;                     // first 16 hex digits of SHA-256 over the RFC 8785 form of [agent key, target, value]
+  target: "card.overlay" | "lore.entry";
+  value: object;                  // the members of the table above
+  card?: string;                  // overlays: the active character, as the host identifies it
+  decision?: { state: "accepted" | "declined"; on: string; text?: string };   // the user's, below
+};
+```
 
-**Accepting.** The user accepts, declines or edits a proposal by a **manual commit** (Preset §9.7) on the message
-that is last when they do it, with the operation `{op: "decide", var, id, value: "accepted" | "declined",
-text?: string}` (`text` replaces the proposal's text when the user edited it). Acceptance is therefore anchored to a
-message: swiping that message away, or deleting it, undoes the acceptance with it.
+The engine keeps each proposal in the run's agent record (`proposals`, 8.3), so it follows the message's swipe. The
+same proposal always has the same `id`. A value that does not fit the table is refused (`proposal_shape`); a proposal
+whose `id` is already in an agent record on the path, decided or not, is refused (`duplicate_proposal`), so a
+declined idea is not offered again. Proposals are not chat variables: State never reads them.
+
+**Accepting.** The user accepts, declines or edits a proposal with a host action that records its `decision` on the
+agent record that holds it: `state`, `on` (the id of the message that is last when they decide) and, when they edited
+it, `text`, which replaces the proposal's text. A decision counts on a path only while its `on` message is on it:
+swiping that message away, or deleting it, undoes the decision with it. An accepted proposal changes the card or the
+book only as described below, through the host, never through state.
 
 **Card growth.** The card file is never edited. Accepted overlays of the active character reach the prompt on the
 `growth` channel, which the engine produces: their texts in path order, with name substitution as card text (Preset
@@ -990,11 +957,12 @@ A `revision` output rewrites the reply its run belongs to. Only `after` runs may
   only the text in the user's message box. There is no message, so the run's writes and its other outputs are
   dropped (`agent.output_dropped`).
 
-A revision is stored in the agent part, so it follows the swipe it was made for.
+A revision is stored in the agent record, so it follows the swipe it was made for.
 
 ### 9.6 Visibility
 
-Outputs, widgets and fields have a visibility: `player` (default) or `narrator`.
+Outputs and widgets have a visibility: `player` (default) or `narrator`; a variable is narrator content when its
+display hints say `hidden` (State §13).
 
 - `narrator` content serves the model (a secret, the truth behind a mystery) and is **not shown to the player by
   default**: not in notes, panels, state viewers or the prompt inspector.
@@ -1043,17 +1011,17 @@ validator or engine computes:
 | Token | Comes from |
 |---|---|
 | `read:last_reply`, `read:last_user`, `read:history`, `read:card`, `read:persona`, `read:lore`, `read:overlays` | an input of that source |
-| `read:chat.<name>`, `read:channel.<name>` | a `chat` or `channel` input |
+| `read:channel.<name>` | a `channel` input |
 | `read:native:<engine>.<name>` | a native input (`from` as written, then `.` and `name`) |
-| `read:agent.<key>.<field>`, or `read:agent.<key>` | a dependency with `fields`, one token per field; or without `fields` |
-| `write:own.<field>`, `write:chat.<name>` | a write step's target |
+| `read:state.<key>.<name>` (`read:chat.<name>` for the preset's), or `read:state.<key>` | an entry of `uses` with `variables`, one token per variable; or without them, one for the namespace |
+| `write:state.<key>.<name>` (`write:chat.<name>` for the preset's) | a write step's target, the agent's own variables included |
 | `prompt:<channel name>` | a channel output |
 | `show:panel`, `show:note`, `show:choices` | an output of that kind |
 | `propose:card.overlay`, `propose:lore.entry` | a propose output |
 | `revise:reply` | a revision output |
 | `llm:<role>` | an `ask` step with that role |
 | `script` | a `script` step |
-| `hidden` | a field, output or widget with visibility `narrator` |
+| `hidden` | an output or widget with visibility `narrator`, or a variable whose display hints say `hidden` |
 
 **Cost:** `max_calls` and `rounds` (10.2).
 
@@ -1121,7 +1089,7 @@ type ScriptType = "text" | "number" | "bool" | "list" | "map" | "any";
   Everything it can touch is wired in the file, so the capability manifest (§11.1) stays derivable: `script` is one
   token, and every read and write around it is visible.
 - Every call starts in a **fresh realm**: nothing survives from one call to the next. A script that needs memory
-  reads and writes agent fields through its inputs and write steps.
+  reads and writes state through its inputs and write steps.
 
 ### 12.2 Language
 
@@ -1244,8 +1212,8 @@ These rules extend Preset §11 to agents.
 
 | Profile | An engine must implement | Kinds (Annex C) |
 |---|---|---|
-| **Core** | the file and its static checks; the consent rules of §11.2; triggers (all phases, `on`, `every`, `keywords`, `when`); every standard input; every step except `script`; fields, writes and agent parts at a declared level S1 or S2; channels (all lifetimes, budgets, items, default places); panels (at least as lists), notes and choices; visibility and reveal; the trace record of §16 | K1–K5, K7 |
-| **Proposals** | Core + `propose` outputs, the reserved lists of 8.6, `decide` manual commits, the `growth` channel and the chat lore book of 9.4 | K6 |
+| **Core** | the file and its static checks; the consent rules of §11.2; triggers (all phases, `on`, `every`, `keywords`, `when`); every standard input; every step except `script`; state declarations, writes, agent parts and agent records at every level (S0 ignores the writes, 8.4); channels (all lifetimes, budgets, items, default places); panels (at least as lists), notes and choices; visibility and reveal; the trace record of §16 | K1–K5, K7 |
+| **Proposals** | Core + `propose` outputs, proposals and the user's decisions in agent records (9.4), the `growth` channel and the chat lore book of 9.4 | K6 |
 | **Revisions** | Core + `revision` outputs as 9.5 defines them: original kept and restorable, state from the original, revised history in the prompt, impersonation | K8 |
 | **Scripted** | Core + `script` steps under §12 | any |
 
@@ -1280,7 +1248,7 @@ An engine that lacks a profile an agent uses, or a native input it declares (not
 | `agent.dependency` | warning | a dependency is not enabled, or agents depend on each other in a cycle (5.3) |
 | `agent.wait_timeout` | warning | a generation stopped waiting for a run (5.5; `data.phase`) |
 | `agent.run_failed` | warning | a run failed (`data.reason`: `transport`, `regex_timeout`, `dice`, `script_input`, `script_output`, `script_error`, `fuel`, `memory`, `size`, `timeout`, `limit`) |
-| `agent.write_refused` | warning | a write was refused (`data.reason`: `type`, `not_numeric`, `not_bool`, `not_in_scale`, `unknown_key`, `item_shape`, `no_key`, `not_writable`, `proposal_shape`, `duplicate_proposal`, or a Preset §9.4 reason) |
+| `agent.write_refused` | warning | a write was refused, the run's other writes applied (7.7; `data.reason`: a failure reason of State §3.4 or §5.2, `locked`, or for a proposal `proposal_shape`, `duplicate_proposal`) |
 | `agent.answer_unreadable` | info | an answer that could not be read (7.6) |
 | `agent.channel_cut` | info | a channel or some of its items did not fit the budget (9.1) |
 | `agent.channel_name` | warning | a custom channel name close to a registry name (9.1; `data.suggest`) |
@@ -1288,7 +1256,7 @@ An engine that lacks a profile an agent uses, or a native input it declares (not
 | `agent.output_dropped` | info | output the engine dropped: choices over 8, outputs of an impersonation run |
 | `foreign_template` | warning | as Preset §11 |
 | `import.connection_dropped` | info | as Preset §12 |
-| `state.replay`, `state.level` | warning | as Preset §9.6, for agent parts |
+| `state.replay`, `state.level`, `state.unsupported`, `state.missing_dependency` | warning | as MORS State says (§8.1, §8.2, §4.5), for agent parts and the agent's dependencies |
 
 Diagnostics carry the agent's `id` and, where it applies, the step or output id and a `path` to the member that
 holds the mistake, with positions as Preset §14 defines them. The normative `data` members are those named in the
@@ -1384,7 +1352,7 @@ what they contain.
 
 - the agent (a path or inline) and the engine claims it assumes (profiles, state level);
 - the chat: messages with ids, roles, names, texts (original and revised), swipes, commits with their agent parts,
-  manual commits; the state before the first message;
+  agent records, manual commits; the state before the first message;
 - the card, persona, lore catalog, chat variables and channel texts the inputs read;
 - the run: phase, message, swipe, generation type, reply number, seed, whether it is a first run, the effective
   trigger, the enabled agents in binding order;
@@ -1408,44 +1376,30 @@ the limits of 12.4, and no timeouts.
 
 ## Open questions
 
-Raised by MORS State 0.1, which was written after this draft and now hosts agents' state (State §15.3). Each has the
-recommendation the second pass follows unless the editors decide otherwise.
+Raised by MORS State 0.1, which was written after this draft and hosts agents' state (State §15.3). All six were
+decided on 2026-12-26 and are applied in this text.
 
-- **AG-Q1. Declarations.** §8.1 declares `fields` with types of its own (`ordinal`, `map` with a `keys` list, `list`
-  with `item` and `covers`). State 0.1 has all of them as declarations (State §3): `text` with `enum` and `ordered`
-  for a scale (with `state_rank` and `state_label`), `number` with `min`, `max`, `integer` and `max_step`, `list`
-  with `item`, `key` and `max`, `map` with `fields`, `values`, `keys` and `aliases`. *Recommendation:* an agent
-  declares a `state` member as a MORS Lore 0.2 book does (`book.state`: State's declarations and captures, reusing
-  the State schema's `$defs`); `ordinal` becomes `text` with `enum` and `ordered: true`; `covers: "history"` stays an
-  agent member until another host needs it.
-- **AG-Q2. Names and reads.** This draft writes an agent's fields as `agent.<key>.<field>` and reads other agents'
-  through `depends`. In State the agent owns the namespace named by its key, other owners read it through their
-  dependencies (State §4.2), and a preset reads it through `uses`. *Recommendation:* State's namespaces, roots and
-  dependencies; `depends` keeps only what State does not cover (the order of runs, 5.3).
-- **AG-Q3. What the agent part holds.** State's agent part holds resolved operations only. §8.3 also puts `key`,
-  `digest`, `channels`, `notes`, `choices` and `revision` in it. *Recommendation:* split it. The operations stay in
-  State's agent part, so an engine with State but without Agents still replays a chat. The rest of a run's results
-  becomes an **agent record** on the message and swipe (a member of a MORS Chat 0.1 message, and the trace's
-  `agents`), one per agent and phase, replaced together with the agent part.
-- **AG-Q4. A refused write.** Decision 5 of this draft skipped a refused write and applied the others. State applies
-  an agent part all or nothing (State §5.3, §15.3); a write skipped because its variable is locked has not failed
-  (State §5.2). *Recommendation:* State's rule; the run's other results (channels, notes) are still recorded and the
-  trace names the write that failed.
-- **AG-Q5. Operations, `ignore_max_step` and proposals.** State's operations are those of State §5.2; `max_step`
-  does not limit manual commits (State §5.4). This draft adds `ignore_max_step` on an agent write (seeding from
-  history, the user's own commands), the operation `decide`, and the reserved lists `card.overlays` and
-  `lore.proposals` (8.6), which are not chat variables in State's model. *Recommendation:* ask State for a
-  writer-level way to skip `max_step` for a seeding run (one sentence in State §5.4); proposals and the user's
-  decisions on them move into the agent record (AG-Q3), and an accepted proposal changes the card or the book
-  through the host, not through state.
-- **AG-Q6. Levels.** §8.4 says an engine without chat state does not support agents that declare state. State's S0
-  ignores agent parts with `state.unsupported` (State §8.2), as it does for every writer. *Recommendation:* State's
-  rule: at S0 an agent still runs and its channels are delivered, its writes are not kept.
-
+- ~~**AG-Q1. Declarations.**~~ **Decided: State's.** An agent declares a `state` member with State's declarations, as
+  a MORS Lore 0.2 book does; a scale is a `text` with `enum` and `ordered`; `covers` stays an agent member (8.1).
+- ~~**AG-Q2. Names and reads.**~~ **Decided: State's namespaces and roots.** An agent's variables are
+  `state.<key>.<name>`; it reads `chat` and `state` for its own namespace and those its `uses` lists; `depends` only
+  orders runs (7.2, 8.2).
+- ~~**AG-Q3. What the agent part holds.**~~ **Decided: split.** State's agent part holds the operations; channels,
+  notes, choices, proposals, the revision and range records go into the agent record, which a chat keeps on the
+  alternative and a trace with the run (8.3).
+- ~~**AG-Q4. A refused write.**~~ **Decided: each write on its own.** A refused write is skipped and traced, the
+  agent's other writes apply, as template writes do; MORS State 0.1 §5.3 and §8.1 were changed to match (they had
+  kept an all-or-nothing agent part from before captures became all or nothing one by one) (7.7, 8.4).
+- ~~**AG-Q5. Operations, `ignore_max_step` and proposals.**~~ **Decided.** Writes use State's operations. A first run
+  that reads `first_run_only` inputs marks its agent part `seed`, and State §5.4 conforms a seed part with no base,
+  instead of `ignore_max_step` on single writes. Proposals and the user's decisions live in agent records, not in
+  reserved state (8.5, 9.4).
+- ~~**AG-Q6. Levels.**~~ **Decided: State's.** At S0 an agent runs and its outputs are delivered; its writes are
+  ignored with `state.unsupported` (8.4).
 - **Q1. Map literals in MORS Logic.** Agents build records with `map('k', v, …)` (Annex A.9). A literal syntax
   (`{k: v}`) would read better and would also serve presets. It changes the grammar of Preset §7.2.
 - **Q2. Stored or raw reply.** *Settled:* stored text by default, `raw: true` for the model's own text (6.1).
-- **Q3. Range records and staleness.** *Settled:* `covers: "history"` on list fields; edits and deletions mark items
+- **Q3. Range records and staleness.** *Settled:* `covers` on list variables; edits and deletions mark items
   stale, nothing is rewritten automatically (8.1).
 - **Q4. `Math.sqrt`.** *Settled:* allowed; ECMA-262 defines it exactly (12.2).
 - **Q5. Fuel unit.** The minimum is stated in statements, calls and loop iterations. A precise, counted unit would
@@ -1471,7 +1425,7 @@ numbering is kept so that the references in this text still resolve. What is sti
 | | Proposal | Where it stands |
 |---|---|---|
 | A.1 | Bounded numbers (`min`, `max`, `max_step`, `integer`) | MORS State 0.1 §3 (constraints) and §5.4 (`max_step`) |
-| A.2 | Ordinal scales | MORS State 0.1: `text` with `enum` and `ordered` (§3.2); `state_rank`, `state_label` (§3.7) |
+| A.2 | Ordinal scales | MORS State 0.1: `text` with `enum` and `ordered` (§3.2); `state_rank`, `state_label` (§3.7). `max_step` in scale steps ("moves at most one step per reply") is still a proposal, for MORS State: its `max_step` is for numbers only |
 | A.3 | Keyed maps | MORS State 0.1: `map` with `fields`, `values`, `keys` (§3.2, §3.4) |
 | A.4 | Lists with item shape, key and length; `upsert` | MORS State 0.1: `list` with `item`, `key`, `max` (§3.2, §3.4); `upsert`, `delete` (§5.2) |
 | A.5 | Alias tables | MORS State 0.1: `aliases` on `text` and `map` (§3.2) |
@@ -1480,7 +1434,7 @@ numbering is kept so that the references in this text still resolve. What is sti
 | A.8 | Captures on the user's message; initial values from history | MORS State 0.1: capture sources `user` and `greeting` (§6.4), initial values and seeds (§9) |
 | A.9 | `index` and `map` in MORS Logic | still a proposal, for MORS Logic (below) |
 | A.10 | Presets and agents: `recommends`, `reads`, `agent_write` | `agent_write` is State's `writers` (§4.3) and `reads` State's dependencies (`uses`, §4.2); `recommends` is still a proposal, for MORS Preset |
-| A.11 | The commit with agent parts | MORS State 0.1 §7.1 (`agents`) and §8.1 (replay order); `decide` and the reserved lists: AG-Q5 |
+| A.11 | The commit with agent parts | MORS State 0.1 §7.1 (`agents`) and §8.1 (replay order); proposals and decisions live in agent records (§9.4, AG-Q5) |
 | A.12 | Revisions and the message text | still a proposal, for MORS Preset (below) |
 
 ### A.6 Normalisation
@@ -1524,12 +1478,12 @@ converted agent makes the same writes.
 | signal wires and "If" cards | `when` on the steps they gate; a yes/no "If" over an answer is an `ask` with `answer: "yesno"` |
 | "Merge" (fires when any input fires) | `needs: "any"`, or `ran('…') or ran('…')` in `when` |
 | the Input card's sources (`lastReply`, `lastUserMessage`, `history` with `last`/`only`/`tokens`, `card`, `persona`) | `inputs` (§6) |
-| host stores (facts libraries, dashboards) | `native:<engine>` inputs, or the fields of another agent through `depends` |
+| host stores (facts libraries, dashboards) | `native:<engine>` inputs, or the variables of another agent through `uses` |
 | "Ask the model" with `text` / `yes-no` / JSON `shape` | `ask` with `text` / `yesno` / `{json}` |
 | Extract (regex), Cut, Template | `read`, `compute` with `slice`, `template` |
 | Dice, Pick (weighted) | `roll`, `pick` |
 | Script card (`function (input, seed)`) | `script` step (§12); limits become fuel limits |
-| own state `{type, start, min, max}`; list `add`/`update`/`upsert`/`remove` | `state` fields; `push`, `upsert`, `remove` |
+| own state `{type, start, min, max}`; list `add`/`update`/`upsert`/`remove` | `state` variables (MORS State); `push`, `upsert`, `remove` |
 | outputs `prompt-insert` (position, label), `note`, `choices`, `state-patch` log | channel outputs with `default_place`; `note`; `choices`; the trace |
 | `trigger` `{when, everyN, keywords}` | `trigger` `{phase, every, keywords}`; `parallel` has no 0.1 equivalent: it becomes `after` with `this_reply` channels |
 | `models` `{role: {hint}}`, `limits.maxCalls` | `models`; `max_calls` is derived |
@@ -1550,11 +1504,11 @@ converted agent makes the same writes.
 | a yes/no "activation question" to a decision model | a first `ask` step with `answer: "yesno"` gating the others with `when` |
 | result types: context injection, prompt section | channels; a preset places them |
 | text rewrite (holds the reply) | `revision` |
-| trackers and game state | fields and panels |
+| trackers and game state | state variables and panels |
 | lorebook and character card updates with approvals | `propose` outputs (`lore.entry`, `card.overlay`) |
 | per-agent connection override, tools, native packages | dropped; tool calling is out of 0.1; native packages are host extensions, not agents |
 | **Event extensions** (SillyTavern Summarize and Vector Storage) | |
-| a summary every N messages, stored on a message, placed as an extension prompt | a K4 agent with `every`, a field, and a `live` channel named `summary` |
+| a summary every N messages, stored on a message, placed as an extension prompt | a K4 agent with `every`, a state variable, and a `live` channel named `summary` |
 | vector recall at generation time | a `native:<engine>` input, or a K5 agent over its own records |
 | **Inline variable updates** (MVU `_.set(path, old, new)` commands) | preset captures (Preset §9.4) when the story model writes them; a K2 agent with a JSON answer when a second model reads the reply |
 

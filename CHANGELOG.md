@@ -9,9 +9,20 @@ Each module is versioned separately. Drafts change without notice until publishe
   function (the optional Scripted profile); writes to declared state; outputs as channels a preset places, panels,
   notes, choices, proposals and revisions; a capability manifest derived from the file, for consent; and the replay
   rule (model answers are recorded inputs, so a replay never calls a model). Written on 2026-12-23, before MORS State
-  0.1, Chat 0.1 and the Logic module; published as it was, with §8 marked and the questions AG-Q1 to AG-Q6 listing
-  where it must follow State (declarations, namespaces, the agent part, refused writes, operations and proposals,
-  levels). Annex A now says which of its proposals State 0.1 took over.
+  0.1, Chat 0.1 and the Logic module; its second pass (AG-Q1 to AG-Q6, decided 2026-12-26) makes it a host of MORS
+  State: an agent declares State's members in `state` (its namespace is its `key`), reads and writes through State's
+  roots and `uses`, keeps its operations in State's agent part and everything else (channels, notes, choices,
+  proposals and the user's decisions, a revision, range records) in an **agent record**; a refused write is skipped
+  alone; a first run that reads `first_run_only` inputs marks its part `seed`; at S0 an agent runs and its writes are
+  ignored. Annex A says which of its earlier proposals State took over (a `max_step` in scale steps is still open).
+- **State 0.1 draft** (with MORS Agents AG-Q4, AG-Q5): an agent part applies operation by operation, like the template
+  part: a refused operation is skipped alone, at commit and on replay (§5.3, §8.1; it had kept the all-or-nothing rule
+  from before captures became all or nothing one by one). `AgentPart` gains `seed` (text and schema): the part of a
+  first run that sets values from the earlier history conforms with no base, so `max_step` does not hold it back
+  (§5.4). §15.3 now describes MORS Agents as the host. The case `state-owner-agents-01` changes: `lookout`'s allowed
+  write applies and its part is recorded with that one operation (re-derived blind; the Playground agrees).
+- **Chat 0.1 draft:** an alternative may carry `agents`, the records of what agents produced for it besides state
+  (MORS Agents §8.3; text and schema).
 - Round 6 (2026-12-26), from the notes of the engine that implemented Preset revisions 14–16, State 0.1 and Lore 0.2
   from the text (no case disputed), its display work, and the earlier queue. No case expectation changes.
   - **Preset 0.1 revision 17.** The card's description, personality, scenario, system prompt and post-history
