@@ -3,6 +3,11 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- Docs: the site and the README name the implementations that pass the conformance cases at `preview-2026-12`
+  (`@mors-rp/engine` 0.2.0 with `@mors-rp/logic` 0.3.0, the Python MORS Playground, and an engine inside an app); "What
+  is MORS" adds State and Chat to the modules (Preset at revision 16), lists the embeddable engine among the tools
+  (no longer "planned"), and points to the Playground on GitHub; the home page gains State and Chat cards and links
+  Trace 0.3; the app developers' instructions offer embedding the engine as one option.
 - Packages `@mors-rp/tools` and `@mors-rp/schemas` 0.3.0. The tools carry what main holds at `preview-2026-12`: MORS
   Chat files and the SillyTavern chat converter, Lore 0.2 books, State 0.1 checks and Preset 0.1 revision 16. The
   schemas package now exports `lore/0.2`, `state/0.1`, `chat/0.1` and `trace/0.3` as well; the Preset and Lore 0.2

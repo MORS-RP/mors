@@ -72,10 +72,11 @@ that the app controls is reproducible every time.
 
 ## Try it yourself
 
-The [MORS Playground](https://huggingface.co/spaces/lazyweasel/mors-playground) is a small MORS engine with a chat and a trace panel. Replay a recorded chat, or talk
-to the barkeep of the Lantern yourself on a free open model, and open the trace of any turn: the prompt with the
-origin of every message, what didn't reach it and why, what the reply changed. *Regenerate with the same seed*
-shows the point above in practice: on the same Space, the same seed brings back the same reply, word for word.
+The [MORS Playground](https://github.com/MORS-RP/mors-playground) is a small MORS engine with a chat and a trace panel
+that you run on your computer. Replay a recorded chat (no model needed), or talk to the barkeep of the Lantern yourself
+on an open model, and open the trace of any turn: the prompt with the origin of every message, what didn't reach it
+and why, what the reply changed. *Regenerate with the same seed* shows the point above in practice: with the same
+model, the same seed brings back the same reply, word for word.
 
 ## Where traces stand
 

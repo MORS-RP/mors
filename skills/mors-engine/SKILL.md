@@ -26,8 +26,12 @@ specifications, measure it with the conformance cases, and give them a gap repor
 ## Inputs
 
 - Their repository, checked out locally.
-- Which modules matter to them: **Lore** (lorebooks), **Preset** (prompt presets with options), **Trace** (why an
-  entry did or did not reach the model).
+- Which modules matter to them: **Lore** (lorebooks; 0.2 adds conditions and effects on chat state), **Preset**
+  (prompt presets with options), **State** (story state that follows swipes and branches), **Chat** (one portable
+  chat file), **Trace** (why an entry did or did not reach the model).
+- For a JavaScript or TypeScript app, an option to weigh in the plan: embedding the published engine
+  `@mors-rp/engine` (Apache-2.0, <https://github.com/MORS-RP/mors-js>) instead of adapting their own. Present it next
+  to the adapter path with its cost (a dependency, a WebAssembly asset), never as the only way.
 - The specifications: <https://docs.mors-rp.org/llms-full.txt> (all of them in one file), or the repository
   <https://github.com/MORS-RP/mors> (`spec/`, `schemas/`, `tests/`).
 

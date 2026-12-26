@@ -35,9 +35,11 @@ still change, and feedback now shapes it.
 | Module | What it describes | Version |
 |---|---|---|
 | [Lore](/spec/lore/0.1/) | lorebooks (world info): entries, keys, when an entry fires, where its text goes, budgets; [0.2](/spec/lore/0.2/) adds conditions and effects on chat state | 0.1, draft; 0.2, first draft |
-| [Preset](/spec/preset/0.1/) | turning a card, lore and chat into the messages sent to the model: options, blocks, logic, chat state, regex rules | 0.1, draft (revision 3) |
+| [Preset](/spec/preset/0.1/) | turning a card, lore and chat into the messages sent to the model: options, blocks, logic, chat state, regex rules | 0.1, draft (revision 16) |
 | [Logic](/spec/logic/0.1/) | MORS Logic, the small template language presets use for conditions and values; its own module so that other modules can use it too | 0.1, draft |
 | [Trace](/spec/trace/0.3/) | a record of one turn: which lore reached the model, how the prompt was built, what the reply changed, and why | 0.3, draft |
+| [State](/spec/state/0.1/) | story state that presets and lorebooks share: typed values filled from replies, user messages and greetings, kept right across swipes, edits, deletions and branches | 0.1, draft |
+| [Chat](/spec/chat/0.1/) | one portable file for a whole chat: swipes, branches, state and lore records, so a long chat can move between apps | 0.1, draft |
 
 ### Lore
 
@@ -78,6 +80,20 @@ prompt came from and why a preset block did or didn't run; and what the reply ch
 that produce traces for the same input can be compared line by line. This is also how MORS checks itself. A trace can be rebuilt later
 from a saved chat: see [Why did that happen?](/guides/traces/).
 
+### State
+
+State is what a preset or a lorebook remembers during a chat: a mood, a counter, an inventory, who trusts whom. Its
+values are declared with their type and limits, filled from the model's replies, the user's messages or the greeting,
+and kept right whatever the user does: choosing another swipe, editing or deleting an old message, starting a branch.
+The reader can lock a value so the story stops changing it. Lorebooks can read it (an entry that fires only at night)
+and write it (an entry that marks a secret as told). See [Presets that remember](/guides/chat-state/).
+
+### Chat
+
+A chat file holds a whole chat in one portable document: every message with its swipes, the records state and lore
+need, references to the card, preset and lorebooks it was played with, and a branch as its own file that names where
+it forked. SillyTavern's chat files convert to it and back without losing a line.
+
 ## What is planned
 
 These are directions, not dates. Each will start as a draft that anyone can comment on.
@@ -89,25 +105,28 @@ These are directions, not dates. Each will start as a draft that anyone can comm
 - **Character cards**: how cards, lorebooks and presets fit together, building on Character Card V3 rather than
   replacing it.
 - **A benchmark** that measures the app (how it builds prompts and uses lore) separately from the model.
-- **A permissively licensed library** that apps can embed, written from the specification and the tests.
 
 ## Tools you can use today
 
 You don't have to write MORS by hand, and nothing has to change in your app first.
 
-- **The [MORS Playground](https://huggingface.co/spaces/lazyweasel/mors-playground)**: chat with a character in a small MORS engine and see the trace of every turn
-  next to it. It runs a free open model on Hugging Face, and its engine passes every MORS conformance test.
+- **An engine your app can embed**: [`@mors-rp/engine`](https://www.npmjs.com/package/@mors-rp/engine)
+  ([source](https://github.com/MORS-RP/mors-js), Apache-2.0), a TypeScript library that reads lorebooks and presets,
+  builds the prompt for a turn, commits the reply with its chat state, and writes traces. Its template language runs
+  in WebAssembly from a Rust interpreter, [`@mors-rp/logic`](https://github.com/MORS-RP/mors-logic-rs).
+- **The [MORS Playground](https://github.com/MORS-RP/mors-playground)**: a small MORS engine in Python with a chat and
+  the trace of every turn next to it. Run it on your computer; replaying the recorded chat needs no model.
 - **The [checker](/check/)** reads MORS files, SillyTavern lorebooks and chat completion presets, and character cards
   (JSON or PNG). It explains in plain words what to fix and which apps can read every part of a file. Your file
   stays in your browser.
-- **Converters** turn SillyTavern lorebooks, cards and presets into MORS and back. A MORS preset can go back to
+- **Converters** turn SillyTavern lorebooks, cards, presets and chats into MORS and back. A MORS preset can go back to
   SillyTavern with your answers to its questions built in; its chat state becomes SillyTavern chat variables. Every
   conversion lists what changed and what doesn't carry over.
 - **Instructions for AI agents** let an agent convert your preset with you, asking which switches belong together.
   See [Work with an AI agent](/agents/).
 - **Conformance tests** in the [repository](https://github.com/MORS-RP/mors/tree/main/tests): inputs with the
-  expected result, for app developers to run against their code. A reference implementation is being built against
-  them.
+  expected result, for app developers to run against their code. Three independent implementations, written from the
+  specifications, pass them: the two engines above and one inside an app.
 - **JSON Schemas** for every module, for editors and validators.
 
 ## How to start
@@ -127,7 +146,9 @@ You don't have to write MORS by hand, and nothing has to change in your app firs
 1. Read the specification of the module you care about. Lore and the Core and Keyword profiles are the smallest
    start; Preset Core is next.
 2. Run the conformance tests. Their format is described in
-   [tests/FORMAT.md](https://github.com/MORS-RP/mors/blob/main/tests/FORMAT.md).
+   [tests/FORMAT.md](https://github.com/MORS-RP/mors/blob/main/tests/FORMAT.md). If your app is written in JavaScript
+   or TypeScript, you can also embed [`@mors-rp/engine`](https://www.npmjs.com/package/@mors-rp/engine) instead of
+   writing your own: it passes every suite.
 3. State what you implement, for example "MORS Lore 0.1: Keyword" or "MORS Preset 0.1: Core, Logic, State (S1)".
    Partial support is fine; saying what is missing is the point.
 4. If your app does something on purpose that the portable rules don't, it can be documented as your app's native

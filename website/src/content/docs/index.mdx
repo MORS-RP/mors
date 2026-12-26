@@ -47,9 +47,17 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
     Prompt presets with declared options, a small safe template language, and chat state that survives swipes.
     [Guide](/guides/preset-options/) · [Specification](/spec/preset/0.1/)
   </Card>
+  <Card title="MORS State · draft" icon="puzzle">
+    Story state that presets and lorebooks share, filled from replies and kept right across swipes, edits and branches.
+    [Guide](/guides/chat-state/) · [Specification](/spec/state/0.1/)
+  </Card>
+  <Card title="MORS Chat · draft" icon="comment-alt">
+    One portable file for a whole chat, swipes and branches included, so a long chat can move between apps.
+    [Specification](/spec/chat/0.1/)
+  </Card>
   <Card title="MORS Trace · draft" icon="magnifier">
     For every lore entry on every turn: did it reach the model, and if not, where and why did it stop?
-    [Specification](/spec/trace/0.2/)
+    [Guide](/guides/traces/) · [Specification](/spec/trace/0.3/)
   </Card>
   <Card title="MORS Bench · planned" icon="star">
     Same model, different harness, and the other way round: measure what usually gets blamed on the model.
@@ -59,4 +67,6 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
 ## For app developers
 
 Each specification defines formats **and** behaviour, with conformance tests that every implementation runs. Your
-app can import, export and evaluate MORS files, and say exactly which parts it supports.
+app can import, export and evaluate MORS files, and say exactly which parts it supports. Or embed
+[`@mors-rp/engine`](https://www.npmjs.com/package/@mors-rp/engine), an Apache-2.0 TypeScript engine that passes
+every suite.

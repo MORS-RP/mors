@@ -67,8 +67,16 @@ packages/schemas/                      the npm package @mors-rp/schemas
 
 ## Implementations
 
-- A reference implementation in TypeScript is in progress.
-- A Rust implementation is planned.
+Three independent implementations, each written from the specifications, pass the same conformance cases (at the
+tag `preview-2026-12`: 775 Logic rows, 135 Preset, 83 Lore 0.1, 16 Lore 0.2 and 81 State cases):
+
+- [`@mors-rp/engine`](https://github.com/MORS-RP/mors-js) (TypeScript, Apache-2.0): an embeddable engine for Lore
+  0.1 and 0.2, Preset, State and Trace 0.3. `npm i @mors-rp/engine`.
+- [`mors-logic-rs`](https://github.com/MORS-RP/mors-logic-rs) (Rust, Apache-2.0): the MORS Logic interpreter that
+  `@mors-rp/engine` runs as WebAssembly (`@mors-rp/logic`).
+- [MORS Playground](https://github.com/MORS-RP/mors-playground) (Python, Apache-2.0): a small demo engine with the
+  trace of every turn next to the chat.
+- An engine inside an app.
 
 Implementing MORS? Open an issue and we'll list it.
 
