@@ -1,9 +1,9 @@
 ---
-title: Lorebooks and presets that work everywhere
-description: MORS is an open, testable standard for AI roleplay. Write a lorebook or a preset once; every app runs it the same way, and you can see why.
+title: Portable lorebooks and presets, predictable behaviour
+description: MORS is an open, testable standard for AI roleplay. Apps that support the same features run a lorebook or a preset the same way; what doesn't carry over is said, not silently dropped; and you can see why.
 template: splash
 hero:
-  tagline: MORS is an open, testable standard for AI roleplay. Write a lorebook or a preset once, and every app runs it the same way. When something doesn't fire, you can see why.
+  tagline: MORS is an open, testable standard for AI roleplay. Write a lorebook or a preset once; apps that support the same features run it the same way, and what doesn't carry over is said, not silently dropped. When something doesn't fire, you can see why.
   image:
     file: ../../assets/mors-rp.svg
     alt: Merge the walrus winks over a glass of mors.
@@ -32,7 +32,8 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
     never leaves your computer. [Open the checker](/check/)
   </Card>
   <Card title="Safe to open" icon="seti:lock">
-    MORS files contain no code. Opening a preset from a stranger can't run anything on your computer.
+    MORS files can't carry executable code: their templates use a small, restricted language with no access to your
+    files, network or system. Opening a preset from a stranger can't start a program on your computer.
   </Card>
 </CardGrid>
 
@@ -50,16 +51,22 @@ extension imports MORS presets and lorebooks, keeps their chat state, and shows 
     Prompt presets with declared options, a small safe template language, and chat state that survives swipes.
     [Guide](/guides/preset-options/) · [Specification](/spec/preset/0.1/)
   </Card>
+  <Card title="MORS Logic · draft" icon="pencil">
+    The small, safe template language that presets and lorebooks share: conditions, values and loops that always
+    finish. [Guide](/guides/logic/) · [Specification](/spec/logic/0.1/)
+  </Card>
   <Card title="MORS State · draft" icon="puzzle">
     Story state that presets and lorebooks share, filled from replies and kept right across swipes, edits and branches.
     [Guide](/guides/chat-state/) · [Specification](/spec/state/0.1/)
   </Card>
   <Card title="MORS Chat · draft" icon="comment-alt">
-    One portable file for a whole chat, swipes and branches included, so a long chat can move between apps.
+    A portable file for a chat's story, swipes included; each branch is a file of its own, and a bundle carries a
+    whole story with all its branches, so a long chat can move between apps.
     [Specification](/spec/chat/0.1/)
   </Card>
   <Card title="MORS Trace · draft" icon="magnifier">
-    For every lore entry on every turn: did it reach the model, and if not, where and why did it stop?
+    For every lore entry on every turn: did it reach the prompt the app assembled, and if not, where and why did it
+    stop?
     [Guide](/guides/traces/) · [Specification](/spec/trace/0.3/)
   </Card>
   <Card title="MORS Bench · planned" icon="star">

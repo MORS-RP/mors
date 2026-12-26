@@ -3,6 +3,26 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- Docs, accuracy (from an outside read of the site before inviting maintainers):
+  - **Compatibility.** The home page and Start here no longer promise that every app runs a file the same way: apps
+    that support the same features do, and what doesn't carry over is said.
+  - **Traces.** A trace shows the prompt the app assembled, before the provider adapter, not "what the model received"
+    (guide, viewer, glossary "Assembled prompt").
+  - **Randomness.** It is reproducible from recorded inputs, not absent.
+  - **Chat.** A chat file holds one path; branches are files of their own or a bundle (home, What is MORS, spec page
+    note).
+  - **Redacted traces.** They still show ids, variable names and numbers.
+  - **State.** It follows the changes recorded with each message, not their edited text (the gold example).
+  - **Claims.** Conformance claim examples follow Lore §4.3 and Preset §13 everywhere.
+  - **Code.** "No code" now says no executable code.
+  - **SillyTavern.** The FAQ names the extension, and the State guide tells the S1 conversion from the S2 extension
+    apart.
+  - **Logic** gets a card on the home page.
+  - **Starting points.** Lore 0.1 or 0.2: where to start.
+  - **Merge** introduces itself.
+  - **Independent implementations.** Defined as written from the text without reading each other's code, all under
+    the editor's direction today.
+  - **Governance.** The sentence now says it is a commitment, not yet a system of checks.
 - Round 6 (2026-12-26), from the notes of the engine that implemented Preset revisions 14–16, State 0.1 and Lore 0.2
   from the text (no case disputed), its display work, and the earlier queue. No case expectation changes.
   - **Preset 0.1 revision 17.** The card's description, personality, scenario, system prompt and post-history

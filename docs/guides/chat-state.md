@@ -30,7 +30,8 @@ sees may keep **furious**, or whatever came last. The same goes for regenerating
 an older swipe, or branching the chat: the value can belong to a version of the story that no longer exists. A visit
 counter that goes up on every regeneration is the classic symptom.
 
-MORS defines the right answer: the state for a chat is what the messages you see, in order, produced. Each reply
+MORS defines the right answer: the state for a chat is what the messages of the version you are looking at recorded,
+in order. Each reply
 keeps a small record of what it changed (its *commit*); the state is those records applied from the start of the
 chat. Switch to another swipe, and that swipe's record counts instead.
 
@@ -69,7 +70,9 @@ asks (a `state.level` warning), so you can tell why a value looks wrong.
 prompt. In the example preset Lantern, the mood starts as `quiet`, and a reader in an app without state gets
 "The tavern's mood is quiet." rather than an empty sentence.
 
-**Editing a message doesn't change the state.** Most edits fix a typo, and the tag a capture read is usually gone
+**Editing a message doesn't change the state.** State follows the changes recorded with each message, not a fresh
+reading of its current text. Say the model wrote `[GOLD: 100]` and a capture stored 100; you then edit the reply to
+say 10 gold. The text says 10, the state still says 100, until you reprocess the message. Most edits fix a typo, and the tag a capture read is usually gone
 from the text already, so MORS doesn't recompute anything on edit. To change a value through the text, write the tag
 into the message (for example `[MOOD: cheerful]`) and use the app's **reprocess** action on that message; every S2
 app has one. Apps can also let you change a value directly. In an S2 app both changes are kept with that message,
@@ -79,7 +82,8 @@ The [checker](/check/) shows the level a preset asks for next to the parts of MO
 "State (S2 or better)". When it turns a MORS preset into a SillyTavern preset, the values go into SillyTavern's chat
 variables, which is level S1: they carry over from turn to turn, but a swipe doesn't undo them. Captures that set a
 value become SillyTavern regex scripts that fill the variable from the reply; captures that count or change lists
-don't carry over, and the checker says so.
+don't carry over, and the checker says so. To keep history-correct state (S2) in SillyTavern instead, run the
+MORS preset itself with the [MORS for SillyTavern](https://github.com/MORS-RP/SillyTavern-MORS) extension.
 
 ## For app developers
 

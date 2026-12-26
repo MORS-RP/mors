@@ -5,6 +5,9 @@ description: The words used in MORS guides and specifications, in plain language
 
 **App, engine.** A roleplay frontend or harness that reads MORS files and builds prompts from them.
 
+**Assembled prompt.** The messages a MORS engine builds for a turn, before the app formats the request for its
+provider. A trace records it; what the provider finally receives may differ in formatting.
+
 **Block.** One piece of a preset: a paragraph of instructions, the character description, the chat history.
 
 **Budget.** How much room lore may take in the prompt. When there is more lore than room, some entries are left out.
@@ -27,7 +30,10 @@ level S2 they follow swipes and branches correctly. See [Presets that remember](
 
 **Lorebook, book.** A collection of entries about a world, a character or a setting (also called World Info).
 
-**MORS Logic.** The small template language of MORS presets: `{{#if}}`, values, simple functions. It can't run code.
+**Merge.** The walrus on the home page, MORS's mascot. Notes titled "Merge says" point out practical details.
+
+**MORS Logic.** The small template language of MORS presets: `{{#if}}`, values, simple functions. Every template
+finishes, and none can reach your files, network or system.
 It has its own specification, [MORS Logic 0.1](/spec/logic/0.1/); the guide is
 [Conditions and values](/guides/logic/).
 

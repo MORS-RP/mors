@@ -4,7 +4,8 @@ description: What a MORS trace shows, why "the model ignored my lore" is usually
 ---
 
 "The model is random" is the usual answer when a reply goes wrong. It is half true. The reply is random. What the app
-sent to the model is not random at all; until now it was simply invisible. A **trace** makes it visible.
+assembled for the model is not: even its dice can be replayed from the recorded seed. Until now it was simply
+invisible. A **trace** makes it visible.
 
 ## Usually it's one of three
 
@@ -32,9 +33,10 @@ A trace can be written in three ways, and it says which one it is:
 - **Before sending** (`preview`): "this is what I would send now", without generating anything.
 
 That changes how bugs get found. A player does not have to explain what went wrong: they send the chat, and the
-author rebuilds the turn and sees the same picture. A trace can also be shared **without the story in it**: texts
-are replaced by their length and a keyed fingerprint, so the structure (which entry, which block, which step, why)
-stays readable and the chat stays private.
+author rebuilds the turn and sees the same picture. A trace can also be shared **without the story's text**:
+texts are replaced by their length and a keyed fingerprint, so the structure (which entry, which block, which step,
+why) stays readable. Names stay, though: entry ids, variable names like `chat.trust_alex`, numbers and true/false
+values can still say a lot about a chat, so look a trace over before you share it.
 
 There are limits, and the trace says when it meets one:
 
@@ -45,14 +47,16 @@ There are limits, and the trace says when it meets one:
 
 ## The app or the model?
 
-With a trace, that question finally has an answer. If the model received everything it needed and still forgot, it
-is the model, and now you can show it instead of feeling it. If the fact never reached the prompt, it is the app or
-its settings, and the trace says where it was lost.
+With a trace, that question finally has an answer. A trace shows what the app assembled and how it got there, before
+the app's adapter formats the request for its provider. If the fact is in the assembled prompt, the lore did its job,
+and you can look further: at the request the app finally sent, at the instructions around the fact, or at the model,
+and now you can show it instead of feeling it. If the fact never reached the prompt, it is the app or its settings,
+and the trace says where it was lost.
 
-This is also what makes MORS measurable: two apps given the same chat and the same files must build the same prompt,
+This is also what makes MORS measurable: two apps that support the same features, given the same chat, files and recorded inputs, must build the same prompt,
 so an app can be compared with an app, and a model with a model, one at a time.
 
-A trace explains; it does not make the model predictable. It answers "what did the model receive, and why".
+A trace explains; it does not make the model predictable. It answers "what did the app assemble for the model, and why".
 
 ## Can the same reply come back?
 
@@ -75,8 +79,9 @@ that the app controls is reproducible every time.
 The [MORS Playground](https://github.com/MORS-RP/mors-playground) is a small MORS engine with a chat and a trace panel
 that you run on your computer. Replay a recorded chat (no model needed), or talk to the barkeep of the Lantern yourself
 on an open model, and open the trace of any turn: the prompt with the origin of every message, what didn't reach it
-and why, what the reply changed. *Regenerate with the same seed* shows the point above in practice: with the same
-model, the same seed brings back the same reply, word for word.
+and why, what the reply changed. *Regenerate with the same seed* lets you test the point above: with a model and a
+setup that honour the seed, the same seed can bring back the same reply, word for word; where it doesn't, the trace
+still shows that the prompt was the same.
 
 In SillyTavern, the [MORS for SillyTavern](https://github.com/MORS-RP/SillyTavern-MORS) extension records a trace for
 every reply made with a MORS preset or lorebook. Open it from the message's actions to see which blocks ran, which

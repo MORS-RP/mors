@@ -89,8 +89,8 @@ Each stage is useful on its own, with what users get, the size, and the tests th
 
 ### 6. Claims
 
-Show how they can state what they support, for example "MORS Lore 0.1: Keyword (interchange, evaluation)" (Lore
-§4.3) or "MORS Preset 0.1: Core, Logic, Transforms (portable)" (Preset §13), and which conformance cases back each
+Show how they can state what they support, for example "MORS Lore 0.1 Interchange: Keyword; Evaluation: Keyword,
+portable" (Lore §4.3) or "MORS Preset 0.1: Core, Logic, Transforms (portable)" (Preset §13), and which conformance cases back each
 claim.
 
 ### 7. Feedback for MORS
