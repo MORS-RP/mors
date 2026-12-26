@@ -1,0 +1,71 @@
+{
+  "format": "mors.lore",
+  "version": "0.2",
+  "book": {
+    "name": "Ferry crossing",
+    "description": "A book condition, with a duplicated id and a disabled entry, for lore02-condition-book-01.",
+    "language": "en",
+    "license": "CC0-1.0",
+    "when": "chat.weather != 'storm'",
+    "state": {
+      "level": {
+        "level": "S2",
+        "window": 10
+      },
+      "uses": [
+        {
+          "namespace": "chat",
+          "variables": [
+            "weather"
+          ]
+        }
+      ]
+    }
+  },
+  "entries": [
+    {
+      "id": "crossing",
+      "content": "The ferry crosses on the hour when the water allows.",
+      "activation": {
+        "mode": "always"
+      }
+    },
+    {
+      "id": "fare",
+      "content": "The fare is two coppers, or one for a child.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "fare"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "dock",
+      "content": "The ferry dock floods at spring tides.",
+      "activation": {
+        "mode": "always"
+      }
+    },
+    {
+      "id": "dock",
+      "content": "The old dock was sold for timber.",
+      "activation": {
+        "mode": "always"
+      }
+    },
+    {
+      "id": "old_route",
+      "content": "The old route went round the sandbar.",
+      "activation": {
+        "mode": "always"
+      },
+      "enabled": false
+    }
+  ]
+}

@@ -1,0 +1,118 @@
+{
+  "format": "mors.lore",
+  "version": "0.2",
+  "book": {
+    "name": "Customs house",
+    "description": "Effects disabled by a static check and at bind, and effects on an unbound namespace, for lore02-effects-02.",
+    "language": "en",
+    "license": "CC0-1.0",
+    "state": {
+      "namespace": "customs",
+      "uses": [
+        {
+          "namespace": "chat"
+        },
+        {
+          "namespace": "ledger",
+          "optional": true
+        }
+      ],
+      "variables": [
+        {
+          "name": "seized",
+          "type": "number",
+          "default": 0,
+          "integer": true
+        }
+      ]
+    }
+  },
+  "entries": [
+    {
+      "id": "inspector",
+      "content": "The inspector rings the alarm for contraband.",
+      "activation": {
+        "mode": "always"
+      },
+      "effects": [
+        {
+          "op": "set",
+          "var": "chat.alarm",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "clerk",
+      "content": "The clerk takes a coin for a quick stamp.",
+      "activation": {
+        "mode": "always"
+      },
+      "effects": [
+        {
+          "op": "add",
+          "var": "state.customs.bribes",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "tally",
+      "content": "Every boat that docks pays a toll.",
+      "activation": {
+        "mode": "always"
+      },
+      "effects": [
+        {
+          "op": "add",
+          "var": "chat.tolls",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "ledger_note",
+      "content": "The harbour ledger is kept at the bank.",
+      "activation": {
+        "mode": "always"
+      },
+      "effects": [
+        {
+          "op": "set",
+          "var": "state.ledger.entries",
+          "value": 3
+        }
+      ]
+    },
+    {
+      "id": "memo",
+      "content": "The memo to the bank is sealed.",
+      "activation": {
+        "mode": "always"
+      },
+      "effects": [
+        {
+          "op": "set",
+          "var": "state.ledger.memo",
+          "value": {
+            "password": "swordfish"
+          }
+        }
+      ]
+    },
+    {
+      "id": "seizure",
+      "content": "Seized goods go to the bonded store.",
+      "activation": {
+        "mode": "always"
+      },
+      "effects": [
+        {
+          "op": "add",
+          "var": "state.customs.seized",
+          "value": 2
+        }
+      ]
+    }
+  ]
+}

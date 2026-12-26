@@ -1,0 +1,139 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore02-condition-book-01",
+  "description": "Lore 0.2 §6.11, §6.9 and State §8.2: `book.when` \"covers every entry of its book\". In `ferry` it is falsy (weather `storm`): `crossing` (always) and `fare` (its key matched) stop with `state_condition`, while the two entries with the duplicated id `dock` stop with `invalid` and the disabled `old_route` with `disabled`, since \"When several step 3 rows apply, the first in the table wins\". In `pier` the book condition holds (hour 21), `beacon` is delivered and `gulls` is stopped by its own `activation.when`. `ferry` names the level `{\"level\": \"S2\", \"window\": 10}` and the engine is S2 within window 5, so the book's `state.level` is reported, with the binding id and no path (State §8.2, §14). Inputs written first; expectations derived from the Lore 0.2 first draft twice, blind and independently, and adjudicated (tests/README.md, Lore 0.2). Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "engine": {
+    "level": "S2",
+    "window": 5
+  },
+  "preset": {
+    "path": "../books-0.2/harbour.preset-state.json"
+  },
+  "state": {
+    "chat": {
+      "weather": "storm",
+      "hour": 21
+    }
+  },
+  "books": [
+    {
+      "binding": "ferry",
+      "kind": "chat",
+      "rank": 1,
+      "book": {
+        "path": "../books-0.2/ferry-crossing.json"
+      }
+    },
+    {
+      "binding": "pier",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books-0.2/pier-lights.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Rain is coming in off the sea."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "What is the fare for the crossing tonight?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "7",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "pier/beacon"
+      ]
+    },
+    "texts": {
+      "after_character": "The pier beacon shows green to seaward."
+    },
+    "decisions": [
+      {
+        "entry": "ferry/crossing",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "state_condition",
+        "via": null,
+        "pass": null,
+        "matched_keys": null
+      },
+      {
+        "entry": "ferry/fare",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "state_condition",
+        "via": null,
+        "pass": null,
+        "matched_keys": null
+      },
+      {
+        "entry": "ferry/dock",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      },
+      {
+        "entry": "ferry/old_route",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "disabled"
+      },
+      {
+        "entry": "pier/beacon",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 10
+        }
+      },
+      {
+        "entry": "pier/gulls",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "state_condition",
+        "via": null,
+        "pass": null,
+        "matched_keys": null
+      }
+    ],
+    "passes": 1,
+    "budget_used": 10,
+    "lore_part": [],
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "ferry/dock",
+        "check": "duplicate_id"
+      },
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "ferry/dock",
+        "check": "duplicate_id"
+      },
+      {
+        "code": "state.level",
+        "level": "warning",
+        "ref": "ferry",
+        "path": null
+      }
+    ]
+  }
+}

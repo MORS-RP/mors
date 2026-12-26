@@ -1,0 +1,169 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore02-static-01",
+  "description": "Lore 0.2 §3.1, §6.11 and MORS Logic §10: conditions with load errors, one `logic.parse` each, make the entries they cover invalid: a syntax error (`syntax`); a random function (`random_gate`); a `history` member other than the three counts (`text_gate`); the root `turn` (`turn_gate`); `activations()` naming no entry of the book (`count_gate`); a variable outside the book's `uses` list for `chat` (`weather_gate`); a namespace the book neither owns nor uses (`foreign_gate`); and a group condition with a syntax error, which makes both members of `tolls` invalid and carries the binding id. Such an entry \"gets no `lore.invalid` of its own for it\". `open_gate` is the control. Inputs written first; expectations derived from the Lore 0.2 first draft twice, blind and independently, and adjudicated (tests/README.md, Lore 0.2). Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "engine": {
+    "level": "S2"
+  },
+  "preset": {
+    "path": "../books-0.2/harbour.preset-state.json"
+  },
+  "books": [
+    {
+      "binding": "gates",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books-0.2/breakwater-gates.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The breakwater gates are old."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Which gate is open?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "7",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "gates/open_gate"
+      ]
+    },
+    "texts": {
+      "after_character": "The main gate stands open by day."
+    },
+    "decisions": [
+      {
+        "entry": "gates/syntax",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      },
+      {
+        "entry": "gates/random_gate",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      },
+      {
+        "entry": "gates/text_gate",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      },
+      {
+        "entry": "gates/turn_gate",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      },
+      {
+        "entry": "gates/count_gate",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      },
+      {
+        "entry": "gates/weather_gate",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      },
+      {
+        "entry": "gates/foreign_gate",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      },
+      {
+        "entry": "gates/toll_a",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      },
+      {
+        "entry": "gates/toll_b",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      },
+      {
+        "entry": "gates/open_gate",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 9
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 9,
+    "lore_part": [],
+    "diagnostics": [
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "ref": "gates/syntax",
+        "path": "/entries/0/activation/when"
+      },
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "ref": "gates/random_gate",
+        "path": "/entries/1/activation/when"
+      },
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "ref": "gates/text_gate",
+        "path": "/entries/2/activation/when"
+      },
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "ref": "gates/turn_gate",
+        "path": "/entries/3/activation/when"
+      },
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "ref": "gates/count_gate",
+        "path": "/entries/4/activation/when"
+      },
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "ref": "gates/weather_gate",
+        "path": "/entries/5/activation/when"
+      },
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "ref": "gates/foreign_gate",
+        "path": "/entries/6/activation/when"
+      },
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "ref": "gates",
+        "path": "/groups/0/when"
+      }
+    ]
+  }
+}

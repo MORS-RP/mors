@@ -7,19 +7,25 @@
 import Ajv2020 from 'ajv/dist/2020.js';
 import presetSchema from '../schemas/preset/0.1/schema.json' with { type: 'json' };
 import loreSchema from '../schemas/lore/0.1/schema.json' with { type: 'json' };
+import lore02Schema from '../schemas/lore/0.2/schema.json' with { type: 'json' };
+import stateSchema from '../schemas/state/0.1/schema.json' with { type: 'json' };
 import trace02Schema from '../schemas/trace/0.2/schema.json' with { type: 'json' };
 import trace03Schema from '../schemas/trace/0.3/schema.json' with { type: 'json' };
 import chatSchema from '../schemas/chat/0.1/schema.json' with { type: 'json' };
 
-const ajv = new Ajv2020({ allErrors: true, strict: false, verbose: true });
+// `date-time` (MORS State's `created`) is accepted as written: the checker reads documents, it doesn't validate clocks
+const ajv = new Ajv2020({ allErrors: true, strict: false, verbose: true, formats: { 'date-time': true } });
 // One schema per format and version. A format's first entry is used when a file names a version we don't know.
 const versions = {
   'mors.preset': { '0.1': presetSchema },
-  'mors.lore': { '0.1': loreSchema },
+  'mors.lore': { '0.1': loreSchema, '0.2': lore02Schema },
   'mors.trace': { '0.2': trace02Schema, '0.3': trace03Schema },
   'mors.chat': { '0.1': chatSchema },
 };
-const roots = Object.values(versions).flatMap((byVersion) => Object.values(byVersion));
+// Schemas that others reference by $id without being a file format the checker checks on its own: Lore 0.2 reuses the
+// $defs of MORS State 0.1 (variables, captures, operations).
+const referenced = [stateSchema];
+const roots = [...Object.values(versions).flatMap((byVersion) => Object.values(byVersion)), ...referenced];
 for (const s of roots) ajv.addSchema(s);
 
 /** The schema for a document's format and version, or null. */

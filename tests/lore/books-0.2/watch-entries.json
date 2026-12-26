@@ -1,0 +1,190 @@
+{
+  "format": "mors.lore",
+  "version": "0.2",
+  "book": {
+    "name": "Harbour watch",
+    "description": "Entry conditions for lore02-condition-entry-01.",
+    "language": "en",
+    "license": "CC0-1.0",
+    "state": {
+      "namespace": "watch",
+      "level": "S2",
+      "uses": [
+        {
+          "namespace": "chat",
+          "variables": [
+            "hour",
+            "tide",
+            "alarm"
+          ]
+        }
+      ],
+      "variables": [
+        {
+          "name": "visits",
+          "type": "number",
+          "default": 0,
+          "min": 0,
+          "integer": true
+        },
+        {
+          "name": "bell_rung",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "mood",
+          "type": "text",
+          "default": "calm",
+          "enum": [
+            "calm",
+            "uneasy",
+            "alarmed"
+          ],
+          "ordered": true
+        }
+      ]
+    }
+  },
+  "entries": [
+    {
+      "id": "quay_lamps",
+      "content": "The quay lamps are lit from dusk until the last ferry.",
+      "activation": {
+        "mode": "always",
+        "when": "chat.hour >= 18"
+      }
+    },
+    {
+      "id": "noon_market",
+      "content": "The fish market closes at noon sharp.",
+      "activation": {
+        "mode": "always",
+        "when": "chat.hour < 12"
+      }
+    },
+    {
+      "id": "tide_gauge",
+      "content": "The tide gauge on the pier is painted in red and white bands.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "tide"
+            ]
+          }
+        ],
+        "when": "chat.tide == 'high'"
+      }
+    },
+    {
+      "id": "fog_signal",
+      "content": "In thick weather the signal station fires a gun every five minutes.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "fog"
+            ]
+          }
+        ],
+        "when": "chat.alarm"
+      }
+    },
+    {
+      "id": "harbour_master",
+      "content": "The harbour master keeps the berth list in a green ledger.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "harbour"
+            ]
+          }
+        ],
+        "when": "state.watch.visits > 1"
+      }
+    },
+    {
+      "id": "night_bell",
+      "content": "After ten the watch bell is rung only for a wreck.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "bell"
+            ]
+          }
+        ],
+        "when": "state.watch.bell_rung and chat.hour >= 22"
+      }
+    },
+    {
+      "id": "lantern",
+      "content": "The watch lantern is shuttered when a ship comes in.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lantern"
+            ]
+          }
+        ],
+        "when": "state.watch.bell_rung",
+        "timing": {
+          "sticky": 2
+        }
+      }
+    },
+    {
+      "id": "crowd",
+      "content": "A crowd on the harbour wall means a ship is overdue.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "crowd"
+            ]
+          }
+        ],
+        "when": "history.count == 4 and history.user_count == 2 and history.assistant_count == 2"
+      }
+    },
+    {
+      "id": "season",
+      "content": "In winter the watch doubles its rounds.",
+      "activation": {
+        "mode": "always",
+        "when": "global.season == 'winter'"
+      }
+    },
+    {
+      "id": "ghost_ship",
+      "content": "Nobody on the watch admits to seeing the grey ship.",
+      "activation": {
+        "mode": "always",
+        "when": "state.watch.ghost_ship"
+      }
+    },
+    {
+      "id": "uneasy_watch",
+      "content": "An uneasy watch keeps its boots on.",
+      "activation": {
+        "mode": "always",
+        "when": "state_rank('state.watch.mood', state.watch.mood) >= 1"
+      }
+    }
+  ]
+}

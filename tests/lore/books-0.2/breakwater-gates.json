@@ -1,0 +1,124 @@
+{
+  "format": "mors.lore",
+  "version": "0.2",
+  "book": {
+    "name": "Breakwater gates",
+    "description": "Conditions with load errors, for lore02-static-01.",
+    "language": "en",
+    "license": "CC0-1.0",
+    "state": {
+      "namespace": "gates",
+      "uses": [
+        {
+          "namespace": "chat",
+          "variables": [
+            "hour"
+          ]
+        }
+      ],
+      "variables": [
+        {
+          "name": "open",
+          "type": "bool",
+          "default": true
+        }
+      ]
+    }
+  },
+  "groups": [
+    {
+      "name": "tolls",
+      "when": "chat.hour >"
+    }
+  ],
+  "entries": [
+    {
+      "id": "syntax",
+      "content": "The east gate sticks in wet weather.",
+      "activation": {
+        "mode": "always",
+        "when": "chat.hour >= "
+      }
+    },
+    {
+      "id": "random_gate",
+      "content": "The west gate opens when it likes.",
+      "activation": {
+        "mode": "always",
+        "when": "random(1, 2) == 1"
+      }
+    },
+    {
+      "id": "text_gate",
+      "content": "The gate answers to a password.",
+      "activation": {
+        "mode": "always",
+        "when": "history.last_user == 'open'"
+      }
+    },
+    {
+      "id": "turn_gate",
+      "content": "The turnstile counts every walker.",
+      "activation": {
+        "mode": "always",
+        "when": "turn.walkers > 3"
+      }
+    },
+    {
+      "id": "count_gate",
+      "content": "The count gate opens after two passes.",
+      "activation": {
+        "mode": "always",
+        "when": "activations('nowhere') < 2"
+      }
+    },
+    {
+      "id": "weather_gate",
+      "content": "The storm gate is shut in fog.",
+      "activation": {
+        "mode": "always",
+        "when": "chat.weather == 'fog'"
+      }
+    },
+    {
+      "id": "foreign_gate",
+      "content": "The harbour gate belongs to the town.",
+      "activation": {
+        "mode": "always",
+        "when": "state.harbour.open"
+      }
+    },
+    {
+      "id": "toll_a",
+      "content": "The toll at the inner gate is a copper.",
+      "activation": {
+        "mode": "always",
+        "group": {
+          "names": [
+            "tolls"
+          ]
+        }
+      }
+    },
+    {
+      "id": "toll_b",
+      "content": "The toll at the outer gate is two coppers.",
+      "activation": {
+        "mode": "always",
+        "group": {
+          "names": [
+            "tolls"
+          ]
+        }
+      }
+    },
+    {
+      "id": "open_gate",
+      "content": "The main gate stands open by day.",
+      "activation": {
+        "mode": "always",
+        "when": "state.gates.open"
+      }
+    }
+  ]
+}

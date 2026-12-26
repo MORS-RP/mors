@@ -1,7 +1,14 @@
 # Lore tests
 
-Fixtures for [MORS Lore 0.1](../../spec/lore/0.1/spec.md). Formats: `mors.lore.case` and `mors.lore.roll-cases` in
-[FORMAT.md](../FORMAT.md). All fixtures are original material, CC0.
+Fixtures for [MORS Lore 0.1](../../spec/lore/0.1/spec.md) and the [MORS Lore 0.2](../../spec/lore/0.2/spec.md) first
+draft. Formats: `mors.lore.case` and `mors.lore.roll-cases` in [FORMAT.md](../FORMAT.md). All fixtures are original
+material, CC0.
+
+The Lore 0.1 cases are in `cases/` and their books in `books/`; they are unchanged by Lore 0.2, under which a 0.1 book
+keeps its meaning (Lore 0.2 §3.3). The Lore 0.2 cases are in `cases-0.2/`, their ids start with `lore02-`, and their
+books, with the State members of the preset some of them bind (`harbour.preset-state.json`), are in `books-0.2/`. A
+runner that implements only Lore 0.1 skips the `cases-0.2/` folder. The section "Lore 0.2" of
+[../README.md](../README.md#lore-02) lists them.
 
 ## What is here
 

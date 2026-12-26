@@ -1,0 +1,53 @@
+{
+  "format": "mors.lore",
+  "version": "0.2",
+  "book": {
+    "name": "Old harbour",
+    "description": "A book condition with a load error, for lore02-static-03.",
+    "language": "en",
+    "license": "CC0-1.0",
+    "when": "chat.hour >= 6 and",
+    "state": {
+      "uses": [
+        {
+          "namespace": "chat",
+          "variables": [
+            "hour"
+          ]
+        }
+      ]
+    }
+  },
+  "entries": [
+    {
+      "id": "old_wall",
+      "content": "The old harbour wall is Roman, the guides say.",
+      "activation": {
+        "mode": "always"
+      }
+    },
+    {
+      "id": "old_steps",
+      "content": "The old steps are worn into hollows.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "steps"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "old_crane",
+      "content": "The old crane has not turned in years.",
+      "activation": {
+        "mode": "always"
+      },
+      "enabled": false
+    }
+  ]
+}

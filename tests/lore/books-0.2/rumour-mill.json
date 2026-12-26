@@ -1,0 +1,19 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Rumour mill",
+    "description": "A Lore 0.1 book that the chat leaves out, for lore02-chat-inputs-01.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "gossip",
+      "content": "Everyone knows the miller owes the baker.",
+      "activation": {
+        "mode": "always"
+      }
+    }
+  ]
+}

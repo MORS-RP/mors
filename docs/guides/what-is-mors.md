@@ -34,7 +34,7 @@ still change, and feedback now shapes it.
 
 | Module | What it describes | Version |
 |---|---|---|
-| [Lore](/spec/lore/0.1/) | lorebooks (world info): entries, keys, when an entry fires, where its text goes, budgets | 0.1, draft |
+| [Lore](/spec/lore/0.1/) | lorebooks (world info): entries, keys, when an entry fires, where its text goes, budgets; [0.2](/spec/lore/0.2/) adds conditions and effects on chat state | 0.1, draft; 0.2, first draft |
 | [Preset](/spec/preset/0.1/) | turning a card, lore and chat into the messages sent to the model: options, blocks, logic, chat state, regex rules | 0.1, draft (revision 3) |
 | [Logic](/spec/logic/0.1/) | MORS Logic, the small template language presets use for conditions and values; its own module so that other modules can use it too | 0.1, draft |
 | [Trace](/spec/trace/0.3/) | a record of one turn: which lore reached the model, how the prompt was built, what the reply changed, and why | 0.3, draft |

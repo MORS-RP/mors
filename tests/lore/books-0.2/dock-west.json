@@ -1,0 +1,52 @@
+{
+  "format": "mors.lore",
+  "version": "0.2",
+  "book": {
+    "name": "West dock",
+    "description": "A second claim on the key docks, for lore02-namespace-conflict-01.",
+    "language": "en",
+    "license": "CC0-1.0",
+    "state": {
+      "namespace": "docks",
+      "variables": [
+        {
+          "name": "cranes",
+          "type": "number",
+          "default": 5,
+          "integer": true
+        }
+      ]
+    }
+  },
+  "entries": [
+    {
+      "id": "crane_west",
+      "content": "The west crane is hand-cranked.",
+      "activation": {
+        "mode": "always",
+        "when": "state.docks.cranes >= 1"
+      }
+    },
+    {
+      "id": "ferry_west",
+      "content": "The west ferry steps flood at high water.",
+      "activation": {
+        "mode": "always"
+      },
+      "effects": [
+        {
+          "op": "set",
+          "var": "state.docks.cranes",
+          "value": 0
+        }
+      ]
+    },
+    {
+      "id": "plain_west",
+      "content": "The west dock smells of tar.",
+      "activation": {
+        "mode": "always"
+      }
+    }
+  ]
+}

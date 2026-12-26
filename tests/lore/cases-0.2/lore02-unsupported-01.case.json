@@ -1,0 +1,152 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore02-unsupported-01",
+  "description": "Lore 0.2 §4.2, \"Without State\": an entry that a condition covers is suppressed and reported with feature `when` \"once however many conditions cover it\" (`semaphore` through the group `signals`, `lamp_code` and `bell_tower` through their own `when`, `notice_board` through its book's `when`). \"Effects are not followed, and they do not suppress their entry\": `keeper` is delivered with `lore.unsupported` feature `effects`; `spare`, whose `effects` is empty, is reported with nothing, and `bell_tower`, suppressed, is never admitted. \"A book's captures do not run\": one `captures` finding for `tower`, with its binding id. `plain` is the control. Inputs written first; expectations derived from the Lore 0.2 first draft twice, blind and independently, and adjudicated (tests/README.md, Lore 0.2). Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "tower",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books-0.2/signal-tower.json"
+      }
+    },
+    {
+      "binding": "notices",
+      "kind": "character",
+      "rank": 3,
+      "book": {
+        "path": "../books-0.2/harbour-notices.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "From the tower you can see the whole harbour."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "The tower is flying a semaphore; can you read the lamp?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "7",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "tower/keeper",
+        "tower/plain",
+        "tower/spare"
+      ]
+    },
+    "texts": {
+      "after_character": "The tower keeper logs every flag he raises.\nThe signal tower stands on the end of the breakwater.\nA spare set of flags hangs in the stair."
+    },
+    "decisions": [
+      {
+        "entry": "tower/semaphore",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "unsupported_condition"
+      },
+      {
+        "entry": "tower/keeper",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 11
+        }
+      },
+      {
+        "entry": "tower/lamp_code",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "unsupported_condition"
+      },
+      {
+        "entry": "tower/plain",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "tower"
+        ],
+        "cost": {
+          "units": 14
+        }
+      },
+      {
+        "entry": "tower/spare",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 10
+        }
+      },
+      {
+        "entry": "tower/bell_tower",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "unsupported_condition"
+      },
+      {
+        "entry": "notices/notice_board",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "unsupported_condition"
+      }
+    ],
+    "passes": 1,
+    "budget_used": 35,
+    "diagnostics": [
+      {
+        "code": "lore.unsupported",
+        "level": "warning",
+        "ref": "tower/semaphore",
+        "feature": "when"
+      },
+      {
+        "code": "lore.unsupported",
+        "level": "warning",
+        "ref": "tower/lamp_code",
+        "feature": "when"
+      },
+      {
+        "code": "lore.unsupported",
+        "level": "warning",
+        "ref": "tower/bell_tower",
+        "feature": "when"
+      },
+      {
+        "code": "lore.unsupported",
+        "level": "warning",
+        "ref": "notices/notice_board",
+        "feature": "when"
+      },
+      {
+        "code": "lore.unsupported",
+        "level": "warning",
+        "ref": "tower/keeper",
+        "feature": "effects"
+      },
+      {
+        "code": "lore.unsupported",
+        "level": "warning",
+        "ref": "tower",
+        "feature": "captures"
+      }
+    ]
+  }
+}

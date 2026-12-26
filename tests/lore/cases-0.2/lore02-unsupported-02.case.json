@@ -1,0 +1,146 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore02-unsupported-02",
+  "description": "Lore 0.2 §4.1 and §4.2 under the Keyword profile, without MORS State: `timing` with `max_activations` is a condition the entry uses, and `timing` is Extended, so `count_limited` is suppressed with feature `timing`; `gated` has a condition and is suppressed with feature `when`. The book is inline. `plain` is the control. Inputs written first; expectations derived from the Lore 0.2 first draft twice, blind and independently, and adjudicated (tests/README.md, Lore 0.2). Original material (CC0).",
+  "policy": "portable",
+  "profile": "keyword",
+  "books": [
+    {
+      "binding": "bells",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "inline": {
+          "format": "mors.lore",
+          "version": "0.2",
+          "book": {
+            "name": "Bells",
+            "description": "max_activations and a condition under the Keyword profile, for lore02-unsupported-02.",
+            "language": "en",
+            "license": "CC0-1.0"
+          },
+          "entries": [
+            {
+              "id": "count_limited",
+              "content": "The bell may be rung three times a night.",
+              "activation": {
+                "mode": "triggered",
+                "triggers": [
+                  {
+                    "type": "keyword",
+                    "keys": [
+                      "bell"
+                    ]
+                  }
+                ],
+                "timing": {
+                  "max_activations": 3
+                }
+              }
+            },
+            {
+              "id": "gated",
+              "content": "The bell rope is kept out of reach of children.",
+              "activation": {
+                "mode": "triggered",
+                "triggers": [
+                  {
+                    "type": "keyword",
+                    "keys": [
+                      "bell"
+                    ]
+                  }
+                ],
+                "when": "true"
+              }
+            },
+            {
+              "id": "plain",
+              "content": "The bell hangs in the harbour chapel.",
+              "activation": {
+                "mode": "triggered",
+                "triggers": [
+                  {
+                    "type": "keyword",
+                    "keys": [
+                      "bell"
+                    ]
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Quiet night."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Was that the bell?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "7",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "bells/plain"
+      ]
+    },
+    "texts": {
+      "after_character": "The bell hangs in the harbour chapel."
+    },
+    "decisions": [
+      {
+        "entry": "bells/count_limited",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "unsupported_condition"
+      },
+      {
+        "entry": "bells/gated",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "unsupported_condition"
+      },
+      {
+        "entry": "bells/plain",
+        "result": "delivered",
+        "via": "key",
+        "pass": 0,
+        "matched_keys": [
+          "bell"
+        ],
+        "cost": {
+          "units": 10
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 10,
+    "diagnostics": [
+      {
+        "code": "lore.unsupported",
+        "level": "warning",
+        "ref": "bells/count_limited",
+        "feature": "timing"
+      },
+      {
+        "code": "lore.unsupported",
+        "level": "warning",
+        "ref": "bells/gated",
+        "feature": "when"
+      }
+    ]
+  }
+}

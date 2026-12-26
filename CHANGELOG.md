@@ -3,6 +3,35 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- Lore 0.2, first draft (`spec/lore/0.2/spec.md`, `schemas/lore/0.2/schema.json`): MORS Lore 0.1 revision 9 as the
+  host of MORS State 0.1 for lorebooks (State §15.2, §17.2) and with the chat's lore settings as inputs (decided with
+  the MORS Chat 0.1 draft, C-Q10). `book.state` (State's declarations and captures, `level` with the window form)
+  replaces the reserved member; conditions on books (`book.when`), groups (a top-level `groups` list) and entries
+  (`activation.when`) read the snapshot once per run, through `chat`, `state`, `global` and three `history` counts, with
+  State's host functions and `activations()`, and stop an entry at eligibility with `state_condition` on every route;
+  entry `effects` are staged into the reply's lore part, all or nothing per entry; `timing.max_activations` limits an
+  entry by its activation history, with the stop `max_activations`, and needs no State; a chat's books left out, its
+  budget and its entry switches are inputs of the run (§6.10). An engine without State suppresses the entries a
+  condition covers and reports `lore.unsupported` with the features `when`, `effects` and `captures`; State is not a
+  profile, and a claim names it ("Keyword + State"). Static checks for conditions and State's checks inside
+  `book.state`; mappings for Marinara Engine's activation conditions, schedule, "Ephemeral" count and per-chat
+  settings, and for Saucepan's book and chapter switches; section 9 points to MORS State; open questions L2-Q1 to
+  L2-Q8. Lore 0.1 stays as published, and a 0.1 book keeps its meaning under 0.2.
+- Lore 0.2 conformance cases (`tests/lore/cases-0.2/`, `tests/lore/books-0.2/`, `tests/FORMAT.md`,
+  `tools/validate.py`): sixteen cases, their expectations derived twice, blind, and adjudicated, the two derivations
+  agreeing on every value. `mors.lore.case` gains the Lore 0.2 inputs `engine` (the State claim), `preset` (the
+  preset's State members), `state` (the snapshot), `global` and `lore` (the chat inputs), and the expectations
+  `lore_part` and `staged`. The Lore 0.1 cases are unchanged. `tools/validate.py` resolves references between the
+  MORS schemas locally (Lore 0.2 reuses State's `$defs`), checks the Lore 0.2 books, cases and spec example.
+- Checker, Lore 0.2 (`tools/checker`): reads Lore 0.2 books beside 0.1 (schema, with State's `$defs`); checks
+  conditions (syntax, roots, `history` members, random functions, `activations()` arguments, reads outside
+  `book.state.uses`), State's checks inside `book.state` (duplicate variables, constraints, reserved namespaces,
+  dependencies, migrations, capture targets and patterns, default lints, unbounded lists) and effect targets
+  (`effect_var`); reports the profile with "+ State" and the apps that can express conditions, effects, captures and
+  activation limits. The SillyTavern converter still writes Lore 0.1, since no SillyTavern setting needs a 0.2 member;
+  converting a 0.2 book to SillyTavern or a card lorebook writes the entries a condition or `max_activations` covers
+  switched off and reports effects and `book.state` as lost.
+- Website: Lore 0.2 (draft) under Lore in the specifications sidebar, with a note of its own.
 - State 0.1, the questions its first implementation raised (`spec/state/0.1/spec.md`, `tests/state/`): the
   editors' answers to eleven questions that implementing the draft in the MORS Playground raised. A lorebook that
   names a namespace but declares no variables writes as `lore`, never as `lore:<key>`; a greeting's captures read its
