@@ -1,0 +1,74 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-conform-enum-01",
+  "description": "State §3.4 step 3: \"With `enum`, `v` is compared with each `enum` value, then with each key of `aliases`: exactly, or after `lower()` (MORS Logic §6) of both sides when `ignore_case` is true. The first match gives the `enum` value as declared (for an alias, its target)\". \"Breezy\" gives `breezy`; \"GALE\" matches no enum value, then the alias `gale`, and gives `squall`, which the second write leaves. The record keeps the text as captured (§7.2). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "text": "The wind turns. [WEATHER: Breezy]\nBy noon it is worse. [WEATHER: GALE]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 4,
+        "weather": "squall",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "captures": [
+        {
+          "capture": "weather",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.weather",
+              "value": "Breezy"
+            },
+            {
+              "op": "set",
+              "var": "chat.weather",
+              "value": "GALE"
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "The wind turns.\nBy noon it is worse.",
+    "diagnostics": []
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-owner-missing-02",
+  "description": "State §5.3, the template row: \"the write is skipped, and is not recorded in the template part (§7.1): `logic.type` at its target (MORS Logic §10), also for a variable that the target's owner does not declare (`undeclared`)\". §4.3: it is reported each time it runs, \"as is its `logic.type` (not `state.missing_dependency`) for a target that its owner does not declare (§5.3)\". `breakwater` declares no `gate`, so that write is skipped with `logic.type` carrying the block's id; the clock write is recorded. The `logic.type` item leaves out `path`: MORS Preset §14 points at the block's `content`, which a State case does not have. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset",
+      "lore"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "books": [
+    {
+      "binding": "breakwater",
+      "kind": "chat",
+      "rank": 1,
+      "book": {
+        "path": "../documents/breakwater.book.json"
+      }
+    }
+  ],
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is the breakwater gate open?"
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "writes": [
+      {
+        "block": "harbour_state",
+        "target": "state.breakwater.gate",
+        "value": "open"
+      },
+      {
+        "block": "harbour_state",
+        "target": "chat.clock",
+        "value": "Day 1 · noon"
+      }
+    ],
+    "text": "The gate at the root of the breakwater stands open."
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · noon",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {
+        "breakwater": {
+          "tolls": 0,
+          "beacon": "dark",
+          "sightings": 0
+        }
+      },
+      "locked": []
+    },
+    "commit": {
+      "template": [
+        {
+          "op": "set",
+          "var": "chat.clock",
+          "value": "Day 1 · noon"
+        }
+      ]
+    },
+    "stored": "The gate at the root of the breakwater stands open.",
+    "diagnostics": [
+      {
+        "code": "logic.type",
+        "level": "warning",
+        "id": "harbour_state"
+      }
+    ]
+  },
+  "readings": {
+    "/expect/diagnostics/0/path": "Left out: MORS Preset §14 points a run-time template problem at /blocks/<i>/content, and a State case has no blocks."
+  }
+}

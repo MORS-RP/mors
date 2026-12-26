@@ -1,0 +1,87 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-capture-user-01",
+  "description": "State §6.4: a capture with `source` `user` runs on \"each user message the host accepts\", and \"the user's text is matched, never executed\": `{{ chat.coins }}` stays text, and the reply capture `clock` does not run, so its tag stays. With `matches: \"last\"` only the second `[CLOCK= …]` applies; §6.5 step 4: \"Remove from the text the matched text of every match, applying or not, of every capture that applied and has `strip: true`\", so both `[CLOCK= …]` tags go. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Maren sets the harbour clock to seven.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "clock",
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.clock",
+                "value": "Day 1 · 07:00"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "step": {
+    "kind": "send",
+    "id": "m3",
+    "text": "Let us say it is later than that. [CLOCK= Day 1 · 09:00]\nNo, wait. [CLOCK= Day 1 · 09:30]\nAnd {{ chat.coins }} coins are left. [CLOCK: Day 3 · 01:00]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · 09:30",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "captures": [
+        {
+          "capture": "user_clock",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.clock",
+              "value": "Day 1 · 09:30"
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "Let us say it is later than that.\nNo, wait.\nAnd {{ chat.coins }} coins are left. [CLOCK: Day 3 · 01:00]",
+    "diagnostics": []
+  }
+}

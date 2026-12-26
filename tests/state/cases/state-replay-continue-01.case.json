@@ -1,0 +1,204 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-replay-continue-01",
+  "description": "State §7.3: a continue \"replaces the lore part and the capture part\"; \"Everything else of the target's commit stays: its template part and picks, to which the continue appends its own (MORS Preset §9.4), its recorded fallbacks, the other agent parts and its manual commits (§15.1).\" `harbour_mouth`'s lore part is replaced by `lamp_room`'s; the template part gains the coins write and the picks the new pick; the captures re-run over the raw text followed by `R` (MORS Preset §9.4 Continue), and the manual commit replays after the new commit. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset",
+      "lore"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "books": [
+    {
+      "binding": "breakwater",
+      "kind": "chat",
+      "rank": 1,
+      "book": {
+        "path": "../documents/breakwater.book.json"
+      }
+    }
+  ],
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Bring us in past the mole."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "The pilot boat rounds the mole.",
+      "raw": "The pilot boat rounds the mole. [TIDE +1]",
+      "commit": {
+        "lore": [
+          {
+            "ref": {
+              "binding": "breakwater",
+              "entry": "harbour_mouth"
+            },
+            "ops": [
+              {
+                "op": "add",
+                "var": "state.breakwater.sightings",
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "template": [
+          {
+            "op": "set",
+            "var": "chat.lamp_lit",
+            "value": true
+          }
+        ],
+        "picks": {
+          "gull": "grey"
+        },
+        "captures": [
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.tide",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "manual": [
+        {
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.weather",
+              "value": "breezy"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "continue",
+    "target": "m2",
+    "text": "\nIts bell rings twice. [CLOCK: Day 1 · 07:10]",
+    "writes": [
+      {
+        "block": "harbour_state",
+        "target": "chat.coins",
+        "value": 9
+      }
+    ],
+    "lore": [
+      "breakwater/lamp_room"
+    ],
+    "picks": {
+      "boat": "pilot"
+    }
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · 07:10",
+        "tide": 5,
+        "weather": "breezy",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 9,
+        "lamp_lit": true
+      },
+      "picks": {
+        "gull": "grey",
+        "boat": "pilot"
+      },
+      "namespaces": {
+        "breakwater": {
+          "tolls": 0,
+          "beacon": "lit",
+          "sightings": 0
+        }
+      },
+      "locked": []
+    },
+    "commit": {
+      "lore": [
+        {
+          "ref": {
+            "binding": "breakwater",
+            "entry": "lamp_room"
+          },
+          "ops": [
+            {
+              "op": "set",
+              "var": "state.breakwater.beacon",
+              "value": "lit"
+            },
+            {
+              "op": "set",
+              "var": "chat.lamp_lit",
+              "value": true
+            }
+          ]
+        }
+      ],
+      "template": [
+        {
+          "op": "set",
+          "var": "chat.lamp_lit",
+          "value": true
+        },
+        {
+          "op": "set",
+          "var": "chat.coins",
+          "value": 9
+        }
+      ],
+      "picks": {
+        "gull": "grey",
+        "boat": "pilot"
+      },
+      "captures": [
+        {
+          "capture": "clock",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.clock",
+              "value": "Day 1 · 07:10"
+            }
+          ]
+        },
+        {
+          "capture": "tide",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.tide",
+              "value": 1
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "The pilot boat rounds the mole.\nIts bell rings twice.",
+    "diagnostics": []
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-conform-enum-02",
+  "description": "Control for `state-conform-enum-01`: `chat.trust` has no `ignore_case` and no aliases. State §3.4 step 3: \"no match fails (`not_in_enum`)\", so \"Easy\" fails. §6.5: \"One capture's failure cancels that capture only: none of its operations is applied and its matched text is not stripped, so its tags stay visible. The message's other captures still apply\". `clock` applies and strips; `trust_set` keeps its tag and is listed in `capture_errors` with one `capture.error` at `/captures/6/ops/0` (MORS Preset §14: \"`/captures/<i>/ops/<j>` for a failed capture operation\"). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "text": "Maren nods at you. [TRUST= Easy]\nThe gulls settle. [CLOCK: Day 1 · 08:00]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · 08:00",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "captures": [
+        {
+          "capture": "clock",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.clock",
+              "value": "Day 1 · 08:00"
+            }
+          ]
+        }
+      ],
+      "capture_errors": [
+        {
+          "capture": "trust_set",
+          "match": 0,
+          "op": 0,
+          "reason": "not_in_enum"
+        }
+      ]
+    },
+    "stored": "Maren nods at you. [TRUST= Easy]\nThe gulls settle.",
+    "diagnostics": [
+      {
+        "code": "capture.error",
+        "level": "error",
+        "id": "trust_set",
+        "path": "/captures/6/ops/0",
+        "data": {
+          "capture": "trust_set",
+          "match": 0,
+          "op": 0,
+          "reason": "not_in_enum"
+        }
+      }
+    ]
+  }
+}

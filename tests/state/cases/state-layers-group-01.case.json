@@ -1,0 +1,140 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-layers-group-01",
+  "description": "State §8.1 step 3: the opening greetings are \"the greetings `m1 … mk` that start the path, up to its first message that is not a greeting\", here m0 and m1, replayed before the start-state manual commit (step 4). \"A greeting later in the path, after a message that is not one, replays in step 5 like any other message\", so Ivo's seed (coins 12) comes after the start's manual commit (coins 20). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "start": {
+    "manual": [
+      {
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.tide",
+            "value": 5
+          },
+          {
+            "op": "set",
+            "var": "chat.coins",
+            "value": 20
+          }
+        ]
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "name": "Maren",
+      "content": "Maren unlocks the toll hut and nods to the boats.",
+      "commit": {
+        "seeds": [
+          {
+            "op": "set",
+            "var": "chat.tide",
+            "value": 6
+          },
+          {
+            "op": "set",
+            "var": "chat.weather",
+            "value": "breezy"
+          }
+        ]
+      }
+    },
+    {
+      "id": "m1",
+      "role": "assistant",
+      "kind": "greeting",
+      "name": "Ansel",
+      "content": "Ansel coils a rope on the quay.",
+      "commit": {
+        "seeds": [
+          {
+            "op": "set",
+            "var": "chat.tide",
+            "value": 8
+          },
+          {
+            "op": "set",
+            "var": "chat.clock",
+            "value": "Day 1 · 06:00"
+          }
+        ],
+        "captures": [
+          {
+            "capture": "greeting_cargo",
+            "ops": [
+              {
+                "op": "push",
+                "var": "chat.cargo",
+                "value": "nets"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "m2",
+      "role": "user",
+      "content": "Morning, both of you."
+    },
+    {
+      "id": "m3",
+      "role": "assistant",
+      "kind": "greeting",
+      "name": "Ivo",
+      "content": "Ivo comes up from the galley with a pot of tea.",
+      "commit": {
+        "seeds": [
+          {
+            "op": "set",
+            "var": "chat.coins",
+            "value": 12
+          }
+        ]
+      }
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m4",
+    "text": "Ivo sets three bowls on the table."
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · 06:00",
+        "tide": 5,
+        "weather": "breezy",
+        "trust": "wary",
+        "cargo": [
+          "nets"
+        ],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 12,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {},
+    "stored": "Ivo sets three bowls on the table.",
+    "diagnostics": []
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-capture-when-01",
+  "description": "State §6.5 step 1: \"Every `when` reads the state that §6.4 names, before any capture of the message applies\", and \"A capture whose `when` is false finds nothing, applies nothing and strips nothing.\" For a reply §6.4 names \"the message's baseline, then its lore part, template part and picks\", so `lamp_signal` sees the template write of `lamp_lit` and applies, while `high_water` reads tide 4, not the 7 that `tide` writes, and its tag stays in the stored text. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "inline": {
+      "id": "org.mors-rp.tests.pilot-signals",
+      "name": "Pilot signals (conformance fixture)",
+      "description": "Signals from the pilot station. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+      "variables": [
+        {
+          "name": "tide",
+          "scope": "chat",
+          "type": "number",
+          "default": 4,
+          "min": 0,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "name": "lamp_lit",
+          "scope": "chat",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "flag",
+          "scope": "chat",
+          "type": "text",
+          "default": "none"
+        }
+      ],
+      "captures": [
+        {
+          "id": "tide",
+          "pattern": "\\[TIDE\\s{0,4}([+-][0-9]{1,2})\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.tide",
+              "value": "$1"
+            }
+          ]
+        },
+        {
+          "id": "high_water",
+          "when": "chat.tide >= 6",
+          "pattern": "\\[HIGH WATER\\]",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.flag",
+              "value": "high water"
+            }
+          ]
+        },
+        {
+          "id": "lamp_signal",
+          "when": "chat.lamp_lit",
+          "pattern": "\\[SIGNAL:\\s{0,4}([a-z]{1,10})\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.flag",
+              "value": "$1"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The pilot station watches the harbour mouth."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "What does the station signal?"
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "writes": [
+      {
+        "block": "signals",
+        "target": "chat.lamp_lit",
+        "value": true
+      }
+    ],
+    "text": "The tide runs in fast. [TIDE +3]\nA bell rings on the quay. [HIGH WATER]\nThe lamp answers. [SIGNAL: green]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "tide": 7,
+        "lamp_lit": true,
+        "flag": "green"
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "template": [
+        {
+          "op": "set",
+          "var": "chat.lamp_lit",
+          "value": true
+        }
+      ],
+      "picks": {},
+      "captures": [
+        {
+          "capture": "tide",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.tide",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "capture": "lamp_signal",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.flag",
+              "value": "green"
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "The tide runs in fast.\nA bell rings on the quay. [HIGH WATER]\nThe lamp answers.",
+    "diagnostics": []
+  }
+}

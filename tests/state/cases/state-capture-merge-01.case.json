@@ -1,0 +1,144 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-capture-merge-01",
+  "description": "State §6.3 step 2: \"The place of a `set` or `merge` value is the target; of a `push`, `remove`, `replace` or `upsert` value, an item of the target list; of a value inside a structured value, its key or item within that place.\" So in `{\"$1\": \"$2\"}` the text \"3\" at the key `Ansel` has the type of `debts`' `values` and becomes the number 3, and in `berth`'s value \"4\" and \"yes\" have the types of `fields.slip` and `fields.paid`, giving 4 and `true` (\"one of the words of `as: \"bool\"`\"). The key itself stays text. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "inline": {
+      "id": "org.mors-rp.tests.berth-ledger",
+      "name": "Berth ledger (conformance fixture)",
+      "description": "Debts and a berth, written by merge captures with structured values. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+      "state_version": "1",
+      "variables": [
+        {
+          "name": "debts",
+          "scope": "chat",
+          "type": "map",
+          "default": {},
+          "values": {
+            "type": "number",
+            "min": 0,
+            "integer": true
+          }
+        },
+        {
+          "name": "berth",
+          "scope": "chat",
+          "type": "map",
+          "default": {},
+          "fields": {
+            "slip": {
+              "type": "number",
+              "min": 1,
+              "integer": true
+            },
+            "paid": {
+              "type": "bool"
+            }
+          }
+        }
+      ],
+      "captures": [
+        {
+          "id": "owe",
+          "pattern": "\\[OWE\\s{1,4}([A-Za-z]{1,16}):\\s{0,4}([0-9]{1,3})\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "merge",
+              "var": "chat.debts",
+              "value": {
+                "$1": "$2"
+              }
+            }
+          ]
+        },
+        {
+          "id": "berth",
+          "pattern": "\\[BERTH\\s{1,4}([0-9]{1,2})\\s{1,4}PAID=(yes|no)\\]",
+          "ops": [
+            {
+              "op": "merge",
+              "var": "chat.berth",
+              "value": {
+                "slip": "$1",
+                "paid": "$2"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour office opens at eight."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Put the slip on Ansel's account, and I'll pay for ours now."
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "text": "Maren writes both in the ledger. [OWE Ansel: 3] [BERTH 4 PAID=yes]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "debts": {
+          "Ansel": 3
+        },
+        "berth": {
+          "slip": 4,
+          "paid": true
+        }
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "captures": [
+        {
+          "capture": "owe",
+          "ops": [
+            {
+              "op": "merge",
+              "var": "chat.debts",
+              "value": {
+                "Ansel": 3
+              }
+            }
+          ]
+        },
+        {
+          "capture": "berth",
+          "ops": [
+            {
+              "op": "merge",
+              "var": "chat.berth",
+              "value": {
+                "slip": 4,
+                "paid": true
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "Maren writes both in the ledger.",
+    "diagnostics": []
+  }
+}

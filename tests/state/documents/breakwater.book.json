@@ -1,0 +1,117 @@
+{
+  "book": {
+    "id": "org.mors-rp.tests.breakwater",
+    "name": "Breakwater (conformance fixture)",
+    "description": "The harbour's breakwater: its toll gate, its beacon and what the lookouts see from it. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+    "language": "en",
+    "license": "CC0-1.0",
+    "state": {
+      "namespace": "breakwater",
+      "level": "S2",
+      "state_version": "1",
+      "uses": [
+        {
+          "namespace": "chat",
+          "variables": [
+            "lamp_lit",
+            "tide"
+          ]
+        }
+      ],
+      "variables": [
+        {
+          "name": "tolls",
+          "type": "number",
+          "default": 0,
+          "min": 0,
+          "integer": true,
+          "writers": [
+            "preset"
+          ],
+          "description": "Tolls paid at the breakwater gate; the preset's [TOLL +n] capture counts them."
+        },
+        {
+          "name": "beacon",
+          "type": "text",
+          "default": "dark",
+          "enum": [
+            "dark",
+            "lit",
+            "broken"
+          ]
+        },
+        {
+          "name": "sightings",
+          "type": "number",
+          "default": 0,
+          "min": 0,
+          "integer": true
+        }
+      ],
+      "captures": [
+        {
+          "id": "beacon",
+          "pattern": "\\[BEACON:\\s{0,4}([a-z]{1,8})\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "set",
+              "var": "state.breakwater.beacon",
+              "value": "$1"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "entries": [
+    {
+      "id": "harbour_mouth",
+      "content": "From the end of the breakwater the lookouts see every boat that rounds the mole.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "mole"
+            ]
+          }
+        ]
+      },
+      "effects": [
+        {
+          "op": "add",
+          "var": "state.breakwater.sightings",
+          "value": 1
+        }
+      ]
+    },
+    {
+      "id": "lamp_room",
+      "content": "The lamp room at the top of the breakwater tower holds the harbour's only beacon.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lamp"
+            ]
+          }
+        ]
+      },
+      "effects": [
+        {
+          "op": "set",
+          "var": "state.breakwater.beacon",
+          "value": "lit"
+        },
+        {
+          "op": "set",
+          "var": "chat.lamp_lit",
+          "value": true
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-replay-stopped-01",
+  "description": "State §7.2: \"When a generation fails, is stopped, or is `quiet` or `impersonate`, its staged lore part, template writes and picks are discarded and nothing is committed (MORS Preset §9.3).\" MORS Preset §9.3: \"a stopped reply that the host keeps is stored after `stored` transforms, with no captures and no commit\". So the tag stays in the stored text, `harbour_mouth`'s effect, the clock write and the pick are gone, and m2 has no commit (`commit: null`, FORMAT). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset",
+      "lore"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "books": [
+    {
+      "binding": "breakwater",
+      "kind": "chat",
+      "rank": 1,
+      "book": {
+        "path": "../documents/breakwater.book.json"
+      }
+    }
+  ],
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Is the lamp lit?"
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "status": "stopped",
+    "writes": [
+      {
+        "block": "harbour_state",
+        "target": "chat.clock",
+        "value": "Day 1 · 07:00"
+      }
+    ],
+    "lore": [
+      "breakwater/harbour_mouth"
+    ],
+    "picks": {
+      "gull": "grey"
+    },
+    "text": "Maren climbs the tower stair by the mole. [TIDE +2] The lamp"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 4,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {
+        "breakwater": {
+          "tolls": 0,
+          "beacon": "dark",
+          "sightings": 0
+        }
+      },
+      "locked": []
+    },
+    "commit": null,
+    "stored": "Maren climbs the tower stair by the mole. [TIDE +2] The lamp",
+    "path": [
+      {
+        "id": "m0",
+        "commit": {}
+      },
+      {
+        "id": "m1",
+        "commit": {}
+      },
+      {
+        "id": "m2",
+        "commit": null,
+        "stored": "Maren climbs the tower stair by the mole. [TIDE +2] The lamp"
+      }
+    ],
+    "diagnostics": []
+  }
+}

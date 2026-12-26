@@ -1,0 +1,163 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-capture-lore-01",
+  "description": "State §4.1: owner order is \"the preset, then lorebooks in binding order (MORS Lore §6.5: rank, then binding id)\", so `quay` (rank 1) comes before `breakwater` (rank 2) whatever their order in `books`. §6.6: \"The records of the captures that applied form one list, the commit's `captures`, in capture order: the preset's first, then each lorebook's, a lorebook's record carrying its book's binding id (MORS Lore §6.5) as `binding` (§7.1).\" `beacon` fails alone (\"bright\" is not on its enum) and its `capture_errors` item and `capture.error` carry `binding`; per §14, it carries \"the book's binding id, which `data.binding` repeats\", and its `path` is \"the pointer MORS Preset §14 gives a preset capture's, inside `book.state`\". Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset",
+      "lore"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "books": [
+    {
+      "binding": "breakwater",
+      "kind": "chat",
+      "rank": 2,
+      "book": {
+        "path": "../documents/breakwater.book.json"
+      }
+    },
+    {
+      "binding": "quay",
+      "kind": "chat",
+      "rank": 1,
+      "book": {
+        "inline": {
+          "book": {
+            "id": "org.mors-rp.tests.quay-bells",
+            "name": "Quay bells (conformance fixture)",
+            "description": "The harbour bell, rung from the quay. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+            "state": {
+              "namespace": "quay",
+              "variables": [
+                {
+                  "name": "bells",
+                  "type": "number",
+                  "default": 0,
+                  "min": 0,
+                  "integer": true
+                }
+              ],
+              "captures": [
+                {
+                  "id": "bells",
+                  "pattern": "\\[BELL\\s{0,4}([+-][0-9])\\s{0,4}\\]",
+                  "ops": [
+                    {
+                      "op": "add",
+                      "var": "state.quay.bells",
+                      "value": "$1"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "entries": []
+        }
+      }
+    }
+  ],
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "text": "The harbour bell rings twice. [BELL +2]\nOut on the breakwater a light flares. [BEACON: bright]\nThe tide turns. [TIDE +1]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 5,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {
+        "quay": {
+          "bells": 2
+        },
+        "breakwater": {
+          "tolls": 0,
+          "beacon": "dark",
+          "sightings": 0
+        }
+      },
+      "locked": []
+    },
+    "commit": {
+      "captures": [
+        {
+          "capture": "tide",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.tide",
+              "value": 1
+            }
+          ]
+        },
+        {
+          "capture": "bells",
+          "binding": "quay",
+          "ops": [
+            {
+              "op": "add",
+              "var": "state.quay.bells",
+              "value": 2
+            }
+          ]
+        }
+      ],
+      "capture_errors": [
+        {
+          "capture": "beacon",
+          "binding": "breakwater",
+          "match": 0,
+          "op": 0,
+          "reason": "not_in_enum"
+        }
+      ]
+    },
+    "stored": "The harbour bell rings twice.\nOut on the breakwater a light flares. [BEACON: bright]\nThe tide turns.",
+    "diagnostics": [
+      {
+        "code": "capture.error",
+        "level": "error",
+        "id": "breakwater",
+        "path": "/book/state/captures/0/ops/0",
+        "data": {
+          "capture": "beacon",
+          "match": 0,
+          "op": 0,
+          "reason": "not_in_enum",
+          "binding": "breakwater"
+        }
+      }
+    ]
+  }
+}

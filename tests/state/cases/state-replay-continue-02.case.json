@@ -1,0 +1,258 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-replay-continue-02",
+  "description": "State §7.3: \"an agent whose trigger includes `continue` (it does by default) runs again, and its new part takes the place of the target's part for that agent and phase, at that part's position in `agents` (§7.1); an agent whose trigger leaves `continue` out keeps its part.\" The recorded fallbacks stay (§7.3), and the captures re-run over the whole reply. The agents declare only `uses`, so each \"is not an owner and has no namespace\" (§4.1) and `namespaces` is empty. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "inline": {
+      "id": "org.mors-rp.tests.pilot-watch",
+      "name": "Pilot watch (conformance fixture)",
+      "description": "Variables that agents write, and a verdict whose judge is off. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+      "variables": [
+        {
+          "name": "tide",
+          "scope": "chat",
+          "type": "number",
+          "default": 4,
+          "min": 0,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "name": "sighted",
+          "scope": "chat",
+          "type": "text",
+          "default": "",
+          "writers": [
+            "agent:lookout"
+          ]
+        },
+        {
+          "name": "ledger_ok",
+          "scope": "chat",
+          "type": "bool",
+          "default": false,
+          "writers": [
+            "agent:purser"
+          ]
+        },
+        {
+          "name": "storm_coming",
+          "scope": "chat",
+          "type": "bool",
+          "default": false,
+          "fallback": false,
+          "writers": [
+            "agent:forecaster"
+          ]
+        }
+      ],
+      "captures": [
+        {
+          "id": "tide",
+          "pattern": "\\[TIDE\\s{0,4}([+-][0-9]{1,2})\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.tide",
+              "value": "$1"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "agents": [
+    {
+      "key": "lookout",
+      "continue": true,
+      "declarations": {
+        "uses": [
+          {
+            "namespace": "chat",
+            "variables": [
+              "sighted"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "key": "purser",
+      "continue": false,
+      "declarations": {
+        "uses": [
+          {
+            "namespace": "chat",
+            "variables": [
+              "ledger_ok"
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The watch house looks out over the outer mole.",
+      "commit": {
+        "fallbacks": [
+          {
+            "op": "set",
+            "var": "chat.storm_coming",
+            "value": false
+          }
+        ]
+      }
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Anything out there?"
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "A sail shows past the outer mole.",
+      "raw": "A sail shows past the outer mole. [TIDE +1]",
+      "commit": {
+        "captures": [
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.tide",
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "fallbacks": [
+          {
+            "op": "set",
+            "var": "chat.storm_coming",
+            "value": false
+          }
+        ],
+        "agents": [
+          {
+            "agent": "lookout",
+            "phase": "review",
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.sighted",
+                "value": "one sail"
+              }
+            ]
+          },
+          {
+            "agent": "purser",
+            "phase": "review",
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.ledger_ok",
+                "value": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "continue",
+    "target": "m2",
+    "text": "\nA second sail follows it in. [TIDE +1]",
+    "agents": [
+      {
+        "agent": "lookout",
+        "phase": "review",
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.sighted",
+            "value": "two sails"
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "tide": 6,
+        "sighted": "two sails",
+        "ledger_ok": true,
+        "storm_coming": false
+      },
+      "picks": {},
+      "locked": [],
+      "namespaces": {}
+    },
+    "commit": {
+      "captures": [
+        {
+          "capture": "tide",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.tide",
+              "value": 1
+            },
+            {
+              "op": "add",
+              "var": "chat.tide",
+              "value": 1
+            }
+          ]
+        }
+      ],
+      "fallbacks": [
+        {
+          "op": "set",
+          "var": "chat.storm_coming",
+          "value": false
+        }
+      ],
+      "agents": [
+        {
+          "agent": "lookout",
+          "phase": "review",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.sighted",
+              "value": "two sails"
+            }
+          ]
+        },
+        {
+          "agent": "purser",
+          "phase": "review",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.ledger_ok",
+              "value": true
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "A sail shows past the outer mole.\nA second sail follows it in.",
+    "diagnostics": []
+  }
+}

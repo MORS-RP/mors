@@ -1,0 +1,127 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-replay-swipe-01",
+  "description": "State §8.1 step 5: each message's \"commit (the active swipe's, for messages with swipes), in the part order of §7.1, then its manual commits\". Swipe 0's records and its manual commit (§10.2: a manual commit \"is attached to the active swipe of the message that was last when it was made\") leave the path with it; swipe 1's tide record applies. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Where can we tie up?"
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "active": 0,
+      "swipes": [
+        {
+          "content": "Maren points at the east quay.",
+          "commit": {
+            "captures": [
+              {
+                "capture": "clock",
+                "ops": [
+                  {
+                    "op": "set",
+                    "var": "chat.clock",
+                    "value": "Day 1 · 07:30"
+                  }
+                ]
+              },
+              {
+                "capture": "moor",
+                "ops": [
+                  {
+                    "op": "push",
+                    "var": "chat.moorings",
+                    "value": "Kestrel"
+                  }
+                ]
+              }
+            ]
+          },
+          "manual": [
+            {
+              "ops": [
+                {
+                  "op": "set",
+                  "var": "chat.coins",
+                  "value": 6
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "content": "Maren sends you round to the fish market steps.",
+          "commit": {
+            "captures": [
+              {
+                "capture": "tide",
+                "ops": [
+                  {
+                    "op": "add",
+                    "var": "chat.tide",
+                    "value": -1
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "step": {
+    "kind": "select_swipe",
+    "target": "m2",
+    "swipe": 1
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 3,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "path": [
+      {
+        "id": "m0"
+      },
+      {
+        "id": "m1"
+      },
+      {
+        "id": "m2",
+        "active": 1
+      }
+    ],
+    "diagnostics": []
+  }
+}

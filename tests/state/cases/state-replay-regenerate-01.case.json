@@ -1,0 +1,114 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-replay-regenerate-01",
+  "description": "State §6.4: \"Regenerating or swiping the reply keeps the user message's commit\". The regenerate makes a new swipe of m2 with its own commit (§15.1 item 5), made active; m2's old content and commit stay as swipe 0 (FORMAT). The head keeps m1's clock and loses the old +2. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We arrive at nine.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "user_clock",
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.clock",
+                "value": "Day 1 · 09:00"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Maren frowns at the late hour.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.tide",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "regenerate",
+    "target": "m2",
+    "text": "Maren waves you past the toll hut. [TIDE -1]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · 09:00",
+        "tide": 3,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "captures": [
+        {
+          "capture": "tide",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.tide",
+              "value": -1
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "Maren waves you past the toll hut.",
+    "path": [
+      {
+        "id": "m0"
+      },
+      {
+        "id": "m1"
+      },
+      {
+        "id": "m2",
+        "active": 1
+      }
+    ],
+    "diagnostics": []
+  }
+}

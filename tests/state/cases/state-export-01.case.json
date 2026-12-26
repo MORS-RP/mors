@@ -1,0 +1,273 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-export-01",
+  "description": "State §12.1: `owners` \"in owner order (§4.1)\", each `id` \"the preset's `id`, the book's `book.id`\"; \"`locked` lists the path of each locked variable (§5.1, without key segments) once, in ascending order of UTF-16 code units\". §12.2: \"An engine at S2 writes `head` and MUST write `log`: it holds every commit of the exported path.\" The log lists every message with its role, the greeting flag and the active swipe's commit and manual commits; `id` and `sha256`, which §12.1 leaves optional, are not compared (FORMAT). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset",
+      "lore"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "books": [
+    {
+      "binding": "breakwater",
+      "kind": "chat",
+      "rank": 1,
+      "book": {
+        "path": "../documents/breakwater.book.json"
+      }
+    }
+  ],
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "Keep the weather out of this.",
+      "manual": [
+        {
+          "ops": [
+            {
+              "op": "lock",
+              "var": "chat.weather"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "A grey gull rides the swell by the mole. You pay the toll.",
+      "commit": {
+        "lore": [
+          {
+            "ref": {
+              "binding": "breakwater",
+              "entry": "harbour_mouth"
+            },
+            "ops": [
+              {
+                "op": "add",
+                "var": "state.breakwater.sightings",
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "picks": {
+          "gull": "grey"
+        },
+        "captures": [
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.tide",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "capture": "toll",
+            "ops": [
+              {
+                "op": "add",
+                "var": "state.breakwater.tolls",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "manual": [
+        {
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.coins",
+              "value": 7
+            },
+            {
+              "op": "lock",
+              "var": "chat.coins"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "step": {
+    "kind": "export"
+  },
+  "expect": {
+    "export": {
+      "format": "mors.state",
+      "version": "0.1",
+      "owners": [
+        {
+          "key": "chat",
+          "kind": "preset",
+          "id": "org.mors-rp.tests.harbour-log",
+          "state_version": "1"
+        },
+        {
+          "key": "breakwater",
+          "kind": "lore",
+          "id": "org.mors-rp.tests.breakwater",
+          "state_version": "1"
+        }
+      ],
+      "level": "S2",
+      "window": null,
+      "position": {
+        "messages": 3
+      },
+      "head": {
+        "chat": {
+          "clock": "Day 1 · dawn",
+          "tide": 6,
+          "weather": "calm",
+          "trust": "wary",
+          "cargo": [],
+          "moorings": [],
+          "crew": [],
+          "debts": {},
+          "coins": 7,
+          "lamp_lit": false
+        },
+        "picks": {
+          "gull": "grey"
+        },
+        "namespaces": {
+          "breakwater": {
+            "tolls": 1,
+            "beacon": "dark",
+            "sightings": 1
+          }
+        },
+        "locked": [
+          "chat.coins",
+          "chat.weather"
+        ]
+      },
+      "log": {
+        "start": {
+          "seeds": [],
+          "manual": []
+        },
+        "messages": [
+          {
+            "role": "assistant",
+            "greeting": true,
+            "swipes": [
+              {
+                "commit": {},
+                "manual": []
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "greeting": false,
+            "swipes": [
+              {
+                "commit": {},
+                "manual": [
+                  {
+                    "ops": [
+                      {
+                        "op": "lock",
+                        "var": "chat.weather"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "greeting": false,
+            "swipes": [
+              {
+                "commit": {
+                  "lore": [
+                    {
+                      "ref": {
+                        "binding": "breakwater",
+                        "entry": "harbour_mouth"
+                      },
+                      "ops": [
+                        {
+                          "op": "add",
+                          "var": "state.breakwater.sightings",
+                          "value": 1
+                        }
+                      ]
+                    }
+                  ],
+                  "picks": {
+                    "gull": "grey"
+                  },
+                  "captures": [
+                    {
+                      "capture": "tide",
+                      "ops": [
+                        {
+                          "op": "add",
+                          "var": "chat.tide",
+                          "value": 2
+                        }
+                      ]
+                    },
+                    {
+                      "capture": "toll",
+                      "ops": [
+                        {
+                          "op": "add",
+                          "var": "state.breakwater.tolls",
+                          "value": 1
+                        }
+                      ]
+                    }
+                  ]
+                },
+                "manual": [
+                  {
+                    "ops": [
+                      {
+                        "op": "set",
+                        "var": "chat.coins",
+                        "value": 7
+                      },
+                      {
+                        "op": "lock",
+                        "var": "chat.coins"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "diagnostics": []
+  },
+  "readings": {
+    "/expect/export/position/last": "Left out: `last` is optional (§12.1)."
+  }
+}

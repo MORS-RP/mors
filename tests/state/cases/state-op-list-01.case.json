@@ -1,0 +1,255 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-op-list-01",
+  "description": "State §5.2: `replace` \"replaces every element equal to `value` with `with`, in place\"; `remove` \"removes every element equal (MORS Logic §5) to `value`\"; `pop` and `shift` remove \"the last or the first element; an empty list stays empty\". §6.3: the place of a `remove` value is \"an item of the target list\", so \"3\" is recorded as the number 3. `drop_spare` applies with an operation, so it has a record although its list does not change. The four lists have no `max` and captures write them, so each has the `unbounded` lint (§3.5), which counts a write \"with any operation, `remove`, `pop`, `shift` and `replace` included\" and is \"reported once per variable\". State §14 points an `unbounded` lint at \"the variable's declaration (`/variables/<i>`, `/book/state/variables/<i>`)\". Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "inline": {
+      "id": "org.mors-rp.tests.net-loft",
+      "name": "Net loft (conformance fixture)",
+      "description": "Nets, a catch and a boarding queue. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+      "variables": [
+        {
+          "name": "nets",
+          "scope": "chat",
+          "type": "list",
+          "default": [
+            "torn",
+            "dry",
+            "torn",
+            "wet"
+          ],
+          "items": {
+            "type": "text"
+          }
+        },
+        {
+          "name": "catch",
+          "scope": "chat",
+          "type": "list",
+          "default": [
+            3,
+            5,
+            3,
+            8
+          ],
+          "items": {
+            "type": "number"
+          }
+        },
+        {
+          "name": "queue",
+          "scope": "chat",
+          "type": "list",
+          "default": [
+            "Ansel",
+            "Ivo",
+            "Maren"
+          ],
+          "items": {
+            "type": "text"
+          }
+        },
+        {
+          "name": "spare",
+          "scope": "chat",
+          "type": "list",
+          "default": [],
+          "items": {
+            "type": "text"
+          }
+        }
+      ],
+      "captures": [
+        {
+          "id": "mend",
+          "pattern": "\\[MEND\\s{1,4}([a-z]{1,10})\\s{0,4}>\\s{0,4}([a-z]{1,10})\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "replace",
+              "var": "chat.nets",
+              "value": "$1",
+              "with": "$2"
+            }
+          ]
+        },
+        {
+          "id": "sell",
+          "pattern": "\\[SELL\\s{1,4}([0-9]{1,3})\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "remove",
+              "var": "chat.catch",
+              "value": "$1"
+            }
+          ]
+        },
+        {
+          "id": "board",
+          "pattern": "\\[BOARD\\]",
+          "ops": [
+            {
+              "op": "shift",
+              "var": "chat.queue"
+            }
+          ]
+        },
+        {
+          "id": "last_off",
+          "pattern": "\\[LAST OFF\\]",
+          "ops": [
+            {
+              "op": "pop",
+              "var": "chat.queue"
+            }
+          ]
+        },
+        {
+          "id": "drop_spare",
+          "pattern": "\\[DROP SPARE\\]",
+          "ops": [
+            {
+              "op": "pop",
+              "var": "chat.spare"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "user",
+      "content": "What is happening in the net loft?"
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m1",
+    "text": "Ansel mends the nets. [MEND torn > mended]\nHe sells the small fish. [SELL 3]\n[BOARD] [LAST OFF] [DROP SPARE]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "nets": [
+          "mended",
+          "dry",
+          "mended",
+          "wet"
+        ],
+        "catch": [
+          5,
+          8
+        ],
+        "queue": [
+          "Ivo"
+        ],
+        "spare": []
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": [
+        {
+          "capture": "mend",
+          "ops": [
+            {
+              "op": "replace",
+              "var": "chat.nets",
+              "value": "torn",
+              "with": "mended"
+            }
+          ]
+        },
+        {
+          "capture": "sell",
+          "ops": [
+            {
+              "op": "remove",
+              "var": "chat.catch",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "capture": "board",
+          "ops": [
+            {
+              "op": "shift",
+              "var": "chat.queue"
+            }
+          ]
+        },
+        {
+          "capture": "last_off",
+          "ops": [
+            {
+              "op": "pop",
+              "var": "chat.queue"
+            }
+          ]
+        },
+        {
+          "capture": "drop_spare",
+          "ops": [
+            {
+              "op": "pop",
+              "var": "chat.spare"
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "Ansel mends the nets.\nHe sells the small fish.",
+    "diagnostics": [
+      {
+        "code": "state.lint",
+        "level": "warning",
+        "id": "nets",
+        "data": {
+          "check": "unbounded"
+        },
+        "path": "/variables/0"
+      },
+      {
+        "code": "state.lint",
+        "level": "warning",
+        "id": "catch",
+        "data": {
+          "check": "unbounded"
+        },
+        "path": "/variables/1"
+      },
+      {
+        "code": "state.lint",
+        "level": "warning",
+        "id": "queue",
+        "data": {
+          "check": "unbounded"
+        },
+        "path": "/variables/2"
+      },
+      {
+        "code": "state.lint",
+        "level": "warning",
+        "id": "spare",
+        "data": {
+          "check": "unbounded"
+        },
+        "path": "/variables/3"
+      }
+    ]
+  }
+}

@@ -1,0 +1,284 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-migrate-02",
+  "description": "State §12.3 step 2: without a log the importer records the head \"as it came\" and normalises it \"each time it derives a state from it\". §11.3 step 1: \"`rename` moves the value of `var` to `to` when `to` has none; `drop` removes `var`; `map` changes a string value of `var`\", and \"`rename` moves a lock\". Step 2 conforms tide 14 to 10 (`normalise`) and gives `weather` its initial value for \"fog\" (`default`). Each change is a `state.migrate` with the owner's key and no `path`, a rename naming \"the old variable, with the new one in `to`\" (§14). The base keeps `harbour_time`, `gossip` and the old lock. §12.3: \"An import, by its log or by its head, records the `state_version` of each owner the document lists in `owners`\", so the bound version 2 is a version change from the document's 1. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "inline": {
+      "id": "org.mors-rp.tests.ferry-log",
+      "name": "Ferry log (conformance fixture)",
+      "description": "Version 2 of the ferry log: the clock renamed, trust on a new scale, gossip dropped. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+      "state_version": "2",
+      "variables": [
+        {
+          "name": "clock",
+          "scope": "chat",
+          "type": "text",
+          "default": "dawn"
+        },
+        {
+          "name": "trust",
+          "scope": "chat",
+          "type": "text",
+          "default": "wary",
+          "enum": [
+            "wary",
+            "easy",
+            "close"
+          ],
+          "ordered": true
+        },
+        {
+          "name": "tide",
+          "scope": "chat",
+          "type": "number",
+          "default": 4,
+          "min": 0,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "name": "weather",
+          "scope": "chat",
+          "type": "text",
+          "default": "calm",
+          "enum": [
+            "calm",
+            "breezy",
+            "squall"
+          ]
+        }
+      ],
+      "captures": [
+        {
+          "id": "tide",
+          "pattern": "\\[TIDE\\s{0,4}([+-][0-9]{1,2})\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.tide",
+              "value": "$1"
+            }
+          ]
+        }
+      ],
+      "migrations": [
+        {
+          "version": "2",
+          "op": "rename",
+          "var": "harbour_time",
+          "to": "clock"
+        },
+        {
+          "version": "2",
+          "op": "map",
+          "var": "trust",
+          "values": {
+            "cold": "wary",
+            "warm": "easy"
+          }
+        },
+        {
+          "version": "2",
+          "op": "drop",
+          "var": "gossip"
+        }
+      ]
+    }
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The ferry ties up at the quay."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "When do we cross?"
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "At slack water.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.tide",
+                "value": -1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "step": {
+    "kind": "import",
+    "document": {
+      "inline": {
+        "format": "mors.state",
+        "version": "0.1",
+        "owners": [
+          {
+            "key": "chat",
+            "kind": "preset",
+            "id": "org.mors-rp.tests.ferry-log",
+            "state_version": "1"
+          }
+        ],
+        "level": "S1",
+        "position": {
+          "messages": 3
+        },
+        "head": {
+          "chat": {
+            "harbour_time": "Day 2 · 08:00",
+            "trust": "warm",
+            "gossip": [
+              "The heron is back."
+            ],
+            "tide": 14,
+            "weather": "fog"
+          },
+          "picks": {},
+          "locked": [
+            "chat.harbour_time"
+          ]
+        }
+      }
+    }
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 2 · 08:00",
+        "trust": "easy",
+        "tide": 10,
+        "weather": "calm"
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": [
+        "chat.clock"
+      ]
+    },
+    "start": {
+      "base": {
+        "chat": {
+          "harbour_time": "Day 2 · 08:00",
+          "trust": "warm",
+          "gossip": [
+            "The heron is back."
+          ],
+          "tide": 14,
+          "weather": "fog"
+        },
+        "picks": {},
+        "locked": [
+          "chat.harbour_time"
+        ]
+      },
+      "seeds": [],
+      "manual": []
+    },
+    "path": [
+      {
+        "id": "m0",
+        "commit": {},
+        "manual": []
+      },
+      {
+        "id": "m1",
+        "commit": {},
+        "manual": []
+      },
+      {
+        "id": "m2",
+        "commit": {},
+        "manual": []
+      }
+    ],
+    "diagnostics": [
+      {
+        "code": "state.migrate",
+        "level": "info",
+        "id": "chat",
+        "path": null,
+        "data": {
+          "namespace": "chat",
+          "kind": "version",
+          "from": "1",
+          "to": "2"
+        }
+      },
+      {
+        "code": "state.migrate",
+        "level": "info",
+        "id": "chat",
+        "path": null,
+        "data": {
+          "namespace": "chat",
+          "kind": "rename",
+          "var": "chat.harbour_time",
+          "to": "chat.clock"
+        }
+      },
+      {
+        "code": "state.migrate",
+        "level": "info",
+        "id": "chat",
+        "path": null,
+        "data": {
+          "namespace": "chat",
+          "kind": "map",
+          "var": "chat.trust"
+        }
+      },
+      {
+        "code": "state.migrate",
+        "level": "info",
+        "id": "chat",
+        "path": null,
+        "data": {
+          "namespace": "chat",
+          "kind": "drop",
+          "var": "chat.gossip"
+        }
+      },
+      {
+        "code": "state.migrate",
+        "level": "info",
+        "id": "chat",
+        "path": null,
+        "data": {
+          "namespace": "chat",
+          "kind": "normalise",
+          "var": "chat.tide"
+        }
+      },
+      {
+        "code": "state.migrate",
+        "level": "info",
+        "id": "chat",
+        "path": null,
+        "data": {
+          "namespace": "chat",
+          "kind": "default",
+          "var": "chat.weather"
+        }
+      }
+    ]
+  }
+}

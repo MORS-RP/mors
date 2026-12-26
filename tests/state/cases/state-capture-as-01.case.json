@@ -1,0 +1,196 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-capture-as-01",
+  "description": "State §6.3 step 2: \"With `as` (a string value only), as MORS Preset §9.4 defines it: `text`, `number`, `bool`, `json`\". `as: \"text\"` records \"7\" as text, and conforming stores the number (§3.4 step 4 accepts a numeric string); `as: \"number\"` gives 12 for an `any` variable, where typed resolution would keep the text; \"Yes\" is a word of `as: \"bool\"` (MORS Preset §9.4); `as: \"json\"` parses the item pushed onto `cargo`, which has no `max`, hence the `unbounded` lint (§3.5). State §14 points an `unbounded` lint at \"the variable's declaration (`/variables/<i>`, `/book/state/variables/<i>`)\". Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "inline": {
+      "id": "org.mors-rp.tests.tally-board",
+      "name": "Tally board (conformance fixture)",
+      "description": "The quay's chalk tally board. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+      "variables": [
+        {
+          "name": "tide",
+          "scope": "chat",
+          "type": "number",
+          "default": 4,
+          "min": 0,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "name": "note",
+          "scope": "chat",
+          "type": "any",
+          "default": null
+        },
+        {
+          "name": "ready",
+          "scope": "chat",
+          "type": "bool",
+          "default": false
+        },
+        {
+          "name": "cargo",
+          "scope": "chat",
+          "type": "list",
+          "default": []
+        }
+      ],
+      "captures": [
+        {
+          "id": "tide_text",
+          "pattern": "\\[TIDE=\\s{0,4}([0-9]{1,2})\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.tide",
+              "value": "$1",
+              "as": "text"
+            }
+          ]
+        },
+        {
+          "id": "note_number",
+          "pattern": "\\[NOTE\\s{1,4}([0-9]{1,3})\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.note",
+              "value": "$1",
+              "as": "number"
+            }
+          ]
+        },
+        {
+          "id": "ready",
+          "pattern": "\\[READY:\\s{0,4}([A-Za-z]{1,5})\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.ready",
+              "value": "$1",
+              "as": "bool"
+            }
+          ]
+        },
+        {
+          "id": "load",
+          "pattern": "\\[LOAD\\s{1,4}(\\{[^\\]\\n]{1,80}\\})\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "push",
+              "var": "chat.cargo",
+              "value": "$1",
+              "as": "json"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "A chalk board hangs by the quay steps."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "What does the board say?"
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m2",
+    "text": "The board is chalked. [TIDE= 7]\n[NOTE 12] [READY: Yes]\n[LOAD {\"crate\": \"salt\", \"count\": 2}]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "tide": 7,
+        "note": 12,
+        "ready": true,
+        "cargo": [
+          {
+            "crate": "salt",
+            "count": 2
+          }
+        ]
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "template": [],
+      "picks": {},
+      "captures": [
+        {
+          "capture": "tide_text",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.tide",
+              "value": "7"
+            }
+          ]
+        },
+        {
+          "capture": "note_number",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.note",
+              "value": 12
+            }
+          ]
+        },
+        {
+          "capture": "ready",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.ready",
+              "value": true
+            }
+          ]
+        },
+        {
+          "capture": "load",
+          "ops": [
+            {
+              "op": "push",
+              "var": "chat.cargo",
+              "value": {
+                "crate": "salt",
+                "count": 2
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "The board is chalked.",
+    "diagnostics": [
+      {
+        "code": "state.lint",
+        "level": "warning",
+        "id": "cargo",
+        "data": {
+          "check": "unbounded"
+        },
+        "path": "/variables/3"
+      }
+    ]
+  }
+}

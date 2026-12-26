@@ -23,7 +23,8 @@ problems = []
 
 def author_data(pointer, key):
     """Keys a creator chooses are not checked: Preset §12 (placement-switch cases, inside a variable's default) and
-    Lore §3.2 (inside `book.state` and an entry's `activation.when`)."""
+    Lore §3.2 (inside `book.state` and an entry's `activation.when`); State §17.2 adds entry `effects` values, and a
+    `mors.state` document holds only chat values (§12)."""
     parts = pointer.split("/")[1:]
     if len(parts) >= 2 and parts[-2] == "cases" and "placement" in parts:
         return True
@@ -31,7 +32,11 @@ def author_data(pointer, key):
         return True
     if len(parts) > 4 and parts[0] == "entries" and parts[2] == "activation" and parts[3] == "when":
         return True
-    return len(parts) >= 3 and parts[0] == "variables" and parts[2] == "default" and len(parts) > 3
+    if len(parts) > 3 and parts[0] == "entries" and parts[2] == "effects":
+        return True
+    if len(parts) > 1 and parts[0] in ("head", "log"):
+        return True
+    return len(parts) >= 3 and parts[0] == "variables" and parts[2] in ("default", "fallback") and len(parts) > 3
 
 
 def fail(msg):
@@ -88,6 +93,8 @@ def validate_doc(validator, path, doc):
 def check_documents(validators):
     targets = []
     for path in glob.glob(os.path.join(ROOT, "examples", "**", "*.json"), recursive=True):
+        if os.path.basename(path).endswith(STATE_FRAGMENTS):
+            continue  # State fragments have no `format`; check_state_fragments checks them
         targets.append(path)
     for path in glob.glob(os.path.join(ROOT, "tests", "*", "presets", "*.json")):
         targets.append(path)
@@ -99,7 +106,7 @@ def check_documents(validators):
         if not isinstance(doc, dict):
             continue
         fmt, version = doc.get("format"), doc.get("version")
-        module = {"mors.preset": "preset", "mors.lore": "lore", "mors.trace": "trace"}.get(fmt)
+        module = {"mors.preset": "preset", "mors.lore": "lore", "mors.trace": "trace", "mors.state": "state"}.get(fmt)
         if module is None:
             fail(f"{rel(path)}: unknown format {fmt!r}")
             continue
@@ -122,6 +129,54 @@ def check_documents(validators):
             validate_doc(validators[("lore", "0.1")], spec + " (section 10)", json.loads(m.group(1)))
 
 
+# State examples that are fragments of host documents (examples/state/README.md), by file-name suffix
+STATE_FRAGMENTS = (".preset-state.json", ".lore-fragment.json", ".card-seeds.json")
+
+
+def state_def(validators, name):
+    """A validator for one of the State schema's $defs (the refs inside it are local)."""
+    v = validators.get(("state", "0.1"))
+    if v is None:
+        return None
+    return Draft202012Validator({"$defs": v.schema["$defs"], "$ref": f"#/$defs/{name}"})
+
+
+def check_state_fragments(validators):
+    """MORS State 0.1 examples: the State members of a preset, a Lore 0.2 fragment and card seeds (State §15, §9.2)."""
+    paths = [p for p in glob.glob(os.path.join(ROOT, "examples", "**", "*.json"), recursive=True)
+             if os.path.basename(p).endswith(STATE_FRAGMENTS)]
+    for path in sorted(paths):
+        doc = load(path)
+        if not isinstance(doc, dict):
+            continue
+        name = os.path.basename(path)
+        if name.endswith(".preset-state.json"):
+            v = state_def(validators, "HostDeclarations")
+            if v:
+                validate_doc(v, path, doc)
+        elif name.endswith(".card-seeds.json"):
+            v = state_def(validators, "CardSeeds")
+            if v:
+                validate_doc(v, path, doc)
+        else:  # a Lore 0.2 fragment: book.state, conditions and effects (State §15.2); the rest is Lore 0.1's shape
+            book = doc.get("book", {})
+            v = state_def(validators, "BookState")
+            if v and "state" in book:
+                validate_doc(v, path + " (book.state)", book["state"])
+            conditions = [book.get("when")] + [g.get("when") for g in doc.get("groups", [])]
+            effects = state_def(validators, "Effects")
+            for i, entry in enumerate(doc.get("entries", [])):
+                conditions.append(entry.get("activation", {}).get("when"))
+                if effects and "effects" in entry:
+                    validate_doc(effects, f"{path} (entries/{i}/effects)", entry["effects"])
+            for c in conditions:
+                if c is not None and not (isinstance(c, str) and c):
+                    fail(f"{rel(path)}: a condition must be a non-empty string, got {c!r}")
+        for p, key in walk_keys(doc):
+            if key in CONNECTION_NAMES and not author_data(p, key):
+                fail(f"{rel(path)}: {p}: reserved connection field name {key!r} (Preset §12)")
+
+
 def check_fixtures():
     for path in sorted(glob.glob(os.path.join(ROOT, "tests", "**", "*.json"), recursive=True)):
         doc = load(path)
@@ -139,6 +194,387 @@ def check_fixtures():
         elif isinstance(doc, dict) and doc.get("format") == "mors.preset.logic-cases":
             fail(f"{rel(path)}: format 'mors.preset.logic-cases' is now 'mors.logic.cases' (decision 0008)")
     check_logic_table()
+
+
+# mors.state.case 0.1 (tests/FORMAT.md): the members each part of a case may hold
+STATE_CASE_MEMBERS = {"format", "version", "id", "description", "engine", "preset", "books", "agents", "card", "cards",
+                      "start", "history", "step", "expect", "readings"}
+STATE_STEP_MEMBERS = {
+    "send": ({"id", "text"}, {"id", "text"}),
+    "greeting": ({"card_greeting", "text"}, {"id", "target", "card_greeting", "text"}),
+    "reply": ({"text"}, {"type", "id", "target", "text", "writes", "lore", "picks", "agents", "status"}),
+    "select_swipe": ({"target", "swipe"}, {"target", "swipe"}),
+    "edit": ({"target", "text"}, {"target", "text"}),
+    "reprocess": ({"target"}, {"target"}),
+    "manual": ({"ops"}, {"ops"}),
+    "delete": ({"ids"}, {"ids"}),
+    "fork": ({"at"}, {"at"}),
+    "rebuild": (set(), set()),
+    "bind": (set(), {"preset", "books", "agents", "card", "cards"}),
+    "import": ({"document"}, {"document"}),
+    "export": (set(), set()),
+    "read": ({"template"}, {"template"}),
+}
+STATE_EXPECT_MEMBERS = {"state", "commit", "stored", "path", "start", "output", "export", "diagnostics"}
+STATE_LEVEL = re.compile(r"^S[012]$")
+
+
+def state_doc(case_path, ref, where):
+    """A document given as {path} (relative to the case file) or {inline}; None after reporting a problem."""
+    if not isinstance(ref, dict) or len(ref) != 1 or not ({"path", "inline"} >= set(ref)):
+        fail(f"{rel(case_path)}: {where} must be {{\"path\": …}} or {{\"inline\": …}}")
+        return None, None
+    if "inline" in ref:
+        return ref["inline"], f"{rel(case_path)} ({where}/inline)"
+    target = os.path.normpath(os.path.join(os.path.dirname(case_path), ref["path"]))
+    if not os.path.exists(target):
+        fail(f"{rel(case_path)}: {where}/path {ref['path']!r} does not exist")
+        return None, None
+    return load(target), rel(target)
+
+
+def check_level_claim(label, value):
+    """A level as State §8.2 writes it: "S0", "S1", "S2" or {"level": "S2", "window": N}."""
+    if isinstance(value, str) and STATE_LEVEL.match(value):
+        return
+    if (isinstance(value, dict) and set(value) == {"level", "window"} and value["level"] == "S2"
+            and isinstance(value["window"], int) and not isinstance(value["window"], bool) and value["window"] >= 1):
+        return
+    fail(f"{label}: not a State level: {value!r}")
+
+
+def check_def(validators, name, value, label):
+    v = state_def(validators, name)
+    if v is None:
+        return
+    for err in sorted(v.iter_errors(value), key=lambda e: list(e.path)):
+        fail(f"{label}: {'/'.join(map(str, err.path)) or '(root)'}: {err.message}")
+
+
+def check_state_preset(validators, doc, label):
+    """A preset's State document (tests/FORMAT.md): id, name, description, license, requires.state, and the State members
+    (State §15.1)."""
+    if not isinstance(doc, dict):
+        fail(f"{label}: a preset's State document must be an object")
+        return
+    if not isinstance(doc.get("id"), str) or not doc["id"]:
+        fail(f"{label}: id must be a non-empty string")
+    for k in ("name", "description", "license"):
+        if k in doc and not isinstance(doc[k], str):
+            fail(f"{label}: {k} must be a string")
+    if "requires" in doc:
+        req = doc["requires"]
+        if not isinstance(req, dict) or set(req) - {"state"}:
+            fail(f"{label}: requires may hold only state")
+        elif "state" in req:
+            check_level_claim(f"{label}: requires/state", req["state"])
+    rest = {k: v for k, v in doc.items() if k not in ("id", "name", "description", "license", "requires")}
+    check_def(validators, "HostDeclarations", rest, label)
+
+
+def check_state_book(validators, doc, label):
+    """A MORS Lore 0.2 fragment as State §15.2 draws it: book.id, book.state, entries with ids and effects."""
+    if not isinstance(doc, dict) or not isinstance(doc.get("book"), dict):
+        fail(f"{label}: a book must be an object with a `book` member")
+        return {}
+    book = doc["book"]
+    if not isinstance(book.get("id"), str) or not book["id"]:
+        fail(f"{label}: book/id must be a non-empty string")
+    if "state" in book:
+        check_def(validators, "BookState", book["state"], f"{label} (book/state)")
+    entries = doc.get("entries", [])
+    if not isinstance(entries, list):
+        fail(f"{label}: entries must be a list")
+        return {}
+    ids = {}
+    for i, entry in enumerate(entries):
+        eid = entry.get("id") if isinstance(entry, dict) else None
+        if not isinstance(eid, str) or not eid:
+            fail(f"{label}: entries/{i} has no id")
+            continue
+        if eid in ids:
+            fail(f"{label}: entries/{i}: duplicate entry id {eid!r}")
+        ids[eid] = entry
+        if "effects" in entry:
+            check_def(validators, "Effects", entry["effects"], f"{label} (entries/{i}/effects)")
+    for p, key in walk_keys(doc):
+        if key in CONNECTION_NAMES and not author_data(p, key):
+            fail(f"{label}: {p}: reserved connection field name {key!r} (Preset §12)")
+    return ids
+
+
+def check_state_message(validators, msg, label):
+    """A history message (or a swipe of one): commit and manual commits in State's shape (§7.1)."""
+    if "commit" in msg:
+        check_def(validators, "Commit", msg["commit"], f"{label}/commit")
+    manual = msg.get("manual", [])
+    if not isinstance(manual, list):
+        fail(f"{label}/manual must be a list")
+        return
+    for j, m in enumerate(manual):
+        check_def(validators, "ManualCommit", m, f"{label}/manual/{j}")
+    if "content" in msg and not isinstance(msg["content"], str):
+        fail(f"{label}/content must be a string")
+    if "raw" in msg and not isinstance(msg["raw"], str):
+        fail(f"{label}/raw must be a string")
+    if "card_greeting" in msg and not (isinstance(msg["card_greeting"], int) and msg["card_greeting"] >= 0):
+        fail(f"{label}/card_greeting must be an integer >= 0")
+
+
+def check_state_cases(validators):
+    """MORS State 0.1 conformance cases (tests/FORMAT.md, `mors.state.case`): every case's shape, its documents against
+    the State schema's $defs, and unique ids."""
+    seen = {}
+    for path in sorted(glob.glob(os.path.join(ROOT, "tests", "state", "cases", "*.json"))):
+        label = rel(path)
+        if not path.endswith(".case.json"):
+            fail(f"{label}: a State case file is named <id>.case.json")
+        case = load(path)
+        if not isinstance(case, dict):
+            continue
+        if case.get("format") != "mors.state.case" or case.get("version") != "0.1":
+            fail(f"{label}: expected format 'mors.state.case' version '0.1'")
+            continue
+        for k in set(case) - STATE_CASE_MEMBERS:
+            fail(f"{label}: unknown member {k!r}")
+        cid = case.get("id")
+        if not isinstance(cid, str) or not re.match(r"^[a-z0-9][a-z0-9-]*$", cid):
+            fail(f"{label}: id must be a lower-case slug")
+        else:
+            if cid in seen:
+                fail(f"{label}: duplicate id {cid!r} (also {seen[cid]})")
+            seen[cid] = label
+            if os.path.basename(path) != f"{cid}.case.json":
+                fail(f"{label}: the file name must be the id followed by .case.json")
+        if not isinstance(case.get("description"), str) or not case["description"]:
+            fail(f"{label}: description must be a non-empty string")
+        # engine: the claim of State §8.2
+        engine = case.get("engine")
+        if not isinstance(engine, dict) or set(engine) - {"level", "window", "hosts"}:
+            fail(f"{label}: engine must be an object with level, window and hosts")
+            engine = {}
+        if not (isinstance(engine.get("level"), str) and STATE_LEVEL.match(engine["level"])):
+            fail(f"{label}: engine/level must be S0, S1 or S2")
+        if "window" in engine and not (engine.get("level") == "S2" and isinstance(engine["window"], int)
+                                       and engine["window"] >= 1):
+            fail(f"{label}: engine/window is an integer >= 1, with level S2 only")
+        hosts = engine.get("hosts")
+        if not isinstance(hosts, list) or "preset" not in hosts or set(hosts) - {"preset", "lore"}:
+            fail(f"{label}: engine/hosts lists preset, and lore where the engine hosts books")
+            hosts = ["preset"]
+        # documents
+        entries = {}
+
+        def documents(where, preset_ref, books, agents, card, cards=None):
+            if preset_ref is not None:
+                doc, dl = state_doc(path, preset_ref, f"{where}preset")
+                if doc is not None:
+                    check_state_preset(validators, doc, dl)
+            if books is not None:
+                if not isinstance(books, list):
+                    fail(f"{label}: {where}books must be a list")
+                else:
+                    bindings = set()
+                    for i, b in enumerate(books):
+                        if not isinstance(b, dict) or set(b) - {"binding", "kind", "rank", "book"} or "book" not in b:
+                            fail(f"{label}: {where}books/{i} must be {{binding, kind, rank, book}}")
+                            continue
+                        bid = b.get("binding")
+                        if not isinstance(bid, str) or not bid or "/" in bid or bid in bindings:
+                            fail(f"{label}: {where}books/{i}: binding must be a unique id without '/'")
+                            continue
+                        bindings.add(bid)
+                        if "rank" in b and not isinstance(b["rank"], int):
+                            fail(f"{label}: {where}books/{i}/rank must be an integer")
+                        if b.get("kind", "chat") not in ("chat", "persona", "character", "global"):
+                            fail(f"{label}: {where}books/{i}/kind is not a Lore binding kind")
+                        doc, dl = state_doc(path, b["book"], f"{where}books/{i}/book")
+                        if doc is not None:
+                            for eid in check_state_book(validators, doc, dl):
+                                entries[f"{bid}/{eid}"] = True
+                    if books and "lore" not in hosts:
+                        fail(f"{label}: a case that binds books claims the lore host (engine/hosts)")
+            if agents is not None:
+                if not isinstance(agents, list):
+                    fail(f"{label}: {where}agents must be a list")
+                else:
+                    keys = set()
+                    for i, a in enumerate(agents):
+                        if not isinstance(a, dict) or set(a) - {"key", "continue", "declarations"}:
+                            fail(f"{label}: {where}agents/{i} must be {{key, continue, declarations}}")
+                            continue
+                        if not (isinstance(a.get("key"), str) and re.match(r"^[a-z][a-z0-9_]{0,63}$", a["key"])) \
+                                or a["key"] in keys:
+                            fail(f"{label}: {where}agents/{i}: key must be a unique Id")
+                        keys.add(a.get("key"))
+                        if "continue" in a and not isinstance(a["continue"], bool):
+                            fail(f"{label}: {where}agents/{i}/continue must be a boolean")
+                        if "declarations" in a:
+                            check_def(validators, "HostDeclarations", a["declarations"],
+                                      f"{label} ({where}agents/{i}/declarations)")
+            if card is not None and cards is not None:
+                fail(f"{label}: {where}card and {where}cards: a case gives one or the other")
+            member_cards = [(f"{where}card", card)] if card is not None else []
+            if cards is not None:
+                if not isinstance(cards, list) or not cards:
+                    fail(f"{label}: {where}cards must be a non-empty list (the members' cards, in member order)")
+                else:
+                    member_cards += [(f"{where}cards/{i}", c) for i, c in enumerate(cards)]
+            for cl, c in member_cards:
+                if not isinstance(c, dict) or set(c) - {"mors_state"}:
+                    fail(f"{label}: {cl} holds only mors_state")
+                elif "mors_state" in c:
+                    check_def(validators, "CardSeeds", c["mors_state"], f"{label} ({cl}/mors_state)")
+
+        if "preset" not in case:
+            fail(f"{label}: preset is required")
+        documents("", case.get("preset"), case.get("books"), case.get("agents"), case.get("card"), case.get("cards"))
+        if "start" in case:
+            check_def(validators, "StartCommit", case["start"], f"{label} (start)")
+        # history
+        history = case.get("history", [])
+        ids = []
+        if not isinstance(history, list):
+            fail(f"{label}: history must be a list")
+            history = []
+        for i, msg in enumerate(history):
+            ml = f"{label}: history/{i}"
+            if not isinstance(msg, dict):
+                fail(f"{ml} must be an object")
+                continue
+            extra = set(msg) - {"id", "role", "kind", "name", "content", "raw", "commit", "manual", "swipes",
+                                "active", "card_greeting"}
+            if extra:
+                fail(f"{ml}: unknown members {sorted(extra)}")
+            if not isinstance(msg.get("id"), str) or not msg["id"] or msg["id"] in ids:
+                fail(f"{ml}: id must be a unique non-empty string")
+            ids.append(msg.get("id"))
+            if msg.get("role") not in ("user", "assistant", "system"):
+                fail(f"{ml}: role must be user, assistant or system")
+            if "kind" in msg and msg["kind"] != "greeting":
+                fail(f"{ml}: kind is \"greeting\" or absent")
+            if "swipes" in msg:
+                if {"content", "raw", "commit", "manual"} & set(msg):
+                    fail(f"{ml}: a message with swipes keeps content, raw, commit and manual on its swipes")
+                swipes = msg["swipes"]
+                if not isinstance(swipes, list) or not swipes:
+                    fail(f"{ml}: swipes must be a non-empty list")
+                    continue
+                if not (isinstance(msg.get("active", 0), int) and 0 <= msg.get("active", 0) < len(swipes)):
+                    fail(f"{ml}: active must index swipes")
+                for j, sw in enumerate(swipes):
+                    if not isinstance(sw, dict) or set(sw) - {"content", "raw", "commit", "manual", "card_greeting"}:
+                        fail(f"{ml}/swipes/{j}: holds content, raw, commit, manual and card_greeting")
+                        continue
+                    check_state_message(validators, sw, f"{ml}/swipes/{j}")
+            else:
+                if "active" in msg:
+                    fail(f"{ml}: active needs swipes")
+                check_state_message(validators, msg, ml)
+        # step
+        step = case.get("step")
+        kind = step.get("kind") if isinstance(step, dict) else None
+        if kind not in STATE_STEP_MEMBERS:
+            fail(f"{label}: step/kind must be one of {sorted(STATE_STEP_MEMBERS)}")
+        else:
+            required, allowed = STATE_STEP_MEMBERS[kind]
+            for k in required - set(step):
+                fail(f"{label}: step ({kind}) needs {k!r}")
+            for k in set(step) - allowed - {"kind"}:
+                fail(f"{label}: step ({kind}) has no member {k!r}")
+            for k in ("target", "at"):
+                if k in step and step[k] not in ids:
+                    fail(f"{label}: step/{k} {step[k]!r} is not a message of the history")
+            if "ids" in step and (not isinstance(step["ids"], list) or not step["ids"]
+                                  or any(x not in ids for x in step["ids"])):
+                fail(f"{label}: step/ids must list messages of the history")
+            if "id" in step and step["id"] in ids:
+                fail(f"{label}: step/id {step['id']!r} is already a message of the history")
+            if kind == "reply":
+                if step.get("type", "normal") not in ("normal", "regenerate", "swipe", "continue"):
+                    fail(f"{label}: step/type must be normal, regenerate, swipe or continue")
+                if step.get("type", "normal") == "normal" and "id" not in step:
+                    fail(f"{label}: a normal reply names its new message (step/id)")
+                if step.get("status", "completed") not in ("completed", "stopped", "failed"):
+                    fail(f"{label}: step/status must be completed, stopped or failed")
+                for i, w in enumerate(step.get("writes", [])):
+                    if not isinstance(w, dict) or set(w) != {"block", "target", "value"}:
+                        fail(f"{label}: step/writes/{i} must be {{block, target, value}}")
+                    else:
+                        check_def(validators, "Path", w["target"], f"{label} (step/writes/{i}/target)")
+                for i, ref in enumerate(step.get("lore", [])):
+                    if ref not in entries:
+                        fail(f"{label}: step/lore/{i} {ref!r} names no entry of a bound book")
+                for i, part in enumerate(step.get("agents", [])):
+                    check_def(validators, "AgentPart", part, f"{label} (step/agents/{i})")
+                if "picks" in step and not isinstance(step["picks"], dict):
+                    fail(f"{label}: step/picks must be an object")
+            if kind == "manual":
+                check_def(validators, "ManualCommit", {"ops": step["ops"]}, f"{label} (step/ops)")
+            if kind == "bind":
+                documents("step/", step.get("preset"), step.get("books"), step.get("agents"), step.get("card"),
+                          step.get("cards"))
+            if kind == "import":
+                doc, dl = state_doc(path, step["document"], "step/document")
+                exp = case.get("expect") if isinstance(case.get("expect"), dict) else {}
+                refused = any(isinstance(d, dict) and d.get("code") == "state.import"
+                              and isinstance(d.get("data"), dict) and d["data"].get("reason") == "format"
+                              for d in exp.get("diagnostics", []))
+                if doc is not None and ("state", "0.1") in validators:
+                    if not refused:
+                        validate_doc(validators[("state", "0.1")], dl, doc)
+                    elif not list(validators[("state", "0.1")].iter_errors(doc)):
+                        fail(f"{dl}: the case expects this document refused for its format (state.import, reason "
+                             f"format), but it passes the State schema")
+            for k in ("text", "template"):
+                if k in step and not isinstance(step[k], str):
+                    fail(f"{label}: step/{k} must be a string")
+        # expect
+        expect = case.get("expect")
+        if expect is None:
+            continue
+        if not isinstance(expect, dict):
+            fail(f"{label}: expect must be an object")
+            continue
+        for k in set(expect) - STATE_EXPECT_MEMBERS:
+            fail(f"{label}: expect has no member {k!r}")
+        if "state" in expect:
+            check_def(validators, "State", {"chat": {}, "picks": {}, **expect["state"]}, f"{label} (expect/state)")
+        if expect.get("commit") is not None:
+            check_def(validators, "Commit", expect["commit"], f"{label} (expect/commit)")
+        if "start" in expect:
+            start = dict(expect["start"])
+            if start.get("base", 0) is None:
+                del start["base"]
+            check_def(validators, "StartCommit", start, f"{label} (expect/start)")
+        for i, item in enumerate(expect.get("path", [])):
+            if not isinstance(item, dict) or "id" not in item or set(item) - {"id", "active", "commit", "manual",
+                                                                               "stored"}:
+                fail(f"{label}: expect/path/{i} must be {{id, active, commit, manual, stored}}")
+                continue
+            # `"commit": null` on a path item means no commit, as for expect/commit (tests/FORMAT.md)
+            check_state_message(validators, {k: v for k, v in item.items()
+                                             if k == "manual" or (k == "commit" and v is not None)},
+                                f"{label} (expect/path/{i})")
+        if "export" in expect:
+            exp = expect["export"]
+            if "head" in exp:
+                check_def(validators, "State", exp["head"], f"{label} (expect/export/head)")
+            for i, owner in enumerate(exp.get("owners", [])):
+                if not isinstance(owner, dict) or set(owner) - {"key", "kind", "id", "name", "state_version"}:
+                    fail(f"{label}: expect/export/owners/{i} holds Owner members only")
+            if exp.get("log") is not None:
+                check_def(validators, "Log", exp["log"], f"{label} (expect/export/log)")
+        for i, d in enumerate(expect.get("diagnostics", [])):
+            if not isinstance(d, dict) or not isinstance(d.get("code"), str) \
+                    or set(d) - {"code", "level", "id", "path", "data", "message", "reading"}:
+                fail(f"{label}: expect/diagnostics/{i} must be {{code, level, id, path, data}}")
+        readings = case.get("readings", {})
+        if not isinstance(readings, dict) or any(not k.startswith("/") or not isinstance(v, str)
+                                                 for k, v in readings.items()):
+            fail(f"{label}: readings maps JSON pointers to text")
+    if not seen and os.path.isdir(os.path.join(ROOT, "tests", "state", "cases")):
+        fail("tests/state/cases: no State cases")
 
 
 def check_logic_table():
@@ -183,14 +619,16 @@ def check_links():
 def main():
     validators = check_schemas()
     check_documents(validators)
+    check_state_fragments(validators)
     check_fixtures()
+    check_state_cases(validators)
     check_links()
     if problems:
         print(f"{len(problems)} problem(s):")
         for p in problems:
             print("  -", p)
         return 1
-    print(f"ok: {len(validators)} schemas, examples, fixtures, the Logic table and links")
+    print(f"ok: {len(validators)} schemas, examples, fixtures, the State cases, the Logic table and links")
     return 0
 
 

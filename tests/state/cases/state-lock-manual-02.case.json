@@ -1,0 +1,119 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-lock-manual-02",
+  "description": "State §10.4: \"Manual commits (folds included) still write a locked variable\". §10.2: a manual commit's \"operations are conformed with no base\", so `max_step` does not hold the tide near its baseline: it becomes 9. The commit is attached to m3, the last message, and the lock stays. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "The water rises a little.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.tide",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "manual": [
+        {
+          "ops": [
+            {
+              "op": "lock",
+              "var": "chat.tide"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "m3",
+      "role": "user",
+      "content": "Hold it there."
+    }
+  ],
+  "step": {
+    "kind": "manual",
+    "ops": [
+      {
+        "op": "set",
+        "var": "chat.tide",
+        "value": 9
+      }
+    ]
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 9,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": [
+        "chat.tide"
+      ]
+    },
+    "path": [
+      {
+        "id": "m0"
+      },
+      {
+        "id": "m1"
+      },
+      {
+        "id": "m2"
+      },
+      {
+        "id": "m3",
+        "manual": [
+          {
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.tide",
+                "value": 9
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "diagnostics": []
+  }
+}

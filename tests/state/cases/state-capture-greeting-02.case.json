@@ -1,0 +1,171 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-capture-greeting-02",
+  "description": "State §6.4: a `greeting` capture's `when` reads, and its operations apply to, \"the greeting's baseline, like any message's (§2, §8.1: the earlier greetings and the chat start's manual commits included), then its seed part\". The step makes a new swipe of m1, the second opening greeting, so its baseline holds m0's commit (clock `morning`) and the start's manual commit (pass `season`), and both `when`s hold. On replay the swipe's commit comes in §8.1 step 3, before the start's manual commit (step 4). The case binds no card, so the swipe has no seed part. \"Seeds, greeting commits, manual commits (folds included, §10.3), migrations and imports conform with no base.\" Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "inline": {
+      "id": "org.mors-rp.tests.quay-roll",
+      "name": "Quay roll (conformance fixture)",
+      "description": "A quay's clock, tide, passes and cargo, with greeting captures that read the state. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+      "state_version": "1",
+      "variables": [
+        {
+          "name": "clock",
+          "scope": "chat",
+          "type": "text",
+          "default": "dawn"
+        },
+        {
+          "name": "tide",
+          "scope": "chat",
+          "type": "number",
+          "default": 4,
+          "min": 0,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "name": "pass",
+          "scope": "chat",
+          "type": "text",
+          "default": "none",
+          "enum": [
+            "none",
+            "day",
+            "season"
+          ]
+        },
+        {
+          "name": "cargo",
+          "scope": "chat",
+          "type": "list",
+          "default": [],
+          "items": {
+            "type": "text"
+          },
+          "max": 4
+        }
+      ],
+      "captures": [
+        {
+          "id": "pass_cargo",
+          "source": "greeting",
+          "when": "chat.pass == 'season'",
+          "pattern": "\\[CARGO\\+\\s{0,4}([^\\]\\n]{1,40}?)\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "push",
+              "var": "chat.cargo",
+              "value": "$1"
+            }
+          ]
+        },
+        {
+          "id": "relay_tide",
+          "source": "greeting",
+          "when": "chat.clock == 'morning'",
+          "pattern": "\\[TIDE=\\s{0,4}([0-9]{1,2})\\s{0,4}\\]",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.tide",
+              "value": "$1"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "start": {
+    "manual": [
+      {
+        "ops": [
+          {
+            "op": "set",
+            "var": "chat.pass",
+            "value": "season"
+          }
+        ]
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "name": "Maren",
+      "content": "Maren unlocks the toll hut as the morning bell rings.",
+      "commit": {
+        "seeds": [
+          {
+            "op": "set",
+            "var": "chat.clock",
+            "value": "morning"
+          }
+        ]
+      }
+    },
+    {
+      "id": "m1",
+      "role": "assistant",
+      "kind": "greeting",
+      "name": "Ansel",
+      "content": "Ansel coils a rope on the quay."
+    }
+  ],
+  "step": {
+    "kind": "greeting",
+    "target": "m1",
+    "card_greeting": 0,
+    "text": "Ansel waves his season pass and hauls a crate aboard. [CARGO+ nets] [TIDE= 7]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "morning",
+        "tide": 7,
+        "pass": "season",
+        "cargo": [
+          "nets"
+        ]
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "captures": [
+        {
+          "capture": "pass_cargo",
+          "ops": [
+            {
+              "op": "push",
+              "var": "chat.cargo",
+              "value": "nets"
+            }
+          ]
+        },
+        {
+          "capture": "relay_tide",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.tide",
+              "value": 7
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "Ansel waves his season pass and hauls a crate aboard.",
+    "diagnostics": []
+  }
+}

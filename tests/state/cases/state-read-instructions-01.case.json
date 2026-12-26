@@ -1,0 +1,36 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-read-instructions-01",
+  "description": "State §3.7: `state_instructions(path)` gives \"a map with two members: `instructions`, the variable's `instructions` (`\"\"` without them), and `examples`, its `examples` (`[]` without them) (§3.9)\". The template outputs the clock's instructions, each example, an empty string for the tide and `0` for its empty list. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    }
+  ],
+  "step": {
+    "kind": "read",
+    "template": "{{ state_instructions('chat.clock').instructions }}|{{#each ex in state_instructions('chat.clock').examples}}<{{ ex }}>{{/each}}|{{ state_instructions('chat.tide').instructions }}|{{ len(state_instructions('chat.tide').examples) }}"
+  },
+  "expect": {
+    "output": "When time passes, end the reply with the new time as [CLOCK: Day N · HH:MM].|<[CLOCK: Day 1 · 06:40]><[CLOCK: Day 2 · 21:15]>||0",
+    "diagnostics": []
+  }
+}

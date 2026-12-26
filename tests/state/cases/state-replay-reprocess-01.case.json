@@ -1,0 +1,131 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-replay-reprocess-01",
+  "description": "State §10.1: reprocess runs the captures \"over the message's current stored text, against its baseline and its parts before the capture part (assistant: lore, template, picks; greeting: seeds), and replaces the whole capture part with the result: it recomputes every capture\". The old `clock` record goes (no tag left), `tide` gives -3 from base 4, and `weather` fails on \"fog\" and is listed with its `capture.error`. \"No text is stripped and the message text does not change\". The template part stays. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "Maren marks the ledger in red ink. [TIDE -3]\nFog comes in off the sea. [WEATHER: fog]",
+      "commit": {
+        "template": [
+          {
+            "op": "set",
+            "var": "chat.lamp_lit",
+            "value": true
+          }
+        ],
+        "captures": [
+          {
+            "capture": "clock",
+            "ops": [
+              {
+                "op": "set",
+                "var": "chat.clock",
+                "value": "Day 1 · 07:00"
+              }
+            ]
+          },
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.tide",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "step": {
+    "kind": "reprocess",
+    "target": "m2"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 1,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": true
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "commit": {
+      "template": [
+        {
+          "op": "set",
+          "var": "chat.lamp_lit",
+          "value": true
+        }
+      ],
+      "captures": [
+        {
+          "capture": "tide",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.tide",
+              "value": -3
+            }
+          ]
+        }
+      ],
+      "capture_errors": [
+        {
+          "capture": "weather",
+          "match": 0,
+          "op": 0,
+          "reason": "not_in_enum"
+        }
+      ]
+    },
+    "stored": "Maren marks the ledger in red ink. [TIDE -3]\nFog comes in off the sea. [WEATHER: fog]",
+    "diagnostics": [
+      {
+        "code": "capture.error",
+        "level": "error",
+        "id": "weather",
+        "path": "/captures/4/ops/0",
+        "data": {
+          "capture": "weather",
+          "match": 0,
+          "op": 0,
+          "reason": "not_in_enum"
+        }
+      }
+    ]
+  }
+}

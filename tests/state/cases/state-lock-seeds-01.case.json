@@ -1,0 +1,129 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-lock-seeds-01",
+  "description": "State §10.4: \"Manual commits (folds included) still write a locked variable, and so do seeds\". The lock comes from the start-state manual commit; m2's +2 is skipped on replay; Ivo's greeting seed (a greeting after a message that is not one, §8.1 step 5) sets 9 through the lock. The reply's -2 is skipped with `state.locked` and recorded. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text. The `state.locked` item has no `path` (§14). Members added after the editors' answers to the cases' questions (2026-12-25) were derived from the new text twice, independently and blind, and adjudicated against it.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "path": "../documents/harbour-log.preset.json"
+  },
+  "start": {
+    "manual": [
+      {
+        "ops": [
+          {
+            "op": "lock",
+            "var": "chat.tide"
+          }
+        ]
+      }
+    ]
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "We need a berth for the night."
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "The water rises.",
+      "commit": {
+        "captures": [
+          {
+            "capture": "tide",
+            "ops": [
+              {
+                "op": "add",
+                "var": "chat.tide",
+                "value": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "m3",
+      "role": "assistant",
+      "kind": "greeting",
+      "name": "Ivo",
+      "content": "Ivo comes up from the galley.",
+      "commit": {
+        "seeds": [
+          {
+            "op": "set",
+            "var": "chat.tide",
+            "value": 9
+          }
+        ]
+      }
+    }
+  ],
+  "step": {
+    "kind": "reply",
+    "type": "normal",
+    "id": "m4",
+    "text": "The water climbs the steps. [TIDE -2]"
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 1 · dawn",
+        "tide": 9,
+        "weather": "calm",
+        "trust": "wary",
+        "cargo": [],
+        "moorings": [],
+        "crew": [],
+        "debts": {},
+        "coins": 10,
+        "lamp_lit": false
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": [
+        "chat.tide"
+      ]
+    },
+    "commit": {
+      "captures": [
+        {
+          "capture": "tide",
+          "ops": [
+            {
+              "op": "add",
+              "var": "chat.tide",
+              "value": -2
+            }
+          ]
+        }
+      ]
+    },
+    "stored": "The water climbs the steps.",
+    "diagnostics": [
+      {
+        "code": "state.locked",
+        "level": "info",
+        "id": "tide",
+        "path": null,
+        "data": {
+          "var": "chat.tide",
+          "writer": "preset"
+        }
+      }
+    ]
+  }
+}

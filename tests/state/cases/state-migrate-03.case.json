@@ -1,0 +1,175 @@
+{
+  "format": "mors.state.case",
+  "version": "0.1",
+  "id": "state-migrate-03",
+  "description": "State §11.3: \"A variable that the snapshot lacks, which takes its initial value, is not reported, and neither is a `rename` whose `to` already has a value, which moves nothing: the old value is left out as undeclared (step 3).\" `clock` already has a value, so the rename of `time` moves nothing and `time` is left out; `crew_count` takes its default 3 unreported; tide 14 conforms to 10 (`normalise`). §12.3: an import \"records the `state_version` of each owner the document lists in `owners`\", so the bound version 3 is a version change from the document's 2. The head, as it came, is the start's `base`. Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "engine": {
+    "level": "S2",
+    "hosts": [
+      "preset"
+    ]
+  },
+  "preset": {
+    "inline": {
+      "id": "org.mors-rp.tests.tide-table",
+      "name": "Tide table (conformance fixture)",
+      "description": "Version 3 of a tide table: `time` renamed to `clock`, and a new `crew_count`. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+      "state_version": "3",
+      "variables": [
+        {
+          "name": "clock",
+          "scope": "chat",
+          "type": "text",
+          "default": "dawn"
+        },
+        {
+          "name": "tide",
+          "scope": "chat",
+          "type": "number",
+          "default": 4,
+          "min": 0,
+          "max": 10,
+          "integer": true
+        },
+        {
+          "name": "crew_count",
+          "scope": "chat",
+          "type": "number",
+          "default": 3,
+          "min": 0,
+          "integer": true
+        }
+      ],
+      "migrations": [
+        {
+          "version": "3",
+          "op": "rename",
+          "var": "time",
+          "to": "clock"
+        }
+      ]
+    }
+  },
+  "history": [
+    {
+      "id": "m0",
+      "role": "assistant",
+      "kind": "greeting",
+      "content": "The tide table hangs by the door."
+    },
+    {
+      "id": "m1",
+      "role": "user",
+      "content": "When is high water?"
+    },
+    {
+      "id": "m2",
+      "role": "assistant",
+      "content": "At nine, by the harbour clock.",
+      "commit": {
+        "template": [
+          {
+            "op": "set",
+            "var": "chat.tide",
+            "value": 6
+          }
+        ]
+      }
+    }
+  ],
+  "step": {
+    "kind": "import",
+    "document": {
+      "inline": {
+        "format": "mors.state",
+        "version": "0.1",
+        "owners": [
+          {
+            "key": "chat",
+            "kind": "preset",
+            "id": "org.mors-rp.tests.tide-table",
+            "state_version": "2"
+          }
+        ],
+        "level": "S1",
+        "position": {
+          "messages": 3
+        },
+        "head": {
+          "chat": {
+            "time": "Day 2 · 07:00",
+            "clock": "Day 2 · 09:00",
+            "tide": 14
+          },
+          "picks": {}
+        }
+      }
+    }
+  },
+  "expect": {
+    "state": {
+      "chat": {
+        "clock": "Day 2 · 09:00",
+        "tide": 10,
+        "crew_count": 3
+      },
+      "picks": {},
+      "namespaces": {},
+      "locked": []
+    },
+    "start": {
+      "base": {
+        "chat": {
+          "time": "Day 2 · 07:00",
+          "clock": "Day 2 · 09:00",
+          "tide": 14
+        },
+        "picks": {}
+      },
+      "seeds": [],
+      "manual": []
+    },
+    "path": [
+      {
+        "id": "m0",
+        "commit": {},
+        "manual": []
+      },
+      {
+        "id": "m1",
+        "commit": {},
+        "manual": []
+      },
+      {
+        "id": "m2",
+        "commit": {},
+        "manual": []
+      }
+    ],
+    "diagnostics": [
+      {
+        "code": "state.migrate",
+        "level": "info",
+        "id": "chat",
+        "path": null,
+        "data": {
+          "namespace": "chat",
+          "kind": "version",
+          "from": "2",
+          "to": "3"
+        }
+      },
+      {
+        "code": "state.migrate",
+        "level": "info",
+        "id": "chat",
+        "path": null,
+        "data": {
+          "namespace": "chat",
+          "kind": "normalise",
+          "var": "chat.tide"
+        }
+      }
+    ]
+  }
+}
