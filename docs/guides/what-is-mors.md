@@ -129,6 +129,18 @@ You don't have to write MORS by hand, and nothing has to change in your app firs
   specifications, pass them: the two engines above and one inside an app.
 - **JSON Schemas** for every module, for editors and validators.
 
+**Package versions are not specification versions.** A package's number counts releases of its code; the table says
+which specifications each package implements. `@mors-rp/logic` 0.3, for example, implements MORS Logic 0.1.
+
+| Package | What it is | Implements |
+|---|---|---|
+| [`@mors-rp/engine`](https://www.npmjs.com/package/@mors-rp/engine) | the embeddable engine | Lore 0.1 and 0.2, Preset 0.1, State 0.1, Trace 0.3 |
+| [`@mors-rp/logic`](https://www.npmjs.com/package/@mors-rp/logic) | the MORS Logic interpreter (Rust, as WebAssembly) | Logic 0.1 |
+| [`@mors-rp/tools`](https://www.npmjs.com/package/@mors-rp/tools) | the checker and the converters | checks every module; converts SillyTavern lorebooks, cards, presets and chats |
+| [`@mors-rp/schemas`](https://www.npmjs.com/package/@mors-rp/schemas) | the JSON Schemas | every module |
+
+Each package's README names the exact specification revisions and the MORS commit it was tested against.
+
 ## How to start
 
 ### If you make lorebooks or presets

@@ -78,6 +78,10 @@ tag `preview-2026-12`: 775 Logic rows, 135 Preset, 83 Lore 0.1, 16 Lore 0.2 and 
   trace of every turn next to the chat.
 - An engine inside an app.
 
+Package numbers count releases of the code and are independent of the specification versions: `@mors-rp/logic` 0.3,
+for example, implements MORS Logic 0.1 (revision 2). Each package's README names the revisions and the MORS commit it
+was tested against.
+
 Implementing MORS? Open an issue and we'll list it.
 
 ## Status
