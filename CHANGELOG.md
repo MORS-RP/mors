@@ -3,6 +3,8 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- Packages `@mors-rp/tools` and `@mors-rp/schemas` 0.3.1: the regex-script notes (`no_regex`, `format.st_regex`) and
+  the checker page's preset-with-regex-export drop; the schemas are unchanged.
 - Checker: SillyTavern presets carry only the regex scripts bound to them, so a conversion without any now says so
   (`no_regex`: export the global or character scripts from the Regex extension and convert them together). A Regex
   extension export dropped on its own is recognised (`format.st_regex`) instead of "Unknown kind of file". The checker
