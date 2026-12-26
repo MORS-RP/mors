@@ -1,0 +1,109 @@
+{
+  "format": "mors.agent",
+  "version": "0.1",
+  "id": "org.mors-rp.examples.ferrywoman-grows",
+  "key": "ferrywoman_grows",
+  "name": "Ferrywoman Grows",
+  "description": "Every 10 replies, may suggest one change to how the character is described in this chat, for example that she now trusts you. Nothing changes until you accept it; the card file is never edited. One model call every 10 replies.",
+  "details": "K6 proposer (spec Annex C). Proposals are card overlays kept in this chat's state. Accepting or declining one is your own action, recorded with the message where you made it, so it follows swipes and branches. Accepted overlays reach the prompt on the engine's `growth` channel, after the character by default. Written for a card such as Maren, the Harbor Town ferrywoman. Synthetic example for MORS Agents 0.1; free to copy (CC0).",
+  "authors": [
+    "MORS working group"
+  ],
+  "license": "CC0-1.0",
+  "agent_version": "0.1.0",
+  "requires": {
+    "profiles": [
+      "core",
+      "proposals"
+    ],
+    "state": "S2"
+  },
+  "trigger": {
+    "phase": "after",
+    "every": 10,
+    "on": [
+      "normal",
+      "regenerate",
+      "swipe"
+    ]
+  },
+  "models": {
+    "careful": {
+      "hint": "a careful model that keeps the card's voice; answers in JSON"
+    }
+  },
+  "inputs": [
+    {
+      "id": "card",
+      "from": "card",
+      "fields": [
+        "name",
+        "description",
+        "personality"
+      ]
+    },
+    {
+      "id": "recent",
+      "from": "history",
+      "last": 30,
+      "tokens": 8000
+    },
+    {
+      "id": "known",
+      "from": "overlays",
+      "states": [
+        "proposed",
+        "accepted",
+        "declined"
+      ],
+      "optional": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "known_text",
+      "do": "template",
+      "text": "{{#each o in input.known}}- [{{ o.state }}] {{ o.section }}: {{ o.text }}\n{{/each}}"
+    },
+    {
+      "id": "ask",
+      "do": "ask",
+      "role": "careful",
+      "system": "You notice how a character has changed over a long story. You suggest at most one change to her description, or none. You answer with one JSON object and nothing else.",
+      "prompt": "Character: {{ input.card.name }}\n\nDescription:\n{{ input.card.description }}\n\nPersonality:\n{{ input.card.personality }}\n\nChanges already suggested (do not repeat them, accepted or declined):\n{{ default(trim(step.known_text.text), '(none)') }}\n\nThe last part of the story (oldest first):\n{{#each m in input.recent}}{{ m.name }}: {{ m.text }}\n\n{{/each}}\nHas {{ input.card.name }} changed in a way the description no longer covers: a new trust or grudge, a habit, a scar, a secret shared? Only lasting changes count, not moods.\nJSON shape: {\"propose\": true or false, \"section\": \"description\", \"personality\", \"scenario\" or \"other\", \"kind\": \"changed\" or \"added\", \"title\": \"a few words\", \"text\": \"one to three sentences in the card's own style\", \"replaces\": \"the exact card sentence this replaces, or null\", \"basis\": \"which moment in the story shows it\"}",
+      "answer": {
+        "json": {
+          "propose": "bool",
+          "section": "text?",
+          "kind": "text?",
+          "title": "text?",
+          "text": "text?",
+          "replaces": "text?",
+          "basis": "text?"
+        }
+      },
+      "max_tokens": 400
+    },
+    {
+      "id": "check",
+      "title": "Only a complete proposal goes forward",
+      "do": "compute",
+      "value": "step.ask.value.propose and step.ask.value.section in ['description', 'personality', 'scenario', 'other'] and step.ask.value.kind in ['changed', 'added'] and len(trim(default(step.ask.value.text, ''))) > 0"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "proposal",
+      "kind": "propose",
+      "target": "card.overlay",
+      "when": "step.check.value",
+      "value": "map('section', step.ask.value.section, 'kind', step.ask.value.kind, 'title', default(step.ask.value.title, ''), 'text', trim(step.ask.value.text), 'replaces', step.ask.value.replaces, 'basis', step.ask.value.basis)"
+    },
+    {
+      "id": "notice",
+      "kind": "note",
+      "when": "step.check.value",
+      "text": "{{ input.card.name }} may have changed: «{{ default(step.ask.value.title, step.ask.value.text) }}». Accept or decline it in the character's growth list."
+    }
+  ]
+}

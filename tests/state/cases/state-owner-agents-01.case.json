@@ -2,7 +2,7 @@
   "format": "mors.state.case",
   "version": "0.1",
   "id": "state-owner-agents-01",
-  "description": "State §4.3: a document writes another owner's variable only when \"the variable's declaration lists the document's writer in `writers`\". `tide` lists none, so `lookout`'s second operation fails (`denied`, §5.2 step 1) and §5.3 skips its part: \"the agent's part is skipped whole and is not recorded in `agents` (§7.1); its diagnostic is MORS Agents' (in preparation), and State reports nothing of its own\", the allowed `sighted` write included, so the commit holds `purser`'s part alone and no diagnostic is expected; `purser`'s part applies. Both agents declare only `uses`, so neither has a namespace (§4.1). Expectations derived from the State text twice, independently and blind, and adjudicated item by item against the text.",
+  "description": "State §4.3: a document writes another owner's variable only when \"the variable's declaration lists the document's writer in `writers`\". `tide` lists none, so `lookout`'s second operation fails (`denied`, §5.2 step 1), and §5.3 skips it alone: \"that operation alone is skipped and is not recorded in the agent part (§7.1), as a template write is; the agent's other operations still apply; its diagnostic is MORS Agents' (§15.3), and State reports nothing of its own\". So `lookout`'s allowed `sighted` write applies and its part is recorded with that one operation, `purser`'s part applies, and no diagnostic is expected. Both agents declare only `uses`, so neither has a namespace (§4.1). Re-derived on 2026-12-26 for the per-operation rule (MORS Agents AG-Q4), from the State text twice, independently and blind, and checked against an implementation.",
   "engine": {
     "level": "S2",
     "hosts": [
@@ -119,7 +119,7 @@
     "state": {
       "chat": {
         "tide": 4,
-        "sighted": "",
+        "sighted": "two sails",
         "ledger_ok": true
       },
       "picks": {},
@@ -128,6 +128,17 @@
     },
     "commit": {
       "agents": [
+        {
+          "agent": "lookout",
+          "phase": "review",
+          "ops": [
+            {
+              "op": "set",
+              "var": "chat.sighted",
+              "value": "two sails"
+            }
+          ]
+        },
         {
           "agent": "purser",
           "phase": "review",

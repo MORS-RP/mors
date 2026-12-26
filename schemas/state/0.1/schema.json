@@ -314,7 +314,8 @@
       "required": ["agent", "ops"],
       "properties": {
         "agent": { "$ref": "#/$defs/Id" },
-        "phase": { "$ref": "#/$defs/Id", "description": "The phase of the agent's run, as MORS Agents (in preparation) names it (spec 7.3)." },
+        "phase": { "$ref": "#/$defs/Id", "description": "The phase of the agent's run, as MORS Agents names it (spec 7.3)." },
+        "seed": { "const": true, "description": "The part of a first run that sets values from the earlier history; its operations conform with no base, so max_step does not hold them back (spec 5.4)." },
         "ops": { "type": "array", "items": { "$ref": "#/$defs/StoryOp" } }
       }
     },

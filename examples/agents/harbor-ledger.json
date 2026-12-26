@@ -1,0 +1,391 @@
+{
+  "format": "mors.agent",
+  "version": "0.1",
+  "id": "org.mors-rp.examples.harbor-ledger",
+  "key": "harbor_ledger",
+  "name": "Harbor Ledger",
+  "description": "Keeps your standing in Harbor Town and your bond with three locals, read from the story's own ledger lines and from your (ledger: …) notes. Makes no model calls.",
+  "details": "A K1 tracker (spec Annex C). The story model writes lines such as `Maren: 12 → 15` or `Standing: Known → Trusted`; this agent reads them, keeps the numbers inside their bounds, and tells the model the current values before every reply. You can correct a value in your own message: `(ledger: Tobin +5)`. On its first run in a chat it reads the last 20 replies once to pick up values written before it was enabled. Synthetic example for MORS Agents 0.1; free to copy (CC0).",
+  "authors": [
+    "MORS working group"
+  ],
+  "license": "CC0-1.0",
+  "agent_version": "0.1.0",
+  "requires": {
+    "profiles": [
+      "core"
+    ],
+    "state": "S2"
+  },
+  "trigger": {
+    "phase": "after"
+  },
+  "aliases": {
+    "people": {
+      "maren": [
+        "Maren",
+        "the ferrywoman",
+        "ferrywoman",
+        "Fährfrau"
+      ],
+      "ilse": [
+        "Ilse",
+        "the harbourmaster",
+        "harbourmaster",
+        "harbormaster",
+        "Hafenmeisterin"
+      ],
+      "tobin": [
+        "Tobin",
+        "the lamplighter",
+        "lamplighter",
+        "Laternenanzünder"
+      ]
+    },
+    "standing": {
+      "Stranger": [
+        "Stranger",
+        "Fremder",
+        "Fremde"
+      ],
+      "Known": [
+        "Known",
+        "Bekannt"
+      ],
+      "Trusted": [
+        "Trusted",
+        "Vertraut"
+      ],
+      "Friend": [
+        "Friend",
+        "Freund",
+        "Freundin"
+      ],
+      "Honoured": [
+        "Honoured",
+        "Honored",
+        "Geehrt"
+      ]
+    }
+  },
+  "state": {
+    "variables": [
+      {
+        "name": "standing",
+        "scope": "chat",
+        "type": "text",
+        "enum": [
+          "Stranger",
+          "Known",
+          "Trusted",
+          "Friend",
+          "Honoured"
+        ],
+        "ordered": true,
+        "default": "Stranger",
+        "description": "How Harbor Town sees you."
+      },
+      {
+        "name": "bonds",
+        "scope": "chat",
+        "type": "map",
+        "fields": {
+          "maren": {
+            "type": "number",
+            "min": 0,
+            "max": 100,
+            "integer": true,
+            "max_step": 10
+          },
+          "ilse": {
+            "type": "number",
+            "min": 0,
+            "max": 100,
+            "integer": true,
+            "max_step": 10
+          },
+          "tobin": {
+            "type": "number",
+            "min": 0,
+            "max": 100,
+            "integer": true,
+            "max_step": 10
+          }
+        },
+        "default": {
+          "maren": 10,
+          "ilse": 0,
+          "tobin": 20
+        },
+        "description": "Bond with each local, 0 to 100. A reply moves a bond by at most 10."
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "id": "reply",
+      "from": "last_reply"
+    },
+    {
+      "id": "user",
+      "from": "last_user"
+    },
+    {
+      "id": "past",
+      "from": "history",
+      "last": 20,
+      "roles": [
+        "assistant"
+      ],
+      "first_run_only": true
+    }
+  ],
+  "steps": [
+    {
+      "id": "seed_text",
+      "title": "First run: join the last 20 replies",
+      "do": "template",
+      "text": "{{#each m in input.past}}{{ m.text }}\n{{/each}}"
+    },
+    {
+      "id": "seed_clean",
+      "do": "normalize",
+      "in": "step.seed_text.text",
+      "strip_markup": true,
+      "decode_entities": true,
+      "replace": [
+        [
+          "->",
+          "→"
+        ],
+        [
+          "⟶",
+          "→"
+        ],
+        [
+          "=>",
+          "→"
+        ]
+      ],
+      "collapse_spaces": true
+    },
+    {
+      "id": "seed_bonds",
+      "do": "read",
+      "in": "step.seed_clean.text",
+      "patterns": [
+        "(?<who>\\p{L}[\\p{L}' -]{0,40}?):\\s{0,4}(?<from>\\d{1,3})\\s{0,4}→\\s{0,4}(?<to>\\d{1,3})"
+      ],
+      "flags": "u",
+      "key": {
+        "group": "who",
+        "aliases": "people"
+      }
+    },
+    {
+      "id": "apply_seed_bonds",
+      "title": "Seed values are not limited by max_step",
+      "do": "set",
+      "target": "state.harbor_ledger.bonds",
+      "each": "step.seed_bonds.matches",
+      "key": "item.key",
+      "value": "item.to"
+    },
+    {
+      "id": "seed_standing",
+      "do": "read",
+      "in": "step.seed_clean.text",
+      "patterns": [
+        "Standing:\\s{0,4}\\p{L}{1,20}\\s{0,4}→\\s{0,4}(?<to>\\p{L}{1,20})"
+      ],
+      "flags": "u",
+      "key": {
+        "group": "to",
+        "aliases": "standing"
+      }
+    },
+    {
+      "id": "apply_seed_standing",
+      "do": "set",
+      "target": "state.harbor_ledger.standing",
+      "value": "step.seed_standing.last.key"
+    },
+    {
+      "id": "clean",
+      "title": "Normalise the reply: markup, entities, look-alike arrows",
+      "do": "normalize",
+      "in": "input.reply",
+      "strip_markup": true,
+      "decode_entities": true,
+      "replace": [
+        [
+          "->",
+          "→"
+        ],
+        [
+          "⟶",
+          "→"
+        ],
+        [
+          "=>",
+          "→"
+        ]
+      ],
+      "collapse_spaces": true
+    },
+    {
+      "id": "bonds",
+      "title": "Bond lines, in two common shapes",
+      "do": "read",
+      "in": "step.clean.text",
+      "patterns": [
+        "(?<who>\\p{L}[\\p{L}' -]{0,40}?):\\s{0,4}(?<from>\\d{1,3})\\s{0,4}→\\s{0,4}(?<to>\\d{1,3})",
+        "(?<who>\\p{L}[\\p{L}' -]{0,40}?)'s bond (?:rises|falls) to (?<to>\\d{1,3})"
+      ],
+      "flags": "u",
+      "key": {
+        "group": "who",
+        "aliases": "people"
+      }
+    },
+    {
+      "id": "set_bonds",
+      "do": "set",
+      "target": "state.harbor_ledger.bonds",
+      "each": "step.bonds.matches",
+      "key": "item.key",
+      "value": "item.to"
+    },
+    {
+      "id": "standing_line",
+      "do": "read",
+      "in": "step.clean.text",
+      "patterns": [
+        "Standing:\\s{0,4}\\p{L}{1,20}\\s{0,4}→\\s{0,4}(?<to>\\p{L}{1,20})",
+        "Standing:\\s{0,4}(?<to>\\p{L}{1,20})\\s{0,4}$"
+      ],
+      "flags": "mu",
+      "key": {
+        "group": "to",
+        "aliases": "standing"
+      }
+    },
+    {
+      "id": "set_standing",
+      "do": "set",
+      "target": "state.harbor_ledger.standing",
+      "value": "step.standing_line.last.key"
+    },
+    {
+      "id": "commands",
+      "title": "The user's own corrections: (ledger: Tobin +5)",
+      "do": "read",
+      "in": "input.user",
+      "patterns": [
+        "\\(ledger:\\s{0,4}(?<who>\\p{L}[\\p{L}' -]{0,40}?)\\s{0,4}(?<sign>[+-])\\s{0,4}(?<n>\\d{1,3})\\s{0,4}\\)"
+      ],
+      "flags": "iu",
+      "key": {
+        "group": "who",
+        "aliases": "people"
+      }
+    },
+    {
+      "id": "apply_commands",
+      "title": "The user's word is not limited by max_step",
+      "do": "add",
+      "target": "state.harbor_ledger.bonds",
+      "each": "step.commands.matches",
+      "key": "item.key",
+      "value": "item.sign == '-' ? -number(item.n) : number(item.n)"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "hint",
+      "kind": "channel",
+      "name": "agent.harbor_ledger.hint",
+      "lifetime": "live",
+      "default_place": {
+        "depth": 0,
+        "role": "system"
+      },
+      "budget": 120,
+      "text": "[Harbor ledger. Use exactly these values: standing {{ state.harbor_ledger.standing }}; Maren {{ state.harbor_ledger.bonds.maren }}/100, Ilse {{ state.harbor_ledger.bonds.ilse }}/100, Tobin {{ state.harbor_ledger.bonds.tobin }}/100. When one changes, end the reply with a line such as \"Maren: {{ state.harbor_ledger.bonds.maren }} → {{ min(100, state.harbor_ledger.bonds.maren + 3) }}\".]"
+    },
+    {
+      "id": "panel",
+      "kind": "panel",
+      "title": "Harbor Ledger",
+      "place": "side",
+      "widgets": [
+        {
+          "type": "badge",
+          "label": "Standing",
+          "value": "state.harbor_ledger.standing"
+        },
+        {
+          "type": "meter",
+          "label": "Maren, the ferrywoman",
+          "value": "state.harbor_ledger.bonds.maren",
+          "min": 0,
+          "max": 100
+        },
+        {
+          "type": "meter",
+          "label": "Ilse, the harbourmaster",
+          "value": "state.harbor_ledger.bonds.ilse",
+          "min": 0,
+          "max": 100
+        },
+        {
+          "type": "meter",
+          "label": "Tobin, the lamplighter",
+          "value": "state.harbor_ledger.bonds.tobin",
+          "min": 0,
+          "max": 100
+        }
+      ]
+    },
+    {
+      "id": "journal",
+      "kind": "note",
+      "when": "ran('set_bonds') or ran('set_standing') or ran('apply_commands') or ran('apply_seed_bonds')",
+      "text": "Ledger: {{ state.harbor_ledger.standing }}; Maren {{ state.harbor_ledger.bonds.maren }}, Ilse {{ state.harbor_ledger.bonds.ilse }}, Tobin {{ state.harbor_ledger.bonds.tobin }}."
+    }
+  ],
+  "derived": {
+    "capabilities": [
+      "prompt:agent.harbor_ledger.hint",
+      "read:history",
+      "read:last_reply",
+      "read:last_user",
+      "show:note",
+      "show:panel",
+      "write:state.harbor_ledger.bonds",
+      "write:state.harbor_ledger.standing"
+    ],
+    "max_calls": 0,
+    "rounds": 0,
+    "digest": "sha256:d574d84a6d8ca2fd14d9ef59d68834dbe97796646067e1b4f8bf91f10e26f40b"
+  },
+  "extensions": {
+    "org_mors-rp.layout": {
+      "note": "Graph editors keep node positions here. They are not part of the digest.",
+      "nodes": {
+        "clean": [
+          40,
+          200
+        ],
+        "bonds": [
+          260,
+          160
+        ],
+        "set_bonds": [
+          480,
+          160
+        ]
+      }
+    }
+  }
+}

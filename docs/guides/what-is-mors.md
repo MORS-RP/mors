@@ -62,6 +62,7 @@ still change, and feedback now shapes it.
 | [Trace](/spec/trace/0.3/) | a record of one turn: which lore reached the prompt, how the prompt was built, what the reply changed, and why | 0.3, draft |
 | [State](/spec/state/0.1/) | story state that presets and lorebooks share: typed values filled from replies, user messages and greetings, kept right across swipes, edits, deletions and branches | 0.1, draft |
 | [Chat](/spec/chat/0.1/) | a portable file for a chat: swipes, state and lore records, each branch as a file of its own (or all in one bundle), so a long chat can move between apps | 0.1, draft |
+| [Agents](/spec/agents/0.1/) | background helpers (trackers, chroniclers, memory keepers) as files any app can host, with the permissions you give them and a record of what they did | 0.1, first draft |
 
 ### Lore
 
@@ -123,7 +124,8 @@ These are directions, not dates. Each will start as a draft that anyone can comm
 - **Instruct and text completion**: the formats used with local models (templates, stop strings, sequences).
 - **Display and interactive output**: how a reply can show trackers, cards or choices without code in the file.
 - **An agent interface**: how background helpers (summarisers, chroniclers, memory keepers) read and write a chat in a
-  way any app can host.
+  way any app can host. Its [first draft](/spec/agents/0.1/) is out for review; agents keep their memory in MORS
+  State, like presets and lorebooks.
 - **Character cards**: how cards, lorebooks and presets fit together, building on Character Card V3 rather than
   replacing it.
 - **A benchmark** that measures the app (how it builds prompts and uses lore) separately from the model.

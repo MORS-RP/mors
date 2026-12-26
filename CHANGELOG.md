@@ -3,6 +3,30 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- **MORS Agents 0.1, first draft** (`spec/agents/0.1/spec.md`, `schemas/agents/0.1/schema.json`, seven synthetic
+  examples in `examples/agents/`, draft decision [0011](decisions/0011-code-in-agents.md)): background helpers as
+  files. Triggers and phases; steps that read the chat, ask a model, compute, roll, pick or run a sandboxed pure
+  function (the optional Scripted profile); writes to declared state; outputs as channels a preset places, panels,
+  notes, choices, proposals and revisions; a capability manifest derived from the file, for consent; and the replay
+  rule (model answers are recorded inputs, so a replay never calls a model). Written on 2026-12-23, before MORS State
+  0.1, Chat 0.1 and the Logic module; its second pass (AG-Q1 to AG-Q6, decided 2026-12-26) makes it a host of MORS
+  State: an agent declares State's members in `state` (its namespace is its `key`), reads and writes through State's
+  roots and `uses`, keeps its operations in State's agent part and everything else (channels, notes, choices,
+  proposals and the user's decisions, a revision, range records) in an **agent record**; a refused write is skipped
+  alone; a first run that reads `first_run_only` inputs marks its part `seed`; at S0 an agent runs and its writes are
+  ignored. Annex A says which of its earlier proposals State took over (a `max_step` in scale steps is still open).
+  `ask` answers can now be held to closed lists computed for the run (`one_of`, and `choice` as an expression) and to
+  limits (`max_length`, `max_items`), and engines SHOULD constrain decoding to the answer's form. For a small
+  on-device model this is what keeps a list of ids from holding an id that doesn't exist (§7.6).
+- **State 0.1 draft** (with MORS Agents AG-Q4, AG-Q5): an agent part applies operation by operation, like the template
+  part: a refused operation is skipped alone, at commit and on replay (§5.3, §8.1; it had kept the all-or-nothing rule
+  from before captures became all or nothing one by one). `AgentPart` gains `seed` (text and schema): the part of a
+  first run that sets values from the earlier history conforms with no base, so `max_step` does not hold it back
+  (§5.4). §15.3 now describes MORS Agents as the host. The case `state-owner-agents-01` changes: `lookout`'s allowed
+  write applies and its part is recorded with that one operation (derived again from the text and checked against
+  the MORS Playground, changed for the rule).
+- **Chat 0.1 draft:** an alternative may carry `agents`, the records of what agents produced for it besides state
+  (MORS Agents §8.3; text and schema).
 - **State 0.1 draft: locks on key paths into maps** (S-Q15 reversed). A user can lock one entry, such as a notebook
   record an agent keeps rewriting, without freezing the whole variable (§10.4).
   - An operation at or under a lock path is skipped. One above it is skipped only when it would change the locked
