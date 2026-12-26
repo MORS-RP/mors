@@ -325,6 +325,23 @@ test('state_label, state_rank and state_instructions (State §3.7, Preset §7.5)
   assert.match(detail(8, 0), /takes two arguments/);
 });
 
+test('state_locked and state_unlocked_keys read the locks (State §3.7, Preset §7.5 and §13)', () => {
+  const extra = { variables: [chat('notes', { type: 'map', values: { type: 'text' } })] };
+  const blocks = [
+    { id: 'fine', content: "{{ state_locked('chat.notes') }}{{ state_locked('chat.notes', 'n7') }}" +
+      "{{#each k in state_unlocked_keys('chat.notes')}}{{ k }}{{/each}}" },
+    { id: 'segments', content: "{{ state_locked('chat.notes[]') }}" },
+    { id: 'arity', content: '{{ state_unlocked_keys() }}' },
+  ];
+  const r = check(extra, blocks);
+  const got = r.items.filter((i) => i.code === 'logic.parse').map((i) => [i.path, i.check]);
+  assert.deepEqual(got, [['/blocks/1/content', 'state_path'], ['/blocks/2/content', 'arity'], ['/blocks/2/content', 'state_path']]);
+  assert.match(r.items.find((i) => i.check === 'arity').detail, /a variable path in quotes, then any keys/);
+  // a call of a lock function reads state, so the preset uses the State profile
+  const lone = checkText(JSON.stringify(preset({}, [{ id: 'b', content: "{{ state_locked('chat.x') }}" }])));
+  assert.ok(lone.items.some((i) => i.check === 'state_path')); // chat.x is not declared here, but the call is still seen
+});
+
 test('a loop may not be named after a root, a reserved word or "loop" (MORS Logic §10)', () => {
   const r = check({}, [
     { id: 'roots', content: '{{#each state in [1]}}{{ state }}{{/each}}{{#each opt in [1]}}{{/each}}' },

@@ -1913,9 +1913,9 @@
           "uniqueItems": true,
           "items": {
             "type": "string",
-            "pattern": "^(chat|state\\.[a-z][a-z0-9_]{0,63})\\.[A-Za-z0-9_]+$"
+            "pattern": "^(chat|state\\.[a-z][a-z0-9_]{0,63})\\.[A-Za-z0-9_]+(\\.[A-Za-z0-9_]{1,64}|\\[\"([^\"\\\\]|\\\\.)+\"\\]|\\[\\?\\])*$"
           },
-          "description": "The locked variables (State §10.4), each a path without key segments, in ascending order of UTF-16 code units; absent: none. [] equals an absent locked (spec §6.3)."
+          "description": "The lock paths (State §10.4): variables, or key paths into maps under them, in ascending order of UTF-16 code units; a bracket segment is [?] when redacted (spec §3.7); absent: none. [] equals an absent locked (spec §6.3)."
         },
         "agents": {
           "type": "object",

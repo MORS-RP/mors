@@ -1,0 +1,105 @@
+{
+ "format": "mors.state.case",
+ "version": "0.1",
+ "id": "state-lock-key-01",
+ "description": "State §10.4: a lock names \"a variable (`chat.odile_trust`), or a key path into maps under it\", \"each key segment normalised as §5.2 step 1 normalises it\", and it stops an operation whose \"path is the lock path, or lies under it\". The user locked `chat.debts[\"maren\"]`; the reply's `debt` capture matches twice. `the harbourmaster` normalises through `keys: \"lower\"` and the alias to `maren`, so that write is skipped with `state.locked` (`data.var` written as §14 says, `chat.debts[\"maren\"]`); `Tobin` becomes `tobin` and is written. The capture record keeps both operations as captured (§7.2: \"an operation that a lock skipped is recorded like any other\"). A skipped operation is not a failure, so the capture applied and strips both matches (`strip` defaults to true, §6.1; §6.5 step 4), and the tidy of MORS Preset §9.4 step 4 trims only the line's end, leaving the two spaces between the sentences. Expectations derived from the State text once, then checked against an implementation (the MORS Playground, changed for key-path locks), which caught one mistake in the first derivation (the stored text of state-lock-key-01).",
+ "engine": {
+  "level": "S2",
+  "hosts": [
+   "preset"
+  ]
+ },
+ "preset": {
+  "path": "../documents/harbour-log.preset.json"
+ },
+ "history": [
+  {
+   "id": "m0",
+   "role": "assistant",
+   "kind": "greeting",
+   "content": "The harbour wakes under a low grey sky. Maren unlocks the toll hut."
+  },
+  {
+   "id": "m1",
+   "role": "user",
+   "content": "Write down what I owe Maren, and keep it as it is.",
+   "manual": [
+    {
+     "ops": [
+      {
+       "op": "set",
+       "var": "chat.debts[\"maren\"]",
+       "value": 3
+      },
+      {
+       "op": "lock",
+       "var": "chat.debts[\"maren\"]"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "step": {
+  "kind": "reply",
+  "type": "normal",
+  "id": "m2",
+  "text": "Maren tears out the page. [DEBT the harbourmaster: 0] Tobin grins. [DEBT Tobin: 2]"
+ },
+ "expect": {
+  "state": {
+   "chat": {
+    "clock": "Day 1 · dawn",
+    "tide": 4,
+    "weather": "calm",
+    "trust": "wary",
+    "cargo": [],
+    "moorings": [],
+    "crew": [],
+    "debts": {
+     "maren": 3,
+     "tobin": 2
+    },
+    "coins": 10,
+    "lamp_lit": false
+   },
+   "picks": {},
+   "namespaces": {},
+   "locked": [
+    "chat.debts[\"maren\"]"
+   ]
+  },
+  "commit": {
+   "captures": [
+    {
+     "capture": "debt",
+     "ops": [
+      {
+       "op": "set",
+       "var": "chat.debts[\"the harbourmaster\"]",
+       "value": 0
+      },
+      {
+       "op": "set",
+       "var": "chat.debts[\"Tobin\"]",
+       "value": 2
+      }
+     ]
+    }
+   ]
+  },
+  "stored": "Maren tears out the page.  Tobin grins.",
+  "diagnostics": [
+   {
+    "code": "state.locked",
+    "level": "info",
+    "id": "debt",
+    "path": null,
+    "data": {
+     "var": "chat.debts[\"maren\"]",
+     "writer": "preset"
+    }
+   }
+  ]
+ }
+}

@@ -1,0 +1,216 @@
+{
+ "format": "mors.state.case",
+ "version": "0.1",
+ "id": "state-lock-key-02",
+ "description": "State §10.4 and §5.2 step 5: a lock on `chat.notes[\"n7\"]` stops an operation above it when \"the operation would change the value there: the value itself, or whether the key is present at all\"; \"An operation above a lock that leaves the locked value as it was applies.\" The agent's part applies in order on the working copy: the `set` of `n7` is under the lock and skipped; the `merge` adds `n8` and leaves `n7` alone, so it applies; the `delete` of `n7` and the `set` of a map without `n7` would change it and are skipped, each with `state.locked` carrying `data.lock` (§5.2 step 5); the last `set` keeps `n7` as it was and applies, so `n2` and `n8` go. A skipped operation is not a failure (§5.3), and the part records every operation (§7.2). Diagnostics carry the agent's key (§14). Expectations derived from the State text once, then checked against an implementation (the MORS Playground, changed for key-path locks), which caught one mistake in the first derivation (the stored text of state-lock-key-01).",
+ "engine": {
+  "level": "S2",
+  "hosts": [
+   "preset"
+  ]
+ },
+ "preset": {
+  "inline": {
+   "id": "org.mors-rp.tests.keeper-notes",
+   "name": "Keeper's notes (conformance fixture)",
+   "description": "A notebook that an agent keeps and the user can pin entry by entry. Written for the MORS State 0.1 conformance cases; free to copy (CC0).",
+   "variables": [
+    {
+     "name": "notes",
+     "scope": "chat",
+     "type": "map",
+     "default": {},
+     "values": {
+      "type": "text"
+     },
+     "writers": [
+      "agent:keeper"
+     ]
+    }
+   ]
+  }
+ },
+ "agents": [
+  {
+   "key": "keeper",
+   "declarations": {
+    "uses": [
+     {
+      "namespace": "chat"
+     }
+    ]
+   }
+  }
+ ],
+ "history": [
+  {
+   "id": "m0",
+   "role": "assistant",
+   "kind": "greeting",
+   "content": "The lamp room smells of oil and cold tea."
+  },
+  {
+   "id": "m1",
+   "role": "user",
+   "content": "Note what we know, and pin the line about Maren.",
+   "manual": [
+    {
+     "ops": [
+      {
+       "op": "set",
+       "var": "chat.notes[\"n2\"]",
+       "value": "The toll hut was unlocked at dawn."
+      },
+      {
+       "op": "set",
+       "var": "chat.notes[\"n7\"]",
+       "value": "Maren suspects someone took the key."
+      },
+      {
+       "op": "lock",
+       "var": "chat.notes[\"n7\"]"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "step": {
+  "kind": "reply",
+  "type": "normal",
+  "id": "m2",
+  "text": "Maren stares at the empty hook by the door.",
+  "agents": [
+   {
+    "agent": "keeper",
+    "phase": "review",
+    "ops": [
+     {
+      "op": "set",
+      "var": "chat.notes[\"n7\"]",
+      "value": "Maren saw who took the key."
+     },
+     {
+      "op": "merge",
+      "var": "chat.notes",
+      "value": {
+       "n8": "Tobin owes two coins."
+      }
+     },
+     {
+      "op": "delete",
+      "var": "chat.notes",
+      "value": "n7"
+     },
+     {
+      "op": "set",
+      "var": "chat.notes",
+      "value": {
+       "n2": "The toll hut was unlocked at dawn."
+      }
+     },
+     {
+      "op": "set",
+      "var": "chat.notes",
+      "value": {
+       "n7": "Maren suspects someone took the key.",
+       "n9": "The lamp was relit at noon."
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "expect": {
+  "state": {
+   "chat": {
+    "notes": {
+     "n7": "Maren suspects someone took the key.",
+     "n9": "The lamp was relit at noon."
+    }
+   },
+   "picks": {},
+   "namespaces": {},
+   "locked": [
+    "chat.notes[\"n7\"]"
+   ]
+  },
+  "commit": {
+   "agents": [
+    {
+     "agent": "keeper",
+     "phase": "review",
+     "ops": [
+      {
+       "op": "set",
+       "var": "chat.notes[\"n7\"]",
+       "value": "Maren saw who took the key."
+      },
+      {
+       "op": "merge",
+       "var": "chat.notes",
+       "value": {
+        "n8": "Tobin owes two coins."
+       }
+      },
+      {
+       "op": "delete",
+       "var": "chat.notes",
+       "value": "n7"
+      },
+      {
+       "op": "set",
+       "var": "chat.notes",
+       "value": {
+        "n2": "The toll hut was unlocked at dawn."
+       }
+      },
+      {
+       "op": "set",
+       "var": "chat.notes",
+       "value": {
+        "n7": "Maren suspects someone took the key.",
+        "n9": "The lamp was relit at noon."
+       }
+      }
+     ]
+    }
+   ]
+  },
+  "stored": "Maren stares at the empty hook by the door.",
+  "diagnostics": [
+   {
+    "code": "state.locked",
+    "level": "info",
+    "id": "keeper",
+    "path": null,
+    "data": {
+     "var": "chat.notes[\"n7\"]",
+     "writer": "agent:keeper"
+    }
+   },
+   {
+    "code": "state.locked",
+    "level": "info",
+    "id": "keeper",
+    "path": null,
+    "data": {
+     "var": "chat.notes",
+     "writer": "agent:keeper",
+     "lock": "chat.notes[\"n7\"]"
+    }
+   },
+   {
+    "code": "state.locked",
+    "level": "info",
+    "id": "keeper",
+    "path": null,
+    "data": {
+     "var": "chat.notes",
+     "writer": "agent:keeper",
+     "lock": "chat.notes[\"n7\"]"
+    }
+   }
+  ]
+ }
+}
