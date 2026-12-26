@@ -1120,10 +1120,10 @@ there holds in 0.2.
 
 Raised by this draft:
 
-- **L2-Q1. A group as a switch.** MORS State §17.2 maps Saucepan's per-chapter switches to a group's `when`. A group
-  is also an inclusion group, of which at most one member is activated (step 6), so a switch shared by chapters that
-  may all fire can't be a group: 0.2 maps a chapter's switch to its entry's `activation.when` (7.2). Should a later
-  version let a group hold a condition without selection (a set, or `select: "all"`)?
+- ~~**L2-Q1. A group as a switch.**~~ **Decided (2026-12-26): each entry's own condition.** A group is also an
+  inclusion group, of which at most one member is activated (step 6), so a switch shared by chapters that may all fire
+  can't be a group: a chapter's switch maps to its entries' `activation.when` (7.2). A later version may still let a
+  group hold a condition without selection (a set, or `select: "all"`) if authors ask for one.
 - **L2-Q2. Trace.** MORS Trace 0.3 lists neither `state_condition` nor `max_activations` among its reasons, records
   neither the reads of conditions nor the lore part (State §17.3 item 6 proposes both), and has no place for the chat
   inputs (6.10). A Trace revision is needed before Lore 0.2 runs can be traced.
