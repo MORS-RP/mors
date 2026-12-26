@@ -1,0 +1,131 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore02-static-02",
+  "description": "Lore 0.2 §3.1, §3.2, §6.8 and State §3.5, in an engine without MORS State (\"Static checks do not depend on State\"): in `book.state`, a dependency on the book's own key (`uses`), a variable declared twice (`duplicate_variable`, the later skipped), `enum` on a number (`constraint_type`) and `min` above `max` (`constraint_range`), each `lore.invalid` with the binding id; a default above its own `max` is the lint `state.lint` `default`. `gauge` writes the skipped `phase`, so it gets `effect_var` and its effects are disabled, while it is still delivered and, its effects disabled, gets no `effects` finding. Reserved member names in a variable's default and in an effect value are the author's data (§3.2). Inputs written first; expectations derived from the Lore 0.2 first draft twice, blind and independently, and adjudicated (tests/README.md, Lore 0.2). Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "tides",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books-0.2/tide-tables.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The tide tables are new this year."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "When is high water?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "7",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "tides/chart",
+        "tides/gauge",
+        "tides/reserved"
+      ]
+    },
+    "texts": {
+      "after_character": "The tide chart is pinned by the door.\nThe gauge reads in feet.\nThe almanac is locked in the desk."
+    },
+    "decisions": [
+      {
+        "entry": "tides/chart",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 10
+        }
+      },
+      {
+        "entry": "tides/gauge",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 6
+        }
+      },
+      {
+        "entry": "tides/reserved",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 9
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 25,
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "tides",
+        "check": "uses"
+      },
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "tides",
+        "check": "duplicate_variable"
+      },
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "tides",
+        "check": "constraint_type"
+      },
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "tides",
+        "check": "constraint_range"
+      },
+      {
+        "code": "state.lint",
+        "level": "warning",
+        "ref": "tides",
+        "check": "default",
+        "path": "/book/state/variables/6/default"
+      },
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "tides/gauge",
+        "check": "effect_var"
+      },
+      {
+        "code": "lore.unsupported",
+        "level": "warning",
+        "ref": "tides/chart",
+        "feature": "effects"
+      },
+      {
+        "code": "lore.unsupported",
+        "level": "warning",
+        "ref": "tides/reserved",
+        "feature": "effects"
+      }
+    ]
+  }
+}

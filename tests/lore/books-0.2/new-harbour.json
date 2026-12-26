@@ -1,0 +1,27 @@
+{
+  "format": "mors.lore",
+  "version": "0.2",
+  "book": {
+    "name": "New harbour",
+    "description": "A condition that loads, for lore02-static-03.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "new_quay",
+      "content": "The new quay takes steamers.",
+      "activation": {
+        "mode": "always",
+        "when": "true"
+      }
+    },
+    {
+      "id": "new_crane",
+      "content": "The new crane lifts ten tons.",
+      "activation": {
+        "mode": "always"
+      }
+    }
+  ]
+}

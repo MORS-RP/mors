@@ -1,0 +1,74 @@
+{
+  "format": "mors.lore",
+  "version": "0.2",
+  "book": {
+    "name": "North quay",
+    "description": "Group conditions in the namespace harbour, for lore02-condition-group-01.",
+    "language": "en",
+    "license": "CC0-1.0",
+    "namespace": "harbour",
+    "state": {
+      "uses": [
+        {
+          "namespace": "chat",
+          "variables": [
+            "hour"
+          ]
+        }
+      ]
+    }
+  },
+  "groups": [
+    {
+      "name": "patrol",
+      "when": "chat.hour >= 6"
+    },
+    {
+      "name": "lamps",
+      "when": "chat.hour >= 6"
+    }
+  ],
+  "entries": [
+    {
+      "id": "patrol_north",
+      "content": "The north patrol walks the quay at every bell.",
+      "activation": {
+        "mode": "always",
+        "group": {
+          "names": [
+            "patrol"
+          ],
+          "select": "order"
+        }
+      }
+    },
+    {
+      "id": "lamp_old",
+      "content": "The old quay lamp burns whale oil.",
+      "activation": {
+        "mode": "always",
+        "group": {
+          "names": [
+            "lamps"
+          ],
+          "select": "order"
+        }
+      },
+      "order": 10
+    },
+    {
+      "id": "lamp_new",
+      "content": "The new quay lamp burns paraffin.",
+      "activation": {
+        "mode": "always",
+        "group": {
+          "names": [
+            "lamps"
+          ],
+          "select": "order"
+        }
+      },
+      "order": 20
+    }
+  ]
+}

@@ -3,6 +3,35 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- Lore 0.2, first draft (`spec/lore/0.2/spec.md`, `schemas/lore/0.2/schema.json`): MORS Lore 0.1 revision 9 as the
+  host of MORS State 0.1 for lorebooks (State §15.2, §17.2) and with the chat's lore settings as inputs (decided with
+  the MORS Chat 0.1 draft, C-Q10). `book.state` (State's declarations and captures, `level` with the window form)
+  replaces the reserved member; conditions on books (`book.when`), groups (a top-level `groups` list) and entries
+  (`activation.when`) read the snapshot once per run, through `chat`, `state`, `global` and three `history` counts, with
+  State's host functions and `activations()`, and stop an entry at eligibility with `state_condition` on every route;
+  entry `effects` are staged into the reply's lore part, all or nothing per entry; `timing.max_activations` limits an
+  entry by its activation history, with the stop `max_activations`, and needs no State; a chat's books left out, its
+  budget and its entry switches are inputs of the run (§6.10). An engine without State suppresses the entries a
+  condition covers and reports `lore.unsupported` with the features `when`, `effects` and `captures`; State is not a
+  profile, and a claim names it ("Keyword + State"). Static checks for conditions and State's checks inside
+  `book.state`; mappings for Marinara Engine's activation conditions, schedule, "Ephemeral" count and per-chat
+  settings, and for Saucepan's book and chapter switches; section 9 points to MORS State; open questions L2-Q1 to
+  L2-Q8. Lore 0.1 stays as published, and a 0.1 book keeps its meaning under 0.2.
+- Lore 0.2 conformance cases (`tests/lore/cases-0.2/`, `tests/lore/books-0.2/`, `tests/FORMAT.md`,
+  `tools/validate.py`): sixteen cases, their expectations derived twice, blind, and adjudicated, the two derivations
+  agreeing on every value. `mors.lore.case` gains the Lore 0.2 inputs `engine` (the State claim), `preset` (the
+  preset's State members), `state` (the snapshot), `global` and `lore` (the chat inputs), and the expectations
+  `lore_part` and `staged`. The Lore 0.1 cases are unchanged. `tools/validate.py` resolves references between the
+  MORS schemas locally (Lore 0.2 reuses State's `$defs`), checks the Lore 0.2 books, cases and spec example.
+- Checker, Lore 0.2 (`tools/checker`): reads Lore 0.2 books beside 0.1 (schema, with State's `$defs`); checks
+  conditions (syntax, roots, `history` members, random functions, `activations()` arguments, reads outside
+  `book.state.uses`), State's checks inside `book.state` (duplicate variables, constraints, reserved namespaces,
+  dependencies, migrations, capture targets and patterns, default lints, unbounded lists) and effect targets
+  (`effect_var`); reports the profile with "+ State" and the apps that can express conditions, effects, captures and
+  activation limits. The SillyTavern converter still writes Lore 0.1, since no SillyTavern setting needs a 0.2 member;
+  converting a 0.2 book to SillyTavern or a card lorebook writes the entries a condition or `max_activations` covers
+  switched off and reports effects and `book.state` as lost.
+- Website: Lore 0.2 (draft) under Lore in the specifications sidebar, with a note of its own.
 - State 0.1, the questions its first implementation raised (`spec/state/0.1/spec.md`, `tests/state/`): the
   editors' answers to eleven questions that implementing the draft in the MORS Playground raised. A lorebook that
   names a namespace but declares no variables writes as `lore`, never as `lore:<key>`; a greeting's captures read its
@@ -51,6 +80,37 @@ Each module is versioned separately. Drafts change without notice until publishe
   member that greets in a group chat, replays before the start-state manual commits, not only the first message
   (§8.1 step 3, §9.3, §9.5). Deleting greetings that a kept greeting follows folds them before the start's manual
   commits (§10.3). Decided with the MORS Chat 0.1 draft (C-Q1).
+- Chat 0.1, second pass (`spec/chat/0.1/spec.md`, decision 0010): the editors' answers to the first draft's
+  questions. Every greeting that opens a chat replays before the start-state manual commits (the State 0.1 draft says
+  so in its §8.1). A swipe may name its own `speaker`, for a group regenerate that picked another member. An imported
+  branch may lack `fork.message` and names its source in `fork.source_name`. A host may leave a message out of the
+  prompt of a member it is hidden from, until MORS Agents defines it. Annex A.4: a MORS chat exported to SillyTavern
+  carries what SillyTavern has no field for in `mors` members, so it comes back whole. Importers mark imported
+  alternatives `origin: "imported"`. SillyTavern's tool replies before 1.20 fold into the reply after them
+  (`import.tools_folded`). The working file names stay; several users, an ordered list of parts, edit history, lore
+  settings as Lore 0.2 inputs and the trace pool move to "Planned or deferred"; an id for character cards stays open.
+  The schema (swipe `speaker`, the import-only fork) and the group example (a swipe that a regenerate gave to another
+  member) follow.
+- Checker: the SillyTavern chat converter follows the second pass: `mors` records on the way to SillyTavern and back
+  (MORS -> SillyTavern -> MORS gives back every example unchanged; SillyTavern -> MORS -> SillyTavern still gives back
+  every line), swipe speakers, `fork.source_name`, `origin: "imported"`, and folded tool replies. `mors-check` checks
+  swipe speakers and accepts a fork without a fork point.
+- Chat 0.1, first draft for review (`spec/chat/0.1/spec.md`, decision 0010): one portable file for a roleplay chat.
+  The file is JSON Lines (line 1 the header, then one message per line), with a JSON equivalent for embedding; one
+  document holds one path, and a branch is its own document that copies the shared beginning with the same message
+  ids and names its fork point by id. Swipes keep everything per swipe (commit, activation history, reasoning, tool
+  calls, attachments, generation data); references name the card, personas, the preset and lorebooks by id, version
+  or the SHA-256 of their RFC 8785 form; settings use the names of the conformance inputs; the commits sit on the
+  swipes and the state head in the header (Preset §9, State 0.1 draft); a redacted chat follows Trace 0.3 §3.7; a
+  bundle is a ZIP with the chat, its branches, media and the referenced documents. Annex A maps SillyTavern chat files
+  field by field, with an import report. The schema `schemas/chat/0.1/schema.json` (the header line, the message line
+  and the JSON equivalent); the examples in `examples/chat/` (a solo chat with the Lantern preset and the Harbor Town
+  lorebook, a branch of it, a group chat); `tools/validate.py` checks them line by line, their forks and their
+  reference hashes. Nothing in the other modules changes.
+- Checker: `mors-check` reads MORS chats (`*.mors.jsonl` and the JSON equivalent) and reports the static checks of
+  Chat §16 with their lines; `mors-convert` turns a SillyTavern chat file into a MORS chat and back (`--to
+  sillytavern`, `--fork-source` for a branch), losslessly for SillyTavern. On the website, Chat 0.1 is in the
+  sidebar with a draft badge, and the checker page converts chats in both directions.
 - Converter and creator tools, from an agent following the creator skill on a public CC0 preset with the published
   tools. Its twelve findings were reproduced and traced to the code:
   - SillyTavern's `{{charPrompt}}` and `{{charInstruction}}` (old name `{{charJailbreak}}`) become

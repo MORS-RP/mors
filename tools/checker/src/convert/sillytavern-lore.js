@@ -202,6 +202,22 @@ export const CONVERSION_NOTES = {
     kind: 'lost',
     text: 'SillyTavern always puts one line break between entries; the book\'s own separator is not used.',
   },
+  condition_disabled: {
+    kind: 'changed',
+    text: 'SillyTavern can\'t check conditions on chat state (MORS Lore 0.2). These entries are switched off there, so they never fire where their condition would be false; switch one on if it should fire anyway.',
+  },
+  limit_disabled: {
+    kind: 'changed',
+    text: 'SillyTavern can\'t limit how many times an entry fires (MORS Lore 0.2 max_activations). These entries are switched off there.',
+  },
+  effects_lost: {
+    kind: 'lost',
+    text: 'SillyTavern entries can\'t change chat variables. The effects of these entries are not carried over.',
+  },
+  book_state_lost: {
+    kind: 'lost',
+    text: 'SillyTavern has no lorebook variables or captures. The book\'s state declarations and captures (book.state) are not carried over.',
+  },
   retrieval_info: {
     kind: 'info',
     text: 'These entries accept retrieval (embeddings). In SillyTavern they are marked "vectorized"; the Vector Storage extension must be on to use them.',
@@ -563,6 +579,10 @@ export function morsLoreToSt(doc) {
   const entries = {};
   let next = 0;
   const priorities = new Set(list.map((e) => (typeof e.priority === 'number' ? e.priority : 0)));
+  // Lore 0.2: conditions and activation limits SillyTavern can't express write their entries disabled (Lore §7, §3.3)
+  const v02 = doc.version === '0.2';
+  const bookCondition = v02 && typeof doc.book?.when === 'string';
+  const conditionGroups = new Set(v02 ? arr(doc.groups).filter((g) => isObj(g) && typeof g.when === 'string').map((g) => String(g.name).normalize('NFC')) : []);
   list.forEach((m, index) => {
     const xst = isObj(m.extensions?.['x-st']) ? m.extensions['x-st'] : {};
     let uid = wanted[index];
@@ -672,6 +692,12 @@ export function morsLoreToSt(doc) {
       e.position = xst.position;
       if (xst.position === 7 && typeof xst.disable === 'boolean' && m.enabled === false) e.disable = xst.disable;
     }
+    if (v02) {
+      const groups = arr(a?.group?.names).map((n) => String(n).normalize('NFC'));
+      if (bookCondition || typeof a?.when === 'string' || groups.some((n) => conditionGroups.has(n))) { e.disable = true; notes.add('condition_disabled', label); }
+      if (a?.timing?.max_activations !== undefined) { e.disable = true; notes.add('limit_disabled', label); }
+      if (arr(m.effects).length) notes.add('effects_lost', label);
+    }
     entries[uid] = e;
   });
 
@@ -684,6 +710,7 @@ export function morsLoreToSt(doc) {
   notes.add('st_set_these');
   notes.add('st_explicit');
   if (isObj(bookScan.budget)) notes.add('book_budget_lost');
+  if (v02 && isObj(doc.book?.state)) notes.add('book_state_lost');
   if (typeof doc.joiner === 'string' && doc.joiner !== '\n') notes.add('joiner_lost');
   return { file: { entries }, notes: notes.list({ st_set_these: { settings } }), settings };
 }

@@ -1,0 +1,70 @@
+{
+  "id": "org.mors-rp.tests.harbour-clock",
+  "name": "Harbour clock (conformance fixture)",
+  "description": "The State members of a preset that the MORS Lore 0.2 cases bind: the hour, the tide, the weather, an alarm, the lamps lit and a short log. Written for the conformance cases; free to copy (CC0).",
+  "license": "CC0-1.0",
+  "variables": [
+    {
+      "name": "hour",
+      "scope": "chat",
+      "type": "number",
+      "default": 8,
+      "min": 0,
+      "max": 23,
+      "integer": true
+    },
+    {
+      "name": "tide",
+      "scope": "chat",
+      "type": "text",
+      "default": "low",
+      "enum": [
+        "low",
+        "rising",
+        "high",
+        "falling"
+      ]
+    },
+    {
+      "name": "weather",
+      "scope": "chat",
+      "type": "text",
+      "default": "fair",
+      "enum": [
+        "fair",
+        "fog",
+        "storm"
+      ]
+    },
+    {
+      "name": "alarm",
+      "scope": "chat",
+      "type": "bool",
+      "default": false
+    },
+    {
+      "name": "lamps_lit",
+      "scope": "chat",
+      "type": "number",
+      "default": 0,
+      "min": 0,
+      "integer": true,
+      "writers": [
+        "lore"
+      ]
+    },
+    {
+      "name": "log",
+      "scope": "chat",
+      "type": "list",
+      "default": [],
+      "max": 5,
+      "items": {
+        "type": "text"
+      },
+      "writers": [
+        "lore"
+      ]
+    }
+  ]
+}

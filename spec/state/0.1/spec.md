@@ -1471,7 +1471,8 @@ MORS Preset 0.1 revision 15 (2026-12-25), which also changed the MORS Trace 0.3 
 6. §3.1: static checks for conditions (load errors make the entry invalid) and State's checks inside `book.state`;
    §3.2: no reserved-name check inside `book.state`, condition strings or effect values.
 7. §7 and §7.1: mappings, such as Marinara Engine's activation conditions to `activation.when` and its "Ephemeral"
-   count to `activations()`; Saucepan's per-book and per-chapter switches to `book.when` and group `when`.
+   count to `activations()`; Saucepan's per-book switches to `book.when` and its per-chapter switches to each
+   entry's `activation.when` (a Lore group selects one member, so it can't stand for a chapter: MORS Lore 0.2 L2-Q1).
 8. §8 and `tests/FORMAT.md`, `mors.lore.case`: a `state` input (the snapshot) and expected effects.
 9. §9 ("Reserved: state module") is replaced by a pointer to MORS State.
 10. `book.state.level` takes the same values as MORS Preset `requires.state`, the window form included (§8.2).

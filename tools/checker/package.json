@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "type": "module",
   "license": "Apache-2.0",
-  "description": "Check and convert MORS lorebooks and presets: plain-language reports, SillyTavern ⇄ MORS converters, Character Card V3 lorebook export. Runs in the browser or in Node.",
+  "description": "Check and convert MORS lorebooks, presets and chats: plain-language reports, SillyTavern ⇄ MORS converters, Character Card V3 lorebook export. Runs in the browser or in Node.",
   "keywords": [
     "mors",
     "roleplay",

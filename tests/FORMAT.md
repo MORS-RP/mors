@@ -352,8 +352,9 @@ JSON number in `inputs` is read as the nearest double; one beyond the double ran
 
 ## `mors.lore.case` 0.1 — one lore activation
 
-Described in [MORS Lore §8](../spec/lore/0.1/spec.md#8-conformance-tests); fixtures in [`lore/`](lore/README.md).
-Shape:
+Described in [MORS Lore §8](../spec/lore/0.1/spec.md#8-conformance-tests) and
+[MORS Lore 0.2 §8](../spec/lore/0.2/spec.md#8-conformance-tests); fixtures in [`lore/`](lore/README.md). The members
+marked (Lore 0.2) below came with the first Lore 0.2 draft (2026-12-26). Shape:
 
 ```jsonc
 {
@@ -387,6 +388,26 @@ Shape:
     "rolls": [{ "address": ["prob", "char", "mill", "0"], "u": 0.9456320051 }],
     "passes": 1, "budget_used": 12,
     "diagnostics": [{ "code": "lore.unbound_anchor", "level": "warning", "slot": "named:cellar", "fallback": null }]
+  }
+}
+```
+
+The members of a Lore 0.2 case, beside those above:
+
+```jsonc
+{
+  "engine": { "level": "S2" },                    // MORS State as a Lore 0.2 host; absent: no State
+  "preset": { "path": "../books-0.2/harbour.preset-state.json" },   // the preset's State members, or { "inline": {…} }
+  "state": { "chat": { "hour": 20 }, "namespaces": { "watch": { "alarm": true } }, "locked": [] },   // the snapshot
+  "global": { "season": "winter" },
+  "lore": { "exclude": ["chat"], "budget": { "tokens": 40 }, "entries": { "char/mill": { "enabled": false } } },
+  "expect": {
+    "decisions": [{ "entry": "char/fog", "result": "stopped", "stage": "eligibility", "reason": "state_condition" }],
+    "lore_part": [{ "ref": { "binding": "char", "entry": "mill" },
+                    "ops": [{ "op": "add", "var": "state.watch.visits", "value": 1 }] }],
+    "staged": { "namespaces": { "watch": { "alarm": true, "visits": 3 } } },
+    "diagnostics": [{ "code": "state.effect_error", "level": "warning", "ref": "char/gate",
+                      "path": "/entries/2/effects/0", "op": 0, "reason": "not_a_list" }]
   }
 }
 ```
@@ -445,6 +466,38 @@ applies to each. `evidence` keeps the object form of Lore §6.3.
   listed). Absent: `codepoints/4`. Budget figures (`budget.tokens`, book budgets, `context.tokens`) are in the same
   units.
 
+**Lore 0.2 cases.** A case that binds a Lore 0.2 book, or holds `engine`, `preset`, `state`, `global` or `lore`, is a
+Lore 0.2 case; the Lore 0.2 cases are in `lore/cases-0.2/` and their books in `lore/books-0.2/`. A runner that
+implements only Lore 0.1 reports them as skipped. A Lore 0.2 case may bind books of both versions (Lore 0.2 §3.3).
+Its inputs, beside those above:
+
+- **`engine`** (Lore 0.2): the engine's claim for MORS State as a Lore 0.2 host (Lore 0.2 §4.1, §4.3; State §15.2):
+  `level`, `S0`, `S1` or `S2`, and, only with `S2`, `window`, an integer ≥ 1, for "S2 within window N" (State §8.2).
+  Absent: the engine does not implement MORS State, so conditions, effects and a book's captures are handled as Lore
+  0.2 §4.2 says, and `preset`, `state` and `global` are not read. A case for an engine with State binds no Lore 0.1
+  book whose reserved members it relies on being read: they are never read (Lore 0.2 §3.3).
+- **`preset`** (Lore 0.2): the chat's preset as a **State document**, as in `mors.state.case`: `id` (REQUIRED), `name`,
+  `requires` with only `state`, and the State members (`state_version`, `variables`, `captures`, `uses`,
+  `migrations`). It owns the namespace `chat` (State §4.1) that conditions read and effects may write, and comes first
+  in owner order. Absent: no preset is bound, and no owner holds `chat` (a read of it gives `null`, State §4.2). Its
+  captures do not run in a lore case. Diagnostic paths into it are those of a whole preset (`/variables/0`).
+- **`state`** (Lore 0.2): the snapshot the conditions read (Lore 0.2 §6.11; State §2), written as the `head` of a
+  `mors.state` document (State §12.1): `chat`, `namespaces` (by key) and `locked`; `picks` is allowed and not read.
+  The runner derives nothing: the snapshot is given as the chat holds it before the generation. A variable of a bound
+  owner that it leaves out, or a namespace it leaves out, takes its initial values (State §9.1), and a value of a
+  variable that no bound owner declares is unreadable. The snapshot is also the base of the lore part's operations
+  (State §5.4), and `locked` the variables a lock holds (State §10.4). Absent: every variable at its initial value,
+  nothing locked.
+- **`global`** (Lore 0.2): the host's cross-chat store, an object, read by conditions as `global` (Lore 0.2 §6.11).
+  Absent: `{}`.
+- **`lore`** (Lore 0.2): the chat inputs of Lore 0.2 §6.10, `{exclude, budget, entries}`, with the names MORS Chat 0.1
+  gives them in `settings.lore`, so a host copies them. `budget` replaces members of the case's `budget` as §6.10 says,
+  `entries` keys are refs. Absent: no chat input.
+- **Counts.** A condition reads `history.count` as the message count (`message_count`, else the length of `chat`), and
+  `history.user_count` and `history.assistant_count` as the user and assistant messages of `chat`; a case whose
+  conditions read either of those two gives no `message_count` other than the length of `chat`. `activations()` and
+  `max_activations` count the messages of `chat` whose `activated` lists the entry (Lore 0.2 §6.4), as timers do.
+
 ### Expectations
 
 - **Slot keys**: `by_slot` and `texts` are keyed by slot: a slot name, `at_depth:<depth>:<role>` (depth in decimal,
@@ -484,6 +537,15 @@ applies to each. `evidence` keeps the object form of Lore §6.3.
   does not rest on an open point of Lore, or with a reading. Absent: not compared.
 - **`budget_used`**: Trace `budget.used`: the total cost of the entries admitted at Lore §6 step 8, budget-exempt
   ones included, with or without a merged budget. Absent: not compared.
+- **`lore_part`** (Lore 0.2): the generation's lore part (Lore 0.2 §6.12; State §7.1), a list of
+  `{ref: {binding, entry}, ops}` items in State's shape (the ref as an object, not as a string), compared as a list:
+  the same length, item by item, by JSON equality. `[]` means that no entry staged an operation. Absent: not
+  compared.
+- **`staged`** (Lore 0.2): the state after the lore part is applied to the snapshot, which the assembly's templates
+  read after lore activation (State §15.1 item 3), written as `state` is, with every declared variable of every bound
+  owner at its value. Each member it lists (`chat`, `namespaces`, `locked`) compares as a whole, by JSON equality, as
+  `state` does in `mors.state.case`: `locked` as a list in the order of State §12.1, `[]` equal to an absent `locked`,
+  and `namespaces: {}` equal to an absent `namespaces`. Absent: not compared.
 - **Diagnostic items**: `code`, `level` (Trace's `severity`), `ref` (an entry ref, or a binding id for a book-level
   finding), and per code: `check` for `lore.invalid` and `lore.lint`; `index` for a `lore.invalid` or `lore.lint`
   item about an entry without a usable id (Lore §3.1), whose `ref` is then the binding id (a book-level item has no
@@ -495,6 +557,18 @@ applies to each. `evidence` keeps the object form of Lore §6.3.
   diagnostics rule of `mors.preset.case` applies (a multiset; no extra diagnostic), so how many items one finding
   gives follows Lore (one `schema` item per entry or book, however many violations: Lore §3.1, §6.8), or the case's
   reading.
+- **Lore 0.2 decisions and diagnostics.** The reasons `max_activations` and `state_condition` are eligibility stops
+  (Lore 0.2 §6.9), written with `stage: "eligibility"`; like every eligibility stop they carry no `pass`, `matched_keys`
+  or `via`. `feature` of `lore.unsupported` may also be `when`, `effects` or `captures`, and `check` of `lore.invalid`
+  one of State's checks (Lore 0.2 §3.1). For the codes of MORS Logic and MORS State that a Lore 0.2 engine reports (Lore
+  0.2 §6.8), an item lists `ref`, the id Lore 0.2 §6.8 and State §14 give (an entry ref, a binding id, or a namespace
+  key for State's bind diagnostics); `path`, a JSON pointer into the document that holds the mistake (a book, or the
+  case's `preset`; `"path": null` asserts that the diagnostic has none); and the normative `data` members of State §14
+  as flat fields (`check`, `op`, `reason`, `var`, `writer`, `namespace`), or `limit` for `logic.limit`. A `lore.invalid`
+  item, for one of State's checks too, lists the members above for `lore.invalid` and no `path` (Lore 0.2 §6.8). The
+  diagnostics compared are those of one run: the load diagnostics of the bound books and of the `preset`, once each;
+  State's bind diagnostics and `state.level`, once; and those the run makes, staging the lore part included. A book the
+  chat leaves out (`lore.exclude`) is not bound and gives none.
 
 ## `mors.lore.roll-cases` 0.1 — Lore addressed rolls
 

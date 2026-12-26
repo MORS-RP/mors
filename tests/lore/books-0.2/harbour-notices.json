@@ -1,0 +1,30 @@
+{
+  "format": "mors.lore",
+  "version": "0.2",
+  "book": {
+    "name": "Harbour notices",
+    "description": "A book condition for an engine without State, for lore02-unsupported-01.",
+    "language": "en",
+    "license": "CC0-1.0",
+    "when": "chat.weather == 'fair'",
+    "state": {
+      "uses": [
+        {
+          "namespace": "chat",
+          "variables": [
+            "weather"
+          ]
+        }
+      ]
+    }
+  },
+  "entries": [
+    {
+      "id": "notice_board",
+      "content": "Notices are nailed to the harbour office door.",
+      "activation": {
+        "mode": "always"
+      }
+    }
+  ]
+}

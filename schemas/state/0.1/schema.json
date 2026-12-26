@@ -268,13 +268,23 @@
         "migrations": { "type": "array", "items": { "$ref": "#/$defs/Migration" } }
       }
     },
+    "StateLevel": {
+      "description": "A state level as spec 8.2 writes it: \"S0\", \"S1\", \"S2\", or { \"level\": \"S2\", \"window\": N } for a document that a window is enough for.",
+      "oneOf": [
+        { "enum": ["S0", "S1", "S2"] },
+        {
+          "type": "object", "additionalProperties": false, "required": ["level", "window"],
+          "properties": { "level": { "const": "S2" }, "window": { "type": "integer", "minimum": 1 } }
+        }
+      ]
+    },
     "BookState": {
       "description": "MORS Lore 0.2 `book.state` (spec 15.2): a lorebook's declarations and captures.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "namespace": { "$ref": "#/$defs/Id" },
-        "level": { "enum": ["S0", "S1", "S2"] },
+        "level": { "$ref": "#/$defs/StateLevel" },
         "state_version": { "type": "string" },
         "variables": { "type": "array", "items": { "$ref": "#/$defs/Variable" } },
         "captures": { "type": "array", "items": { "$ref": "#/$defs/Capture" } },

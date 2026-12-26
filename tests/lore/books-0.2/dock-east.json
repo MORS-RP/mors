@@ -1,0 +1,38 @@
+{
+  "format": "mors.lore",
+  "version": "0.2",
+  "book": {
+    "name": "East dock",
+    "description": "The first owner of the key docks, for lore02-namespace-conflict-01.",
+    "language": "en",
+    "license": "CC0-1.0",
+    "state": {
+      "namespace": "docks",
+      "variables": [
+        {
+          "name": "cranes",
+          "type": "number",
+          "default": 2,
+          "integer": true
+        }
+      ]
+    }
+  },
+  "entries": [
+    {
+      "id": "crane_east",
+      "content": "The east cranes work day and night.",
+      "activation": {
+        "mode": "always",
+        "when": "state.docks.cranes >= 2"
+      },
+      "effects": [
+        {
+          "op": "add",
+          "var": "state.docks.cranes",
+          "value": 1
+        }
+      ]
+    }
+  ]
+}

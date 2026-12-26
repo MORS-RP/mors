@@ -7,22 +7,26 @@
 import Ajv2020 from 'ajv/dist/2020.js';
 import presetSchema from '../schemas/preset/0.1/schema.json' with { type: 'json' };
 import loreSchema from '../schemas/lore/0.1/schema.json' with { type: 'json' };
+import lore02Schema from '../schemas/lore/0.2/schema.json' with { type: 'json' };
 import stateSchema from '../schemas/state/0.1/schema.json' with { type: 'json' };
 import trace02Schema from '../schemas/trace/0.2/schema.json' with { type: 'json' };
 import trace03Schema from '../schemas/trace/0.3/schema.json' with { type: 'json' };
+import chatSchema from '../schemas/chat/0.1/schema.json' with { type: 'json' };
 
-// formats (the State schema's `date-time`) are not validated: no format plugin is loaded, and none was ever checked
+// formats (MORS State's `date-time` among them) are not validated: the checker reads documents, it doesn't validate
+// clocks, and no format plugin is loaded
 const ajv = new Ajv2020({ allErrors: true, strict: false, verbose: true, validateFormats: false });
 // One schema per format and version. A format's first entry is used when a file names a version we don't know.
 const versions = {
   'mors.preset': { '0.1': presetSchema },
-  'mors.lore': { '0.1': loreSchema },
+  'mors.lore': { '0.1': loreSchema, '0.2': lore02Schema },
   'mors.trace': { '0.2': trace02Schema, '0.3': trace03Schema },
+  'mors.chat': { '0.1': chatSchema },
 };
-// Schemas that others reference across files: the Preset schema reuses MORS State's `$defs` (variables, captures,
-// dependencies, migrations), so the State schema is registered too, under its `$id`.
-const shared = [stateSchema];
-const roots = [...Object.values(versions).flatMap((byVersion) => Object.values(byVersion)), ...shared];
+// Schemas that others reference by $id without being a file format the checker checks on its own: the Preset schema
+// and Lore 0.2 reuse the $defs of MORS State 0.1 (variables, captures, dependencies, migrations, operations).
+const referenced = [stateSchema];
+const roots = [...Object.values(versions).flatMap((byVersion) => Object.values(byVersion)), ...referenced];
 for (const s of roots) ajv.addSchema(s);
 const byId = new Map(roots.map((s) => [s.$id, s]));
 
@@ -106,6 +110,8 @@ function allowedValues(branch, field) {
 const SINGULAR = { blocks: 'block', options: 'option', captures: 'capture', transforms: 'transform', entries: 'entry',
   variables: 'variable', groups: 'group', choices: 'answer', triggers: 'trigger', ops: 'operation', keys: 'key',
   inputs: 'input', effects: 'effect', authors: 'author', emits: 'tag', stop: 'stop text',
+  messages: 'message', swipes: 'swipe', members: 'member', attachments: 'attachment', tool_calls: 'tool call', owners: 'owner',
+  manual: 'manual commit', template: 'operation', seeds: 'operation', fallbacks: 'operation',
   // MORS State members of a preset (Preset §3)
   uses: 'dependency', migrations: 'migration', labels: 'label', writers: 'writer', examples: 'example' };
 
@@ -165,6 +171,15 @@ function phrase(err, data) {
         return `the field "${req[0]}" isn't allowed here${hint}`;
       }
       if (Array.isArray(req)) return `can't use ${req.map((r) => `"${r}"`).join(' and ')} together`;
+      // not: {anyOf: [{required: [a]}, {required: [b]}, ...]}: name the fields that are there
+      const any = err.schema?.anyOf;
+      if (Array.isArray(any) && any.every((s) => Array.isArray(s?.required) && s.required.length === 1) && data && typeof data === 'object') {
+        const present = any.map((s) => s.required[0]).filter((k) => k in data);
+        if (present.length) {
+          const hint = Array.isArray(data.swipes) ? ' (a message with swipes keeps these on each swipe)' : '';
+          return `${present.length === 1 ? 'the field' : 'the fields'} ${present.map((k) => `"${k}"`).join(', ')} ${present.length === 1 ? "isn't" : "aren't"} allowed here${hint}`;
+        }
+      }
       return 'uses a combination of fields that is not allowed';
     }
     default: return err.message ?? 'is not allowed here';
@@ -256,6 +271,34 @@ function explainAlternatives(doc, path, data, branches, children) {
   }
   if (shapes.length) return [{ path, detail: `should be ${[...new Set(shapes)].join(' or ')}` }];
   return [{ path, detail: 'is not in any of the allowed forms' }];
+}
+
+/**
+ * Validate a MORS chat (Chat §3): its JSON equivalent against the schema's root, or a JSON Lines file line by line
+ * (line 1 against $defs/Header, every later line against $defs/Message). Paths point into the JSON equivalent.
+ * @returns {Array<{code: 'schema', where: string, detail: string, path: string}>}
+ */
+export function chatSchemaFindings(header, messages, { equivalent = false } = {}) {
+  const doc = { ...header, messages };
+  const raw = [];
+  if (equivalent) {
+    const validate = ajv.getSchema(chatSchema.$id);
+    if (!validate(doc)) raw.push(...explain(doc, '', validate.errors));
+  } else {
+    const header$ = ajv.getSchema(`${chatSchema.$id}#/$defs/Header`);
+    const message$ = ajv.getSchema(`${chatSchema.$id}#/$defs/Message`);
+    if (!header$(header)) raw.push(...explain(doc, '', header$.errors));
+    messages.forEach((m, i) => { if (!message$(m)) raw.push(...explain(doc, `/messages/${i}`, message$.errors)); });
+  }
+  const seen = new Set();
+  const out = [];
+  for (const f of raw) {
+    const key = f.path + '\u0000' + f.detail;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ code: 'schema', where: describePath(doc, f.path), detail: f.detail, path: f.path });
+  }
+  return out;
 }
 
 /** Validate a MORS document; returns [{code: 'schema', where, detail, path}], one per problem. */

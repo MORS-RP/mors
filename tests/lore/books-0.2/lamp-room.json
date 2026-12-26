@@ -1,0 +1,178 @@
+{
+  "format": "mors.lore",
+  "version": "0.2",
+  "book": {
+    "name": "Lamp room",
+    "description": "Effects staged into the lore part, for lore02-effects-01.",
+    "language": "en",
+    "license": "CC0-1.0",
+    "state": {
+      "namespace": "lamps",
+      "uses": [
+        {
+          "namespace": "chat",
+          "variables": [
+            "lamps_lit",
+            "log"
+          ]
+        }
+      ],
+      "variables": [
+        {
+          "name": "oil",
+          "type": "number",
+          "default": 10,
+          "min": 0,
+          "max": 10,
+          "integer": true,
+          "max_step": 3
+        },
+        {
+          "name": "lit",
+          "type": "list",
+          "default": [],
+          "items": {
+            "type": "text"
+          },
+          "max": 3,
+          "unique": true
+        },
+        {
+          "name": "keeper_mood",
+          "type": "text",
+          "default": "calm",
+          "enum": [
+            "calm",
+            "tired",
+            "cross"
+          ]
+        }
+      ]
+    }
+  },
+  "entries": [
+    {
+      "id": "wick",
+      "content": "The wicks are trimmed at every watch.",
+      "activation": {
+        "mode": "always"
+      },
+      "effects": [
+        {
+          "op": "add",
+          "var": "state.lamps.oil",
+          "value": -5
+        },
+        {
+          "op": "push",
+          "var": "state.lamps.lit",
+          "value": "north"
+        }
+      ]
+    },
+    {
+      "id": "beam",
+      "content": "The beam turns once every twenty seconds.",
+      "activation": {
+        "mode": "always"
+      },
+      "effects": [
+        {
+          "op": "add",
+          "var": "chat.lamps_lit",
+          "value": 1
+        },
+        {
+          "op": "push",
+          "var": "chat.log",
+          "value": "beam lit"
+        }
+      ]
+    },
+    {
+      "id": "oil_store",
+      "content": "The oil store is below the lamp room.",
+      "activation": {
+        "mode": "always"
+      },
+      "effects": [
+        {
+          "op": "add",
+          "var": "state.lamps.oil",
+          "value": -2
+        }
+      ]
+    },
+    {
+      "id": "cross_keeper",
+      "content": "The keeper hates a smoking wick.",
+      "activation": {
+        "mode": "always"
+      },
+      "effects": [
+        {
+          "op": "push",
+          "var": "state.lamps.lit",
+          "value": "west"
+        },
+        {
+          "op": "set",
+          "var": "state.lamps.oil",
+          "value": "lots"
+        }
+      ]
+    },
+    {
+      "id": "locked_note",
+      "content": "The keeper writes the log in pencil.",
+      "activation": {
+        "mode": "always"
+      },
+      "effects": [
+        {
+          "op": "push",
+          "var": "chat.log",
+          "value": "locked note"
+        },
+        {
+          "op": "set",
+          "var": "state.lamps.keeper_mood",
+          "value": "tired"
+        }
+      ]
+    },
+    {
+      "id": "cellar_lamp",
+      "content": "A lamp burns in the cellar all night.",
+      "activation": {
+        "mode": "always"
+      },
+      "placement": {
+        "slot": "named",
+        "name": "cellar"
+      },
+      "effects": [
+        {
+          "op": "push",
+          "var": "state.lamps.lit",
+          "value": "cellar"
+        }
+      ]
+    },
+    {
+      "id": "late_tide",
+      "content": "The late tide brings the oil boat.",
+      "activation": {
+        "mode": "always"
+      },
+      "priority": -1,
+      "effects": [
+        {
+          "op": "set",
+          "var": "state.lamps.keeper_mood",
+          "value": "cross"
+        }
+      ]
+    }
+  ]
+}

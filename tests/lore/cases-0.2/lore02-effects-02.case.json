@@ -1,0 +1,202 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore02-effects-02",
+  "description": "Lore 0.2 §6.12, §3.1 and §3.2, State §3.5, §4.3, §4.4: `clerk` writes an undeclared variable of its book's own namespace, `lore.invalid` with check `effect_var` and the entry's ref; its effects are disabled and the entry is still delivered. `inspector` writes `chat.alarm`, which the preset does not open to lorebooks: `state.denied` at bind. `tally` writes `chat.tolls`, which the preset does not declare: `state.missing_dependency` at bind. Both are bind diagnostics with the namespace key and the effect's path, and disable their entry's effects. `ledger_note` and `memo` write the namespace `ledger`, which the book lists as optional and no owner holds: they are staged and have no effect (State §4.4). `memo`'s value holds `password`, which is the author's data in an effect value (§3.2). `seizure` is the control. Inputs written first; expectations derived from the Lore 0.2 first draft twice, blind and independently, and adjudicated (tests/README.md, Lore 0.2). Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "engine": {
+    "level": "S2"
+  },
+  "preset": {
+    "path": "../books-0.2/harbour.preset-state.json"
+  },
+  "books": [
+    {
+      "binding": "customs",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books-0.2/customs-house.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "The customs house is busy."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "What happens to the cargo?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "7",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "customs/clerk",
+        "customs/inspector",
+        "customs/ledger_note",
+        "customs/memo",
+        "customs/seizure",
+        "customs/tally"
+      ]
+    },
+    "texts": {
+      "after_character": "The clerk takes a coin for a quick stamp.\nThe inspector rings the alarm for contraband.\nThe harbour ledger is kept at the bank.\nThe memo to the bank is sealed.\nSeized goods go to the bonded store.\nEvery boat that docks pays a toll."
+    },
+    "decisions": [
+      {
+        "entry": "customs/inspector",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 12
+        }
+      },
+      {
+        "entry": "customs/clerk",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 11
+        }
+      },
+      {
+        "entry": "customs/tally",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 9
+        }
+      },
+      {
+        "entry": "customs/ledger_note",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 10
+        }
+      },
+      {
+        "entry": "customs/memo",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 8
+        }
+      },
+      {
+        "entry": "customs/seizure",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 9
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 59,
+    "lore_part": [
+      {
+        "ref": {
+          "binding": "customs",
+          "entry": "ledger_note"
+        },
+        "ops": [
+          {
+            "op": "set",
+            "var": "state.ledger.entries",
+            "value": 3
+          }
+        ]
+      },
+      {
+        "ref": {
+          "binding": "customs",
+          "entry": "memo"
+        },
+        "ops": [
+          {
+            "op": "set",
+            "var": "state.ledger.memo",
+            "value": {
+              "password": "swordfish"
+            }
+          }
+        ]
+      },
+      {
+        "ref": {
+          "binding": "customs",
+          "entry": "seizure"
+        },
+        "ops": [
+          {
+            "op": "add",
+            "var": "state.customs.seized",
+            "value": 2
+          }
+        ]
+      }
+    ],
+    "staged": {
+      "chat": {
+        "hour": 8,
+        "tide": "low",
+        "weather": "fair",
+        "alarm": false,
+        "lamps_lit": 0,
+        "log": []
+      },
+      "namespaces": {
+        "customs": {
+          "seized": 2
+        }
+      },
+      "locked": []
+    },
+    "diagnostics": [
+      {
+        "code": "lore.invalid",
+        "level": "error",
+        "ref": "customs/clerk",
+        "check": "effect_var"
+      },
+      {
+        "code": "state.denied",
+        "level": "warning",
+        "ref": "chat",
+        "path": "/entries/0/effects/0",
+        "var": "chat.alarm",
+        "writer": "lore:customs"
+      },
+      {
+        "code": "state.missing_dependency",
+        "level": "warning",
+        "ref": "chat",
+        "path": "/entries/2/effects/0",
+        "var": "chat.tolls",
+        "namespace": "chat"
+      }
+    ]
+  }
+}

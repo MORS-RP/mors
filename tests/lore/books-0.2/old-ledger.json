@@ -1,0 +1,27 @@
+{
+  "format": "mors.lore",
+  "version": "0.1",
+  "book": {
+    "name": "Old ledger",
+    "description": "A Lore 0.1 book whose reserved members a 0.2 engine never reads, for lore02-version-01.",
+    "language": "en",
+    "license": "CC0-1.0",
+    "state": {
+      "variables": "kept as written"
+    }
+  },
+  "entries": [
+    {
+      "id": "ledger_page",
+      "content": "The old ledger lists every ship since 1790.",
+      "activation": {
+        "mode": "always",
+        "when": {
+          "field": "year",
+          "operator": "gt",
+          "value": 1800
+        }
+      }
+    }
+  ]
+}

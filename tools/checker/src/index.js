@@ -2,7 +2,9 @@
 // MORS checker: one call turns a file into a report that people can read.
 // Runs the same in Node and in the browser; nothing is sent anywhere.
 import { detect, labelFor, cardFromPng, MORS_VERSIONS } from './detect.js';
-import { schemaFindings } from './schema.js';
+import { schemaFindings, chatSchemaFindings, describePath } from './schema.js';
+import { parseJsonl, firstLine, chatFindings, chatReservedFindings, chatStats, lineOf } from './chat.js';
+import { stChatToMors, morsChatToSt, morsChatText, readStChat, isStChatHeader, CHAT_IMPORT_NOTES, CHAT_EXPORT_NOTES, ST_CHAT_VERSION } from './convert/sillytavern-chat.js';
 import { presetFindings, presetProfiles } from './preset.js';
 import { loreFindings, loreReservedFindings, loreUnboundReserved } from './lore.js';
 import { foreignBookFindings, stPresetFindings } from './foreign.js';
@@ -18,8 +20,8 @@ export { loadTrace } from './trace/load.js';
 export { explainTurn, explainEvent, explainRun } from './trace/explain.js';
 export { compareTraces } from './trace/compare.js';
 
-export const CONVERSION_NOTES = { ...LORE_NOTES, ...PRESET_NOTES, ...BAKE_NOTES };
-export { presetQuestions };
+export const CONVERSION_NOTES = { ...LORE_NOTES, ...PRESET_NOTES, ...BAKE_NOTES, ...CHAT_IMPORT_NOTES, ...CHAT_EXPORT_NOTES };
+export { presetQuestions, ST_CHAT_VERSION };
 export { MESSAGES, ENGINES, ENGINE_NOTE, LORE_FEATURES, ST_SETTINGS_DEFAULTS, ST_VERSION };
 
 const LEVEL_RANK = { error: 0, warning: 1, note: 2 };
@@ -74,10 +76,24 @@ export function checkText(text, { filename } = {}) {
   try {
     doc = JSON.parse(text.replace(/^﻿/, ''));
   } catch (e) {
+    // JSON Lines: a MORS chat (Chat §3.1) or a SillyTavern chat file
+    const first = firstLine(text);
+    if (first?.format === 'mors.chat') return checkChatLines(base, text);
+    if (isStChatHeader(first)) return checkStChat(base, text);
     return finish({ ...base, kind: 'invalid', label: 'Not JSON', verdict: 'unknown' }, [{ code: 'json.invalid', where: 'the file', detail: jsonError(text, e) }]);
   }
   const d = detect(doc);
   const report = { ...base, kind: d.kind, label: labelFor(d.kind), version: d.version ?? null };
+
+  if (d.kind === 'chat') {
+    // the JSON equivalent (with `messages`), or a chat file of one line: its header (Chat §3.2)
+    if (Array.isArray(doc.messages)) {
+      const { messages, ...header } = doc;
+      return checkChat(base, header, messages, { equivalent: true });
+    }
+    return checkChatLines(base, text);
+  }
+  if (d.kind === 'st-chat') return checkStChat(base, text);
 
   if (d.kind === 'preset' || d.kind === 'lore' || d.kind === 'trace') {
     const known = MORS_VERSIONS[`mors.${d.kind}`];
@@ -181,6 +197,81 @@ export function checkText(text, { filename } = {}) {
   return finish({ ...report, verdict: 'unknown' }, [{ code: 'format.unknown', where: 'the file', detail: describeUnknown(doc) }]);
 }
 
+/** A MORS chat file (JSON Lines): the lines first (Chat §3.1), then the document. */
+function checkChatLines(base, text) {
+  const { objects, problems } = parseJsonl(text);
+  const lint = problems.filter((p) => p.check !== 'jsonl').map((p) => ({ code: `chat.${p.check}`, spec: 'chat.lint', check: p.check, where: p.line ? `line ${p.line}` : 'the file', detail: p.detail, ...(p.line ? { line: p.line } : {}) }));
+  if (!objects) {
+    const p = problems.find((x) => x.check === 'jsonl');
+    return finish({ ...base, kind: 'chat', label: labelFor('chat'), verdict: 'fail' },
+      [{ code: 'chat.jsonl', spec: 'chat.invalid', check: 'jsonl', where: p.line ? `line ${p.line}` : 'the file', detail: p.detail, ...(p.line ? { line: p.line } : {}) }, ...lint]);
+  }
+  const [header, ...messages] = objects;
+  if ('messages' in header) {
+    return finish({ ...base, kind: 'chat', label: labelFor('chat'), verdict: 'fail' },
+      [{ code: 'chat.jsonl', spec: 'chat.invalid', check: 'jsonl', where: 'line 1', detail: 'the header line has "messages"; in a chat file the messages are the lines after it', line: 1 }, ...lint]);
+  }
+  return checkChat(base, header, messages, { lint });
+}
+
+/** A MORS chat as a header and messages (Chat §16): schema, then the static checks. */
+function checkChat(base, header, messages, { equivalent = false, lint = [] } = {}) {
+  const doc = { ...header, messages };
+  const report = { ...base, kind: 'chat', label: labelFor('chat'), version: header.version ?? null,
+    name: typeof header.title === 'string' ? header.title : typeof header.id === 'string' ? header.id : null };
+  const at = (f) => ({ ...f, where: f.where ?? describePath(doc, f.path), ...(equivalent || f.line ? {} : { line: lineOf(f.path) }) });
+  if (!MORS_VERSIONS['mors.chat'].includes(header.version)) {
+    return finish({ ...report, verdict: 'fail' }, [{ code: 'format.version', where: 'version', detail: `the file says ${JSON.stringify(header.version)}; this checker knows ${MORS_VERSIONS['mors.chat'].join(' and ')}` },
+      ...chatReservedFindings(doc).map(at), ...lint]);
+  }
+  const schema = chatSchemaFindings(header, messages, { equivalent }).map((f) => ({ ...f, spec: 'chat.invalid', check: 'schema' }));
+  // a chat the schema refuses gets its reserved names and no other static check (as Preset §12)
+  const items = [...lint, ...schema, ...chatReservedFindings(doc), ...(schema.length ? [] : chatFindings(doc))].map(at);
+  const errors = items.filter((f) => (f.level ?? messageFor(f.code).level) === 'error').length;
+  const warnings = items.filter((f) => (f.level ?? messageFor(f.code).level) === 'warning').length;
+  if (!errors && !warnings) items.push({ code: 'portable_ok', where: 'the file', detail: '' });
+  report.summary = { stats: chatStats(doc), ...(isObj(header.state) ? { state: header.state.level } : {}) };
+  return finish({ ...report, verdict: errors ? 'fail' : 'pass', conversions: errors ? [] : ['sillytavern-chat'] }, items);
+}
+
+/** A SillyTavern chat file: recognised and counted; `convertToMors` turns it into a MORS chat (Chat Annex A). */
+function checkStChat(base, text) {
+  let lines;
+  try { lines = readStChat(text); } catch (e) {
+    return finish({ ...base, kind: 'st-chat', label: labelFor('st-chat'), verdict: 'unknown' }, [{ code: 'json.invalid', where: 'the file', detail: e.message }]);
+  }
+  const messages = lines.slice(1);
+  const group = messages.some((m) => typeof m.original_avatar === 'string' && m.original_avatar);
+  const swiped = messages.filter((m) => Array.isArray(m.swipes) && m.swipes.length > 1).length;
+  const stats = [`${messages.length} ${messages.length === 1 ? 'message' : 'messages'}`, swiped ? `${swiped} with swipes` : null,
+    group ? 'a group chat' : null, typeof lines[0].chat_metadata?.main_chat === 'string' ? 'a branch' : null].filter(Boolean);
+  return finish({ ...base, kind: 'st-chat', label: labelFor('st-chat'), verdict: 'foreign', summary: { stats }, conversions: ['mors-chat'] },
+    [{ code: 'format.foreign', where: 'the file', detail: labelFor('st-chat') }]);
+}
+
+const isChatText = (input, test) => {
+  if (typeof input !== 'string') return test(input);
+  try { return test(JSON.parse(input.replace(/^﻿/, ''))); } catch { return test(firstLine(input)); }
+};
+
+/**
+ * Convert a SillyTavern chat file (JSON Lines) to MORS Chat 0.1 (Chat Annex A). `source` is the chat a branch came
+ * from (its text and file name), which holds the fork point.
+ */
+export function convertChatToMors(text, { filename, source } = {}) {
+  const { doc, notes } = stChatToMors(text, { filename, source });
+  const out = morsChatText(doc);
+  const name = fileName(typeof filename === 'string' ? filename.replace(/^.*[\\/]/, '').replace(/\.jsonl$/i, '') : 'chat', '.mors.jsonl');
+  return { kind: 'chat', output: doc, text: out, filename: name, notes, from: 'sillytavern', check: checkText(out, { filename: name }) };
+}
+
+/** Convert a MORS chat (JSON Lines, JSON, or the JSON equivalent as an object) to a SillyTavern chat file (Annex A.2). */
+export function convertChatToSillyTavern(input) {
+  // the file name is the title, as SillyTavern names chats; an import of the file takes the title back from it
+  const { lines, text, filename, notes } = morsChatToSt(input);
+  return { kind: 'chat', output: lines, text, filename, notes };
+}
+
 /** A file name without characters that file systems refuse. */
 function fileName(name, suffix) {
   const base = String(name || 'lorebook').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'lorebook';
@@ -197,7 +288,8 @@ function parse(input) {
  * @param {string|object} input
  * @param {{settings?: object, filename?: string}} [opts]
  */
-export function convertToMors(input, { settings, filename, regex } = {}) {
+export function convertToMors(input, { settings, filename, regex, source } = {}) {
+  if (typeof input === 'string' && isChatText(input, isStChatHeader)) return convertChatToMors(input, { filename, source });
   const doc = parse(input);
   const base = typeof filename === 'string' ? filename.replace(/\.(json|png)$/i, '') : undefined;
   if (detect(doc).kind === 'st-preset') {
@@ -221,6 +313,7 @@ export function convertToMors(input, { settings, filename, regex } = {}) {
  * @param {{selection?: object}} [opts]
  */
 export function convertToSillyTavern(input, { selection } = {}) {
+  if (isChatText(input, (h) => h?.format === 'mors.chat')) return convertChatToSillyTavern(input);
   const doc = parse(input);
   if (doc?.format === 'mors.preset') {
     const { file, notes } = bakePresetToSt(doc, { selection: selection ?? {} });

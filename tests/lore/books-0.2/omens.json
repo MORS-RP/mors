@@ -1,0 +1,93 @@
+{
+  "format": "mors.lore",
+  "version": "0.2",
+  "book": {
+    "name": "Omens",
+    "description": "Activation limits and counts, for lore02-max-activations-01 and -02.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "rumour",
+      "content": "The rumour says the drowned bell rings before a wreck.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "rumour"
+            ]
+          }
+        ],
+        "timing": {
+          "max_activations": 2
+        }
+      }
+    },
+    {
+      "id": "omen",
+      "content": "A gull on the church vane is an omen of guests.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "omen"
+            ]
+          }
+        ],
+        "timing": {
+          "max_activations": 2
+        }
+      }
+    },
+    {
+      "id": "relic",
+      "content": "The relic in the harbour chapel is a ship's nail.",
+      "activation": {
+        "mode": "always",
+        "timing": {
+          "sticky": 2,
+          "max_activations": 2
+        }
+      }
+    },
+    {
+      "id": "whisper",
+      "content": "They whisper that the keeper's wife was a seal.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "whisper"
+            ]
+          }
+        ],
+        "when": "activations('whisper') < 1"
+      }
+    },
+    {
+      "id": "echo",
+      "content": "Old stories come back in threes.",
+      "activation": {
+        "mode": "always",
+        "when": "activations('rumour') >= 2"
+      }
+    },
+    {
+      "id": "fresh",
+      "content": "Every crossing season brings one new tale.",
+      "activation": {
+        "mode": "always",
+        "timing": {
+          "max_activations": 1
+        }
+      }
+    }
+  ]
+}

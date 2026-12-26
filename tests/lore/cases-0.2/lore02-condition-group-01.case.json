@@ -1,0 +1,122 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore02-condition-group-01",
+  "description": "Lore 0.2 §6.11 and §6 step 6: a group's `when` \"covers every member of the group with that `name` in its scope\". `north` and `south` share the namespace `harbour`, so `patrol` is one group of the two books, and \"when several items name one group (in several books of a namespace ...), all must hold\": north's item holds (hour 8), south's does not (alarm off), so both members stop with `state_condition` and the group has no candidate. In `lamps` the condition holds, both members are candidates, and `select: \"order\"` gives the group to the higher `order` (`lamp_new`). `customs` is in no group. Inputs written first; expectations derived from the Lore 0.2 first draft twice, blind and independently, and adjudicated (tests/README.md, Lore 0.2). Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "engine": {
+    "level": "S2"
+  },
+  "preset": {
+    "path": "../books-0.2/harbour.preset-state.json"
+  },
+  "state": {
+    "chat": {
+      "hour": 8,
+      "alarm": false
+    }
+  },
+  "books": [
+    {
+      "binding": "north",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books-0.2/north-quay.json"
+      }
+    },
+    {
+      "binding": "south",
+      "kind": "character",
+      "rank": 3,
+      "book": {
+        "path": "../books-0.2/south-quay.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Morning on the quays."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Who is about?"
+    }
+  ],
+  "greeting": 0,
+  "seed": "7",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "north/lamp_new",
+        "south/customs"
+      ]
+    },
+    "texts": {
+      "after_character": "The new quay lamp burns paraffin.\nThe customs shed opens at six."
+    },
+    "decisions": [
+      {
+        "entry": "north/patrol_north",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "state_condition",
+        "via": null,
+        "pass": null,
+        "matched_keys": null
+      },
+      {
+        "entry": "north/lamp_old",
+        "result": "stopped",
+        "stage": "selection",
+        "reason": "group_lost",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "group": {
+          "name": "lamps",
+          "winner": "north/lamp_new"
+        }
+      },
+      {
+        "entry": "north/lamp_new",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 9
+        }
+      },
+      {
+        "entry": "south/patrol_south",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "state_condition",
+        "via": null,
+        "pass": null,
+        "matched_keys": null
+      },
+      {
+        "entry": "south/customs",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 8
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 17,
+    "lore_part": [],
+    "diagnostics": []
+  }
+}

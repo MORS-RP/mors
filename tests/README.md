@@ -352,6 +352,8 @@ No existing row changes; the table's `description` now names revisions 1 and 2. 
 - `lore/roll-vectors.json`: addressed-roll rows for §6.7.
 - `lore/native/sillybunny/`: five informative native snapshots of one build of SillyBunny, a SillyTavern fork (not
   conformance cases).
+- `lore/cases-0.2/` and `lore/books-0.2/`: the Lore 0.2 cases, below ([Lore 0.2](#lore-02)). The cases here are
+  unchanged: a Lore 0.1 book keeps its meaning under Lore 0.2 (its §3.3).
 
 First written by the first independent implementation from the Lore 0.1 text, and released here under CC0.
 Expectations were derived by hand from the text, independently twice, and adjudicated; readings follow the Preset
@@ -419,6 +421,73 @@ Two cases were added for revision 7 (2026-12-25), made the same way and carrying
 Nine cases (`lore-static-no-id-01`, `-02`, `lore-static-reserved-01` to `-04`, `lore-static-regex-03`, `-04` and
 `lore-static-zero-weights-03`) carry their books inline; `lore-static-reserved-04` loads its control book,
 `reserved-ferry.json`, from `lore/books/`. Details: [lore/README.md](lore/README.md).
+
+## Lore 0.2
+
+- `lore/cases-0.2/*.case.json` (`mors.lore.case`, with the members FORMAT marks "Lore 0.2"): sixteen portable cases for
+  the [MORS Lore 0.2](../spec/lore/0.2/spec.md) first draft (2026-12-26), ids starting with `lore02-`:
+  - conditions on entries, read on the snapshot and on `global`, on every route (a matched key, an `always` entry, a
+    sticky entry, an entry whose key is absent), an undeclared variable read as `null`, the three `history` counts,
+    `state_rank`, and an eligible entry whose key is absent that keeps a recursion pass running
+    (`lore02-condition-entry-01`);
+  - a book condition that is falsy beside one that holds, the step-3 order against `invalid` and `disabled`, and a
+    book `level` with a window that the engine's window does not meet (`state.level`) (`lore02-condition-book-01`);
+  - group conditions: one group shared by two books of a namespace, closed by one book's falsy condition, and a group
+    whose condition holds before its selection (`lore02-condition-group-01`);
+  - `timing.max_activations` and `activations()` with MORS State, sticky entries included
+    (`lore02-max-activations-01`), and the same chat for an engine without State, where the limit still holds and the
+    conditions are unsupported (`lore02-max-activations-02`);
+  - an engine without State: conditions on books, groups and entries suppress, effects are reported and not followed
+    (an empty `effects` list reports nothing), a book's captures are reported once (`lore02-unsupported-01`); and
+    `max_activations` under the Keyword profile (feature `timing`) beside a condition (`lore02-unsupported-02`);
+  - effects: the lore part in binding and id order, effects on the preset's namespace through `writers: ["lore"]` and
+    by a book without a namespace, `max_step` against the snapshot, an entry whose effects fail whole
+    (`state.effect_error`), an effect a lock skips (`state.locked`), an entry dropped at placement whose effects are
+    staged, an entry cut by the budget that stages nothing, and `staged` (`lore02-effects-01`); `effect_var`,
+    `state.denied` and `state.missing_dependency` disabling effects, effects on a namespace no owner holds, and a
+    reserved name inside an effect value (`lore02-effects-02`);
+  - the chat inputs (Lore 0.2 §6.10): books left out, an unknown binding and an unknown entry ignored, switches on and
+    off, the chat's `budget.tokens` replacing the host's, a Lore 0.1 book beside a 0.2 book (`lore02-chat-inputs-01`);
+    the chat's `max_entries` keeping the host's `context_fraction`, an invalid entry switched on, a sticky entry
+    switched off (`lore02-chat-inputs-02`);
+  - static checks: seven kinds of condition load errors, a group condition's load error invalidating its members
+    (`lore02-static-01`); State's checks and lints inside `book.state` and `effect_var`, reported by an engine without
+    State, and reserved names where the author owns them (`lore02-static-02`); a book condition with a load error
+    without State (`lore02-static-03`);
+  - a book whose State namespace is refused at bind, which runs as without State (`lore02-namespace-conflict-01`);
+  - a Lore 0.1 book whose reserved `activation.when` and `book.state` a 0.2 engine with State never reads
+    (`lore02-version-01`).
+- `lore/books-0.2/`: the twenty-three books they load (twenty Lore 0.2 books and three Lore 0.1 books bound beside
+  them) and `harbour.preset-state.json`, the State members of the preset that six cases bind (`preset`). One case
+  (`lore02-unsupported-02`) carries its book inline. Every book passes its version's schema; the books that a static
+  check must reject are wrong only in ways the schema cannot see.
+
+`tools/validate.py` checks every Lore 0.2 book against `schemas/lore/0.2/schema.json` (which resolves State's `$defs`
+locally), and every case: where it lives and its id, the paths of its books, the State claim (`engine`), the preset
+against State's `HostDeclarations`, the snapshot (`state`) and `staged` against State's `State`, the chat inputs
+(`lore`), and the expected `lore_part` against State's `LorePart`.
+
+**How they were made.** The inputs of every case were written first, with no expectations. The expectations were then
+derived from the Lore 0.2 draft text twice, by two derivations working independently and blind (neither saw the other,
+the inputs' author's notes, or any implementation), each from Lore 0.2, this format and the parts of State, Logic and
+Trace 0.2 the cases rest on. The two agreed on every value of every case: every slot, text, decision result, stage,
+reason, route, pass, cost, budget figure, lore part, staged state and diagnostic. They differed only in optional
+members, which the adjudication settled by the text: `via`, `pass` and `matched_keys` are listed as `null` on the
+eligibility stops that test them (FORMAT: they "carry no `pass`, `matched_keys` or `via`"); a dropped entry lists its
+`placement`, as `lore-outlet-02` does; a `lore.invalid` lists no `path`, which Lore §6.8 does not give it; and the
+`state.missing_dependency` of a write target lists `namespace`, which State §14 makes normative and
+`state-owner-missing-01` lists. The points where the derivations found the text silent were made explicit in the draft
+before the cases were committed, without changing any expectation: an empty `effects` list is not reported without State
+(§4.2, §6.8), a refused book's write targets are not checked at bind (§4.2), a condition's diagnostics point at the
+member that holds it (§6.8), and `staged` compares `locked` and `namespaces` as `mors.state.case` compares them
+(FORMAT). Each description cites the deciding sections and quotes their sentences, and every quote was checked word for
+word against the texts. No case carries a reading. No implementation of Lore 0.2 exists yet; the MORS Playground's
+engine was not changed for these cases.
+
+**Pins.** The cases follow the MORS Lore 0.2 first draft (spec sha256 `90585390…`, schema `09148b50…`) and FORMAT.md
+`61ebb1d7…`, which changes only the `mors.lore.case` section (the State cases' pin above names the text they follow;
+their section did not change). Of the other modules they read MORS State 0.1 (spec `dd7d6fee…`, schema `cb2c66b1…`, as
+pinned above) and MORS Logic 0.1 (spec `5b91c622…`).
 
 ## State
 

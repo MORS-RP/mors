@@ -1,0 +1,69 @@
+{
+  "format": "mors.lore",
+  "version": "0.2",
+  "book": {
+    "name": "Lighthouse",
+    "description": "Entry switches on an invalid and a sticky entry, and a chat budget that keeps the host's fraction, for lore02-chat-inputs-02.",
+    "language": "en",
+    "license": "CC0-1.0"
+  },
+  "entries": [
+    {
+      "id": "beam",
+      "content": "The beam can be seen eighteen miles out.",
+      "activation": {
+        "mode": "always",
+        "timing": {
+          "max_activations": 9
+        }
+      },
+      "priority": 2
+    },
+    {
+      "id": "foghorn",
+      "content": "The foghorn is tested on Sundays.",
+      "activation": {
+        "mode": "always"
+      },
+      "priority": 1
+    },
+    {
+      "id": "keeper",
+      "content": "The keeper never leaves the light unattended.",
+      "activation": {
+        "mode": "always",
+        "budget_exempt": true
+      }
+    },
+    {
+      "id": "broken",
+      "content": "The broken lens was sent to the city.",
+      "activation": {
+        "mode": "always",
+        "window": {
+          "min_messages": 5,
+          "max_messages": 2
+        }
+      },
+      "enabled": false
+    },
+    {
+      "id": "lens",
+      "content": "The lens floats on a bath of mercury.",
+      "activation": {
+        "mode": "triggered",
+        "triggers": [
+          {
+            "type": "keyword",
+            "keys": [
+              "lens"
+            ]
+          }
+        ],
+        "timing": {
+          "sticky": 3
+        }
+      }
+    }
+  ]
+}

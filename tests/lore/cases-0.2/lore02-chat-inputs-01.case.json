@@ -1,0 +1,167 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore02-chat-inputs-01",
+  "description": "Lore 0.2 §6.10, in an engine without MORS State: `exclude` leaves `rumours` out (\"It is not bound for the run\": its entry has no decision), and the unknown binding `nowhere` is ignored. The switches turn the disabled `cooper` on and `fishmonger` off (`disabled`); the switch for `fair/ghost_train`, which names no entry, is ignored. The chat's `budget.tokens` 30 replaces the host's 1,000 and the host's `max_entries` 10 is kept: by priority, `stalls`, `carousel` and `cooper` fit (28), `lantern_seller` and `tent` are cut. `fair` is a Lore 0.1 book bound beside a 0.2 book (§3.3). Inputs written first; expectations derived from the Lore 0.2 first draft twice, blind and independently, and adjudicated (tests/README.md, Lore 0.2). Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "lore": {
+    "exclude": [
+      "rumours",
+      "nowhere"
+    ],
+    "budget": {
+      "tokens": 30
+    },
+    "entries": {
+      "market/cooper": {
+        "enabled": true
+      },
+      "market/fishmonger": {
+        "enabled": false
+      },
+      "fair/ghost_train": {
+        "enabled": true
+      }
+    }
+  },
+  "books": [
+    {
+      "binding": "fair",
+      "kind": "chat",
+      "rank": 1,
+      "book": {
+        "path": "../books-0.2/fairground.json"
+      }
+    },
+    {
+      "binding": "market",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books-0.2/market-day.json"
+      }
+    },
+    {
+      "binding": "rumours",
+      "kind": "persona",
+      "rank": 3,
+      "book": {
+        "path": "../books-0.2/rumour-mill.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "It is market day."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Let's walk the quay."
+    }
+  ],
+  "greeting": 0,
+  "seed": "7",
+  "budget": {
+    "tokens": 1000,
+    "max_entries": 10
+  },
+  "cost": {
+    "kind": "fixed",
+    "costs": {
+      "market/stalls": 10,
+      "market/fishmonger": 10,
+      "market/cooper": 10,
+      "market/lantern_seller": 10,
+      "fair/carousel": 8,
+      "fair/tent": 8
+    }
+  },
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "fair/carousel",
+        "market/cooper",
+        "market/stalls"
+      ]
+    },
+    "texts": {
+      "after_character": "The carousel plays the same three tunes.\nThe cooper mends barrels behind the inn.\nStalls line the quay from the fish steps to the chapel."
+    },
+    "decisions": [
+      {
+        "entry": "fair/carousel",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 8
+        }
+      },
+      {
+        "entry": "fair/tent",
+        "result": "stopped",
+        "stage": "admission",
+        "reason": "budget_cut",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 8,
+          "left": 2
+        }
+      },
+      {
+        "entry": "market/stalls",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 10
+        }
+      },
+      {
+        "entry": "market/fishmonger",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "disabled"
+      },
+      {
+        "entry": "market/cooper",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 10
+        }
+      },
+      {
+        "entry": "market/lantern_seller",
+        "result": "stopped",
+        "stage": "admission",
+        "reason": "budget_cut",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 10,
+          "left": 2
+        }
+      }
+    ],
+    "no_decision": [
+      "rumours/gossip"
+    ],
+    "passes": 1,
+    "budget_used": 28,
+    "diagnostics": []
+  }
+}

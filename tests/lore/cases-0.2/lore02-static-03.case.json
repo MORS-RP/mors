@@ -1,0 +1,104 @@
+{
+  "format": "mors.lore.case",
+  "version": "0.1",
+  "id": "lore02-static-03",
+  "description": "Lore 0.2 §3.1, §4.2 and §6.8, in an engine without MORS State: `old`'s `book.when` has a syntax error, one `logic.parse` with the binding id at `/book/when`, which makes every entry of the book invalid, the disabled `old_crane` included (`invalid` wins). In `new`, `new_quay`'s condition loads and is suppressed, since the engine has no State; `new_crane` is delivered. Inputs written first; expectations derived from the Lore 0.2 first draft twice, blind and independently, and adjudicated (tests/README.md, Lore 0.2). Original material (CC0).",
+  "policy": "portable",
+  "profile": "extended",
+  "books": [
+    {
+      "binding": "old",
+      "kind": "character",
+      "rank": 2,
+      "book": {
+        "path": "../books-0.2/old-harbour.json"
+      }
+    },
+    {
+      "binding": "new",
+      "kind": "character",
+      "rank": 3,
+      "book": {
+        "path": "../books-0.2/new-harbour.json"
+      }
+    }
+  ],
+  "chat": [
+    {
+      "id": "m0",
+      "name": "Maren",
+      "role": "assistant",
+      "text": "Two harbours, old and new."
+    },
+    {
+      "id": "m1",
+      "name": "Tobin",
+      "role": "user",
+      "text": "Show me the steps."
+    }
+  ],
+  "greeting": 0,
+  "seed": "7",
+  "expect": {
+    "by_slot": {
+      "after_character": [
+        "new/new_crane"
+      ]
+    },
+    "texts": {
+      "after_character": "The new crane lifts ten tons."
+    },
+    "decisions": [
+      {
+        "entry": "old/old_wall",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      },
+      {
+        "entry": "old/old_steps",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      },
+      {
+        "entry": "old/old_crane",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "invalid"
+      },
+      {
+        "entry": "new/new_quay",
+        "result": "stopped",
+        "stage": "eligibility",
+        "reason": "unsupported_condition"
+      },
+      {
+        "entry": "new/new_crane",
+        "result": "delivered",
+        "via": "constant",
+        "pass": 0,
+        "matched_keys": [],
+        "cost": {
+          "units": 8
+        }
+      }
+    ],
+    "passes": 1,
+    "budget_used": 8,
+    "diagnostics": [
+      {
+        "code": "logic.parse",
+        "level": "error",
+        "ref": "old",
+        "path": "/book/when"
+      },
+      {
+        "code": "lore.unsupported",
+        "level": "warning",
+        "ref": "new/new_quay",
+        "feature": "when"
+      }
+    ]
+  }
+}
