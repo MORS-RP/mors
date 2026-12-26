@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Which lorebook features other apps can express, taken from the mapping tables in MORS Lore 0.1 §7 and §7.1,
+// Which lorebook features other apps can express, taken from the mapping tables in MORS Lore 0.1 and 0.2 §7, §7.1 and §7.2,
 // which cite each app's public documentation (December 2026). Not yet tested against the apps.
 //   yes    = the app has this feature
 //   partly = the app has it with a difference (see the note), or the book keeps working with a fallback
@@ -86,7 +86,22 @@ export const LORE_FEATURES = {
   },
   max_entries: { label: 'Cap on activated entries', support: ['?', 'yes', 'yes', '?', '?', '?', '?'] },
   retrieval: { label: 'Retrieval (embeddings)', support: ['yes', 'yes', 'yes', 'no', 'no', 'no', 'no'] },
+  max_activations: {
+    label: 'A limit on how often an entry fires',
+    support: ['no', 'no', 'yes', 'no', 'no', 'no', 'no'],
+    note: 'Marinara Engine calls it "Ephemeral".',
+  },
+  conditions: {
+    label: 'Conditions on chat state',
+    support: ['no', 'no', 'partly', 'no', '?', 'no', 'no'],
+    note: 'Marinara Engine has activation conditions on its game state, without a place in its editor. Elsewhere the text is wrapped in {{if}} instead.',
+  },
+  effects: { label: 'Entries that change chat state', support: ['no', 'no', 'no', 'no', '?', 'no', 'no'] },
+  book_captures: { label: 'Captures in the lorebook', support: ['no', 'no', 'no', 'no', 'no', 'no', 'no'] },
 };
+
+// MORS State features of Lore 0.2: not part of a Lore profile (Lore 0.2 §4.1)
+const STATE_FEATURES = new Set(['conditions', 'effects', 'book_captures']);
 
 const EXAMPLE_SLOTS = new Set(['before_examples', 'after_examples']);
 const APPEND_SLOTS = new Set(['personality_append', 'scenario_append']);
@@ -102,8 +117,13 @@ export function loreFeatures(book) {
   const budget = book.scan?.budget;
   if (budget && (budget.tokens !== undefined || budget.context_fraction !== undefined)) used.add('budget_book');
   if (budget?.max_entries !== undefined) used.add('max_entries');
+  if (typeof book.book?.when === 'string' || (book.groups ?? []).length) used.add('conditions');
+  if ((book.book?.state?.captures ?? []).length) used.add('book_captures');
   for (const e of book.entries ?? []) {
     const a = e.activation ?? {};
+    if (book.version === '0.2' && typeof a.when === 'string') used.add('conditions');
+    if ((e.effects ?? []).length) used.add('effects');
+    if (a.timing?.max_activations !== undefined) used.add('max_activations');
     if (a.secondary) {
       used.add('secondary');
       if (a.secondary.logic !== 'and_any') used.add('secondary_logic');
@@ -135,14 +155,16 @@ export function loreFeatures(book) {
   return Object.keys(LORE_FEATURES).filter((f) => used.has(f));
 }
 
-/** Lowest Lore profile that reads the book as intended (Lore §4.1). */
+/** Lowest Lore profile that reads the book as intended (Lore §4.1), with "+ State" when it needs MORS State (0.2). */
 export function loreProfile(features, book) {
+  const state = features.some((f) => STATE_FEATURES.has(f)) ? ' + State' : '';
+  const base = features.filter((f) => !STATE_FEATURES.has(f));
   const keywordOnly = new Set(['secondary', 'secondary_logic', 'prefix', 'window_min', 'window_max', 'greetings',
     'budget_book', 'max_entries', 'retrieval']);
-  if (features.some((f) => !keywordOnly.has(f))) return 'Extended';
+  if (base.some((f) => !keywordOnly.has(f))) return `Extended${state}`;
   const usesActivation = (book.entries ?? []).some((e) => e.activation && e.activation.mode !== 'manual') || book.scan;
-  if (usesActivation || features.some((f) => f !== 'retrieval')) return 'Keyword';
-  return 'Core';
+  if (usesActivation || base.some((f) => f !== 'retrieval')) return `Keyword${state}`;
+  return `Core${state}`;
 }
 
 /** Per engine: how many used features are yes / partly / no / unknown. */

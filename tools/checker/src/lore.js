@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-// Static checks of a MORS lorebook (Lore 0.1 §3.1) and notes for creators about behaviour that differs between apps.
+// Static checks of a MORS lorebook (Lore 0.1 and 0.2 §3.1) and notes for creators about behaviour that differs between
+// apps. The State host of Lore 0.2 (conditions, book.state, effects) is checked in lore-state.js.
 import { objs, isObj, walk, pointer, CONNECTION_NAMES, foreignTemplateAt, firstMacro } from './common.js';
 import { compileError, portableProblems, backtrackingFeatures, countProblems } from './regex.js';
 import { position } from './logic.js';
+import { loreStateFindings } from './lore-state.js';
 
 const entryLabel = (e, index) => {
   if (typeof e.title === 'string' && e.title.trim()) return `entry "${e.title.trim()}"`;
@@ -47,6 +49,8 @@ export function loreReservedFindings(doc) {
     if (parts[0] === 'book' && parts[1] === 'state' && parts.length > 2) return;
     const inEntry = parts[0] === 'entries' && typeof parts[1] === 'number' && isObj(doc.entries?.[parts[1]]);
     if (inEntry && parts[2] === 'activation' && parts[3] === 'when' && parts.length > 4) return;
+    // Lore 0.2 §3.2: the values of an entry's effects are the author's data too
+    if (inEntry && parts[2] === 'effects' && (parts[4] === 'value' || parts[4] === 'with') && parts.length > 5) return;
     const owner = inEntry ? parts[1] : 'book';
     if (seen.has(owner)) return;
     seen.add(owner);
@@ -180,12 +184,25 @@ export function loreFindings(doc, { schemaInvalid = new Set(), reservedInvalid =
     }
   });
 
+  // Lore 0.2: the State host (conditions, book.state, effects). A condition's load error makes the entries it covers
+  // invalid (§3.1), which the group checks below must see
+  const conditionInvalid = new Set();
+  if (doc.version === '0.2') {
+    const st = loreStateFindings(doc);
+    out.push(...st.items);
+    for (const i of st.invalid) conditionInvalid.add(i);
+    const a = (e) => (isObj(e.activation) ? e.activation : {});
+    const usesState = typeof doc.book?.when === 'string' || objs(doc.groups).length > 0 || isObj(doc.book?.state)
+      || entries.some(({ item: e }) => typeof a(e).when === 'string' || objs(e.effects).length > 0);
+    if (usesState) add('lore_state', 'the book', 'conditions, effects or state declarations', {});
+  }
+
   // a group's select is that of its first member in id order that is valid apart from zero_weights, candidate or
   // not (§6 step 6). The invalid set is built before zero_weights runs, so the load-time and run-time select agree. A
   // group with no such member has no select: no group_select and no zero_weights. Only a group the book holds whole
   // (no namespace) that picks by weight can be checked for zero weights (§3.1)
   const ownGroups = typeof doc.book?.namespace !== 'string';
-  const invalid = new Set([...schemaInvalid, ...reservedInvalid,
+  const invalid = new Set([...schemaInvalid, ...reservedInvalid, ...conditionInvalid,
     ...out.filter((f) => f.spec === 'lore.invalid' && typeof f.ix === 'number').map((f) => f.ix)]);
   const differs = new Map(); // entry index -> { m, groups: [[name, select]] }
   const zeroSeen = new Set();

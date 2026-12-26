@@ -280,6 +280,24 @@ export const MESSAGES = {
     explain: 'The entry waits for a trigger, but it has no keys, patterns or tags to be triggered by.',
     fix: 'Add keys, make the entry always on, or remove it.',
   },
+  'state_check': {
+    level: 'error',
+    title: 'A state declaration or effect that breaks a rule',
+    explain: 'The lorebook\'s chat variables (book.state) or an entry\'s effects break a rule of MORS State: a variable declared twice, a constraint that doesn\'t fit the type, a reserved namespace, or a write to a variable the book may not write. Apps skip the broken declaration; an entry with a broken effect still fires, without its effects.',
+    fix: 'Fix the declaration the finding names, or write to a variable the book declares or lists in book.state.uses.',
+  },
+  'state_lint': {
+    level: 'warning',
+    title: 'A state declaration to look at',
+    explain: 'The declaration is valid, but something about it will surprise readers: a default outside the variable\'s own limits (it is corrected where it is used), or a list that keeps growing because nothing caps it.',
+    fix: 'Bring the default inside the limits, or give the list a "max".',
+  },
+  'lore_state': {
+    level: 'note',
+    title: 'Uses chat state (MORS Lore 0.2)',
+    explain: 'This lorebook has conditions on chat state, effects that change it, or its own chat variables. Apps that implement MORS State follow them; an app without it leaves out every entry a condition covers, and fires the others without their effects.',
+    fix: 'Nothing to change. Keep entries that must always work free of conditions.',
+  },
   'foreign_regex': {
     level: 'warning',
     title: 'A regex key may not carry over',

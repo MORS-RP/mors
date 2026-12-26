@@ -37,13 +37,15 @@ What it checks:
 
 - **Schema**: the file has the shape the standard expects. Errors are reported for the form the author meant
   (an option with `"type": "toggle"` is checked as a toggle), not for every alternative.
-- **Static checks** of Preset 0.1 §3–§12 and Lore 0.1 §3.1: shared ids, groups, choice ranges and defaults, placement
+- **Static checks** of Preset 0.1 §3–§12 and Lore 0.1 and 0.2 §3.1 (for Lore 0.2 also its conditions, MORS State's
+  checks inside `book.state` and the targets of entry effects): shared ids, groups, choice ranges and defaults, placement
   switches, history blocks, declared variables, MORS Logic tags and roots (§7.8, MORS Logic §10), regex validity and
   the portable profile (§10.4, MORS Logic §7), foreign templates (§11), connection fields (§12). `spec` and `check` on each finding give the
   diagnostic code and check name used by the specifications.
 - **Notes for creators**: settings that apps read differently (scan depth, whole-word matching, recursion 0,
   SillyTavern `delay`, chance inside groups, macros in entry text).
-- **Where it works**: the profiles a preset needs (§13), the lowest Lore profile for a book (§4.1), and which apps can
+- **Where it works**: the profiles a preset needs (§13), the lowest Lore profile for a book (§4.1; "+ State" for a
+  Lore 0.2 book with conditions, effects or captures), and which apps can
   express each lorebook feature it uses. The app table in [`src/engines.js`](src/engines.js) comes from the mapping
   tables in Lore 0.1 §7, which cite each app's public documentation; it has not been tested against the apps yet.
   Corrections are welcome.
@@ -75,6 +77,11 @@ same behaviour, not just the same fields:
 - SillyTavern-only settings (delay until recursion, generation-type filters, character filters, automation ids, regex
   secondary keys) are kept in `extensions["x-st"]`, so SillyTavern -> MORS -> SillyTavern gives the same file apart
   from the losses the converter announces.
+
+The converter writes MORS Lore 0.1: no SillyTavern setting needs a member that Lore 0.2 adds. A Lore 0.2 book converted
+to SillyTavern keeps its entries, but SillyTavern can't check conditions on chat state or limit how often an entry
+fires, so the entries a condition or `max_activations` covers are written switched off, and effects and the book's
+own variables are reported as lost (Lore 0.2 §3.3, §7).
 
 Every conversion returns `notes` in plain language: what doesn't carry over, what changed on the way, and what to set
 in the other app. Behavioural equivalence will be checked against a reference engine once one implements Lore 0.1;
