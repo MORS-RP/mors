@@ -25,6 +25,16 @@ export { MESSAGES, ENGINES, ENGINE_NOTE, LORE_FEATURES, ST_SETTINGS_DEFAULTS, ST
 const LEVEL_RANK = { error: 0, warning: 1, note: 2 };
 const PROFILE_LABEL = { core: 'Core', logic: 'Logic', state: 'State', transforms: 'Transforms' };
 
+/**
+ * A state level as people read it (Preset §9.6, §13): "S1", or "S2 within window 20" for
+ * `{ "level": "S2", "window": 20 }`; null for a value that is not a level.
+ */
+export function stateLevelLabel(level) {
+  if (typeof level === 'string') return level;
+  if (isObj(level)) return `${typeof level.level === 'string' ? level.level : 'S2'} within window ${level.window ?? '?'}`;
+  return null;
+}
+
 function finish(report, raw) {
   const seen = new Set();
   const items = [];
@@ -107,7 +117,8 @@ export function checkText(text, { filename } = {}) {
       report.summary = {
         stats: [count(doc.options, 'option'), count(doc.blocks, 'block'), count(doc.captures, 'capture'), count(doc.transforms, 'transform')].filter(Boolean),
         profiles: ['core', 'logic', 'state', 'transforms'].filter((p) => needs.has(p)).map((p) => PROFILE_LABEL[p]),
-        state: doc.requires?.state ?? (needs.has('state') ? 'S1' : 'S0'),
+        // the lowest level the preset supports: what it declares, else S1 when it uses State (§9.6, §13)
+        state: stateLevelLabel(doc.requires?.state) ?? (needs.has('state') ? 'S1' : 'S0'),
       };
     } else if (d.kind === 'lore') {
       // reserved names are checked on any book, the schema's verdict aside ("fails both checks", Lore §3.2). A book

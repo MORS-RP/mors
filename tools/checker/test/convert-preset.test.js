@@ -110,6 +110,31 @@ test('regex scripts become transforms', () => {
   assert.equal(t.sticky_flag.enabled, false);
 });
 
+test('SillyTavern variables become "any" declarations, so refusing writes of the wrong type (Preset revision 16) changes nothing', () => {
+  // Preset §9.2: a write that does not fit the declared type is refused, and a capture without `as` resolves by type
+  // (State §6.3). SillyTavern variables hold whatever text a macro wrote, so every chat and turn variable the
+  // converter declares must be "any", and its tracker captures must write "any" variables without `as`.
+  const tracker = { id: 'turns-id', scriptName: 'Turn tracker', findRegex: '/\\[TURNS: (\\d{1,3})\\]/g', replaceString: '{{setvar::sea_turns::$1}}',
+    placement: [2], disabled: false, markdownOnly: false, promptOnly: false, runOnEdit: true, substituteRegex: 0, trimStrings: [] };
+  const r = convertToMors(read(`${here}st-preset-full.json`), { filename: 'Harbour Inn.json', regex: [tracker] });
+  assert.equal(r.check.verdict, 'pass', JSON.stringify(r.check.items.filter((i) => i.level === 'error')));
+  const vars = r.output.variables;
+  const written = vars.filter((v) => v.scope === 'chat' || v.scope === 'turn');
+  assert.deepEqual(written.map((v) => `${v.scope}.${v.name}`), ['turn.style', 'chat.sea_turns', 'chat.flag_storm']);
+  assert.ok(written.every((v) => v.type === 'any'), JSON.stringify(written));
+  // globals are read-only in 0.1; without a type they are "any" too (State §3.1)
+  assert.ok(vars.filter((v) => v.scope === 'global').every((v) => v.type === undefined || v.type === 'any'));
+  const ops = r.output.captures.flatMap((c) => c.ops);
+  assert.deepEqual(ops, [{ op: 'set', var: 'chat.sea_turns', value: '$1' }]);
+  const declared = new Map(vars.map((v) => [`${v.scope}.${v.name}`, v]));
+  for (const op of ops) {
+    assert.equal(op.as, undefined);
+    assert.equal(declared.get(op.var).type, 'any', op.var);
+  }
+  // an "any" variable takes no constraints: no State lint, and no default of the wrong type
+  assert.ok(!r.check.items.some((i) => i.spec === 'state.lint' || i.spec === 'logic.type'), JSON.stringify(r.check.items));
+});
+
 test('connection settings never reach the file; SillyTavern-only settings are kept', () => {
   const { output: doc, text } = convert();
   for (const s of ['openrouter', 'proxy.example', 'reverse_proxy', 'proxy_password', 'custom_url', 'chat_completion_source', 'sk-not-real']) {

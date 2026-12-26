@@ -4,13 +4,18 @@
 // Not a full parser: it finds the mistakes creators make most often and points at them.
 import { compileError, portableProblems, backtrackingFeatures, countProblems } from './regex.js';
 import { parseExpr } from './expr.js';
+import { parseDeclPath, typeOf } from './state.js';
+import { isObj } from './common.js';
 
-export const ROOTS = new Set(['opt', 'turn', 'chat', 'global', 'char', 'user', 'card', 'persona', 'gen', 'model',
+export const ROOTS = new Set(['opt', 'turn', 'chat', 'state', 'global', 'char', 'user', 'card', 'persona', 'gen', 'model',
   'history', 'time', 'group', 'source']);
 export const FUNCS = new Set(['len', 'has', 'default', 'lower', 'upper', 'trim', 'contains', 'starts_with', 'ends_with',
   'replace', 'matches', 'split', 'join', 'number', 'text', 'round', 'min', 'max', 'abs', 'push', 'remove', 'slice', 'keys',
-  'get', 'choice_label', 'choice_text', 'random', 'weighted', 'randint', 'roll', 'pick']);
+  'get', 'choice_label', 'choice_text', 'random', 'weighted', 'randint', 'roll', 'pick',
+  'state_label', 'state_rank', 'state_instructions']);
 const RANDOM = new Set(['random', 'weighted', 'randint', 'roll', 'pick']);
+// MORS State §3.7: they look up declarations, so they read nothing and are allowed wherever their path's root is
+const STATE_FUNCS = new Map([['state_label', 2], ['state_rank', 2], ['state_instructions', 1]]);
 const RESERVED = new Set(['and', 'or', 'not', 'in', 'true', 'false', 'null']);
 
 /** Split a template into tags; strings inside tags may contain "}}". */
@@ -110,21 +115,128 @@ function namesIn(expr) {
  * @param {string} src
  * Kinds: template (block content), when (block when), option-when, capture-when (also transform when), and
  * transform-template (find / replace: output tags and comments only, transform roots, no random functions).
+ * `ctx`: choiceIds, optionIds, multiIds, chatVars (declared chat variable names), and for MORS State: deps (Map of
+ * the keys in `uses` to a Set of their listed variables, or null) and chatDecls (Map of chat variable declarations).
  * @param {{kind: string, where: string, ctx: object}} o
  * @returns {Array<{code: string, check?: string, where: string, detail: string, pos?: object}>}
  */
 export function checkLogic(src, { kind, where, ctx }) {
   const found = [];
   const add = (code, detail, offset, check) => found.push({ code, check, where, detail, pos: offset == null ? undefined : position(src, offset) });
+  // Preset §7.8: wherever an expression may read `chat`, it may read `state` too
   const allowed = {
     template: null, // every root
     when: new Set([...ROOTS].filter((r) => r !== 'turn' && r !== 'source')),
     'option-when': new Set(['opt']),
-    'capture-when': new Set(['opt', 'chat']),
-    'transform-template': new Set(['opt', 'chat', 'global', 'char', 'user']),
+    'capture-when': new Set(['opt', 'chat', 'state']),
+    'transform-template': new Set(['opt', 'chat', 'state', 'global', 'char', 'user']),
   }[kind];
+  const mayRead = (root) => !allowed || allowed.has(root);
+  const deps = ctx.deps instanceof Map ? ctx.deps : new Map();
+  const chatDecls = ctx.chatDecls instanceof Map ? ctx.chatDecls : new Map();
   const isCondition = kind !== 'template';
   const isTransform = kind === 'transform-template';
+  const listed = (set) => [...set].map((v) => `"${v}"`).join(', ') || 'none';
+
+  // MORS State §4.2, Preset §7.3: a read of `state.<key>` needs the key in `uses`, and a literal variable name in its
+  // `variables` when they are given; the whole `state` root is never read. The error is at the root name.
+  const stateRead = (at, keys) => {
+    const lit = (k) => (k && k.op === 'lit' && (typeof k.v === 'string' || typeof k.v === 'number') ? String(k.v) : null);
+    const key = lit(keys[0]);
+    if (key === null) { add('logic.parse', 'the whole "state" root can\'t be read: name a namespace and a variable, state.<key>.<name>', at, 'state_root'); return; }
+    if (key === 'chat') { add('logic.parse', 'state.chat is not a path: the preset\'s own variables are read as chat.<name>', at, 'state_chat'); return; }
+    if (!deps.has(key)) { add('logic.parse', `state.${key} is read, but "${key}" is not listed in "uses"`, at, 'state_uses'); return; }
+    const vars = deps.get(key).variables;
+    const name = lit(keys[1]);
+    if (vars && name !== null && !vars.has(name)) add('logic.parse', `state.${key}.${name} is read, but the dependency on "${key}" lists only ${listed(vars)}`, at, 'state_variable');
+  };
+
+  // MORS State §3.7, Preset §7.5: state_label, state_rank and state_instructions take a declaration path in quotes
+  const stateCall = (n, base) => {
+    const want = STATE_FUNCS.get(n.f);
+    if (n.args.length !== want) add('logic.parse', `${n.f}() takes ${want === 1 ? 'one argument' : 'two arguments'}`, base + n.close, 'arity');
+    const a = n.args[0];
+    if (!a || a.op !== 'lit' || typeof a.v !== 'string') {
+      add('logic.parse', `${n.f}() needs a declaration path in quotes as its first argument, such as 'chat.tension'`, base + n.at, 'state_path');
+      return;
+    }
+    const at = base + a.at;
+    const bad = (detail, check = 'state_path') => add('logic.parse', detail, at, check);
+    const p = parseDeclPath(a.v);
+    if (!p) { bad(`'${a.v}' is not a declaration path: write 'chat.<name>' or 'state.<key>.<name>', then .<field> or [] for what is inside`); return; }
+    if (!mayRead(p.root)) { bad(`'${a.v}' starts at "${p.root}", which can't be read here`); return; }
+    if (n.f === 'state_instructions' && p.segments.length) { bad(`state_instructions() names a variable, and '${a.v}' goes inside one: write '${p.root === 'chat' ? 'chat' : `state.${p.key}`}.${p.name}', without .<field> or []`); return; }
+    if (p.root === 'state') {
+      // another owner's declarations are not in this file: only the dependency can be checked
+      if (p.key === 'chat') bad(`'${a.v}' is not a path: the preset's own variables are named 'chat.${p.name}'`);
+      else if (!deps.has(p.key)) bad(`'${a.v}' names the namespace "${p.key}", which is not listed in "uses"`);
+      else if (deps.get(p.key).variables && !deps.get(p.key).variables.has(p.name)) bad(`'${a.v}' names "${p.name}", but the dependency on "${p.key}" lists only ${listed(deps.get(p.key).variables)}`);
+      return;
+    }
+    let t = chatDecls.get(p.name);
+    if (!t) {
+      bad(ctx.brokenChat?.has(p.name) ? `'${a.v}' names chat.${p.name}, whose declaration has a mistake, so it counts as not declared`
+        : `'${a.v}' names chat.${p.name}, which is not a declared chat variable`);
+      return;
+    }
+    let shown = `chat.${p.name}`;
+    for (const s of p.segments) {
+      const type = typeOf(t);
+      if (s === '[]') {
+        if (type === 'list') t = isObj(t.items) ? t.items : {};
+        else if (type === 'map') t = isObj(t.values) ? t.values : {};
+        else { bad(`${shown} is ${type === 'any' ? 'of type "any"' : `a ${type}`}, not a list or a map, so [] names nothing in it`); return; }
+      } else if (type === 'map' && isObj(t.fields) && Object.hasOwn(t.fields, s) && isObj(t.fields[s])) t = t.fields[s];
+      else { bad(`${shown} declares no field "${s}"`); return; }
+      shown += s === '[]' ? '[]' : `.${s}`;
+    }
+    if (n.f === 'state_rank' && !(typeOf(t) === 'text' && Array.isArray(t.enum) && t.ordered === true)) {
+      bad(`state_rank() needs an ordered enum (an "enum" with "ordered": true), and ${shown} is not one`, 'state_rank');
+    }
+  };
+
+  // walk a parsed expression for reads of `state` and calls of the State functions
+  const checkState = (tree, base, locals) => {
+    const visit = (n) => {
+      if (!n || typeof n !== 'object') return;
+      if (n.op === 'name') {
+        if (n.v === 'state' && !locals.has('state') && mayRead('state')) stateRead(base + n.at, []);
+        return;
+      }
+      if (n.op === 'get') {
+        const keys = [];
+        let x = n;
+        while (x.op === 'get') { keys.unshift(x.key); x = x.x; }
+        if (x.op === 'name' && x.v === 'state' && !locals.has('state')) {
+          if (mayRead('state')) stateRead(base + x.at, keys);
+          keys.forEach(visit);
+          return;
+        }
+        visit(n.x);
+        visit(n.key);
+        return;
+      }
+      if (n.op === 'call') {
+        if (STATE_FUNCS.has(n.f)) stateCall(n, base);
+        n.args.forEach(visit);
+        return;
+      }
+      if (n.op === 'list') { n.items.forEach(visit); return; }
+      for (const k of ['x', 'l', 'r', 'c', 'a', 'b']) if (n[k]) visit(n[k]);
+    };
+    visit(tree);
+  };
+
+  // MORS State §4.3, Preset §7.1: `#set state.<key>.<name>` needs the key in `uses` (and the variable in its
+  // `variables` when given); `state.<key>` alone and `state.chat.<name>` name no variable. The error is at the target.
+  const stateTarget = (target, at) => {
+    const [, key, name] = target;
+    if (!key) add('logic.parse', '"state" alone names no variable: write state.<key>.<name>', at, 'state_target');
+    else if (key === 'chat') add('logic.parse', `state.chat is not a path: write chat.${target.slice(2).join('.') || '<name>'}`, at, 'state_target');
+    else if (!name) add('logic.parse', `state.${key} names a namespace, not a variable: write state.${key}.<name>`, at, 'state_target');
+    else if (!deps.has(key)) add('logic.parse', `state.${key}.${name} can't be written: "${key}" is not listed in "uses"`, at, 'state_target');
+    else if (deps.get(key).variables && !deps.get(key).variables.has(name)) add('logic.parse', `state.${key}.${name} can't be written: the dependency on "${key}" lists only ${listed(deps.get(key).variables)}`, at, 'state_target');
+  };
 
   // `base`: the offset of the expression in the source, so a syntax error points inside it (MORS Logic §10)
   const checkExpr = (expr, offset, locals, base = offset ?? 0) => {
@@ -166,6 +278,7 @@ export function checkLogic(src, { kind, where, ctx }) {
       }
       return;
     }
+    checkState(parseExpr(expr, { positions: true }), base, locals);
     // == or != between a multi-select choice and a string literal is never true (§4.1)
     const blanked = expr.replace(/'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"/g, (m) => m[0] + ' '.repeat(m.length - 2) + m[0]);
     const eqs = /\bopt\.([A-Za-z0-9_]+)\s*(==|!=)\s*['"]|['"]\s*(==|!=)\s*opt\.([A-Za-z0-9_]+)\b/g;
@@ -203,7 +316,14 @@ export function checkLogic(src, { kind, where, ctx }) {
     if (h === '#else') { if (stack.at(-1)?.tag !== 'if') add('logic.parse', '{{#else}} outside an {{#if}}', t.at, 'unbalanced'); continue; }
     if (h === '/if') { if (stack.pop()?.tag !== 'if') add('logic.parse', '{{/if}} without {{#if}}', t.at, 'unbalanced'); continue; }
     if ((m = h.match(/^#each\s+([A-Za-z][A-Za-z0-9_]*)\s+in\s+([\s\S]+)$/))) {
-      stack.push({ tag: 'each', at: t.at, name: m[1] }); checkExpr(m[2], t.at, locals, at(m[2])); locals.add(m[1]); locals.add('loop'); continue;
+      // MORS Logic §10: a loop name that is a root (such as `state`, a root since Preset revision 16), a reserved word
+      // or `loop` is an error at the name
+      const badName = ROOTS.has(m[1]) || RESERVED.has(m[1]) || m[1] === 'loop';
+      if (badName) {
+        add('logic.parse', `"${m[1]}" can't name a loop: it is ${ROOTS.has(m[1]) ? 'a root' : m[1] === 'loop' ? 'the name of the loop\'s own information' : 'a reserved word'}`, at(h) + h.match(/^#each\s+/)[0].length, 'loop_name');
+      }
+      // a name that is not a valid loop name is not bound inside the loop
+      stack.push({ tag: 'each', at: t.at, name: badName ? null : m[1] }); checkExpr(m[2], t.at, locals, at(m[2])); if (!badName) locals.add(m[1]); locals.add('loop'); continue;
     }
     if (h === '/each') {
       const top = stack.pop();
@@ -217,8 +337,12 @@ export function checkLogic(src, { kind, where, ctx }) {
     }
     if ((m = h.match(/^#set\s+([A-Za-z][A-Za-z0-9_.]*)\s*(=\s*([\s\S]+))?$/))) {
       const target = m[1].split('.');
-      if (!['turn', 'chat'].includes(target[0]) || target.length < 2) add('logic.parse', `can't write "${m[1]}" (only turn.* and chat.*)`, t.at, 'bad_target');
-      else if (target[0] === 'chat' && !ctx.chatVars.has(target[1])) add('logic.parse', `chat.${target[1]} is not declared in "variables"`, t.at, 'undeclared_chat');
+      if (target[0] === 'state') stateTarget(target, src.indexOf(m[1], t.at));
+      else if (!['turn', 'chat'].includes(target[0]) || target.length < 2) add('logic.parse', `can't write "${m[1]}" (only turn.*, chat.* and state.<key>.*)`, t.at, 'bad_target');
+      else if (target[0] === 'chat' && !ctx.chatVars.has(target[1])) {
+        // a declaration that fails a State check is skipped: its namespace has no such variable (Preset §7.8)
+        add('logic.parse', ctx.brokenChat?.has(target[1]) ? `chat.${target[1]} has a mistake in its declaration, so it counts as not declared` : `chat.${target[1]} is not declared in "variables"`, t.at, 'undeclared_chat');
+      }
       if (m[3]) checkExpr(m[3], t.at, locals, at(m[3])); else stack.push({ tag: 'set', at: t.at });
       continue;
     }
