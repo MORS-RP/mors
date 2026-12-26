@@ -3,6 +3,10 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- Docs: a "Help shape MORS" page (what to try, by who you are; what helps most; where the drafts need people; where to
+  write), linked from a new first screen on the home page ("Lorebooks and presets you can carry, and check"; Start
+  here, Help shape MORS, Explore a trace; "Usable today" and "Still being designed") and from the sidebar. The README
+  and What is MORS say that the three implementations were written by AI coding agents under the editor's direction.
 - Docs, accuracy (from an outside read of the site before inviting maintainers):
   - **Compatibility.** The home page and Start here no longer promise that every app runs a file the same way: apps
     that support the same features do, and what doesn't carry over is said.

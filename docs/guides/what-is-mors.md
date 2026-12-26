@@ -132,8 +132,9 @@ You don't have to write MORS by hand, and nothing has to change in your app firs
 - **Conformance tests** in the [repository](https://github.com/MORS-RP/mors/tree/main/tests): inputs with the
   expected result, for app developers to run against their code. Three implementations pass them, each written from the
   specifications without reading the others' code: the engine and the Playground above, and one inside an app. All
-  three are made under the editor's direction today; a module becomes stable when implementations by other maintainers
-  pass its cases too.
+  three were written by AI coding agents under the editor's direction, and the history is public in their
+  repositories; a module becomes stable when implementations by other maintainers pass its cases too. To join in, see
+  [Help shape MORS](/guides/help-shape-mors/).
 - **JSON Schemas** for every module, for editors and validators.
 
 **Package versions are not specification versions.** A package's number counts releases of its code; the table says

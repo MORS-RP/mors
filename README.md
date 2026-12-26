@@ -67,8 +67,10 @@ packages/schemas/                      the npm package @mors-rp/schemas
 
 ## Implementations
 
-Three independent implementations, each written from the specifications, pass the same conformance cases (at the
-tag `preview-2026-12`: 775 Logic rows, 135 Preset, 83 Lore 0.1, 16 Lore 0.2 and 81 State cases):
+Three implementations, each written from the specifications without reading the others' code, pass the same
+conformance cases (at the tag `preview-2026-12`: 775 Logic rows, 135 Preset, 83 Lore 0.1, 16 Lore 0.2 and 81 State
+cases). All three were written by AI coding agents under the editor's direction; their history is public. A module
+becomes stable when implementations by other maintainers pass its cases too.
 
 - [`@mors-rp/engine`](https://github.com/MORS-RP/mors-js) (TypeScript, Apache-2.0): an embeddable engine for Lore
   0.1 and 0.2, Preset, State and Trace 0.3. `npm i @mors-rp/engine`.
