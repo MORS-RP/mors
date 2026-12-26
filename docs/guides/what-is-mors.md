@@ -1,6 +1,6 @@
 ---
 title: What is MORS
-description: MORS in detail. The modules that exist today and the ones planned, the tools you can use now, how to start as a creator or as an app developer, and how the standard is run.
+description: MORS in detail. Why it exists, the modules that exist today and the ones planned, the tools you can use now, how to start as a creator or as an app developer, and how the standard is run.
 ---
 
 **MORS** (Measurable Open Roleplay Standard) is an open standard for the **file format** of roleplay files: how a
@@ -8,7 +8,7 @@ lorebook or a preset is written down, and how an app must read it. It starts wit
 that differ most from app to app today.
 
 MORS doesn't touch what you write in those files. Your prompts, entries, style and choices stay yours; MORS only
-makes sure that the same file means the same thing in every app.
+makes sure that the same file means the same thing in every app that follows it.
 
 This page is the long version. For the short one, see [MORS in two minutes](/guides/start-here/).
 
@@ -26,6 +26,28 @@ MORS writes down one set of rules for these files, with tests, so that:
 
 MORS is not an app, not a hub and not a company. It is a set of documents, tests and free tools that any app can
 use, open or closed source.
+
+## It started with a benchmark
+
+Which roleplay app still remembers a character's promise after 500 messages? Which one finds the seven entries that
+matter in a lorebook of two hundred, and leaves the rest out? Which one keeps a story straight through swipes, edits
+and branches?
+
+Comparing models doesn't answer these questions. Many of the failures people blame on the model (a forgotten fact, a
+character who drifts, a scene that loses track of who holds what) come from the software around it: what the app puts
+in front of the model, when, and in what shape. Nobody measures that software on its own.
+
+MORS began as an attempt to measure it. Its author already runs
+[RP-Bench](https://github.com/LeviTheWeasel/rp-benchmark), a public benchmark of how well models roleplay; what was
+missing was the other half, the app. To compare apps fairly, they need the same material, the same conversation
+replayed, and a way to see what each one did with it. That takes portable files, behaviour written down precisely,
+and a shared record of every decision, and those became the first MORS specifications.
+
+Portable files are useful on their own, and that is where MORS starts. The longer goal is a benchmark that holds the
+model fixed and compares the apps around it, so that a better memory, better lore retrieval or better context
+management can be shown rather than claimed. It will not ask apps to work the same way inside: an app that builds its
+own index, summarises or hands the work to an agent can take part through an adapter, and is measured by what it puts
+in front of the model and what that costs.
 
 ## The modules
 

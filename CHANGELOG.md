@@ -3,6 +3,9 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- Docs: "It started with a benchmark" in What is MORS. Many failures blamed on the model come from the app around it.
+  MORS began as the groundwork for measuring that app, next to RP-Bench, which measures models. The planned benchmark
+  will compare apps through an adapter, without asking them to work alike inside.
 - Docs: a "Help shape MORS" page (what to try, by who you are; what helps most; where the drafts need people; where to
   write), linked from a new first screen on the home page ("Lorebooks and presets you can carry, and check"; Start
   here, Help shape MORS, Explore a trace; "Usable today" and "Still being designed") and from the sidebar. The README
