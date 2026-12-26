@@ -19,7 +19,8 @@ the files are written and how engines read them, never what you write in them.
 | [Chat](spec/chat/0.1/spec.md) | one portable file for a roleplay chat: swipes with their records, branches, references to the card, preset and lorebooks, settings, state commits, groups, attachments, redacted sharing, and SillyTavern import and export | 0.1 | draft (second pass, for review) |
 
 Planned: instruct / text-completion formats, display and interactive output, an agent interface, and a benchmark
-that measures the harness separately from the model.
+that measures the harness separately from the model. Its first tools are out: an endpoint that records what any app
+sends to a model, and a first scenario ([mors-bench](https://github.com/MORS-RP/mors-bench)).
 
 Website: https://mors-rp.org · Documentation and checker: https://docs.mors-rp.org
 

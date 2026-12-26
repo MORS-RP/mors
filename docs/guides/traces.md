@@ -94,6 +94,8 @@ lore entries matched and how the chat state changed, or download it and open it 
   which covered lore only.
 - The [trace viewer](/trace/) opens a trace in your browser and explains it turn by turn: the prompt with the origin
   of every message, what didn't reach it and why, and what the reply changed. It also compares two traces.
+- A trace shows what the app assembled. To see what an app finally sends, any app, point it at the
+  [MORS Bench endpoint](https://github.com/MORS-RP/mors-bench): it records each request the way the provider would receive it.
 
 :::note[Merge says]
 You don't read traces by hand. Your app, and the [trace viewer](/trace/), turn them into sentences like the ones above.

@@ -49,6 +49,10 @@ management can be shown rather than claimed. It will not ask apps to work the sa
 own index, summarises or hands the work to an agent can take part through an adapter, and is measured by what it puts
 in front of the model and what that costs.
 
+The first pieces exist already. The [MORS Bench endpoint](https://github.com/MORS-RP/mors-bench) records the request any app sends to a model. A first
+scenario, [memory-distance-01](https://github.com/MORS-RP/mors-bench/tree/main/scenarios/memory-distance-01), checks whether a fact from the first message still reaches the model 10 to 250
+messages later, next to the same kind of fact kept in a lorebook.
+
 ## The modules
 
 MORS is split into modules, so that each part can be adopted on its own. Every module is a **draft** today: it can
@@ -126,7 +130,8 @@ These are directions, not dates. Each will start as a draft that anyone can comm
   way any app can host.
 - **Character cards**: how cards, lorebooks and presets fit together, building on Character Card V3 rather than
   replacing it.
-- **A benchmark** that measures the app (how it builds prompts and uses lore) separately from the model.
+- **A benchmark** that measures the app (how it builds prompts and uses lore) separately from the model. Its first
+  tools are out: see [It started with a benchmark](#it-started-with-a-benchmark).
 
 ## Tools you can use today
 
@@ -157,6 +162,10 @@ You don't have to write MORS by hand, and nothing has to change in your app firs
   three were written by AI coding agents under the editor's direction, and the history is public in their
   repositories; a module becomes stable when implementations by other maintainers pass its cases too. To join in, see
   [Help shape MORS](/guides/help-shape-mors/).
+- **See what an app really sends**: the [MORS Bench endpoint](https://github.com/MORS-RP/mors-bench) is a local server that an app talks to as if it
+  were a model provider. It records every request, with keys removed, and answers with scripted replies. Any app that
+  lets you choose its server, MORS or not, shows you which lore and history reached the model, with no change to the
+  app and no generation to pay for. It runs from the repository for now.
 - **JSON Schemas** for every module, for editors and validators.
 
 **Package versions are not specification versions.** A package's number counts releases of its code; the table says
