@@ -193,11 +193,11 @@ then compared with that implementation and with an earlier sketch), and released
 
 ### Status
 
-The fixtures follow the spec revision 17 text of 2026-12-26 (Preset spec sha256 `e4e90129…`, Preset schema
-`57a65431…`, with the strict root; with MORS State spec `f0097cfd…` and schema `6c4c249c…`, MORS Logic spec
+The fixtures follow the spec revision 17 text of 2026-12-26 (Preset spec sha256 `da2468d1…`, Preset schema
+`57a65431…`, with the strict root; with MORS State spec `dd0e8400…` and schema `4d9afa6c…`, MORS Logic spec
 `5b91c622…` (revision 2) and the Logic table `5b566884…`, Lore spec `b7fca6f8…` (revision 10) and schema
-`cb00fa94…`, Trace 0.2 spec `a0c16f19…` (revision 6) and schema `f81debe6…`, Trace 0.3 spec `29d94b90…` (draft)
-and schema `5bd06473…`, and FORMAT.md `a8cc6c69…`). Preset revision 17, Lore revision 10 and the round 6 changes to the State,
+`cb00fa94…`, Trace 0.2 spec `a0c16f19…` (revision 6) and schema `f81debe6…`, Trace 0.3 spec `d5c53fab…` (draft)
+and schema `87019fa0…`, and FORMAT.md `a8cc6c69…`). Preset revision 17, Lore revision 10 and the round 6 changes to the State,
 Lore 0.2 and Trace 0.3 drafts and to FORMAT (2026-12-26) change no expectation: no case trims a card field it reads
 mid-text (the one whose `scenario` holds only whitespace is `source_empty` either way), and the card's depth prompt,
 which `hawser-depth-space-01` keeps as a space, is not trimmed (§6.4, §6.2), sends a prefill of several
@@ -494,13 +494,14 @@ engine was not changed for these cases.
 **Pins.** The cases follow the MORS Lore 0.2 first draft (spec sha256 `90585390…`, schema `09148b50…`) and FORMAT.md
 `61ebb1d7…`, which changes only the `mors.lore.case` section (the State cases' pin above names the text they follow;
 their section did not change). Of the other modules they read MORS State 0.1 (spec `dd7d6fee…`, schema `cb2c66b1…`, as
-pinned above) and MORS Logic 0.1 (spec `5b91c622…`). The round 6 texts of 2026-12-26 (Lore 0.2 spec `996dd9b6…`,
-schema `09148b50…`; State spec `f0097cfd…`, schema `6c4c249c…`; FORMAT.md `a8cc6c69…`) change none of their expectations.
+pinned above) and MORS Logic 0.1 (spec `5b91c622…`). The round 6 texts of 2026-12-26 (Lore 0.2 spec `a3913c1c…`,
+schema `09148b50…`; State spec `dd0e8400…`, schema `4d9afa6c…`; FORMAT.md `a8cc6c69…`) change none of their expectations.
 
 ## State
 
 - `state/cases/*.case.json` (`mors.state.case` 0.1, [FORMAT.md](FORMAT.md#morsstatecase-01--one-step-on-one-chat)):
-  eighty-one cases for the MORS State 0.1 draft (PR #14), each one step on one chat:
+  eighty-five cases for the MORS State 0.1 draft (PR #14, and four for its locks on key paths), each one step on one
+  chat:
   - declarations and conforming (§3.2, §3.4): `integer` rounding of a captured `"12.5"` (`state-conform-round-01`);
     `max_step` against the baseline for a template write and two capture writes (`state-conform-step-01`); an enum
     with `ignore_case` and aliases (`state-conform-enum-01`) and its control without them, which fails on its own
@@ -556,6 +557,10 @@ schema `09148b50…`; State spec `f0097cfd…`, schema `6c4c249c…`; FORMAT.md 
     locked map among them (`state-lock-skip-01`); a lock that holds from its manual commit on, after a reprocess
     (`state-lock-message-01`), and after a continue, whose template write replays before it (`state-lock-continue-01`);
     unlock (`state-lock-unlock-01`); seeds that write through a lock (`state-lock-seeds-01`);
+    locks on key paths into maps (2026-12-26): a lock on one entry that a capture reaches through an alias, while
+    another entry is written (`state-lock-key-01`); operations above a locked entry, stopped only when they would change
+    it (§5.2 step 5, `state-lock-key-02`); locks switched one path at a time, listed in order (`state-lock-key-03`); a
+    lock through a list, refused with `path` (`state-lock-key-04`);
   - levels (§8.2): S0 (`state-level-s0-01`); an S1 export (`state-level-s1-01`); "S2 within window N" meeting
     `{ "level": "S2", "window": 3 }` but not a book's plain `"S2"` (`state-level-window-01`), and a window too small
     (`state-level-window-02`);
@@ -610,11 +615,11 @@ quotes their sentences, and every quote was checked word for word against the te
 and the answers to the questions its first implementation raised (State spec sha256 `dd7d6fee…`, State schema
 `cb2c66b1…`) and FORMAT.md `dfe06810…` (Preset revision 16 changed only its `mors.preset.case` section). Of the other
 modules they read MORS Preset 0.1 §9 and §14, then revision 16 (spec `d1ab29a9…`), which changes none of their
-expectations. The round 6 texts of 2026-12-26 (State spec `f0097cfd…`, schema `6c4c249c…`; Preset revision 17, spec `e4e90129…`;
-FORMAT.md `a8cc6c69…`) change none either. With the first draft of MORS Agents (2026-12-26, its AG-Q4), an agent part applies
-operation by operation (State §5.3, §8.1): `state-owner-agents-01` was derived again, blind, from that text (its
-`lookout` part now keeps the allowed `sighted` write), and the MORS Playground, changed for the rule, agrees on all 81
-cases.
+expectations. The round 6 texts of 2026-12-26 (State spec `dd0e8400…`, schema `4d9afa6c…`; Preset revision 17, spec `da2468d1…`;
+FORMAT.md `a8cc6c69…`) change none either. With the first draft of MORS Agents (2026-12-26, its AG-Q4), an agent part
+applies operation by operation (State §5.3, §8.1): `state-owner-agents-01` was derived again from that text (its
+`lookout` part now keeps the allowed `sighted` write) and checked against the MORS Playground, changed for the rule,
+which agrees on all State cases.
 
 ## Trace
 

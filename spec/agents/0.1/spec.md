@@ -606,7 +606,8 @@ evaluated `one_of` lists and its limits. With a small model this is what keeps a
 ids can only hold ids that exist. The reading rules above still apply to what comes back. An engine that cannot
 constrain the output MAY ask once more when an answer is unreadable; the trace records both requests and both
 answers, and a replay uses them in order (§3.1). `one_of` and `choice` expressions read the roots a step reads (7.2)
-and are evaluated before the request is sent.
+and are evaluated before the request is sent. A tracker that may retire notebook entries offers only the ones the
+user hasn't pinned: `"one_of": "state_unlocked_keys('state.tracker.notes')"` (MORS State §3.7, §10.4).
 
 The trace records the request and the answer (§16). In replayed mode the answer comes from the record (§3.5).
 

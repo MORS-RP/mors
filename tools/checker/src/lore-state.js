@@ -11,7 +11,7 @@ import { compileError, portableProblems, backtrackingFeatures, countProblems } f
 
 const RANDOM = new Set(['random', 'weighted', 'randint', 'roll', 'pick']);
 const PRESET_FUNCS = new Set(['choice_label', 'choice_text']); // MORS Preset's host functions, not Lore's
-const STATE_FUNCS = new Set(['state_label', 'state_rank', 'state_instructions']);
+const STATE_FUNCS = new Set(['state_label', 'state_rank', 'state_instructions', 'state_locked', 'state_unlocked_keys']);
 const HISTORY = new Set(['count', 'user_count', 'assistant_count']);
 const RESERVED_KEYS = new Set(['chat', 'global', 'turn', 'state', 'picks']); // State §4.1
 const ID = /^[a-z][a-z0-9_]{0,63}$/;

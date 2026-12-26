@@ -12,10 +12,13 @@ export const ROOTS = new Set(['opt', 'turn', 'chat', 'state', 'global', 'char', 
 export const FUNCS = new Set(['len', 'has', 'default', 'lower', 'upper', 'trim', 'contains', 'starts_with', 'ends_with',
   'replace', 'matches', 'split', 'join', 'number', 'text', 'round', 'min', 'max', 'abs', 'push', 'remove', 'slice', 'keys',
   'get', 'choice_label', 'choice_text', 'random', 'weighted', 'randint', 'roll', 'pick',
-  'state_label', 'state_rank', 'state_instructions']);
+  'state_label', 'state_rank', 'state_instructions', 'state_locked', 'state_unlocked_keys']);
 const RANDOM = new Set(['random', 'weighted', 'randint', 'roll', 'pick']);
-// MORS State §3.7: they look up declarations, so they read nothing and are allowed wherever their path's root is
-const STATE_FUNCS = new Map([['state_label', 2], ['state_rank', 2], ['state_instructions', 1]]);
+// MORS State §3.7: the first three look up declarations; state_locked and state_unlocked_keys read the locks.
+// All are allowed wherever their path's root is. [min, max] arguments; the lock functions take keys after the path.
+const STATE_FUNCS = new Map([['state_label', [2, 2]], ['state_rank', [2, 2]], ['state_instructions', [1, 1]],
+  ['state_locked', [1, Infinity]], ['state_unlocked_keys', [1, Infinity]]]);
+const VARIABLE_PATH_FUNCS = new Set(['state_instructions', 'state_locked', 'state_unlocked_keys']);
 const RESERVED = new Set(['and', 'or', 'not', 'in', 'true', 'false', 'null']);
 
 /** Split a template into tags; strings inside tags may contain "}}". */
@@ -151,10 +154,13 @@ export function checkLogic(src, { kind, where, ctx }) {
     if (vars && name !== null && !vars.has(name)) add('logic.parse', `state.${key}.${name} is read, but the dependency on "${key}" lists only ${listed(vars)}`, at, 'state_variable');
   };
 
-  // MORS State §3.7, Preset §7.5: state_label, state_rank and state_instructions take a declaration path in quotes
+  // MORS State §3.7, Preset §7.5: the state functions take a declaration path in quotes
   const stateCall = (n, base) => {
-    const want = STATE_FUNCS.get(n.f);
-    if (n.args.length !== want) add('logic.parse', `${n.f}() takes ${want === 1 ? 'one argument' : 'two arguments'}`, base + n.close, 'arity');
+    const [min, max] = STATE_FUNCS.get(n.f);
+    if (n.args.length < min || n.args.length > max) {
+      const says = max === Infinity ? 'a variable path in quotes, then any keys' : min === 1 ? 'one argument' : 'two arguments';
+      add('logic.parse', `${n.f}() takes ${says}`, base + n.close, 'arity');
+    }
     const a = n.args[0];
     if (!a || a.op !== 'lit' || typeof a.v !== 'string') {
       add('logic.parse', `${n.f}() needs a declaration path in quotes as its first argument, such as 'chat.tension'`, base + n.at, 'state_path');
@@ -165,7 +171,7 @@ export function checkLogic(src, { kind, where, ctx }) {
     const p = parseDeclPath(a.v);
     if (!p) { bad(`'${a.v}' is not a declaration path: write 'chat.<name>' or 'state.<key>.<name>', then .<field> or [] for what is inside`); return; }
     if (!mayRead(p.root)) { bad(`'${a.v}' starts at "${p.root}", which can't be read here`); return; }
-    if (n.f === 'state_instructions' && p.segments.length) { bad(`state_instructions() names a variable, and '${a.v}' goes inside one: write '${p.root === 'chat' ? 'chat' : `state.${p.key}`}.${p.name}', without .<field> or []`); return; }
+    if (VARIABLE_PATH_FUNCS.has(n.f) && p.segments.length) { bad(`${n.f}() names a variable, and '${a.v}' goes inside one: write '${p.root === 'chat' ? 'chat' : `state.${p.key}`}.${p.name}', without .<field> or []`); return; }
     if (p.root === 'state') {
       // another owner's declarations are not in this file: only the dependency can be checked
       if (p.key === 'chat') bad(`'${a.v}' is not a path: the preset's own variables are named 'chat.${p.name}'`);

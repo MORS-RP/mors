@@ -1,7 +1,8 @@
 # MORS Preset 0.1 — draft
 
 `format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision
-17, 2026-12-26: answers the notes of the engine that implemented revisions 14–16 from the text. The card's text
+18, 2026-12-26: templates can read MORS State's locks, now also on key paths into maps, with `state_locked` and
+`state_unlocked_keys` (7.5). Revision 17, the same day, answers the notes of the engine that implemented revisions 14–16 from the text. The card's text
 fields that templates read as `card.*` are trimmed (6.4; corrected the same day: the depth prompt and the persona's
 description are not, since 6.2 keeps a depth prompt's whitespace), a prefill sent as one message is joined with a blank line (8.1), and the
 sanitising of display output has a defined minimum (11.4); §4.3 no longer contradicts 7.8 about `(opt).a`. Revision
@@ -544,6 +545,7 @@ The functions of MORS Logic §6 (`matches`: MORS Logic §7), and five host funct
 | `choice_label(option_id, value)` | label of the first choice, in declaration order, whose value equals `value` (MORS Logic §5: `choice_label('n', 1)` finds the choice `"1"`); a value that is no choice's gives `null` with `logic.type`; `option_id` is a string literal naming a choice option |
 | `choice_text(option_id)` | the `text` of each selected choice once, in the option's declaration order, joined by the option's `separator`; selected choices without `text` are skipped; `""` when nothing is selected or the option is inactive |
 | `state_label(path, value)`, `state_rank(path, value)`, `state_instructions(path)` | MORS State §3.7: the label of a value, its position on an ordered enum, and a variable's `instructions` and `examples`, looked up in the declarations that the string literal `path` names (`'chat.tension'`, `'state.reach.river'`, `'chat.cast[].mood'`) |
+| `state_locked(path, key…)`, `state_unlocked_keys(path, key…)` | MORS State §3.7: whether the user has locked the variable `path` (or the key path the keys make), and the keys of a map that are not locked; they read the locks in the state the template reads |
 
 The three State functions may be called in every expression that may read the root their path starts with (7.8); a
 path under a root the expression may not read is a load error, as State §3.7 says of a path the expression may not
@@ -580,8 +582,8 @@ to undeclared `chat` variables (in a template; a capture that writes one is `cap
 `state.<key>` when the preset does not list `<key>` in `uses`, or to a variable outside that dependency's `variables`
 (a target the dependency admits but its owner does not declare or allow is decided at run time, 9.3); reads of
 `state.<key>` outside `uses`, of a variable outside a dependency's `variables` when the name is literal, and of the
-whole `state` root (MORS State §4.2, at the root name); a first argument of `state_label`, `state_rank` or
-`state_instructions` that breaks MORS State §3.7; `choice_label` / `choice_text` without a string literal naming a
+whole `state` root (MORS State §4.2, at the root name); a first argument of `state_label`, `state_rank`,
+`state_instructions`, `state_locked` or `state_unlocked_keys` that breaks MORS State §3.7; `choice_label` / `choice_text` without a string literal naming a
 choice option; reads of a root the expression may not use (table below); calls to `random`, `weighted`, `randint`,
 `roll` or `pick` in any `when` or transform tag (conditions are decided before evaluation, 8.1 step 4, and must not
 depend on evaluation order or consume draws). Validators MUST reject such a preset (MORS Logic §10).
@@ -1252,7 +1254,7 @@ profile the preset uses. The declared list is compared as written with the deriv
 the preset uses, Core and the profiles a used profile builds on included, so `["core", "state"]` leaves out Logic
 (State brings Logic) and `[]` leaves out Core. An empty `captures`, `uses`, `migrations` or `transforms` list is not a
 use, and neither is `state_version` alone or a call of `state_label`, `state_rank` or `state_instructions`, which read
-declarations, not state (7.5).
+declarations, not state (7.5). A call of `state_locked` or `state_unlocked_keys` reads state and is a use.
 
 | A preset uses | Profile |
 |---|---|

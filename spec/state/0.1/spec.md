@@ -6,8 +6,9 @@ Status: **draft for review**, second pass of 2026-12-25 (the first draft of the 
 to its questions applied), with commits that record their capture part per capture (S-Q14, decided the same day),
 and with the editors' answers to the questions that its first conformance cases raised (the same day), to those
 that the second round of cases left open (the same day) and to the eleven that its first implementation raised (the
-same day), and with what the first draft of MORS Agents decided (2026-12-26): an agent part applies operation by
-operation, and a seeding run's part is not limited by `max_step`.
+same day), with what the first draft of MORS Agents decided (2026-12-26): an agent part applies operation by
+operation, and a seeding run's part is not limited by `max_step`; and with locks on key paths into maps and the
+two host functions that read them (the same day).
 Not for implementation commitments yet. It generalises the state model of
 [MORS Preset 0.1](../../preset/0.1/spec.md) §9 (declarations, staged writes, captures, commits, state levels, edits
 and reprocessing, as of revision 15) into a module of its own, and adds what the editors decided on
@@ -74,7 +75,7 @@ planned), or how an engine stores anything.
 - **History**: the messages from the start of the chat to a given message, one swipe each, in order. Its messages
   are the **path**.
 - **State**: for one history, the value of every chat variable of every bound owner, the pick map (MORS Preset
-  §7.7) and the set of locked variables (§10.4). A **snapshot** is the state an evaluation reads; the **head** is the
+  §7.7) and the set of lock paths (§10.4). A **snapshot** is the state an evaluation reads; the **head** is the
   state for the whole current path.
 - **Baseline** of a message: the state for the history that ends just before it.
 - **Bind**: the moment an engine knows which documents a chat uses (its preset, lorebooks, agents and card) and
@@ -275,8 +276,9 @@ them (§10.4).
 
 ### 3.7 Host functions
 
-Every host whose expressions read state (§15) provides three functions to MORS Logic (MORS Logic §6, §11). Their
-first argument is a string literal naming a **declaration path**: `chat.<name>` or `state.<key>.<name>`, followed by
+Every host whose expressions read state (§15) provides five functions to MORS Logic (MORS Logic §6, §11). The first
+three look up declarations; the last two read the locks (§10.4). Their first argument is a string literal naming a
+**declaration path**: `chat.<name>` or `state.<key>.<name>`, followed by
 `.<field>` for a key of `fields` and `[]` for the items of a list or the values of a map:
 `'chat.cast[].mood'`.
 
@@ -296,6 +298,27 @@ declarations, not state: the read is the `value` argument, as for `choice_label`
 {{ state_label('chat.tension', chat.tension) }}                        → "uneasy" when chat.tension is 5
 {{#if state_rank('chat.odile_trust', chat.odile_trust) >= 2}}…{{/if}}   → true from "friendly" up
 ```
+
+The two lock functions read state, not declarations. They see the state the expression reads: the snapshot, or for an
+agent's steps its working copy (§4.2, MORS Agents §8.2). A host that records reads records each call as a read of the
+variable at `path`.
+
+| Function | Result |
+|---|---|
+| `state_locked(path, key…)` | `true` when the variable `path`, or the key path made of it and the keys `key…`, or a key path between the two, is a lock path (§10.4): the story's writers cannot change the value there; `false` otherwise |
+| `state_unlocked_keys(path, key…)` | the keys of the map at that key path, in ascending order of UTF-16 code units, without the keys whose entry is a lock path; `[]` when `state_locked` would be `true` for the map itself, or when the map is absent or `null` |
+
+Their first argument names a variable, as for `state_instructions` (no `.<field>` or `[]` segments). The other
+arguments are keys computed when the call runs, normalised as §5.2 step 1 normalises them. A key that is not a string,
+or a key path through a type that is not `map` or `any`, gives `null` with `logic.type`. With the entry `n7` locked:
+
+```
+{{#each k in state_unlocked_keys('state.tracker.notes')}}{{ k }} {{/each}}   → "n2 n4 n5 "
+{{#if state_locked('state.tracker.notes', 'n7')}}(pinned){{/if}}           → "(pinned)"
+```
+
+An agent that may retire notebook entries can offer the model only the keys the user hasn't pinned (MORS Agents, a
+closed list computed for the run).
 
 ### 3.8 `state_version`
 
@@ -468,17 +491,20 @@ An operation is applied to a state by a writer, with a base (§5.4):
    normalised as the map at that place normalises its keys (§3.4 step 7), so `chat.cast["AQUA"]` writes `aqua` under
    `keys: "lower"`. A value in the way that is neither a map nor `null` fails (`path`); a `null` or absent value in the
    way becomes `{}`.
-2. **Lock.** When the writer is one of the story's writers (§2) and the variable is locked (§10.4), the operation is
-   **skipped**: the state is unchanged and the operation does not fail. When the operation is being made (not
+2. **Lock.** When the writer is one of the story's writers (§2) and the operation's path is a lock path or lies under
+   one (§10.4), the operation is **skipped**: the state is unchanged and the operation does not fail. When the operation is being made (not
    replayed), the engine reports `state.locked` (info, `data.var`, `data.writer`).
 3. **Effect.** The new value at the path is computed as the table below says. `null` at the path counts as `0` for
    `add` on a number (an ordered enum starts from its default, as the table says), `""` for `append`, `[]` for the
    list operations and `{}` for `merge`.
 4. **Conform** the variable's whole new value to its declaration (§3.4), with the base.
+5. **Locks below.** When the writer is one of the story's writers and a lock path lies under the operation's path, the
+   operation is skipped as in step 2 if its conformed new value differs from the old one at that lock path (JSON
+   equality; a key that appears or disappears differs). `state.locked` then also carries `data.lock`, that lock path.
 
 If step 1, 3 or 4 fails, the operation fails with that reason and the state is unchanged. `lock` and `unlock` change
-the set of locked variables only: they skip steps 2 and 4, and fail with `denied` when their writer is not the user,
-and with `path` when their path has key segments.
+the set of lock paths only: they skip steps 2, 4 and 5, and fail with `denied` when their writer is not the user, and
+with `path` when their path steps through a type that is not `map` or `any` (§10.4).
 
 | Op | Effect | Fails with |
 |---|---|---|
@@ -494,7 +520,7 @@ and with `path` when their path has key segments.
 | `delete` | on a map: removes the key `value`, normalised as in step 1; on a list whose type has `key` k: removes every item whose k equals `value`; on `null`: nothing; on any other value (a text, a number, a boolean, a list without `key`) it fails; to clear a value, `set` it to `null` | `not_keyed` |
 | `merge` | JSON deep merge, as MORS Preset §9.4 defines it | `not_a_map` |
 | `patch` | JSON Patch, all or nothing, as MORS Preset §9.4 defines it | `patch` |
-| `lock`, `unlock` | adds the variable to the set of locked variables, or removes it; one already in (or not in) the set stays so | `denied`, `path` |
+| `lock`, `unlock` | adds the lock path to the set of lock paths, or removes it; one already in (or not in) the set stays so; each path on its own (§10.4) | `denied`, `path` |
 
 The **type at a path** is the variable's type, then for each key segment k (normalised): `fields[k]` when the type is
 a map that names k, else its `values`, else `any`. The type at a path of a value that is not a map is not defined:
@@ -517,8 +543,8 @@ writing there fails at step 1 (`path`) or step 4.
 | recorded fallback | the `set` is skipped with `state.replay`, as on replay (a fallback fits its declaration, so only a host limit can refuse it) |
 | manual commit | the whole manual commit is refused, `state.manual_refused` (§10.2) |
 
-An operation that fails when a recorded commit is replayed is `state.replay` (§8.1). An operation skipped because its
-variable is locked (§5.2 step 2) has not failed: the other operations of its capture, its lore entry or its agent
+An operation that fails when a recorded commit is replayed is `state.replay` (§8.1). An operation that a lock stops
+(§5.2 steps 2 and 5) has not failed: the other operations of its capture, its lore entry or its agent
 part still apply.
 
 A write whose value does not fit the declared type fails like any categorical constraint. MORS Preset 0.1 §9.2 stored
@@ -750,8 +776,8 @@ is applied (§8.1), not stored, so a recorded `add` stays an `add` and replays c
 changes. A template write is recorded as one `set` of the value the block computed, never of the value conformed to
 the declaration: conforming happens each time the operation is applied. A template write that fails when it is made
 is not recorded (§5.3). Locks are checked the same way: an operation that a lock skipped is recorded like any other (a
-capture's, in its capture record), and on replay it is skipped exactly when its variable is locked at that point of the
-history.
+capture's, in its capture record), and on replay it is skipped exactly when a lock stops it at that point of the history
+(§10.4).
 When a generation fails, is stopped, or is `quiet` or `impersonate`, its staged lore part, template writes and picks
 are discarded and nothing is committed (MORS Preset §9.3).
 
@@ -973,24 +999,41 @@ earlier run folds.
 
 ### 10.4 Locks
 
-A **lock** is a property of a chat variable that the user switches on and off, so that the story does not undo a
-correction: while a variable is locked, the story's writers (§2: templates, captures of every document, lore effects,
-agent parts and recorded fallbacks) leave it alone. Their operations on the variable, or on any key path under it, are
-skipped (§5.2 step 2), with `state.locked` when they are made. A skipped operation is not a failure: the rest of its
-capture, lore entry or agent part applies. Manual commits (folds included) still write a locked variable, and so do
+A **lock** keeps a value the user corrected from being undone by the story. The user switches it on and off, and
+while it holds, the story's writers (§2: templates, captures of every document, lore effects, agent parts and recorded
+fallbacks) leave the locked value alone. A lock names a **lock path**: a variable (`chat.odile_trust`), or a key path
+into maps under it (`state.tracker.notes["n7"]`, `chat.cast["aqua"].mood`), each key segment normalised as §5.2 step 1
+normalises it. A key path steps only through types that are `map` or `any`. An item of a list has no path, so a list
+is locked whole: records that a user should be able to pin one by one belong in a map, keyed by an id.
+
+A lock stops an operation of the story's writers (§5.2 steps 2 and 5) when:
+
+- the operation's path is the lock path, or lies under it; or
+- the lock path lies under the operation's path, and the operation would change the value there: the value itself, or
+  whether the key is present at all.
+
+An operation above a lock that leaves the locked value as it was applies. A `merge` that adds `notes["n8"]` is not
+stopped by a lock on `notes["n7"]`; a `set` of the whole map that drops or changes `n7`, or a `delete` of the key
+`n7`, is. A lock on a key that is absent holds the absence: the story's writers cannot create it.
+
+A stopped operation is skipped, with `state.locked` when it is made. A skipped operation is not a failure: the rest of
+its capture, lore entry or agent part applies. Manual commits (folds included) still write a locked path, and so do
 seeds, which set the chat up from the card (§9.2) and replay before the chat's manual commits (§8.1).
 
 Switching a lock is a manual operation, `{"op": "lock", "var": …}` or `{"op": "unlock", "var": …}`, recorded in a
-manual commit attached as §10.2 says, so locks follow swipes, branches and edits like every other change. Its `var`
-names a variable, never a key path. A state carries the set of locked variables (`locked`, §12.1). A lock switched on
-a message holds from its manual commit on: the message's own parts replay before its manual commits (§7.1), also
-after a continue or a reprocess, so a correction meant to win on that message is made as a manual change of the value.
-Migrations move or change operations and keep their writers (§11.2), so a lock stops a migrated operation as it would
-have stopped the original; normalising a snapshot (§11.3) is not a write, and a lock does not stop it.
+manual commit attached as §10.2 says, so locks follow swipes, branches and edits like every other change. Each lock
+path is switched on its own: unlocking a variable leaves the locks on key paths under it, and the other way round. A
+state carries the set of lock paths (`locked`, §12.1). A lock switched on a message holds from its manual commit on:
+the message's own parts replay before its manual commits (§7.1), also after a continue or a reprocess, so a
+correction meant to win on that message is made as a manual change of the value. Migrations move or change operations
+and keep their writers (§11.2), so a lock stops a migrated operation as it would have stopped the original;
+normalising a snapshot (§11.3) is not a write, and a lock does not stop it.
 
 ```json
 { "ops": [ { "op": "set", "var": "chat.odile_trust", "value": "friendly" },
            { "op": "lock", "var": "chat.odile_trust" } ] }
+{ "ops": [ { "op": "set", "var": "state.tracker.notes[\"n7\"].text", "value": "Maren suspects someone took the key." },
+           { "op": "lock", "var": "state.tracker.notes[\"n7\"]" } ] }
 ```
 
 ## 11. Versions and migrations
@@ -1026,7 +1069,8 @@ When an operation on a namespace is applied (§8.1), it first passes through the
 Each operation that a migration moves, removes or changes is reported as `state.migrate` (info, `data.namespace`,
 `data.kind`, `data.var`, and for a `rename` `data.to`, §14), once per migration and derived state. The recorded commit
 itself never changes. A migrated operation keeps the writer of its part, and a lock applies to it as to any operation of
-that writer (§10.4); a `lock` or `unlock` is moved by `rename` and removed by `drop` like the others. A current writer
+that writer (§10.4); a `lock` or `unlock` is moved by `rename` and removed by `drop` like the others (a lock on a key path moves or goes
+with its variable). A current writer
 cannot write an undeclared variable, so `rename` and `drop` only meet operations recorded under an earlier version.
 
 ### 11.3 Normalising a snapshot
@@ -1039,7 +1083,8 @@ one at S1) is **normalised** against the current declarations, owner by owner:
 2. every declared chat variable with a value is conformed with no base; if that fails (a wrong type, a value outside
    the enum), the variable takes its initial value; a variable without a value takes its initial value;
 3. values of variables that are not declared, and their locks, are left out of the normalised state: they are
-   unreadable. Locks follow their variables through step 1 (`rename` moves a lock, `drop` removes it).
+   unreadable. Locks follow their variables through step 1 (`rename` moves a lock, the key paths under the variable included;
+   `drop` removes them).
 
 Normalising never changes the snapshot it reads. An importer records the snapshot as it came, undeclared values
 included (§12.3), and normalises it each time it derives a state from it (§8.1 step 1), so values left out in step 3
@@ -1083,7 +1128,7 @@ type State = {
   chat: { [name: string]: unknown };                         // the preset's namespace; {} without a preset
   picks: { [key: string]: unknown };                         // the pick map (MORS Preset §7.7)
   namespaces?: { [key: string]: { [name: string]: unknown } };   // every other owner's namespace, by key
-  locked?: Path[];                  // the locked variables (§10.4); absent: none
+  locked?: Path[];                  // the lock paths (§10.4); absent: none
 };
 type Position = {
   messages: number;                 // messages on the path, the greetings and hidden messages included
@@ -1104,7 +1149,7 @@ type LogMessage = {
   the document's own identifier: the preset's `id`, the book's `book.id` (else its name), the agent's key.
 - `head` holds the stored value of every declared chat variable of every listed owner, verdicts included (§3.6).
   Variables hidden from panels are included (§13). Global values are never in a `mors.state` document.
-- `locked` lists the path of each locked variable (§5.1, without key segments) once, in ascending order of UTF-16
+- `locked` lists each lock path (§5.1; key segments normalised, in bracket form) once, in ascending order of UTF-16
   code units, as RFC 8785 orders member names; it is absent or empty when nothing is locked.
 - With `log`, `log.messages` lists every message of the exported path, in order, and their number equals
   `position.messages`. A message without swipes has one entry in `swipes`. An entry `null` is a swipe whose commit is
@@ -1213,7 +1258,7 @@ expressions read it, and a preset may put it in a prompt. Full panel layouts bel
 | `logic.parse` | error | a read of a namespace the document may not read (§4.2); a bad first argument of `state_label`, `state_rank` or `state_instructions` (§3.7) | (MORS Logic §10) |
 | `logic.type` | warning | a template write that fails (§5.3); a default that does not fit its type (§3.2) | (MORS Logic §10) |
 | `capture.error` | error | a capture failed (§6.5 step 3); one per capture that failed | `capture`, `match`, `op`, `reason`; `binding` (a lorebook's capture) |
-| `state.locked` | info | a write of the story's writers skipped because its variable is locked (§5.2, §10.4), when it is made | `var`, `writer` |
+| `state.locked` | info | a write of the story's writers that a lock stopped (§5.2, §10.4), when it is made | `var`, `writer`; `lock` when the lock path lies under the operation's path |
 | `state.unsupported` | warning | an item that tried to write at S0 (§8.2) | — |
 | `state.level` | warning | a document needs a higher level than the engine's; S2 within window N counts as S1 (§8.2) | — |
 | `state.replay` | warning | an operation that no longer applies (§8.1) | — |
@@ -1236,7 +1281,7 @@ as §4.3 does (`preset`, `lore:<key>`, `lore` for a book without a namespace, `a
 
 - for `state.locked`, the path of the skipped operation with its key segments normalised (§5.2 step 1 comes before
   the lock check), each written as a bracket segment: a capture's `chat.debts["Maren"]` under `keys: "lower"` gives
-  `chat.debts["maren"]`;
+  `chat.debts["maren"]`; `lock`, when present, is the lock path below it, written the same way;
 - for `state.migrate`, the path of the variable that the migration or the normalisation changed, without key
   segments; for a `rename`, the old variable, with the new one in `to` (`chat.harbour_time`, `to` `chat.clock`);
 - for `state.missing_dependency`, the variable name that a dependency lists, or the path of a write target.
@@ -1559,7 +1604,7 @@ For converters. Compiled from the research behind this draft (December 2026); co
 - ~~**S-Q2. Manual changes that stick** (MG-9, R14).~~ **Decided (2026-12-25): a lock is a property of a variable**
   that the user switches on and off, recorded as a `lock` or `unlock` operation in a manual commit, so it follows
   swipes and branches; while it holds, the story's writers skip the variable with `state.locked` (§10.4). Manual
-  changes are ordinary changes.
+  changes are ordinary changes. (Since 2026-12-26 a lock may also name a key path into maps: S-Q15.)
 - ~~**S-Q3. A bounded history window** (MG-10).~~ **Decided (2026-12-25): yes**, as the level "S2 within window N"
   (§8.2).
 - ~~**S-Q4. Captures in lorebooks.**~~ **Decided (2026-12-25): yes.** A lorebook's captures join the capture order by
@@ -1592,7 +1637,10 @@ For converters. Compiled from the research behind this draft (December 2026); co
   capture's operations (§8.1). MORS Preset 0.1 revision 15 records
   its commits the same way.
 - ~~**S-Q15. Locks on key paths** (§10.4).~~ **Decided (2026-12-25): whole variables only.** A lock names a variable,
-  never a key path, and stops writes to any key path under it; there are no key-path locks in 0.1.
+  never a key path, and stops writes to any key path under it; there are no key-path locks in 0.1. **Reversed (2026-12-26):** a lock may name a key path into maps, so a user can pin one record (a
+  notebook entry an agent keeps rewriting) without freezing the whole variable. An operation above a lock is stopped
+  only when it would change the locked value (§5.2 step 5, §10.4). Two host functions let templates and agents read the
+  locks (§3.7). This came from designing an agent-heavy app for small on-device models.
 - ~~**S-Q16. A window that a document needs** (§8.2).~~ **Decided (2026-12-25): yes.** A document may name
   `{ "level": "S2", "window": N }`; an engine at S2 within window M meets it when M ≥ N (§8.2). Plain `"S2"` still
   means the whole history.
@@ -1655,7 +1703,8 @@ For converters. Compiled from the research behind this draft (December 2026); co
   nothing on its own** (§6.5), with failed captures listed in `capture_errors` and one `capture.error` each, and
   reprocess and rebuild recomputing every capture (§9.4, §10.1); deleting a message that is not the last **folds**
   its commit into the message before (§10.3), with conforming made idempotent by three new static rules (§3.2);
-  **locks** as `lock` and `unlock` manual operations and a `locked` set in the state, with `state.locked` (§10.4);
+  **locks** as `lock` and `unlock` manual operations and a `locked` set in the state (variables, and since
+  2026-12-26 key paths into maps), with `state.locked` (§10.4);
   the level "S2 within window N" (§8.2, `window` in a `mors.state` document); **captures in lorebooks**, recorded in
   `lore_captures` (§6.6, §15.2); a continue runs agents again as MORS Agents defines, so agent parts carry a
   `phase` (§7.3); a verdict's fallback is **recorded** in a `fallbacks` part instead of read live (§3.6); host size

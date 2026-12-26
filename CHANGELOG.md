@@ -23,9 +23,47 @@ Each module is versioned separately. Drafts change without notice until publishe
   from before captures became all or nothing one by one). `AgentPart` gains `seed` (text and schema): the part of a
   first run that sets values from the earlier history conforms with no base, so `max_step` does not hold it back
   (§5.4). §15.3 now describes MORS Agents as the host. The case `state-owner-agents-01` changes: `lookout`'s allowed
-  write applies and its part is recorded with that one operation (re-derived blind; the Playground agrees).
+  write applies and its part is recorded with that one operation (derived again from the text and checked against
+  the MORS Playground, changed for the rule).
 - **Chat 0.1 draft:** an alternative may carry `agents`, the records of what agents produced for it besides state
   (MORS Agents §8.3; text and schema).
+- **State 0.1 draft: locks on key paths into maps** (S-Q15 reversed). A user can lock one entry, such as a notebook
+  record an agent keeps rewriting, without freezing the whole variable (§10.4).
+  - An operation at or under a lock path is skipped. One above it is skipped only when it would change the locked
+    value (§5.2, new step 5; `state.locked` then carries `data.lock`).
+  - Each lock path is switched on its own; a lock through a list fails with `path`.
+  - `locked` lists lock paths (text and schemas; Trace redacts their key segments).
+  - Two host functions read the locks: `state_locked(path, key…)` and `state_unlocked_keys(path, key…)` (§3.7).
+    **Preset 0.1 revision 18** and the Lore 0.2 draft list them; the checker knows them.
+  - Four new State cases (`state-lock-key-01` to `-04`). No existing expectation changes; the MORS Playground,
+    changed for the rule, passes all 85.
+- Docs: "It started with a benchmark" in What is MORS. Many failures blamed on the model come from the app around it.
+  MORS began as the groundwork for measuring that app, next to RP-Bench, which measures models. The planned benchmark
+  will compare apps through an adapter, without asking them to work alike inside.
+- Docs: a "Help shape MORS" page (what to try, by who you are; what helps most; where the drafts need people; where to
+  write), linked from a new first screen on the home page ("Lorebooks and presets you can carry, and check"; Start
+  here, Help shape MORS, Explore a trace; "Usable today" and "Still being designed") and from the sidebar. The README
+  and What is MORS say that the three implementations were written by AI coding agents under the editor's direction.
+- Docs, accuracy (from an outside read of the site before inviting maintainers):
+  - **Compatibility.** The home page and Start here no longer promise that every app runs a file the same way: apps
+    that support the same features do, and what doesn't carry over is said.
+  - **Traces.** A trace shows the prompt the app assembled, before the provider adapter, not "what the model received"
+    (guide, viewer, glossary "Assembled prompt").
+  - **Randomness.** It is reproducible from recorded inputs, not absent.
+  - **Chat.** A chat file holds one path; branches are files of their own or a bundle (home, What is MORS, spec page
+    note).
+  - **Redacted traces.** They still show ids, variable names and numbers.
+  - **State.** It follows the changes recorded with each message, not their edited text (the gold example).
+  - **Claims.** Conformance claim examples follow Lore §4.3 and Preset §13 everywhere.
+  - **Code.** "No code" now says no executable code.
+  - **SillyTavern.** The FAQ names the extension, and the State guide tells the S1 conversion from the S2 extension
+    apart.
+  - **Logic** gets a card on the home page.
+  - **Starting points.** Lore 0.1 or 0.2: where to start.
+  - **Merge** introduces itself.
+  - **Independent implementations.** Defined as written from the text without reading each other's code, all under
+    the editor's direction today.
+  - **Governance.** The sentence now says it is a commitment, not yet a system of checks.
 - Round 6 (2026-12-26), from the notes of the engine that implemented Preset revisions 14–16, State 0.1 and Lore 0.2
   from the text (no case disputed), its display work, and the earlier queue. No case expectation changes.
   - **Preset 0.1 revision 17.** The card's description, personality, scenario, system prompt and post-history

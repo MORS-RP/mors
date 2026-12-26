@@ -1,6 +1,6 @@
 ---
-title: A lorebook that works everywhere
-description: How lore entries reach the prompt, which settings mean different things in different apps, and how to write a book that behaves the same everywhere.
+title: A lorebook that travels
+description: How lore entries reach the prompt, which settings mean different things in different apps, and how to write a book that behaves the same in every app that follows MORS.
 ---
 
 Most lorebooks already work across apps. The trouble hides in a few settings that **look** the same everywhere but
@@ -31,7 +31,7 @@ entry stopped.
 | Whole-word matching | Some apps match whole words by default, others don't. | Set it explicitly on the book. |
 | How many messages are scanned | Defaults range from 2 to 5 to the whole chat. | Set the scan depth explicitly. |
 | Regex keys | Lookahead, lookbehind and backreferences are refused by some apps. | Use plain keys, or simple patterns. |
-| Macros inside entries | Only `{{char}}` and `{{user}}` are replaced everywhere. | Don't put other macros in entry text. |
+| Macros inside entries | Only `{{char}}` and `{{user}}` are portable; other macros differ from app to app. | Don't put other macros in entry text. |
 | "Order" | Apps use it both for placement and for what gets cut. MORS splits it: **order** says where, **priority** says who survives the budget. | Set priority for entries that must not be cut. |
 | Chance inside groups | Some apps roll the dice after picking the group winner, MORS before. | For "one at random", keep chance at 100% and use group weights. |
 | "Delay" | In some apps it means "after N messages in the chat", in others "keyword present N turns in a row". MORS only has the first: a minimum chat length. | Use a minimum chat length. |

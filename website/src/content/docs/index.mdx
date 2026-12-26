@@ -1,9 +1,9 @@
 ---
-title: Lorebooks and presets that work everywhere
-description: MORS is an open, testable standard for AI roleplay. Write a lorebook or a preset once; every app runs it the same way, and you can see why.
+title: Lorebooks and presets you can carry, and check
+description: MORS is an open, testable standard for AI roleplay. Move lorebooks and presets between apps, see what carries over, and trace how a chat becomes a prompt.
 template: splash
 hero:
-  tagline: MORS is an open, testable standard for AI roleplay. Write a lorebook or a preset once, and every app runs it the same way. When something doesn't fire, you can see why.
+  tagline: MORS is an open, testable standard for AI roleplay. Move lorebooks and presets between apps, see what carries over, and trace how a chat becomes a prompt. Apps that support the same features follow the same rules; differences are said, never silent.
   image:
     file: ../../assets/mors-rp.svg
     alt: Merge the walrus winks over a glass of mors.
@@ -11,12 +11,26 @@ hero:
     - text: Start here
       link: /guides/start-here/
       icon: right-arrow
-    - text: Read the specifications
-      link: /spec/lore/0.1/
+    - text: Help shape MORS
+      link: /guides/help-shape-mors/
+      variant: secondary
+    - text: Explore a trace
+      link: /trace/
       variant: minimal
 ---
 
 import { Card, CardGrid } from '@astrojs/starlight/components';
+
+<CardGrid>
+  <Card title="Usable today" icon="approve-check">
+    Check and convert SillyTavern files in your browser, run MORS presets and lorebooks in SillyTavern with the
+    [extension](https://github.com/MORS-RP/SillyTavern-MORS), and see how each reply was assembled.
+  </Card>
+  <Card title="Still being designed" icon="pencil">
+    The specifications are drafts, open for review. Real files, apps that disagree, and feedback from app maintainers
+    shape them most. [Help shape MORS](/guides/help-shape-mors/)
+  </Card>
+</CardGrid>
 
 ## For creators
 
@@ -32,7 +46,8 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
     never leaves your computer. [Open the checker](/check/)
   </Card>
   <Card title="Safe to open" icon="seti:lock">
-    MORS files contain no code. Opening a preset from a stranger can't run anything on your computer.
+    MORS files can't carry executable code: their templates use a small, restricted language with no access to your
+    files, network or system. Opening a preset from a stranger can't start a program on your computer.
   </Card>
 </CardGrid>
 
@@ -50,16 +65,22 @@ extension imports MORS presets and lorebooks, keeps their chat state, and shows 
     Prompt presets with declared options, a small safe template language, and chat state that survives swipes.
     [Guide](/guides/preset-options/) · [Specification](/spec/preset/0.1/)
   </Card>
+  <Card title="MORS Logic · draft" icon="pencil">
+    The small, safe template language that presets and lorebooks share: conditions, values and loops that always
+    finish. [Guide](/guides/logic/) · [Specification](/spec/logic/0.1/)
+  </Card>
   <Card title="MORS State · draft" icon="puzzle">
     Story state that presets and lorebooks share, filled from replies and kept right across swipes, edits and branches.
     [Guide](/guides/chat-state/) · [Specification](/spec/state/0.1/)
   </Card>
   <Card title="MORS Chat · draft" icon="comment-alt">
-    One portable file for a whole chat, swipes and branches included, so a long chat can move between apps.
+    A portable file for a chat's story, swipes included; each branch is a file of its own, and a bundle carries a
+    whole story with all its branches, so a long chat can move between apps.
     [Specification](/spec/chat/0.1/)
   </Card>
   <Card title="MORS Trace · draft" icon="magnifier">
-    For every lore entry on every turn: did it reach the model, and if not, where and why did it stop?
+    For every lore entry on every turn: did it reach the prompt the app assembled, and if not, where and why did it
+    stop?
     [Guide](/guides/traces/) · [Specification](/spec/trace/0.3/)
   </Card>
   <Card title="MORS Bench · planned" icon="star">
