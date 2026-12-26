@@ -7,6 +7,7 @@ Usage: python3 tools/validate.py            (from the repository root; needs `js
 Exit code 0 when everything passes, 1 otherwise.
 """
 import glob
+import hashlib
 import json
 import os
 import re
@@ -95,6 +96,8 @@ def check_documents(validators):
     for path in glob.glob(os.path.join(ROOT, "examples", "**", "*.json"), recursive=True):
         if os.path.basename(path).endswith(STATE_FRAGMENTS):
             continue  # State fragments have no `format`; check_state_fragments checks them
+        if path.endswith(CARD_SUFFIX):
+            continue  # character cards that chat examples refer to (Chat §7.2); check_chats checks them
         targets.append(path)
     for path in glob.glob(os.path.join(ROOT, "tests", "*", "presets", "*.json")):
         targets.append(path)
@@ -106,7 +109,7 @@ def check_documents(validators):
         if not isinstance(doc, dict):
             continue
         fmt, version = doc.get("format"), doc.get("version")
-        module = {"mors.preset": "preset", "mors.lore": "lore", "mors.trace": "trace", "mors.state": "state"}.get(fmt)
+        module = {"mors.preset": "preset", "mors.lore": "lore", "mors.trace": "trace", "mors.state": "state", "mors.chat": "chat"}.get(fmt)
         if module is None:
             fail(f"{rel(path)}: unknown format {fmt!r}")
             continue
@@ -175,6 +178,151 @@ def check_state_fragments(validators):
         for p, key in walk_keys(doc):
             if key in CONNECTION_NAMES and not author_data(p, key):
                 fail(f"{rel(path)}: {p}: reserved connection field name {key!r} (Preset §12)")
+# Character cards next to chat examples (examples/chat/README.md): not MORS documents, so no `format`
+CARD_SUFFIX = ".card.json"
+
+
+def jcs(value):
+    """RFC 8785 (JSON Canonicalization Scheme) text of a JSON value, as MORS hashes documents (Chat §7.2)."""
+    if value is None or isinstance(value, bool):
+        return json.dumps(value)
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, float):
+        if value != value or value in (float("inf"), float("-inf")):
+            raise ValueError("RFC 8785 has no form for NaN or infinity")
+        if value.is_integer() and abs(value) < 1e21:
+            return str(int(value))
+        text = repr(value)  # the shortest form that reads back as the same double, as ECMAScript writes it
+        if "e" in text:
+            mantissa, exponent = text.split("e")
+            text = f"{mantissa}e{'-' if exponent.startswith('-') else '+'}{int(exponent.lstrip('+-'))}"
+        return text
+    if isinstance(value, str):
+        return json.dumps(value, ensure_ascii=False)
+    if isinstance(value, list):
+        return "[" + ",".join(jcs(v) for v in value) + "]"
+    keys = sorted(value, key=lambda k: k.encode("utf-16-be"))  # member names in UTF-16 code unit order
+    return "{" + ",".join(json.dumps(k, ensure_ascii=False) + ":" + jcs(value[k]) for k in keys) + "}"
+
+
+def sha256_of(value):
+    return hashlib.sha256(jcs(value).encode("utf-8")).hexdigest()
+
+
+def chat_author_data(parts):
+    """Names a chat does not check for connection data (Chat §13.1): state values and picks, option selections,
+    operation values, and the arguments and results of tool calls, which a model wrote."""
+    if any(p in ("head", "base", "picks") for p in parts[:-1]):
+        return True
+    if "options" in parts[:-1] and (parts[0] == "settings" or "gen" in parts):
+        return True
+    if "tool_calls" in parts and any(p in ("arguments", "result") for p in parts[:-1]):
+        return True
+    for i, p in enumerate(parts[:-1]):
+        if p in ("value", "with") and i >= 2 and parts[i - 2] in ("ops", "template", "seeds", "fallbacks"):
+            return True
+    return False
+
+
+def read_jsonl(path):
+    """A *.mors.jsonl file as (header, messages), with Chat §3.1's rules for lines; None on a problem."""
+    raw = open(path, "rb").read()
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError as e:
+        fail(f"{rel(path)}: not UTF-8 ({e})")
+        return None
+    if text.startswith("﻿") or "\r" in text:
+        fail(f"{rel(path)}: a byte order mark or a CR (Chat §3.1: UTF-8 without BOM, lines end with LF)")
+        return None
+    lines = text[:-1].split("\n") if text.endswith("\n") else text.split("\n")
+    objects = []
+    for n, line in enumerate(lines, 1):
+        if not line.strip():
+            fail(f"{rel(path)}: line {n} is blank (Chat §3.1)")
+            return None
+        try:
+            obj = json.loads(line)
+        except ValueError as e:
+            fail(f"{rel(path)}: line {n} is not JSON ({e})")
+            return None
+        if not isinstance(obj, dict):
+            fail(f"{rel(path)}: line {n} is not a JSON object")
+            return None
+        objects.append(obj)
+    return objects[0], objects[1:]
+
+
+def chat_def(validators, name):
+    v = validators.get(("chat", "0.1"))
+    return Draft202012Validator({"$defs": v.schema["$defs"], "$ref": f"#/$defs/{name}"}) if v else None
+
+
+def check_chats(validators):
+    """MORS Chat 0.1 examples (*.mors.jsonl): lines, schema line by line and as the JSON equivalent (§3.2), reserved
+    names (§13.1), ids (§4.2), active swipes (§6.1), forks against their source example (§14.2), and that every
+    reference hash names an example document (§7.2)."""
+    paths = sorted(glob.glob(os.path.join(ROOT, "examples", "**", "*.mors.jsonl"), recursive=True))
+    if not paths:
+        return
+    header_v, message_v, root_v = chat_def(validators, "Header"), chat_def(validators, "Message"), validators.get(("chat", "0.1"))
+    hashes = {}
+    for path in glob.glob(os.path.join(ROOT, "examples", "**", "*.json"), recursive=True):
+        doc = load(path)
+        if path.endswith(CARD_SUFFIX) and not (isinstance(doc, dict) and doc.get("spec") in ("chara_card_v2", "chara_card_v3")):
+            fail(f"{rel(path)}: a {CARD_SUFFIX} file must be a Character Card V2 or V3")
+        if doc is not None:
+            hashes[sha256_of(doc)] = rel(path)
+    chats = {}
+    for path in paths:
+        read = read_jsonl(path)
+        if read is None:
+            continue
+        header, messages = read
+        if header.get("format") != "mors.chat" or header.get("version") != "0.1" or root_v is None:
+            fail(f"{rel(path)}: line 1 is not a MORS Chat 0.1 header")
+            continue
+        validate_doc(header_v, path + " (line 1)", header)
+        for i, m in enumerate(messages):
+            validate_doc(message_v, f"{path} (line {i + 2})", m)
+        if "messages" not in header:
+            validate_doc(root_v, path + " (as JSON)", {**header, "messages": messages})
+        doc = {**header, "messages": messages}
+        for p, key in walk_keys(doc):
+            if key in CONNECTION_NAMES and not chat_author_data(p.split("/")[1:]):
+                fail(f"{rel(path)}: {p}: reserved connection field name {key!r} (Chat §13.1, Preset §12)")
+        ids = []
+        for i, m in enumerate(messages):
+            ids.append(m.get("id"))
+            swipes = m.get("swipes")
+            if isinstance(swipes, list):
+                ids.extend(s.get("id") for s in swipes if isinstance(s, dict) and "id" in s)
+                if not (isinstance(m.get("active"), int) and 0 <= m["active"] < len(swipes)):
+                    fail(f"{rel(path)}: line {i + 2}: active {m.get('active')!r} is not a swipe index (Chat §6.1)")
+        dupes = sorted({x for x in ids if ids.count(x) > 1}, key=str)
+        if dupes:
+            fail(f"{rel(path)}: message and swipe ids repeat: {dupes} (Chat §4.2)")
+        for key, r in (header.get("refs") or {}).items():
+            if isinstance(r, dict) and "sha256" in r and r["sha256"] not in hashes:
+                fail(f"{rel(path)}: refs/{key}/sha256 matches no example document (Chat §7.2)")
+        chats[header.get("id")] = (path, header, messages)
+    for path, header, messages in chats.values():
+        fork = header.get("fork")
+        if not isinstance(fork, dict):
+            continue
+        own = [m.get("id") for m in messages]
+        if "message" not in fork:
+            continue  # an imported branch whose fork point is not known (Chat §14.2)
+        if fork.get("message") not in own:
+            fail(f"{rel(path)}: fork/message {fork.get('message')!r} is not a message of the document (Chat §14.2)")
+            continue
+        source = chats.get(fork.get("chat"))
+        if source is None:
+            continue
+        upto = own.index(fork["message"]) + 1
+        if [m.get("id") for m in source[2][:upto]] != own[:upto]:
+            fail(f"{rel(path)}: the messages up to the fork do not copy {rel(source[0])} with the same ids (Chat §14.2)")
 
 
 def check_fixtures():
@@ -620,6 +768,7 @@ def main():
     validators = check_schemas()
     check_documents(validators)
     check_state_fragments(validators)
+    check_chats(validators)
     check_fixtures()
     check_state_cases(validators)
     check_links()
@@ -628,7 +777,7 @@ def main():
         for p in problems:
             print("  -", p)
         return 1
-    print(f"ok: {len(validators)} schemas, examples, fixtures, the State cases, the Logic table and links")
+    print(f"ok: {len(validators)} schemas, examples, chats, fixtures, the State cases, the Logic table and links")
     return 0
 
 

@@ -5,5 +5,6 @@ packages/schemas/lore/
 packages/schemas/preset/
 packages/schemas/trace/
 packages/schemas/state/
+packages/schemas/chat/
 packages/schemas/LICENSE
 *.tgz

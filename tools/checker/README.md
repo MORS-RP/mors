@@ -1,8 +1,8 @@
 # @mors-rp/tools
 
-Checks and converts [MORS](https://docs.mors-rp.org/guides/what-is-mors/) lorebooks and presets, and files from other
-apps (SillyTavern World Info and chat completion presets, Character Card V2/V3 lorebooks, PNG cards), and explains
-every finding in plain language. The same code runs on the website's
+Checks and converts [MORS](https://docs.mors-rp.org/guides/what-is-mors/) lorebooks, presets and chats, and files from
+other apps (SillyTavern World Info, chat completion presets and chat files, Character Card V2/V3 lorebooks, PNG cards),
+and explains every finding in plain language. The same code runs on the website's
 [checker page](https://docs.mors-rp.org/check/) (in the browser; files are never uploaded) and in Node 20.10 or newer.
 Apache-2.0. The MORS modules are drafts, so findings and conversions follow the current revisions.
 
@@ -11,6 +11,7 @@ npx -y -p @mors-rp/tools mors-check book.json                 # readable report;
 npx -y -p @mors-rp/tools mors-check preset.json --json        # the full report as JSON
 npx -y -p @mors-rp/tools mors-convert "My preset.json"        # SillyTavern -> MORS, MORS -> SillyTavern
 npx -y -p @mors-rp/tools mors-convert book.mors.json --to card-book   # MORS lorebook -> Character Card V3 lorebook
+npx -y -p @mors-rp/tools mors-convert "My chat.jsonl"         # SillyTavern chat -> MORS Chat, and back with --to sillytavern
 npx -y -p @mors-rp/tools mors-choices preset.mors.json        # switches that look like one choice
 ```
 
@@ -37,6 +38,10 @@ What it checks:
 
 - **Schema**: the file has the shape the standard expects. Errors are reported for the form the author meant
   (an option with `"type": "toggle"` is checked as a toggle), not for every alternative.
+- **Chats** (MORS Chat 0.1 draft, `*.mors.jsonl` or the JSON equivalent): the lines of the file (§3.1), the schema
+  line by line, and the static checks of §16: unique ids, the active swipe, a branch's `fork`, references and their
+  kinds, bundle paths, speakers and members, greetings, reserved connection names, redacted chats, and the lints for
+  missing activation records and unknown bindings. Findings name the line they are on.
 - **Static checks** of Preset 0.1 §3–§12 and Lore 0.1 §3.1: shared ids, groups, choice ranges and defaults, placement
   switches, history blocks, declared variables, MORS Logic tags and roots (§7.8, MORS Logic §10), regex validity and
   the portable profile (§10.4, MORS Logic §7), foreign templates (§11), connection fields (§12). `spec` and `check` on each finding give the
@@ -108,6 +113,47 @@ SillyTavern's own assembly:
   SillyTavern understands go to `native["sillytavern@1.20.1"]`.
 
 Switches that mean "pick one" stay separate switches: grouping them into one MORS choice needs the author's intent.
+
+## Converting chats
+
+`mors-convert` and `convertToMors()` read a SillyTavern chat file (1.20.1, JSON Lines) and write a MORS chat
+(`*.mors.jsonl`); `--to sillytavern` and `convertToSillyTavern()` go back. The mapping is the one in Annex A of the
+MORS Chat draft:
+
+```sh
+node src/convert-cli.js "Mara - 2026-12-25@10h00m00s.jsonl"         # -> Mara - 2026-12-25@10h00m00s.mors.jsonl
+node src/convert-cli.js "Fog - Branch #1.jsonl" --fork-source Fog.jsonl   # a branch, with the chat it came from
+node src/convert-cli.js chat.mors.jsonl --to sillytavern -o chat.jsonl
+```
+
+- Swipes keep everything per swipe: text, times, model, reasoning, tool calls, links to media. The active swipe's
+  text is stored once. Messages get ids from their place (`st-0`, `st-1`, …), so a branch and its chat share the ids
+  of their common messages. Every swipe and message is marked `origin: "imported"`: SillyTavern does not record which
+  lore it saw.
+- Tool calls that SillyTavern before 1.20 wrote as separate hidden messages are folded into the reply after them,
+  with their results (`import.tools_folded`); the lines wait in that reply's `native` and come back on export. A tool
+  message with no reply after it stays a hidden system message.
+- SillyTavern's "hidden" switch is read as a hidden message, its own notes as hidden system messages, narrator
+  messages as narrator messages. Greetings and their alternates become the first message's swipes, with their index.
+- Group chats get their members from the messages (the roster is in SillyTavern's group file). The chat lorebook, the
+  persona lock, the Author's Note and the card overrides become references and settings.
+- A branch file does not say where it forked: it names its chat by file name (`fork.source_name`). Given the source
+  chat (`--fork-source`), the converter finds the message (`extra.branches`, else the shared messages) and records the
+  fork by the source chat's id as well.
+- Everything MORS has no field for stays in `native["sillytavern@1.20.1"]`, on the level where it was found. After
+  converting, the converter exports the result back and compares it line by line; whatever it could not regenerate
+  (a time in an old form, a stale copy of the active swipe) is kept in that line's `restore`. So SillyTavern -> MORS ->
+  SillyTavern gives back every member of every line (`test/chat.test.js`); connection data is dropped.
+- The import report comes back as `notes` with the codes of the spec (`import.ids_generated`, `import.hidden_mapped`,
+  `import.fork_by_name`, …), each with the lines it concerns.
+- The way back writes MORS state as `chat_metadata.mors_state` (a `mors.state` document with its log, as MORS State
+  proposes), and what SillyTavern has no field for in `mors` members (Annex A.4): `chat_metadata.mors` for the
+  header, `mors` on a message line, and `extra.mors` per swipe, each holding only the MORS members that the import
+  would not give back by itself. So MORS -> SillyTavern -> MORS gives back the same chat, and a chat that came from
+  SillyTavern goes back without them. A swipe's record says which swipe it was written for, because SillyTavern
+  copies `extra` into new swipes; a branch made in SillyTavern keeps the MORS ids of the messages it shares.
+- In a group chat the line's name is the speaker of the active swipe; a swipe that another member wrote keeps its
+  speaker in its record.
 
 ## MORS lorebooks in character cards
 
