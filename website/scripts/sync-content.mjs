@@ -94,6 +94,8 @@ const NOTE = {
   logic: 'MORS Logic is the small template language inside presets: `{{#if}}`, values, simple functions. New to MORS? Read [Conditions and values](/guides/logic/) first; this page is for engine developers.',
   trace: 'Traces explain how a turn was built: which lore, blocks and state reached the model, and why. This page is for engine developers.',
   state: 'MORS State is how presets and lorebooks remember the story: values that follow swipes and branches, and move with a chat between apps. This is a draft for review (second pass). New to MORS? Read [Presets that remember](/guides/chat-state/) first; this page is for engine developers.',
+  // a version's own note, where it needs one
+  'lore/0.2': 'MORS Lore 0.2 is a first draft: Lore 0.1 with conditions and effects on chat state (MORS State) and per-chat lore settings. New to MORS? Read [A lorebook that works everywhere](/guides/lorebooks/) first; this page is for engine developers.',
 };
 let specs = 0;
 for (const module of readdirSync(join(repo, 'spec'))) {
@@ -111,7 +113,7 @@ for (const module of readdirSync(join(repo, 'spec'))) {
       'editUrl: false',
       '---',
       '',
-      `:::note[For creators]\n${NOTE[module] ?? 'This page is for engine developers.'}\n:::`,
+      `:::note[For creators]\n${NOTE[`${module}/${version}`] ?? NOTE[module] ?? 'This page is for engine developers.'}\n:::`,
       '',
     ].join('\n');
     write(posix.join('spec', module, `${version}.md`), front + rewriteLinks(text, repoPath));
