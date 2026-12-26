@@ -66,8 +66,21 @@ def walk_keys(value, path=""):
             yield from walk_keys(v, f"{path}/{i}")
 
 
+def with_refs(schema, store):
+    """A validator whose $refs to other MORS schemas (by their $id, such as Lore 0.2's to State's $defs) resolve
+    locally, never over the network."""
+    try:
+        from referencing import Registry, Resource  # jsonschema >= 4.18
+        registry = Registry().with_resources((i, Resource.from_contents(s)) for i, s in store.items())
+        return Draft202012Validator(schema, registry=registry)
+    except ImportError:
+        from jsonschema import RefResolver
+        return Draft202012Validator(schema, resolver=RefResolver.from_schema(schema, store=store))
+
+
 def check_schemas():
     validators = {}
+    loaded = []
     for path in sorted(glob.glob(os.path.join(ROOT, "schemas", "*", "*", "schema.json"))):
         schema = load(path)
         if schema is None:
@@ -81,7 +94,10 @@ def check_schemas():
         except Exception as e:  # noqa: BLE001
             fail(f"{rel(path)}: invalid schema ({e.message if hasattr(e, 'message') else e})")
             continue
-        validators[(module, version)] = Draft202012Validator(schema)
+        loaded.append((module, version, schema))
+    store = {s["$id"]: s for _, _, s in loaded if isinstance(s.get("$id"), str)}
+    for module, version, schema in loaded:
+        validators[(module, version)] = with_refs(schema, store)
     return validators
 
 
@@ -121,12 +137,16 @@ def check_documents(validators):
         for p, key in walk_keys(doc):
             if key in CONNECTION_NAMES and not author_data(p, key):
                 fail(f"{rel(path)}: {p}: reserved connection field name {key!r} (Preset §12)")
-    # the example inside the Lore spec
-    spec = os.path.join(ROOT, "spec", "lore", "0.1", "spec.md")
-    if os.path.exists(spec):
-        m = re.search(r"## 10\. Example\n\n```json\n(.*?)\n```", open(spec, encoding="utf-8").read(), re.S)
-        if m and ("lore", "0.1") in validators:
-            validate_doc(validators[("lore", "0.1")], spec + " (section 10)", json.loads(m.group(1)))
+    # the example inside each Lore spec
+    for version in ("0.1", "0.2"):
+        spec = os.path.join(ROOT, "spec", "lore", version, "spec.md")
+        if os.path.exists(spec):
+            m = re.search(r"## 10\. Example\n\n```json\n(.*?)\n```", open(spec, encoding="utf-8").read(), re.S)
+            if m and ("lore", version) in validators:
+                example = json.loads(m.group(1))
+                if example.get("version") != version:
+                    fail(f"{rel(spec)}: the section 10 example is version {example.get('version')!r}")
+                validate_doc(validators[("lore", version)], spec + " (section 10)", example)
 
 
 # State examples that are fragments of host documents (examples/state/README.md), by file-name suffix
