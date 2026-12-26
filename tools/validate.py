@@ -66,8 +66,21 @@ def walk_keys(value, path=""):
             yield from walk_keys(v, f"{path}/{i}")
 
 
+def schema_validator(schema, schemas):
+    """A validator that resolves `$ref`s into the other schemas of the repository by their `$id` (the Preset schema
+    reuses the State schema's `$defs`, Preset §9.2), never over the network."""
+    try:
+        from referencing import Registry, Resource  # jsonschema >= 4.18
+    except ImportError:
+        from jsonschema import RefResolver  # older jsonschema
+        return Draft202012Validator(schema, resolver=RefResolver.from_schema(schema, store=dict(schemas)))
+    registry = Registry().with_resources((uri, Resource.from_contents(s)) for uri, s in schemas.items())
+    return Draft202012Validator(schema, registry=registry)
+
+
 def check_schemas():
     validators = {}
+    found = []
     for path in sorted(glob.glob(os.path.join(ROOT, "schemas", "*", "*", "schema.json"))):
         schema = load(path)
         if schema is None:
@@ -81,7 +94,10 @@ def check_schemas():
         except Exception as e:  # noqa: BLE001
             fail(f"{rel(path)}: invalid schema ({e.message if hasattr(e, 'message') else e})")
             continue
-        validators[(module, version)] = Draft202012Validator(schema)
+        found.append((module, version, schema))
+    schemas = {s["$id"]: s for _, _, s in found if isinstance(s.get("$id"), str)}
+    for module, version, schema in found:
+        validators[(module, version)] = schema_validator(schema, schemas)
     return validators
 
 

@@ -1,11 +1,13 @@
 # MORS Preset 0.1 — draft
 
 `format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision
-15, 2026-12-25: each capture is all or nothing on its own, and a commit records its capture part per capture (9.4–9.7,
-14). Revision 14 let templates read the card's system prompt and post-history instructions (7.3), revision 13 gave the
-host sentences of MORS Logic revision 2, revision 12 those of revision 1, revision 10 moved MORS Logic to its own
-module; see the changelog.
+16, 2026-12-26: the host revision that adopts [MORS State 0.1](../../state/0.1/spec.md); §9 points to State and keeps
+its numbers, and a write whose value does not fit the declared type is refused instead of stored with a warning (9.2).
+Revision 15 made each capture all or nothing on its own, revision 14 let templates read the card's system prompt and
+post-history instructions (7.3), revision 13 gave the host sentences of MORS Logic revision 2, revision 12 those of
+revision 1, revision 10 moved MORS Logic to its own module; see the changelog.
 Companion documents: [MORS Logic 0.1](../../logic/0.1/spec.md) (§7: this specification is its reference host),
+[MORS State 0.1](../../state/0.1/spec.md) (§9: this specification is its reference host),
 [MORS Lore 0.1](../../lore/0.1/spec.md), [MORS Trace 0.2](../../trace/0.2/spec.md), and the
 [MORS Trace 0.3](../../trace/0.3/spec.md) draft (§15).
 Schema: [`schemas/preset/0.1/schema.json`](../../../schemas/preset/0.1/schema.json).
@@ -24,8 +26,9 @@ Goals:
 2. **Choices are declared, not implied.** What the user can pick, how many, and what each pick switches on, is data
    in the file, not text in a block title.
 3. **Defined evaluation.** Order, branches, truthiness, randomness and errors have one meaning, with tests.
-4. **State that survives swipes and branches.** Chat state written by the preset or captured from replies is
-   correct for whatever history the user is looking at.
+4. **State that survives swipes and branches.** Chat state written by the preset, by lorebooks or by the user, or
+   captured from replies, user messages and greetings, is correct for whatever history the user is looking at (MORS
+   State).
 5. **Regex transforms as the community uses them today**, with a portable safety profile.
 6. **Measurable.** Every decision the engine makes is recordable in MORS Trace.
 
@@ -47,7 +50,10 @@ seed and a clock) and **assembles one canonical message list**: an array of `{ro
 shape that list for a specific API (merging system messages, Anthropic `system`, Gemini `systemInstruction`); that
 shaping is outside this spec, apart from the hints a preset may give in `delivery` (§12). After the model replies and
 the reply is accepted, capture rules read the raw reply, and together with the writes staged during assembly they
-form **one state commit** attached to that reply.
+form **one state commit** attached to that reply. Chat state follows [MORS State 0.1](../../state/0.1/spec.md) (§9):
+the same commit holds the effects of admitted lore entries and the parts of the other writers State names (lorebook
+captures, recorded fallbacks, agent parts), user messages and greetings have commits of their own (their captures, a
+greeting's card seeds), and the user's manual commits follow the history like everything else.
 
 ```
 options + state(history) + card + persona + lore + history + model + gen + seed + clock
@@ -55,8 +61,8 @@ options + state(history) + card + persona + lore + history + model + gen + seed 
         ▼  blocks, in evaluation order (§8)
 canonical messages ──► adapter ──► model ──► reply
                                                │
-                         captures + staged writes ──► commit(reply)   (§9)
-                         transforms: stored / prompt / display        (§10)
+               lore effects + staged writes + captures ──► commit(reply)   (§9)
+               transforms: stored / prompt / display                       (§10)
 ```
 
 ## 3. File shape
@@ -84,9 +90,12 @@ type Preset = {
   requires?: Requirements;
   groups?: Group[];              // UI and editor tree; no semantics
   options?: Option[];            // what the user can choose (§4)
-  variables?: Variable[];        // declared state (§9)
+  state_version?: string;        // the version of the declarations (MORS State §3.8)
+  variables?: Variable[];        // declared state (§9.2): MORS State variables
+  uses?: Dependency[];           // other owners' namespaces it reads or writes (MORS State §4.2)
+  migrations?: Migration[];      // changes from earlier versions of the declarations (MORS State §11)
   blocks: Block[];               // the program (§5)
-  captures?: Capture[];          // state rules over the completed reply (§9.4)
+  captures?: Capture[];          // state rules over replies, user messages and greetings (§9.4): MORS State captures
   transforms?: Transform[];      // regex transforms (§10)
   sampling?: Sampling;           // hints (§12)
   delivery?: Delivery;           // hints for the adapter that sends the message list (§12)
@@ -97,9 +106,12 @@ type Preset = {
 
 type Requirements = {
   profiles?: Array<"core" | "logic" | "state" | "transforms">;   // §13; validators can also derive this
-  state?: "S0" | "S1" | "S2";          // lowest state level the author supports (§9.6)
+  state?: "S0" | "S1" | "S2" | { level: "S2"; window: number };   // lowest state level the author supports (§9.6)
   transforms?: "portable" | "native";  // "native" if any transform is outside the portable profile (§10.4)
 };
+
+// Variable, Capture, Dependency and Migration are MORS State's (State §3.1, §6.1, §4.2, §11.1); the schema reuses
+// State's definitions, with `scope` required on a preset's variables (§9.2).
 
 type Group = { id: Id; label: string; description?: string; parent?: Id; collapsed?: boolean };
 ```
@@ -115,8 +127,9 @@ violation instead of being ignored.
 
 **Static checks.** Rules of §3–§10 that the schema can't express (the namespaces above, choice ranges and defaults,
 placement switches, one block per source, declared capture variables, option cycles, pattern validity) are static
-checks. A violation is `preset.invalid` (§14) naming the check; 7.8 says what an engine that still runs the preset
-skips.
+checks, and so are the static checks of MORS State on the preset's State members (State §3.5: constraints,
+`writers`, `fallback`, `uses`, `migrations`, capture targets). A violation is `preset.invalid` (§14) naming the check;
+7.8 says what an engine that still runs the preset skips.
 
 Tools that detect file kinds by shape SHOULD check `format` first: a MORS preset carries `name` and `description`
 and can look like a minimal character card.
@@ -456,11 +469,15 @@ holds the language rules, then gives what MORS Preset adds as the host.
 
 Tags, tag syntax, targets, loops and whitespace: MORS Logic §2.
 
-**Targets.** The writable roots are `turn` and `chat` (7.3), so a `target` is `turn.<name>` or `chat.<name>`,
-optionally followed by `.<key>` segments (MORS Logic §2), the same grammar as capture `var` keys (9.4); a key that is
-not a name, such as `0`, is read back with `chat.m['0']`. Key segments are allowed only into variables declared `map`
-or `any`; validators warn otherwise (`logic.type`), at load, at the target of each such `#set`, also one that does not
-run and one in an item that has load errors.
+**Targets.** The writable roots are `turn`, `chat` and `state` (7.3), so a `target` is `turn.<name>`, `chat.<name>`
+or `state.<key>.<name>`, optionally followed by `.<key>` segments (MORS Logic §2), the same grammar as the dotted
+capture targets of MORS State §6.2; a key that is not a name, such as `0`, is read back with `chat.m['0']`. Under the
+root `state`, MORS Logic's `<name>` is the namespace key and the first key segment is the variable: `state.reach` alone
+names no variable and is a load error at the target, and so is `state.chat.<name>` (write `chat.<name>`, State §4.2).
+A write to `state.<key>` follows MORS State §4.3: the preset lists the key in `uses`, and the variable's owner allows
+the writer `preset` (9.3). Key segments are allowed only into variables declared `map` or `any`; validators warn
+otherwise (`logic.type`), at load, at the target of each such `#set` into a `turn` or `chat` variable, also one that
+does not run and one in an item that has load errors.
 
 Together with 5.2, the whitespace rules of MORS Logic §2 make `{{trim}}`-style macros unnecessary.
 
@@ -476,7 +493,8 @@ Every name in an expression starts at one of these roots (MORS Logic §4). An un
 |---|---|---|
 | `opt` | option values (§4.1) | no |
 | `turn` | turn variables: start at their declared default (or `null`) in every assembly, never persisted | yes |
-| `chat` | chat state for the current history (§9) | yes, staged (§9.3) |
+| `chat` | chat state for the current history (§9): the preset's namespace (MORS State §4.1) | yes, staged (§9.3) |
+| `state` | the other owners' namespaces, `state.<key>.<name>` (MORS State §4.2), for the keys the preset lists in `uses` | where MORS State §4.3 allows, staged (§9.3) |
 | `global` | the host's cross-chat store | no (0.1) |
 | `char`, `user` | character and persona names | no |
 | `card` | `name`, `description`, `personality`, `scenario`, `system_prompt`, `post_history` (name-substituted, 6.4), `tags` (list) | no |
@@ -493,6 +511,12 @@ fields an override puts in place of a block (5.3), or `""` when the card has non
 `{{original}}` in them stays literal (6.4). When the host has turned overrides off (5.3), both read `""`, so turning
 card prompts off removes them from templates as well as from overrides.
 
+`state` holds one member per key that the preset lists in `uses` (other than `chat`), each a map of that owner's
+variables; a key that no bound owner holds, and a variable that its owner does not declare, read `null` (MORS State
+§4.2). A read of a key the preset does not list in `uses`, of a variable outside a dependency's `variables` when the
+name is literal, or of the whole `state` root is a load error (7.8). Reads give the stored values: the snapshot, then
+the lore part and the template writes staged so far, where the expression may read them (9.3).
+
 Missing members, own data and indexing: MORS Logic §4. Text coming from `history`, `card`, `persona` and option text
 is host text (MORS Logic §4): a value like any other, output as is and never parsed (§11). Which roots each kind of
 expression may read is listed in 7.8.
@@ -503,12 +527,17 @@ MORS Logic §5.
 
 ### 7.5 Functions
 
-The functions of MORS Logic §6 (`matches`: MORS Logic §7), and two host functions:
+The functions of MORS Logic §6 (`matches`: MORS Logic §7), and five host functions:
 
 | Function | Result |
 |---|---|
 | `choice_label(option_id, value)` | label of the first choice, in declaration order, whose value equals `value` (MORS Logic §5: `choice_label('n', 1)` finds the choice `"1"`); a value that is no choice's gives `null` with `logic.type`; `option_id` is a string literal naming a choice option |
 | `choice_text(option_id)` | the `text` of each selected choice once, in the option's declaration order, joined by the option's `separator`; selected choices without `text` are skipped; `""` when nothing is selected or the option is inactive |
+| `state_label(path, value)`, `state_rank(path, value)`, `state_instructions(path)` | MORS State §3.7: the label of a value, its position on an ordered enum, and a variable's `instructions` and `examples`, looked up in the declarations that the string literal `path` names (`'chat.tension'`, `'state.reach.river'`, `'chat.cast[].mood'`) |
+
+The three State functions may be called in every expression that may read the root their path starts with (7.8); a
+path under a root the expression may not read is a load error, as State §3.7 says of a path the expression may not
+read. They look up declarations, not state, so they read nothing and are available at every level, S0 included.
 
 `pick(list, key)` gives an element stable for the whole chat under `key` (7.7); State profile only (§13).
 
@@ -537,31 +566,42 @@ nothing: `pick` draws on every call.
 Load-time errors, run-time problems, limits, nesting depth, diagnostic positions: MORS Logic §10.
 
 **Load-time errors** (MORS Logic §10) make the item that holds them invalid. In a preset they also include: writes
-to undeclared `chat` variables (in a template; a capture that writes one is `capture_var`, 9.4); `choice_label` /
-`choice_text` without a string literal naming a choice option; reads of a root the expression may not use (table
-below); calls to `random`, `weighted`, `randint`, `roll` or `pick` in any `when` or transform tag (conditions are
-decided before evaluation, 8.1 step 4, and must not depend on evaluation order or consume draws). Validators MUST
-reject such a preset (MORS Logic §10).
+to undeclared `chat` variables (in a template; a capture that writes one is `capture_var`, 9.4); writes to
+`state.<key>` when the preset does not list `<key>` in `uses`, or to a variable outside that dependency's `variables`
+(a target the dependency admits but its owner does not declare or allow is decided at run time, 9.3); reads of
+`state.<key>` outside `uses`, of a variable outside a dependency's `variables` when the name is literal, and of the
+whole `state` root (MORS State §4.2, at the root name); a first argument of `state_label`, `state_rank` or
+`state_instructions` that breaks MORS State §3.7; `choice_label` / `choice_text` without a string literal naming a
+choice option; reads of a root the expression may not use (table below); calls to `random`, `weighted`, `randint`,
+`roll` or `pick` in any `when` or transform tag (conditions are decided before evaluation, 8.1 step 4, and must not
+depend on evaluation order or consume draws). Validators MUST reject such a preset (MORS Logic §10).
 
 | Expression | May read |
 |---|---|
 | block `content` | every root; `source` only in a wrapper |
 | block `when` | every root except `turn` and `source` |
 | option `when` | `opt`, as `opt.<id>` only (4.3): `opt` followed by `.` and a member name (whitespace allowed); members and indexes may follow (`opt.muses[0]`); anything else after `opt` is an error at that token, or by the end-of-input rule (MORS Logic §10) |
-| capture `when`, transform `when` | `opt`, `chat` |
-| transform tags in `find` / `replace` | `opt`, `chat`, `global`, `char`, `user` |
+| capture `when`, transform `when` | `opt`, `chat`, `state` |
+| transform tags in `find` / `replace` | `opt`, `chat`, `state`, `global`, `char`, `user` |
+
+Wherever the table lets an expression read `chat`, it may also read `state` (MORS State §15.1 item 3), as the preset's
+`uses` allows.
 
 An item is **invalid** when an engine that runs the preset skips it (below): a load error in one of its expressions
-or templates, a pattern that does not compile, a non-portable capture, a capture writing an undeclared variable, the
-later of two items sharing an id, the later of two blocks with the same source (5; an extra history block is one).
-Other static checks (an undeclared `group`) leave it valid; `enabled: false` does not make a transform invalid.
+or templates, a pattern that does not compile, a non-portable capture, a capture with an operation that fails
+`capture_var` or `bracket_target` (MORS State §3.5), the later of two items sharing an id, the later of two blocks
+with the same source (5; an extra history block is one). Other static checks (an undeclared `group`) leave it valid;
+`enabled: false` does not make a transform invalid. A declaration that fails a State check is skipped (State §3.5): its
+namespace has no such variable. A capture whose target fails at bind (`state.denied`, `state.missing_dependency`,
+State §4.3) is disabled from then on, but stays valid.
 
 **What an engine that still runs an invalid preset skips.** A file that is not JSON or fails the schema is refused
 as a whole: nothing in it runs. Otherwise the engine MUST skip every invalid block (trace reason `invalid`), capture
 and transform, and MUST NOT send the raw text of an invalid block to the model. An option whose
 `when` is invalid, or that has no valid value, is inactive. Of two items sharing an id, the later one is skipped, and
 so is the later of two blocks with the same source (5), an extra history block included. A capture writing an
-undeclared variable is disabled. A placement switch whose `by` is not a single choice uses its `default`, else
+undeclared variable, or failing `bracket_target`, is disabled. A placement switch whose `by` is not a single choice
+uses its `default`, else
 `sequence`. A refused option default gives way to the implicit default. It reports `logic.parse` or `preset.invalid`.
 
 **Runtime problems** (MORS Logic §10) carry the id of their item (§14). They never abort assembly.
@@ -581,12 +621,14 @@ For one generation of type `T`:
 
 1. **Options.** Resolve every option in dependency order: stored selection, else default; validate (4.2); apply
    `when` (4.3). Run-time problems are reported as in 7.8, with the option id.
-2. **State snapshot.** Load chat state as of the current history (§9.6) and the read-only global store. Initialise
-   every turn variable to its default or `null`.
-3. **Lore.** Run lore activation (MORS Lore §6). Lore 0.1 reads no state; when the state module defines
-   `activation.when`, it may read `opt`, `chat` and `global`, never `turn`.
-4. **Decide which blocks run** (5.1). This uses options, the snapshot and the read-only roots, never `turn` or
-   writes staged in this assembly, so it does not depend on order.
+2. **State snapshot.** Load chat state as of the current history (§9.6; MORS State §8.1), every bound owner's
+   namespace included, and the read-only global store. Initialise every turn variable to its default or `null`.
+3. **Lore.** Run lore activation (MORS Lore §6). Lore 0.1 reads no state. The conditions of MORS Lore 0.2
+   (`book.when`, `activation.when`, a group's `when`) read the snapshot of step 2, as MORS State §15.2 item 3 says,
+   never `turn` and nothing staged. After activation, the effects of the admitted entries are staged into the
+   generation's **lore part** (State §15.2 item 2): templates read it from step 5 on (9.3), and step 4 never does.
+4. **Decide which blocks run** (5.1). This uses options, the snapshot and the read-only roots, never `turn`, the lore
+   part or writes staged in this assembly, so it does not depend on order.
 5. **Evaluate** the running blocks in three passes: blocks with `evaluate: "early"`, then `"normal"`, then `"late"`;
    inside a pass, in document order. Each template is evaluated left to right. A `#set` is visible to everything
    evaluated after it. Sources are resolved and wrappers evaluated in the same order. Overrides (5.3) are applied
@@ -611,15 +653,18 @@ does not become a chat message. Blocks select types with `on`; templates can rea
 
 The **target** of `regenerate`, `swipe` and `continue` is the message being replaced or extended: the one the host
 names, else the last message if it is an assistant message (otherwise nothing is excluded and the generation
-assembles like `normal`, while `gen.type` and `on` still see the requested type). The history excludes the target and everything after it, and the state snapshot is the
-target's **baseline**: the state before it (9.6). For `continue`, the snapshot also includes the target's own
-template part and picks (9.5) and then the target's manual commits (9.7), and the canonical list ends with the
-target's partial text (its stored text, as the history would render it: after prompt transforms, with the name prefix
-of the valid history block's `names`, whether or not that block runs, or of the default `"group"` without one; that
-text is also what it costs) as an assistant message, after layout and budget (after a prefill block's message, if a
-prefill block also runs on `continue`); the partial text is counted toward the budget and never removed (8.3). For
-prompt transforms the partial text has distance 0 (10.1); the history messages keep the distances they have in the
-history, so the newest history message has distance 0 too. A partial text that the prompt transforms empty is still
+assembles like `normal`, while `gen.type` and `on` still see the requested type). The history excludes the target and
+everything after it, and the state snapshot is the target's **baseline**: the state before it (9.6). For `continue`,
+the snapshot also includes the target's own template part and picks (9.5) and then the target's manual commits (9.7);
+its lore conditions and block `when` read that snapshot, and its block content reads, in this order, the target's
+baseline, the continue's own lore part, the target's template part and picks, the target's manual commits and then its
+own staged writes (MORS State §15.1 item 5). The canonical list ends with the target's partial text (its stored text,
+as the history would render it: after prompt transforms, with the name prefix of the valid history block's `names`,
+whether or not that block runs, or of the default `"group"` without one; that text is also what it costs) as an
+assistant message, after layout and budget (after a prefill block's message, if a prefill block also runs on
+`continue`); the partial text is counted toward the budget and never removed (8.3). For prompt transforms the partial
+text has distance 0 (10.1); the history messages keep the distances they have in the history, so the newest history
+message has distance 0 too. A partial text that the prompt transforms empty is still
 emitted, with its name prefix if any.
 
 ### 8.3 Budget
@@ -666,141 +711,157 @@ dialogue.
 
 ## 9. State
 
+Chat state is [MORS State 0.1](../../state/0.1/spec.md): declarations, operations, captures, commits, the state for a
+history and its levels, edits, locks, migrations and the `mors.state` document. MORS Preset 0.1 is its reference host
+(State §15.1): this section defines what State leaves to a host. The subsections keep their numbers; each one points
+to the sections of MORS State that hold the rules, then gives what MORS Preset adds as the host, as §7 does for MORS
+Logic. (Before revision 16 this section held the state model itself, which MORS State generalises; a preset written
+for it keeps its meaning, except that a write of the wrong type is now refused, 9.2, captures without `as` resolve
+by type, 9.4, and `state` is now a root, 7.3, so it can no longer name a loop, MORS Logic §2.)
+
+The preset as a host, item by item of State §15:
+
+1. **Declarations.** The preset owns the namespace `chat` (State §4.1). Its State members sit at the top level (§3):
+   `state_version`, `variables`, `captures`, `uses` and `migrations`.
+2. **Writers.** The preset's writer is `preset` (State §4.3): its templates (`#set`, staged into the template part,
+   9.3), `pick` (the picks, 7.7) and its captures of every source (9.4). The other writers of State (lore effects and
+   lorebook captures, agent parts, recorded fallbacks, card seeds, the user's manual commits) fill their own parts
+   (9.5).
+3. **Reads.** The expressions of the 7.8 table, through the roots `chat` and `state` (7.3); which state each reads is
+   given in 8.1, 9.3, 9.4 and 10.3. The host functions of State §3.7 are available to all of them (7.5).
+4. **Capture sources.** `reply`, `user` and `greeting`, on the texts of 9.4.
+5. **Messages.** A greeting is a history message of kind greeting (the card's first message or one of its alternate
+   greetings); user and assistant messages are the user's and the model's; a system or narrator message has manual
+   commits only (State §7.1). A regenerate or a swipe makes a new swipe with its own commit; a continue extends its
+   target (9.4).
+6. **Diagnostics.** Static checks are `preset.invalid` with State's check names; ids and paths as §14 gives them.
+
 ### 9.1 Scopes
 
 | Scope | Lifetime | Written by |
 |---|---|---|
 | `turn` | one assembly | templates |
-| `chat` | the chat, **per history** (9.6) | templates (staged) and captures |
+| `chat` | the chat, **per history** (9.6): MORS State's chat variables (State §3.1) | templates (staged, 9.3), captures (9.4), and the other writers of MORS State (9.5) |
 | `global` | the host's cross-chat store | nobody, in 0.1 (read-only) |
+
+`turn` and `global` belong to this host (State §3.1); `chat` is State's. The chat variables of the other bound owners
+(a lorebook that declares state, an enabled agent) are chat state too, each in its own namespace, and a preset reads
+them through the `state` root (7.3).
 
 ### 9.2 Declarations
 
-```ts
-type Variable = {
-  name: Id;
-  scope: "turn" | "chat" | "global";
-  type?: "text" | "number" | "bool" | "list" | "map" | "any";   // default "any"
-  default?: unknown;          // JSON value; default null
-  description?: string;
-};
-```
+MORS State §3. A preset's variables are State variables (State §3.1): `name`, `scope` (REQUIRED in a preset), `type`,
+`default`, `description`, `instructions`, `examples` and `display` on every variable, and on chat variables the
+constraints of State §3.2, `writers` and `fallback`. Their static checks are State §3.5, reported as `preset.invalid`
+with State's check names; a declaration that fails one is skipped. State's lints are load warnings of the preset
+(`state.lint`, State §3.5): among them `unbounded`, once for each `list` chat variable without `max` that a capture
+writes. `chat` variables MUST be declared; writes to
+undeclared ones are load-time errors (7.8; a capture's is `capture_var`, 9.4). `turn` variables MAY be declared (for
+defaults and lint); undeclared turn variables start as `null`. `global` declarations document dependencies on the
+host store. Of two declarations of one name in one scope, the later is `duplicate_variable` and is skipped: its
+`default` is not used and it is not checked further. A `default` follows State §3.2: one that does not fit its `type`
+(`null` always does) is a `logic.type` warning at load and is still the variable's starting value; one that fits its
+type but not its other constraints is a `state.lint` warning and is conformed where it is used.
 
-`chat` variables MUST be declared; writes to undeclared ones are load-time errors. `turn` variables MAY be declared
-(for defaults and lint); undeclared turn variables start as `null`. `global` declarations document dependencies on
-the host store. A `default` must match `type` (`null` always does); a mismatch is a `logic.type` warning at load, and
-the default is still the variable's starting value. Of two declarations of one name in one scope, the later is
-`duplicate_variable` and is skipped: its `default` is not used and it is not checked further. A write of a whole variable whose value
-does not fit its declared `type` is stored anyway and reported as `logic.type` at the target; a declared-type mismatch
-only warns, it never makes an operation fail. A `#set` with key segments into a variable declared other than `map` or
-`any` is the load lint of 7.1 instead; when it runs it follows MORS Logic §2 only (a non-map in the way skips it with
-`logic.type`, and a `null` gives way to a new map).
+**A write whose value does not fit the declared type is refused** (State §5.3; decided 2026-12-25, applied in
+revision 16). Every write of a declared variable conforms the variable's new value to its declaration (State §3.4); a
+`turn` variable, which has no constraints, to its `type` alone, and an undeclared `turn` variable not at all. A write
+that conforming refuses fails: a template write is skipped with `logic.type` at its target (MORS Logic §10), changes
+nothing, is not staged and is not recorded (9.3, 9.5); a capture operation fails its capture (9.4). Conforming also
+normalises: a numeric string written to a `number` gives its number, and bounds, `max_step`, enums and caps apply.
+(Before revision 16 a write of the wrong type was stored and reported as `logic.type`.) A `#set` with key segments into
+a variable declared other than `map` or `any` is the load lint of 7.1; when it runs, the variable's new value is
+conformed like any other, so it is refused (`logic.type`), whether the way held `null` or a non-map.
 
 ### 9.3 Writes during assembly
 
 `#set chat.x = …` is **staged**: later reads in the same assembly see the staged value, but nothing is committed
-until the reply is accepted (9.5). `pick` (7.7) stages its choice the same way. If the generation fails, is stopped,
-or is `quiet` or `impersonate`, staged writes and picks are discarded and nothing is committed; a stopped reply that
+until the reply is accepted (9.5). Each staged write is applied as MORS State §5.2 says, by the writer `preset`, with
+the message's base: the snapshot's value (State §5.4); the staged value is the conformed one, and the write is recorded
+as the value the block computed (State §7.2). A write to a locked variable (State §10.4) is recorded and changes
+nothing, with `state.locked`. `#set state.<key>.<name> = …` is staged the same way where State §4.3 allows it (the
+preset lists `<key>` in `uses`, and the variable's `writers` lists `preset`): a target whose owner is bound but does not
+declare the variable is skipped with `logic.type`, and one whose owner does not allow the writer with `state.denied`,
+each time it runs (State §4.3, §5.3); a target in a namespace that no bound owner holds is recorded and has no effect
+(State §4.4), so later reads in the assembly still give `null`. A write that fails is not a write of the
+assembly: a trace does not list it among the writes, and the staged state does not change. A write that a lock skips
+is a write of the assembly, which a trace lists and the template part records.
+
+The **lore part** (8.1 step 3) is staged before any block is evaluated: block content reads the snapshot, then the
+lore part, then the template writes staged so far (State §15.1 item 3); block `when` reads the snapshot only (8.1
+step 4).
+
+`pick` (7.7) stages its choice as a staged write. If the generation fails, is stopped, or is `quiet` or `impersonate`, the
+staged lore part, template writes and picks are discarded and nothing is committed (State §7.2); a stopped reply that
 the host keeps is stored after `stored` transforms, with no captures and no commit, and gets display text like any
 stored message; its raw text is its reply text (9.4). A kept stopped `continue` stores only the continuation, which the
 host appends to the target's stored text; the target keeps its commit.
 
 ### 9.4 Captures
 
-Captures turn structured text that the model wrote into chat state.
+MORS State §6: the shape of a capture (State §6.1: `source`, `matches` and the operations `replace`, `upsert` and
+`delete` included), its targets (§6.2: the `state` root and bracket segments), its values (§6.3: structured values and
+**typed resolution**), its sources (§6.4), steps 1–4 of its algorithm (§6.5: each capture all or nothing on its own)
+and the captures of several documents (§6.6). Captures MUST be portable (§10.4). A capture whose operation writes an
+undeclared variable of `chat`, or a namespace the preset does not list in `uses`, is `capture_var`; a bracket segment
+where the type is neither `map` nor `any` is `bracket_target` (State §3.5); either disables the capture. A capture with
+`source: "reply"` (the default) and `matches: "all"` (the default) is the capture of revision 15; **typed resolution**
+is new: a capture without `as` that writes `"$1"` to a `number` variable stores the number (it used to store the text
+and warn), and one whose text is not numeric fails (`not_numeric`).
 
-```ts
-type Capture = {
-  id: Id;
-  pattern: string;               // ECMAScript regex source, portable profile (§10.4); no {{ }} tags
-  flags?: string;                // subset of "imsu", each at most once; matching is always global
-  when?: Expr;                   // reads opt, chat (the baseline plus staged writes)
-  ops: CaptureOp[];
-  strip?: boolean;               // remove the matched text from the stored reply, default true
-};
-
-type CaptureOp =
-  | { op: "set" | "push" | "remove"; var: string; value: string; as?: "text" | "number" | "bool" | "json" }
-  | { op: "append" | "add"; var: string; value: string }      // text concatenation; numeric addition
-  | { op: "unset" | "pop" | "shift"; var: string }
-  | { op: "merge"; var: string; value: string; key?: string } // JSON deep merge; lists of objects merged by `key`
-  | { op: "patch"; var: string; value: string };              // JSON Patch, RFC 6902
-```
-
-`var` is `chat.<name>` (declared), optionally with `.<key>` segments (7.1). `value` is a **capture template**: `$0`
-(whole match), `$1`…`$99` (as in ECMAScript GetSubstitution: `$10` with one group is group 1 followed by `0`; a
+**Capture templates.** A string `value` or `with`, and every string in a structured value, is a **capture template**:
+`$0` (whole match), `$1`…`$99` (as in ECMAScript GetSubstitution: `$10` with one group is group 1 followed by `0`; a
 reference to a missing group stays literal), `$<name>` (an unknown name gives `""`), and `$$` for a literal dollar
 sign; nothing else is interpreted (`$&` and `{{match}}` are literal here). Captured text is data: it is never parsed
 as MORS Logic, now or when read later.
 
-**Operations.**
+**Conversions and JSON values.**
 - `as` converts the text: `json` must parse; `number` must be a numeric string (MORS Logic §5); `bool` must be one
   of `true`, `false`, `yes`, `no`, `on`, `off`, `1`, `0` (ASCII case-insensitive, after trimming whitespace), and
   gives `true` for the first of each pair. Anything else fails the operation, so `[FLAG: maybe]` stays visible
-  instead of silently becoming `true`. A failed `as` gives the reason `not_numeric` (`number`), `json` (`json`) or `not_bool`
-  (`bool`). `as` is allowed on `set`, `push` and `remove` only; `append` takes text.
-- `set` overwrites; `unset` sets `null`; `remove` deletes every element equal to the value (MORS Logic §5 equality);
-  `append` concatenates text; `pop` and `shift` on an empty list do nothing. A list operation on `null` stores the
-  resulting list (`[]` for `remove`, `pop` and `shift`).
-- `add` adds a number (a numeric string, `+5` included).
+  instead of silently becoming `true`. A failed `as` gives the reason `not_numeric` (`number`), `json` (`json`) or
+  `not_bool` (`bool`). `as` is allowed on `set`, `push`, `remove`, `replace` and `upsert` (State §6.1). Without `as`,
+  typed resolution uses the same words for `bool` and the same numeric strings for `number` (State §6.3).
 - `merge` is a JSON deep merge: maps merge recursively; `null` in the source sets `null`; lists of maps are merged
   by `key` when every element on both sides is a map: an element whose key matches an existing one is merged into it
   in place, the others (also those without the key) are appended in order; other lists inside the maps are
   replaced. Both the variable and the source must be maps; `null` on either side counts as `{}`, so a `null` source
-  merges nothing, and a `null` variable becomes a map (`{}` when the source is `null` too, as a list operation on
-  `null` stores a list). Anything else fails (`not_a_map`).
+  merges nothing, and a `null` variable becomes a map. Anything else fails (`not_a_map`).
 - `patch` is JSON Patch (RFC 6902) on the variable's value, all or nothing, `null` included (a JSON document like
-  any other); `test` uses strict JSON equality.
-- **`null`** counts as `0` for `add`, `{}` for `merge`, `[]` for list operations and `""` for `append`, so a
-  variable declared without a default can be counted and merged into.
-- An operation **fails** only when it is impossible: a list operation on a non-list (`not_a_list`); `add` of
-  non-numeric text or to a non-numeric value, or whose sum is not a finite double (`not_numeric`); `append` to a
-  value that is not text (`not_text`; `null` counts as `""`); `merge` with a value that is neither a map nor `null`
-  on either side (`not_a_map`); an `as` conversion that fails (invalid JSON, text that is not numeric for `number`,
-  text outside the list for `bool`); a failed `patch` (`patch`); a non-map in the way of a key path (`path`).
+  any other); `test` uses strict JSON equality. A failed patch gives the reason `patch`.
+- A `merge` or `patch` value given as a string is parsed as JSON after its templates are expanded (`json` when it
+  does not parse), and is not resolved by type: the JSON gives its types. The other operations and their failure
+  reasons are State §5.2's.
 
-**Algorithm**, for each accepted assistant reply. `R` is the text the model returned, without the prefill (8.1); on a
-continue, it is the continuation alone, without the partial text and without a prefill block's text before it. The
-**reply text** is `R`, or, when a prefill starts the reply (below), that prefill's text followed by `R`. It is the
-reply's raw text: captures run on it, the stored message is made from it, and a continue extends it (Continue, below).
-A host that shows the prefill as part of the message still runs captures on the reply text only, and prepends a
-prefill that does not start the reply for display only.
+**Sources.** A capture's `when` reads the roots of 7.8 (`opt`, `chat`, `state`) on the state that State §6.4 names.
+What MORS Preset adds as the host is the text each source reads:
 
-**Each capture is all or nothing on its own.** One capture's failure cancels that capture only: none of its operations
-is applied and its matched text is not stripped, so its tags stay visible. The reply's other captures still apply, in
-document order, and strip their text.
+| `source` | Runs on | Text |
+|---|---|---|
+| `reply` | each accepted assistant reply (below) | the **reply text** (below) |
+| `user` | each user message the host accepts: sent by the user, including a generated impersonation the user sends as their own | the message as sent, before `stored` transforms |
+| `greeting` | each greeting swipe, when the host creates it | the greeting's text after name substitution (6.4) |
 
-1. For every capture whose `when` is truthy, in document order, find all non-overlapping matches in the reply text
-   (ECMAScript global matching: after an empty match, advance one code point with `u`, one code unit without). Every
-   `when` reads the baseline plus staged writes, before any capture operation of the reply is applied. All captures
-   read the same reply text: one rule's `strip` can never hide text from another rule. A capture whose `when` is false
-   finds nothing, applies nothing and strips nothing. A capture whose matching exceeds its time budget (each capture's
-   matching has its own, 10.4) or cannot run **fails** (`timeout`, `regex_error`).
-2. Apply, one capture at a time. Start a working copy of chat state (baseline plus staged writes). For each capture in
-   document order that has not failed, apply the operations of its matches, in text order, each match's `ops` in
-   listed order, to a copy of the working copy. When every operation applies, that copy becomes the working copy and
-   the capture **applied**: its resolved operations, in that order, are its record in the commit (9.5). When an
-   operation fails, the copy is discarded and the capture **fails**, at that operation. Each later capture starts from
-   the working copy as it stands: it sees the writes of the captures that applied before it, and none of a capture
-   that failed.
-3. For each capture that failed, in document order, the engine reports one `capture.error` (never
-   `transform.timeout`) on that reply, and the commit lists it in `capture_errors` (9.5), both with `capture` (its
-   id), `match` (the 0-based index of the failing match among the capture's matches) and `op` (the 0-based index of
-   the operation in its `ops`; both absent for a matching failure), and `reason`, one of `not_a_list`, `not_numeric`,
-   `not_a_map`, `not_text`, `not_bool`, `json`, `patch`, `path` (a non-map in the way of a key path), `timeout`,
-   `regex_error`. The user sees the failed capture's tags, can fix the text and reprocess (9.7). Staged template writes
-   still commit.
-4. Remove from the reply text the matched text of every match of every capture that applied and has `strip: true`
-   (the union of their match ranges), except any such range that overlaps a match range of a capture that failed: a
-   failed capture's matched text stays whole, even where an applied capture's range overlaps it. If anything was
-   removed, tidy: trailing spaces and tabs removed on the lines that held a removed range (a range that spans a line
-   break joins the lines, and the joined line counts), runs of three or more line breaks reduced to two, leading and
-   trailing whitespace trimmed.
-5. Run `stored` transforms (§10) on the result. That is the stored message.
+Captures never run on stopped or failed generations, `quiet` generations, history rendering or display (State §6.4).
 
-Positions and ranges are counted in UTF-16 code units of the reply text, start inclusive, end exclusive; two ranges
-overlap when they share a code unit. **Values that must change together belong in one capture**: its operations apply
-all or nothing, when the reply is committed and when the commit is replayed (9.6).
+**Algorithm**, for each message that captures run on, with the captures of its source in capture order (State §6.6):
+
+1. Match: State §6.5 step 1 (each capture's matching has its own time budget, 10.4).
+2. Apply, one capture at a time: State §6.5 step 2.
+3. Errors: State §6.5 step 3; each failed capture is reported with one `capture.error` (never `transform.timeout`),
+   with `data.binding` for a lorebook's capture.
+4. Strip: State §6.5 step 4. If anything was removed, tidy: trailing spaces and tabs removed on the lines that held a
+   removed range (a range that spans a line break joins the lines, and the joined line counts), runs of three or more
+   line breaks reduced to two, leading and trailing whitespace trimmed.
+5. For a reply and a user message, run `stored` transforms (§10) on the result: that is the stored message (10.1). A
+   greeting gets no `stored` transforms (10.1): the result of step 4 is the greeting as stored.
+
+**Reply text.** `R` is the text the model returned, without the prefill (8.1); on a continue, it is the continuation
+alone, without the partial text and without a prefill block's text before it. The **reply text** is `R`, or, when a
+prefill starts the reply (below), that prefill's text followed by `R`. It is the reply's raw text: captures run on it,
+the stored message is made from it, and a continue extends it (Continue, below). A host that shows the prefill as part
+of the message still runs captures on the reply text only, and prepends a prefill that does not start the reply for
+display only.
 
 **Start of the reply.** Most prefills steer the reply and are not part of it, such as an acknowledgement of the
 instructions; that is the default, and the reply text is `R`. A prefill block with `starts_reply: true` writes the
@@ -812,105 +873,118 @@ target. Captures, their positions and ranges, and the stored message all use the
 the prefill, and the history holds the whole reply. `R` stays the text the model returned. A host that shows prefills
 for display only does not prepend this one again.
 
-Captures run only on completed assistant replies, never on user messages, stopped or failed generations, history
-rendering, or display. A capture that ran and matched nothing is recorded in the trace with `ran: true` and
-`no_match: true`, which is how authors find a rule the model stopped feeding (a capture that did not run has
-`no_match: true` too, MORS Trace 0.3 §2.6).
+A capture that ran and matched nothing is recorded in the trace with `ran: true` and `no_match: true`, which is how
+authors find a rule the model stopped feeding (a capture that did not run has `no_match: true` too, MORS Trace 0.3
+§2.6). A capture of another source does not run on a reply: a trace of the reply lists it with `ran: false`.
 
 **Continue.** A `continue` keeps the target's template part and picks (8.2). Its own staged writes are appended to the
-template part, and picks it stages itself join the target's picks; captures re-run over the target's **raw** reply
-followed by the raw continuation, from the target's baseline plus that template part, and their result replaces the
-target's capture part whole (`captures` and `capture_errors`, 9.5). The target keeps its manual commits; they replay
-after the new commit (9.6), so a manual change keeps the last word for that message, also over the continue's own
-writes. The snapshot (8.2) leaves out the target's capture part on purpose: the captures re-run over the whole reply
-and template writes are stored as values (9.5), so a template that read the captured values would apply them twice. A
-manual commit that does not apply to the snapshot is skipped there (`state.replay`) and may still apply after the new
-commit. The template part is carried as it is: an operation in it that no longer applies (9.6) is skipped whenever the
-commit is applied. The stored message is steps 4–5 run over the raw original followed by the raw continuation.
-Nothing is applied twice, and names or values already written in the text don't change. Hosts keep the raw text of a
-reply as long as it can be continued.
+template part, and picks it stages itself join the target's picks; it replaces the target's lore part with its own
+(as MORS Lore §6.4 replaces the activation history); captures with source `reply` re-run over the target's **raw**
+reply followed by the raw continuation, from the target's baseline plus the continue's lore part and that template
+part and picks, and their result replaces the target's capture part whole (`captures` and `capture_errors`, 9.5). The
+target keeps its recorded fallbacks and the agent parts of the agents that do not run again for it; the agents that
+do replace theirs (State §7.3). The target keeps its manual commits; they replay after the new commit (9.6), so a
+manual change keeps the last word for that message, also over the continue's own writes. The snapshot (8.2) leaves
+out the target's capture part on purpose: the captures re-run over the whole reply and template writes are stored as
+values (9.5), so a template that read the captured values would apply them twice. A manual commit that does not apply
+to the snapshot is skipped there (`state.replay`) and may still apply after the new commit. The template part is
+carried as it is: an operation in it that no longer applies (9.6) is skipped whenever the commit is applied. Its
+template writes meet locks where they replay, in the target's template part before the target's manual commits: a
+lock switched on in those manual commits does not skip them, and no `state.locked` is reported for them (State §15.1
+item 5). The stored message is steps 4–5 run over the raw original followed by the raw continuation. Nothing is
+applied twice, and names or values already written in the text don't change. Hosts keep the raw text of a reply as long
+as it can be continued.
 
 ### 9.5 Commit
 
-When a reply is accepted, its **commit** is attached to that reply (to that swipe, for swipes):
+MORS State §7. Each greeting swipe, user message and accepted reply has a commit, attached to its message (to its
+swipe), in the parts of State §7.1:
 
-```ts
-type Commit = {
-  template: Op[];                 // the staged template writes, one `set` per write, in evaluation order
-  picks: { [key: string]: unknown };   // the picks it staged (7.7)
-  captures: CaptureRecord[];      // the captures that applied, in document order; [] when none
-  capture_errors?: CaptureError[];   // the captures that failed (9.4 step 3), in document order; absent when none
-};
-type CaptureRecord = { capture: Id; ops: Op[] };
-type CaptureError = { capture: Id; match?: number; op?: number; reason: string };
-```
+| Message | Parts, in replay order | Made when |
+|---|---|---|
+| a greeting swipe | `seeds` (the card's seeds for this greeting, State §9.2), `captures` (with `capture_errors`), `fallbacks` | the host creates the swipe |
+| a user message | `captures` (with `capture_errors`) | the host accepts the message |
+| an assistant message | `lore`, `template` with `picks`, `captures` (with `capture_errors`), `fallbacks`, then `agents` | the reply is accepted; each agent part when its agent finishes |
 
-`captures` and `capture_errors` are the commit's **capture part**, recorded **per capture**: one record for each
-capture that applied with at least one operation, holding its resolved operations in the order they were applied (its
-matches in text order, each match's `ops` in listed order), and one item of `capture_errors` for each capture that
-failed. A capture that applied with no operation (its `when` was false, or it matched nothing) gets no record. MORS
-State names a lorebook's capture in its records with `binding`; a preset's commit never holds it. (Before revision
-15, the capture part was one list of operations, `null` with a single `capture_error` when any capture failed.)
+The template part holds one `set` per staged write that did not fail, in evaluation order, of the value the block
+computed (State §7.2; a continue appends its own, 9.4). Operations are stored **resolved** and as requested:
+capture templates expanded, `as` applied and values resolved by type (9.4), `merge` and `patch` values parsed, `add`
+holding a number; constraints are applied whenever an operation is applied, never stored. A resolved operation has no
+`as`. Replaying a commit never reads text again. `captures` holds one capture record per capture that applied with at
+least one operation, in capture order (State §6.6: the preset's, then each lorebook's, a lorebook's record carrying
+its book's binding id as `binding`), and `capture_errors` one item per capture that failed (absent when none did). An
+absent part is an empty part (State §7.1): a message on which nothing wrote has the empty commit `{}`, and a reply's
+commit may list `template`, `picks` and `captures` empty, as revision 15 always did. The chat's start holds the start seeds and the start-state
+manual commits (State §7.1, `StartCommit`). Manual commits are `{ops, picks?}`, with `picks` only in a fold (9.7).
 
-Operations are stored **resolved**: capture templates expanded, `as` applied, `merge` and `patch` values parsed,
-`add` holding a number. A resolved operation has no `as`: its `value` is the converted value. Replaying a commit never
-reads text again. A `capture_errors` item's `reason` is one of the reasons of 9.4 step 3.
+A revision 15 commit `{template, picks, captures, capture_errors}` is a State commit. (Before revision 15, the capture
+part was one list of operations, `null` with a single `capture_error` when any capture failed.)
 
 ### 9.6 State levels
 
-**State** is the chat variables plus the pick map (7.7). The state for a history `H = m1 … mn` is defined as: the
-declared defaults and an empty pick map, then the chat's start-state manual commits (9.7), then, for each message in
-path order, its commit (the active swipe's, for messages with swipes; a `continue` or reprocess replaces it, 9.4 and
-9.7), then its manual commits (9.7). A message that the host excludes from the prompt but keeps on the path keeps its
-commit; only messages off the path lose theirs. A commit operation that can no longer be applied on replay (the preset
-changed, or the history was edited by hand) is skipped and reported as `state.replay`, which carries the history
-message's id and a path to the operation in the host's record. A commit replays its template operations, then its
-picks, then its capture records in order. Template operations are skipped one by one. A capture record or a manual
-commit that doesn't apply is skipped whole, reported once with the path of its first operation that does not apply
-(`…/captures/<i>/ops/<j>` for operation j of capture record i); the other records of the commit still apply, so each
-capture record replays as its capture applied, all or nothing on its own (9.4). Within one run, each state the run
+MORS State §8. **State** is, for one history, the value of every chat variable of every bound owner, the pick map
+(7.7) and the set of locked variables. The state for a history is State §8.1: the initial values (State §9), the
+chat's start seeds, the commits of the **opening greetings** (every greeting that starts the path, one per member
+that greets in a group chat), the chat's start-state manual commits, then the opening greetings' manual commits and,
+for each following message in path order, its commit (the active swipe's, for messages with swipes; a `continue` or
+reprocess replaces part of it, 9.4 and 9.7), then its manual commits. Every operation is applied by the writer of its
+part, under the current declarations, after the owner's migrations (State §11.2), and locks skip the story's writers
+(State §10.4). A message that the host excludes from the prompt but keeps on the path keeps its commit; only messages
+off the path lose theirs. An operation that no longer applies on replay is skipped and reported as `state.replay`,
+which carries the history message's id (none for the chat's start) and a path to the operation in the host's record:
+template operations, recorded fallbacks and seeds one by one, a capture record, a lore entry's operations, an agent
+part and a manual commit whole, at its first operation that does not apply (`…/captures/<i>/ops/<j>` for operation j
+of capture record i), so each capture record replays as its capture applied (9.4). Within one run, each state the run
 derives reports its own skips: the snapshot for the history it replays, and the state after the new commit only for
 what it adds to the baseline (for a continue, also the target's manual commits).
 
-- **S0, no state.** `chat` reads return declared defaults, also inside the assembly (staged writes are not
-  visible); writes, picks and captures are ignored with `state.unsupported` (once per block or capture that tried);
-  `pick` draws on every call. Captured tags are still stripped, except by a capture whose matching fails or exceeds
-  its budget: that capture fails (9.4 step 3), strips nothing, is reported with `capture.error` and is listed in
-  `capture_errors`, while the other captures still strip. The commit is `{template: [], picks: {}, captures: []}`,
-  with `capture_errors` when a capture failed.
-- **S1, chat state.** State persists across turns, but the engine does not guarantee the definition above after
-  swipes, regenerations, deletions or forks: writes from discarded replies may remain. Engines at S1 MUST say so.
-- **S2, history-correct state.** For every history the user can reach (choosing a swipe, regenerating, deleting
-  messages, forking, continuing), the snapshot used for the next generation equals the definition above. How is
-  up to the engine: checkpoints per reply, or replaying commits, or recomputing.
+The levels are State §8.2's: **S0** (no state: reads give the declared defaults, conformed, also inside the assembly;
+writes, picks, lore effects and captures are ignored with `state.unsupported`, once per block, capture or entry that
+tried; captured tags are still stripped, except by a capture whose matching fails, which strips nothing and is listed
+in `capture_errors`; `pick` draws on every call; the commit is `{template: [], picks: {}, captures: []}`, with
+`capture_errors` when a capture's matching failed), **S1** (chat state without the replay guarantee; engines at S1
+MUST say so), **S2** (history-correct state for every history the user can reach) and **S2 within window N**
+(history-correct for the last N assistant replies; an engine at this level MUST name N).
 
-A preset declares in `requires.state` the lowest level it supports. An engine below that level runs the preset and
-reports `state.level` (once per chat where the engine keeps chats, else once per assembly).
+A preset declares in `requires.state` the lowest level it supports: `"S0"`, `"S1"`, `"S2"`, or
+`{ "level": "S2", "window": N }` (N an integer ≥ 1) when history-correct state for the last N assistant replies is
+enough (State §8.2). An engine below that level runs the preset and reports `state.level` (once per chat where the
+engine keeps chats, else once per assembly). An engine at S2 within window M meets `{ "level": "S2", "window": N }`
+when M ≥ N, and S1 and S0; for plain `"S2"`, or a larger window, it reports `state.level`.
 
 A level is claimed for an engine's chat model. A library that is history-correct for whatever history it is given,
 but is not yet wired into a product's chats, may say so: "State (S2, library only)".
 
 ### 9.7 Edits and reprocessing
 
+MORS State §10: edits keep the commit (§10.1), reprocess, manual commits (§10.2), deleting messages (§10.3) and locks
+(§10.4); and State §9.4, rebuild.
+
 Editing a message's text **does not change its commit**. Most edits fix typos or style, and the tags that captures
 read were usually stripped from the stored text, so recomputing on every edit would silently roll state back.
 
-An S2 engine MUST offer an explicit **reprocess** action on an assistant message: it runs the captures (9.4 steps
-1–3) over the message's current stored text, as edited, against that message's baseline plus the message's own
-template part (its picks kept), and **replaces the capture part** of the message's commit whole with the result: it
-recomputes every capture, so the new `captures` holds the records of the captures that apply now and the new
-`capture_errors` lists the captures that fail now (absent when none does), each reported with `capture.error`. The
-template part is kept. No text is stripped by reprocessing and the message text is not changed, so the tags of a
-capture that fails stay where the user can fix them and reprocess again. At S0 `captures` is `[]`. A user who wants
-an edit to change state writes the tag into the text (for example `[MOOD: cheerful]`) and reprocesses. Because state
-is defined by replaying commits (9.6), every later message sees the new value on the next generation.
+An S2 engine MUST offer an explicit **reprocess** action on every assistant message, and on every user message and
+greeting swipe when the preset or a bound lorebook holds captures of source `user` or `greeting`. Reprocess runs the
+captures of the message's source (State §6.5 steps 1–3) over the message's current stored text, as edited, against
+its baseline and its parts before the capture part (an assistant message: its lore part, template part and picks; a
+greeting: its seeds), and **replaces the capture part** of the message's commit whole with the result, each failed
+capture reported with `capture.error`. The other parts are kept. No text is stripped by reprocessing and the message
+text is not changed, so the tags of a capture that fails stay where the user can fix them and reprocess again. At S0
+`captures` is `[]`. A user who wants an edit to change state writes the tag into the text (for example
+`[MOOD: cheerful]`) and reprocesses. Because state is defined by replaying commits (9.6), every later message sees the
+new value on the next generation.
 
-Hosts MAY let users change chat variables directly. Such a change is recorded as a **manual commit** (`{ops: Op[]}`,
-resolved, all or nothing, declared chat variables only) attached to the message (the active swipe) that was last when it
-was made, whatever its role; with an empty history, to the chat's start state. It replays after that message's own
-commit, if it has one, so switching swipes switches the manual changes with it. Both actions, and an edit (10.1), are
-recorded in the trace (`reprocess`, `manual`, `edit`) with before and after values. S1 engines MAY offer either action
-without the replay guarantee.
+Hosts MAY let users change chat variables directly, as **manual commits** (State §10.2: resolved, all or nothing,
+declared chat variables of bound owners, not limited by `writers`, refused whole with `state.manual_refused`), attached
+to the message (the active swipe) that was last when it was made, whatever its role; with an empty history, to the
+chat's start. A manual commit made before the user's first message MAY be attached to the chat's start, so that a
+change of greeting swipe keeps it. A manual commit replays after its message's own commit, so switching swipes switches
+the manual changes with it. A **lock** (State §10.4) is switched in a manual commit (`lock`, `unlock`); while it holds,
+templates, captures and the other writers of the story skip the variable with `state.locked`. Deleting the last
+messages rolls their state back; deleting a message that is not the last **folds** its commit into the message before
+it as one manual commit, whose `picks` carry the picks that the deleted messages added (State §10.3). An S2 engine SHOULD offer a **rebuild**
+(State §9.4). Reprocess, manual commits, edits (10.1), deletions and rebuilds are recorded in the trace (§15) with
+before and after values. S1 engines MAY offer these actions without the replay guarantee.
 
 ## 10. Transforms
 
@@ -941,7 +1015,7 @@ type Transform = {
 
 | Effect | Runs on | Changes |
 |---|---|---|
-| `stored` | a message when it is created (assistant: after captures, §9.4 step 5; user: when sent), and on edit if `on_edit` | the saved message |
+| `stored` | a message when it is created (assistant: after captures, §9.4 step 5; user: when sent, after its captures, §9.4 step 5; never a greeting), and on edit if `on_edit` | the saved message |
 | `prompt` | a copy of the message's text while it is laid out as history (and lore content for input `lore`) | only what the model sees |
 | `display` | a copy of the message's text when it is shown | only what the user sees |
 
@@ -972,8 +1046,8 @@ tags exceeded a limit, 7.8, or the pattern does not compile after interpolation,
 
 **State.** `when` and the tags of a transform read the state for the history that ends at the message (S2), or the
 current state (S1); that state includes the message's own commit and then its manual commits (9.6), so a display
-transform on a new reply sees what its captures just wrote, and a continue's `stored` and `display` transforms see its
-new commit followed by the target's manual commits. A continue's partial text (8.2) reads the state for the history
+transform on a new reply, and a `stored` transform on a user message, see what its captures just wrote, and a
+continue's `stored` and `display` transforms see its new commit followed by the target's manual commits. A continue's partial text (8.2) reads the state for the history
 that ends at the target, its whole commit (capture part included) and its manual commits included, as a history
 message at its place would. Lore entries (input `lore`) read the assembly's snapshot (8.1 step 2).
 
@@ -1045,8 +1119,10 @@ L-Q1).
 2. **Data is never parsed.** Card and persona text, examples, lore content, chat messages, option text values,
    chat and global state, captured text, channel text and regex captures are data: they get name substitution
    (6.4) where stated and nothing else. Template output is never parsed again (MORS Logic §8).
-3. **State changes only through declared channels**: `#set` in preset templates and captures. Text in a chat
-   message, a card or a lore entry can't change state.
+3. **State changes only through declared channels**: `#set` in preset templates and captures, and the other writers
+   of MORS State, each declared (State §4.3): the effects and captures of lorebooks, agent parts, recorded fallbacks,
+   a card's seeds and the user's manual commits. Text in a chat message, a card or a lore entry can't change state:
+   a capture matches it as data, through a pattern its author wrote, and never runs it.
 4. **Display output is untrusted HTML.** Engines MUST sanitise transform output before display: no `<script>`, no
    event-handler attributes, no `javascript:` URLs, no frames, no forms. CSS is allowed. The full rendering contract
    is a later module.
@@ -1131,25 +1207,28 @@ re-export.
 |---|---|
 | **Core** | options (all types, cardinality, `when`, block toggles); blocks with `sequence` and `depth` placement and placement switches; all sources; `when`, `on`, overrides, `keep_empty`; templates with output tags, `#if`, comments, `#raw`, whitespace rules (MORS Logic §2); all non-random functions (MORS Logic §6, 7.5); budget; name substitution; §11 |
 | **Logic** | Core + `#set` on `turn`, `#each`, evaluation phases, `random`, `weighted`, `randint`, `roll` with the specified draws (MORS Logic §9) |
-| **State** | Logic + `chat` variables, staged writes, captures, `pick`, and a declared level S1 or S2 |
+| **State** | Logic + MORS State 0.1 with the Preset host (§9): `chat` variables and the `state` root, staged writes, captures of every source, `pick`, and a declared level S1, S2 or S2 within window N |
 | **Transforms** | the transform module with portable patterns; `native` patterns optional |
 
 An engine states what it implements, e.g. "MORS Preset 0.1: Core, Logic, State (S2), Transforms (portable)", or
-"State (S2, library only)" (9.6). A preset's `requires.profiles` lists what it uses; validators derive it if absent.
+"State (S2, library only)" (9.6), or "State (S2 within window 20)"; its claim of MORS State itself names the level and
+the host parts it implements (State §8.2: "MORS State 0.1: S2; Preset host"). A preset's `requires.profiles` lists what it uses; validators derive it if absent.
 A member counts when it is present with a value other than its default (`evaluate: "normal"` and `requires.state:
-"S0"` don't count), whether or not its item is valid; a template or expression with a parse error (MORS Logic §10)
+"S0"` don't count; `requires.state` as an object always counts), whether or not its item is valid; a template or expression with a parse error (MORS Logic §10)
 adds nothing of its own, and one whose only load errors are of the other kinds (an unknown root, a wrong arity, a
 root it may not read) counts like any other. A derived set includes the profiles a profile builds on (State brings Logic).
 Validators warn once (`preset.profiles`, at `/requires/profiles`) when a declared `requires.profiles` leaves out a
 profile the preset uses. The declared list is compared as written with the derived set: it must name every profile
 the preset uses, Core and the profiles a used profile builds on included, so `["core", "state"]` leaves out Logic
-(State brings Logic) and `[]` leaves out Core. An empty `captures` or `transforms` list is not a use.
+(State brings Logic) and `[]` leaves out Core. An empty `captures`, `uses`, `migrations` or `transforms` list is not a
+use, and neither is `state_version` alone or a call of `state_label`, `state_rank` or `state_instructions`, which read
+declarations, not state (7.5).
 
 | A preset uses | Profile |
 |---|---|
 | options, blocks, sources, output tags, `#if`, comments, `#raw`, non-random functions | Core |
 | `#set turn.*`, `#each`, `evaluate`, `random`, `weighted`, `randint`, `roll` | Logic |
-| `chat` variables, any read or write of `chat`, `captures`, `pick`, `requires.state` above S0 | State |
+| `chat` variables, any read or write of `chat` or `state`, `captures`, `uses`, `migrations`, `pick`, `requires.state` above S0 | State |
 | `transforms` | Transforms |
 
 ## 14. Diagnostics
@@ -1158,7 +1237,7 @@ the preset uses, Core and the profiles a used profile builds on included, so `["
 |---|---|---|
 | `preset.invalid` | error | schema violation (the file is refused, 7.8), or a static check of §3–§10 (3); capture and transform patterns that don't compile (`regex_pattern`); non-portable captures; a reserved member name (12) |
 | `logic.parse` | error | load-time template or expression error (MORS Logic §10, 7.8); the item is skipped |
-| `logic.type` | warning | runtime type problem (MORS Logic §5, §10; 9.2); also load-time type lints (4.1, 7.1, 9.2) |
+| `logic.type` | warning | runtime type problem (MORS Logic §5, §10), a template write refused by its declared type or its target (9.2, 9.3); also load-time type lints (4.1, 7.1, 9.2) |
 | `logic.limit` | error | a limit of MORS Logic §10 exceeded (7.8 says what is skipped) |
 | `option.invalid_selection` | warning | 4.2 |
 | `block.depth_without_history` | warning | 5.4: once per assembly that places a depth insertion without a valid history block; also at load, once for each block with a depth placement, valid or not, in a preset without a valid history block (a placement switch counts once, when one of its cases or its `default` is a depth placement; one whose `by` is not a single choice counts only by its `default`, 7.8) |
@@ -1168,8 +1247,12 @@ the preset uses, Core and the profiles a used profile builds on included, so `["
 | `assembly.prefill_unsupported` | warning | 8.1 |
 | `budget.overflow` | warning | 8.3 |
 | `state.unsupported`, `state.level` | warning | 9.6 |
-| `state.replay` | warning | 9.6: a commit operation that no longer applies; once for a capture record or a manual commit skipped whole, at its first operation that does not apply (`…/captures/<i>/ops/<j>`) |
+| `state.replay` | warning | 9.6: a commit operation that no longer applies; once for a capture record, a lore entry's operations, an agent part or a manual commit skipped whole, at its first operation that does not apply (`…/captures/<i>/ops/<j>`) |
 | `capture.error` | error | 9.4 step 3: once per capture that failed |
+| `state.lint` | warning | 9.2: a State lint on the preset's declarations (State §3.5) |
+| `state.locked` | info | 9.3, 9.7: a write of the preset (or another writer of the story) skipped because its variable is locked |
+| `state.missing_dependency`, `state.denied` | warning | 7.3, 9.3: a dependency or a write target that no bound owner provides or allows (State §4.2, §4.3) |
+| `state.namespace_conflict`, `state.effect_error`, `state.manual_refused`, `state.migrate`, `state.import` | as State §14 | State §4.1, §15.2, §10.2, §11, §12.3 |
 | `transform.timeout` | warning | 10.4 |
 | `transform.error` | warning | 10.3: a transform could not run on a message and was skipped for it |
 | `transform.not_portable` | info, warning or error | 10.4: declared `native` but portable (info); not portable (warning, or error from an engine that refuses it) |
@@ -1180,18 +1263,24 @@ the preset uses, Core and the profiles a used profile builds on included, so `["
 Diagnostics carry the id of the block, option, capture or transform (for `state.replay`, the history message's id; for a
 problem in a variable declaration, the variable's `name`; a finding in no block, option, capture, transform or variable,
 such as one in a top-level member or inside `native`, `extensions`, `sampling`, `delivery`, `budget` or `requires`,
-carries no id) and a `path` to the member that holds the mistake: the `find` or `pattern` string for a pattern problem
+carries no id; State's diagnostics carry the ids State §14 gives, a preset's block id, capture id or variable name as
+below, and a template write's `state.denied`, a run-time problem of its block and not a bind diagnostic, the block's
+id) and a `path` to the member that holds the mistake: the `find` or `pattern` string for a pattern problem
 (`regex_pattern`, `transform.not_portable` at warning or error level, `capture_not_portable`, and a matching failure of
 `capture.error`); the `profile` member for the info-level `transform.not_portable` (a passing transform declared
 `native`); `/captures/<i>/ops/<j>` for a failed capture operation; `/captures/<i>/ops/<j>/var` for `capture_var`, one
-for each operation that writes an undeclared variable, and for the `logic.type` lint on a key path into a variable that
-is not declared `map` or `any` (7.1); the `group` or `parent` member for an undeclared group; the `id` of the later item
+for each operation that writes an undeclared variable or a namespace the preset may not write, and for
+`bracket_target` (9.4; a key segment into a non-map fails when the operation is applied, `path`, State §5.2); the
+`group` or `parent` member for an undeclared group; the `id` of the later item
 for a duplicate (`value` for a choice, `name` for a variable), and the later block's `source` (`/blocks/<i>/source`) for
 `history_blocks` and `duplicate_source`; `/requires/profiles` and `/requires/transforms` for the requires-level reports;
 the string that holds the expression or template, for a problem found in it at load or at run (`/blocks/<i>/content`,
 `/blocks/<i>/when`, `/options/<i>/when`, `/captures/<i>/when`, `/transforms/<i>/when`, `/transforms/<i>/find`,
-`/transforms/<i>/replace`); `/variables/<i>/default` for a default that does not match its `type`;
-`/captures/<i>/ops/<j>` for a capture write whose value does not match the declared `type`; `/blocks/<i>/override` for
+`/transforms/<i>/replace`; a template write refused at run time, 9.2 and 9.3, is such a problem, at its target);
+`/variables/<i>/default` for a default that does not match its `type`; the paths of State §14 for State's codes (a
+State check at the member that breaks it, `/variables/3/max`; `state.lint` at the default, the declaration, the alias or
+the migration value; `state.denied` and `state.missing_dependency` of a capture at `/captures/<i>/ops/<j>`, of a
+template write at the block's content; of a dependency at `/uses/<i>`); `/blocks/<i>/override` for
 `block.override_ignored`; `/blocks/<i>/placement` for `block.depth_without_history` at load; `/blocks/<i>/placement/by`
 for `placement_switch` on the `by`, and `/blocks/<i>/placement/cases/<value>` for each key that is not a value;
 `/blocks` for the load form of `lore.unbound_anchor`; `/options/<i>` for `option.invalid_selection` (`/blocks/<i>` for a
@@ -1203,22 +1292,30 @@ positions (1-based line and column, and the 0-based offset, in UTF-16 code units
 Diagnostics may carry **`data`**, an object. These members are normative, and conformance compares only them:
 
 - `data.reason` of `option.invalid_selection`: `count`, `duplicate`, `unknown`, `range`, `type` (4.2);
-- `data.reason`, `data.capture`, `data.match` and `data.op` of `capture.error` (9.4 step 3);
+- `data.reason`, `data.capture`, `data.match` and `data.op` of `capture.error` (9.4 step 3), and `data.binding` for a
+  lorebook's capture;
+- the normative `data` members that State §14 gives its codes (`state.lint`'s `check`, `state.locked`'s `var` and
+  `writer`, `state.denied`'s `var` and `writer`, and the others in its table);
 - `data.limit` of `logic.limit`: `loops`, `draws`, `depth`, `output`, `size`, `work` (MORS Logic §10);
 - `data.slot` and `data.fallback` of `lore.unbound_anchor` at run, as MORS Lore §6.8 gives them (`slot`: the anchor,
   or `named:<outlet>`; `fallback`: the anchor the entries went to, or `null` when they were dropped);
 - `data.check` of `preset.invalid`: `schema` (the file is not JSON, is not a MORS preset, or fails the schema),
   `duplicate_id`, `duplicate_group`, `duplicate_variable`, `unknown_group`, `group_cycle`, `duplicate_choice`,
   `choice_range`, `number_range`, `option_default`, `option_cycle`, `placement_switch`, `history_blocks`,
-  `duplicate_source`, `capture_var`, `regex_pattern`, `capture_not_portable`, `reserved_name`.
+  `duplicate_source`, `capture_var`, `regex_pattern`, `capture_not_portable`, `reserved_name`, and State's checks on
+  the preset's State members: `scope`, `constraint_type`, `constraint_range`, `fallback`, `writer`, `uses`,
+  `migration`, `bracket_target` (State §3.5; `namespace` and `effect_var` concern lorebooks only).
 
 Other members are informative. How many diagnostics one schema violation gives, and which `path` and `pos` each
 carries, is up to the validator.
 
 Load diagnostics are reported once, when the preset is loaded and checked, and not again in a run: `preset.invalid`,
-`logic.parse`, the load-time lints of `logic.type` (4.1, 7.1, 9.2), `block.override_ignored`,
+`logic.parse`, the load-time lints of `logic.type` (4.1, 7.1, 9.2), `state.lint`, `block.override_ignored`,
 `transform.not_portable`, `preset.profiles`, `foreign_template`, and the load forms of `block.depth_without_history`
-and `lore.unbound_anchor`. The others are reported when their condition occurs. `block.depth_without_history` and
+and `lore.unbound_anchor`. The bind diagnostics of State §4.5 (`state.namespace_conflict`,
+`state.missing_dependency`, the `state.denied` of captures and lore effects, and a version change, `state.migrate`
+with `data.kind` `version`) are reported once per bind where the engine keeps chats, else once per assembly, as
+`state.level` is (9.6). The others are reported when their condition occurs. `block.depth_without_history` and
 `lore.unbound_anchor` have both a load form and a run form (5.4, 6.3); an engine that checks and runs a preset
 reports both.
 
@@ -1230,18 +1327,23 @@ snapshot it started from; every block **in document order** with whether it ran 
 `empty`, `override_applied`, `override_blocked`, `limit`, `trimmed`); the origin of every message (a block, with the
 lore entries it carries; an example message or separator; a history message; the card's depth prompt; an `at_depth` lore
 entry; a continue's partial text; MORS Trace 0.3 §2.5); every read, of any root, with its unit and position, and every
-write with values; every random draw (index, function, block, position, `u`, result); staged picks; staged writes;
-budget removals; and the prompt-effect transform records (history ids, and a lore entry by its ref, MORS Trace 0.3
-§2.9).
+write with values; every random draw (index, function, block, position, `u`, result); staged picks; staged writes
+(of `chat` and of other owners' namespaces) and the lore part; budget removals; and the prompt-effect transform records
+(history ids, and a lore entry by its ref, MORS Trace 0.3 §2.9). States are recorded in the shape of MORS State: the
+preset's namespace, the other owners' namespaces by key, the pick map and the locked variables (State §12.1).
 
-The commit stage records, per reply: its status (or the discard reason), `R`, captures in document order with
-whether they ran, their matches and ranges in text order, the resolved operations and `no_match`; the merged
+The commit stage records, per reply: its status (or the discard reason), `R`, every capture in capture order (a
+lorebook's with its binding id), with whether it ran, its matches and ranges in text order, the resolved operations and
+`no_match`; the merged
 stripped ranges; the commit (9.5); the state after; the stored and display text; and the transforms applied per
 effect. It also records the reads of capture `when` expressions and of transform `when` expressions and tags, with
 their positions, as the assembly stage records those of blocks (the reads of prompt transforms belong to
 the assembly stage). Reprocess and manual commits are recorded with before and after values (9.7), an edit with the
-stored text before and after and the `stored` transforms with `on_edit` that it re-ran, and a user message as it was
-stored with the `stored` transforms that ran on it (10.1).
+stored text before and after and the `stored` transforms with `on_edit` that it re-ran, a user message as it was
+stored with its captures, its commit and the `stored` transforms that ran on it (9.4, 10.1), a greeting swipe made with
+its text, captures and commit, a deletion with the folds it made and the messages it rolled back, a rebuild with each
+message's captures and commits before and after, and an import with the document's position and whether its log was
+used (State §9.4, §10.3, §12.3).
 
 Per-block token counts are optional and name their counter. A trace MAY summarise read, written or state values above a
 size it states (chat writes and picks are kept whole: they are the commit, 9.5). The shapes go into the trace
@@ -1264,6 +1366,8 @@ list. It MUST report every construct it inferred or could not convert.
 | a variable holding a whole paragraph built by a block-level setvar | `{{#set turn.x}}…{{/set}}` |
 | state the model re-writes in every reply, with older copies stripped from the prompt | keep as is: `prompt` transforms with `depth.min`; or move to captures |
 | tags in replies that drive state (`[TAG: value]`, hooks, events) | `captures` |
+| macros typed into a user message that set variables (`{{setvar::x::5}}`) | a capture with `source: "user"` and a declared tag (MORS State Annex A); arbitrary macros in user text are not run |
+| an initial-values block in a greeting | card seeds per greeting, or captures with `source: "greeting"` (MORS State §9.2, §6.4) |
 | a choice that moves a block (role / position) | `PlacementSwitch` |
 | macros that read the card's own prompts (SillyTavern `{{charPrompt}}`, `{{charInstruction}}`) | `{{ card.system_prompt }}`, `{{ card.post_history }}` |
 | a literal `{{name}}` the source engine left alone | `{{#raw}}` |
@@ -1324,3 +1428,8 @@ Hosts that keep a card's examples as one text commonly split it like this:
 - ~~**Q11. Prefill on a continue.**~~ **Decided (2026-12-25, revision 9): both are the prefill** (8.1): a prefill
   block's message and the partial text after it. `R` is the continuation alone (9.4). A model without prefill support
   cannot continue in place, so its adapter reports `assembly.prefill_unsupported`.
+- **Q12. Reading a whole namespace** (7.3, revision 16). A dependency that lists `variables` limits literal reads
+  to them; whether `state.<key>` alone (the whole map, every variable included) is a read outside them is not said.
+  An engine and a validator may accept it for now.
+- **Q13. `bracket_target` on another owner's variable** (9.4, MORS State §3.5). The type at a `state.<key>` target is
+  in another document, so the check cannot run when the preset is loaded alone; whether it belongs to bind is open.

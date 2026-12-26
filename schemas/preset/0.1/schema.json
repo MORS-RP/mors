@@ -66,11 +66,7 @@
           }
         },
         "state": {
-          "enum": [
-            "S0",
-            "S1",
-            "S2"
-          ]
+          "$ref": "#/$defs/StateRequirement"
         },
         "transforms": {
           "enum": [
@@ -92,11 +88,29 @@
         "$ref": "#/$defs/Option"
       }
     },
+    "state_version": {
+      "type": "string",
+      "description": "The version of the preset's state declarations (MORS State 3.8); opaque."
+    },
     "variables": {
       "type": "array",
       "items": {
         "$ref": "#/$defs/Variable"
       }
+    },
+    "uses": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Dependency"
+      },
+      "description": "Other owners' namespaces the preset reads or writes (MORS State 4.2)."
+    },
+    "migrations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Migration"
+      },
+      "description": "Changes from earlier versions of the declarations (MORS State 11)."
     },
     "blocks": {
       "type": "array",
@@ -436,34 +450,8 @@
       ]
     },
     "Variable": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "name": {
-          "$ref": "#/$defs/Id"
-        },
-        "scope": {
-          "enum": [
-            "turn",
-            "chat",
-            "global"
-          ]
-        },
-        "type": {
-          "enum": [
-            "text",
-            "number",
-            "bool",
-            "list",
-            "map",
-            "any"
-          ]
-        },
-        "default": true,
-        "description": {
-          "type": "string"
-        }
-      },
+      "description": "A MORS State variable (State 3.1), with `scope` required in a preset (spec 9.2).",
+      "$ref": "https://mors-rp.org/schemas/state/0.1/schema.json#/$defs/Variable",
       "required": [
         "name",
         "scope"
@@ -792,168 +780,12 @@
       }
     },
     "CaptureOp": {
-      "oneOf": [
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "op": {
-              "enum": [
-                "set",
-                "push",
-                "remove"
-              ]
-            },
-            "var": {
-              "type": "string",
-              "pattern": "^chat\\.[a-z][a-z0-9_]{0,63}(\\.[A-Za-z0-9_]{1,64})*$"
-            },
-            "value": {
-              "type": "string"
-            },
-            "as": {
-              "enum": [
-                "text",
-                "number",
-                "bool",
-                "json"
-              ]
-            }
-          },
-          "required": [
-            "op",
-            "var",
-            "value"
-          ]
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "op": {
-              "enum": [
-                "append",
-                "add"
-              ]
-            },
-            "var": {
-              "type": "string",
-              "pattern": "^chat\\.[a-z][a-z0-9_]{0,63}(\\.[A-Za-z0-9_]{1,64})*$"
-            },
-            "value": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "op",
-            "var",
-            "value"
-          ]
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "op": {
-              "enum": [
-                "unset",
-                "pop",
-                "shift"
-              ]
-            },
-            "var": {
-              "type": "string",
-              "pattern": "^chat\\.[a-z][a-z0-9_]{0,63}(\\.[A-Za-z0-9_]{1,64})*$"
-            }
-          },
-          "required": [
-            "op",
-            "var"
-          ]
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "op": {
-              "const": "merge"
-            },
-            "var": {
-              "type": "string",
-              "pattern": "^chat\\.[a-z][a-z0-9_]{0,63}(\\.[A-Za-z0-9_]{1,64})*$"
-            },
-            "value": {
-              "type": "string"
-            },
-            "key": {
-              "type": "string",
-              "minLength": 1
-            }
-          },
-          "required": [
-            "op",
-            "var",
-            "value"
-          ]
-        },
-        {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "op": {
-              "const": "patch"
-            },
-            "var": {
-              "type": "string",
-              "pattern": "^chat\\.[a-z][a-z0-9_]{0,63}(\\.[A-Za-z0-9_]{1,64})*$"
-            },
-            "value": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "op",
-            "var",
-            "value"
-          ]
-        }
-      ]
+      "description": "A MORS State capture operation (State 6.1, 6.2): the target may use the state root and bracket segments.",
+      "$ref": "https://mors-rp.org/schemas/state/0.1/schema.json#/$defs/CaptureOp"
     },
     "Capture": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "$ref": "#/$defs/Id"
-        },
-        "pattern": {
-          "type": "string",
-          "minLength": 1
-        },
-        "flags": {
-          "type": "string",
-          "pattern": "^[imsu]*$",
-          "description": "Each flag at most once (spec 9.4)."
-        },
-        "when": {
-          "$ref": "#/$defs/Expr"
-        },
-        "ops": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "$ref": "#/$defs/CaptureOp"
-          }
-        },
-        "strip": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "id",
-        "pattern",
-        "ops"
-      ]
+      "description": "A MORS State capture (State 6.1): source, matches and the operations of State 5.1 (spec 9.4).",
+      "$ref": "https://mors-rp.org/schemas/state/0.1/schema.json#/$defs/Capture"
     },
     "Transform": {
       "type": "object",
@@ -1166,6 +998,43 @@
           }
         }
       }
+    },
+    "Dependency": {
+      "description": "A MORS State dependency (State 4.2).",
+      "$ref": "https://mors-rp.org/schemas/state/0.1/schema.json#/$defs/Dependency"
+    },
+    "Migration": {
+      "description": "A MORS State migration (State 11.1).",
+      "$ref": "https://mors-rp.org/schemas/state/0.1/schema.json#/$defs/Migration"
+    },
+    "StateRequirement": {
+      "description": "The lowest state level the preset supports (spec 9.6, MORS State 8.2): a level, or S2 within a window of N assistant replies.",
+      "oneOf": [
+        {
+          "enum": [
+            "S0",
+            "S1",
+            "S2"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "level",
+            "window"
+          ],
+          "properties": {
+            "level": {
+              "const": "S2"
+            },
+            "window": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      ]
     }
   }
 }
