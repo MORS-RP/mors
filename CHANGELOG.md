@@ -80,6 +80,37 @@ Each module is versioned separately. Drafts change without notice until publishe
   member that greets in a group chat, replays before the start-state manual commits, not only the first message
   (§8.1 step 3, §9.3, §9.5). Deleting greetings that a kept greeting follows folds them before the start's manual
   commits (§10.3). Decided with the MORS Chat 0.1 draft (C-Q1).
+- Chat 0.1, second pass (`spec/chat/0.1/spec.md`, decision 0010): the editors' answers to the first draft's
+  questions. Every greeting that opens a chat replays before the start-state manual commits (the State 0.1 draft says
+  so in its §8.1). A swipe may name its own `speaker`, for a group regenerate that picked another member. An imported
+  branch may lack `fork.message` and names its source in `fork.source_name`. A host may leave a message out of the
+  prompt of a member it is hidden from, until MORS Agents defines it. Annex A.4: a MORS chat exported to SillyTavern
+  carries what SillyTavern has no field for in `mors` members, so it comes back whole. Importers mark imported
+  alternatives `origin: "imported"`. SillyTavern's tool replies before 1.20 fold into the reply after them
+  (`import.tools_folded`). The working file names stay; several users, an ordered list of parts, edit history, lore
+  settings as Lore 0.2 inputs and the trace pool move to "Planned or deferred"; an id for character cards stays open.
+  The schema (swipe `speaker`, the import-only fork) and the group example (a swipe that a regenerate gave to another
+  member) follow.
+- Checker: the SillyTavern chat converter follows the second pass: `mors` records on the way to SillyTavern and back
+  (MORS -> SillyTavern -> MORS gives back every example unchanged; SillyTavern -> MORS -> SillyTavern still gives back
+  every line), swipe speakers, `fork.source_name`, `origin: "imported"`, and folded tool replies. `mors-check` checks
+  swipe speakers and accepts a fork without a fork point.
+- Chat 0.1, first draft for review (`spec/chat/0.1/spec.md`, decision 0010): one portable file for a roleplay chat.
+  The file is JSON Lines (line 1 the header, then one message per line), with a JSON equivalent for embedding; one
+  document holds one path, and a branch is its own document that copies the shared beginning with the same message
+  ids and names its fork point by id. Swipes keep everything per swipe (commit, activation history, reasoning, tool
+  calls, attachments, generation data); references name the card, personas, the preset and lorebooks by id, version
+  or the SHA-256 of their RFC 8785 form; settings use the names of the conformance inputs; the commits sit on the
+  swipes and the state head in the header (Preset §9, State 0.1 draft); a redacted chat follows Trace 0.3 §3.7; a
+  bundle is a ZIP with the chat, its branches, media and the referenced documents. Annex A maps SillyTavern chat files
+  field by field, with an import report. The schema `schemas/chat/0.1/schema.json` (the header line, the message line
+  and the JSON equivalent); the examples in `examples/chat/` (a solo chat with the Lantern preset and the Harbor Town
+  lorebook, a branch of it, a group chat); `tools/validate.py` checks them line by line, their forks and their
+  reference hashes. Nothing in the other modules changes.
+- Checker: `mors-check` reads MORS chats (`*.mors.jsonl` and the JSON equivalent) and reports the static checks of
+  Chat §16 with their lines; `mors-convert` turns a SillyTavern chat file into a MORS chat and back (`--to
+  sillytavern`, `--fork-source` for a branch), losslessly for SillyTavern. On the website, Chat 0.1 is in the
+  sidebar with a draft badge, and the checker page converts chats in both directions.
 - Converter and creator tools, from an agent following the creator skill on a public CC0 preset with the published
   tools. Its twelve findings were reproduced and traced to the code:
   - SillyTavern's `{{charPrompt}}` and `{{charInstruction}}` (old name `{{charJailbreak}}`) become

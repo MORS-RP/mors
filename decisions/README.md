@@ -9,3 +9,4 @@
 - [0007](./0007-conformance-formats.md): Conformance fixture formats
 - [0008](./0008-logic-module.md): MORS Logic is its own module
 - [0009](./0009-state-module.md): MORS State is its own module
+- [0010](./0010-chat-module.md): MORS Chat: one portable file for a chat

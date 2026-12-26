@@ -94,6 +94,7 @@ const NOTE = {
   logic: 'MORS Logic is the small template language inside presets: `{{#if}}`, values, simple functions. New to MORS? Read [Conditions and values](/guides/logic/) first; this page is for engine developers.',
   trace: 'Traces explain how a turn was built: which lore, blocks and state reached the model, and why. This page is for engine developers.',
   state: 'MORS State is how presets and lorebooks remember the story: values that follow swipes and branches, and move with a chat between apps. This is a draft for review (second pass). New to MORS? Read [Presets that remember](/guides/chat-state/) first; this page is for engine developers.',
+  chat: 'MORS Chat is one file for a whole roleplay chat: swipes, branches, state and lore records travel with it between apps. This is a draft for review (second pass). The [checker](/check/) converts SillyTavern chat files to it and back; this page is for app developers.',
   // a version's own note, where it needs one
   'lore/0.2': 'MORS Lore 0.2 is a first draft: Lore 0.1 with conditions and effects on chat state (MORS State) and per-chat lore settings. New to MORS? Read [A lorebook that works everywhere](/guides/lorebooks/) first; this page is for engine developers.',
 };

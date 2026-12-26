@@ -2,20 +2,22 @@
 // SPDX-License-Identifier: Apache-2.0
 // mors-convert FILE [--to mors|sillytavern|card-book] [-o OUT] [--regex PACK.json]... [--select ID=VALUE]... [SillyTavern settings]
 // Converts chat completion presets between SillyTavern and MORS Preset 0.1 (MORS -> SillyTavern with the answers built
-// in), and lorebooks between SillyTavern (World Info, card lorebooks, PNG cards) and MORS Lore 0.1; a MORS lorebook
-// also becomes a Character Card V3 lorebook (--to card-book).
+// in), lorebooks between SillyTavern (World Info, card lorebooks, PNG cards) and MORS Lore 0.1, and chats between
+// SillyTavern chat files (JSON Lines) and MORS Chat 0.1; a MORS lorebook also becomes a Character Card V3 lorebook
+// (--to card-book).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { checkText, convertToMors, convertToSillyTavern, convertToCardBook, presetQuestions, textOf, ST_SETTINGS_DEFAULTS } from './index.js';
 
 const USAGE = `usage: mors-convert FILE [--to mors|sillytavern|card-book] [-o OUT] [--regex PACK.json]... [--select ID=VALUE]...
-  A SillyTavern preset, lorebook (World Info) or character card (JSON or PNG) becomes MORS; a MORS lorebook or preset
-  becomes SillyTavern's. --to picks the direction when it isn't clear; --to card-book turns a MORS lorebook into a
+  A SillyTavern preset, lorebook (World Info), character card (JSON or PNG) or chat file (.jsonl) becomes MORS; a MORS
+  lorebook, preset or chat becomes SillyTavern's. --to picks the direction when it isn't clear; --to card-book turns a MORS lorebook into a
   Character Card V3 lorebook (spec lorebook_v3), for a card or container that carries one next to the MORS file.
   --regex PACK.json        regex scripts exported from SillyTavern's Regex extension, converted with a preset
   --select ID=VALUE        an answer for a MORS preset going to SillyTavern: a choice value (several: a,b; none: empty),
                            text, a number, or on/off for a toggle or block switch. Unanswered ones take the defaults.
   --questions              list a MORS preset's questions and current answers, then stop
+  --fork-source CHAT.jsonl a SillyTavern branch or checkpoint: the chat it came from, which holds the fork point
 SillyTavern settings a lorebook was used with (defaults are a fresh SillyTavern install):
   --st-depth N            scan depth (${ST_SETTINGS_DEFAULTS.depth})
   --st-whole-words on|off match whole words (${ST_SETTINGS_DEFAULTS.matchWholeWords ? 'on' : 'off'})
@@ -33,6 +35,7 @@ let file = null;
 const regexFiles = [];
 const selectSpecs = [];
 let listQuestions = false;
+let forkSource = null;
 const onOff = (v, flag) => {
   if (v !== 'on' && v !== 'off') throw new Error(`${flag} takes on or off`);
   return v === 'on';
@@ -51,6 +54,7 @@ try {
     else if (a === '--regex') regexFiles.push(v());
     else if (a === '--select') selectSpecs.push(v());
     else if (a === '--questions') listQuestions = true;
+    else if (a === '--fork-source') forkSource = v();
     else if (a === '--st-depth') settings.depth = num(v(), a);
     else if (a === '--st-whole-words') settings.matchWholeWords = onOff(v(), a);
     else if (a === '--st-case') settings.caseSensitive = onOff(v(), a);
@@ -72,7 +76,10 @@ try {
 const text = textOf(new Uint8Array(readFileSync(file)));
 if (text === null) { console.error('mors-convert: this PNG has no character card inside'); process.exit(1); }
 const report = checkText(text, { filename: basename(file) });
-const target = to ?? (report.kind === 'lore' || report.kind === 'preset' ? 'sillytavern' : 'mors');
+const target = to ?? (report.kind === 'lore' || report.kind === 'preset' || report.kind === 'chat' ? 'sillytavern' : 'mors');
+const canMors = report.conversions?.some((c) => c === 'mors' || c === 'mors-chat');
+const canSt = report.conversions?.some((c) => c === 'sillytavern' || c === 'sillytavern-chat');
+if (forkSource && report.kind !== 'st-chat') { console.error('mors-convert: --fork-source goes with a SillyTavern chat file'); process.exit(2); }
 if ((selectSpecs.length || listQuestions) && report.kind !== 'preset') { console.error('mors-convert: --select and --questions go with a MORS preset'); process.exit(2); }
 let selection = {};
 if (report.kind === 'preset') {
@@ -108,7 +115,7 @@ if (report.kind === 'preset') {
     process.exit(0);
   }
 }
-if (target === 'mors' && !report.conversions?.includes('mors')) {
+if (target === 'mors' && !canMors) {
   console.error(`mors-convert: can't convert ${report.label.toLowerCase()} to MORS`);
   process.exit(1);
 }
@@ -116,13 +123,14 @@ if (target === 'card-book' && (report.kind !== 'lore' || !report.conversions?.in
   console.error(report.kind === 'lore' ? 'mors-convert: fix the errors first (run mors-check)' : 'mors-convert: --to card-book needs a MORS lorebook');
   process.exit(1);
 }
-if (target === 'sillytavern' && !report.conversions?.includes('sillytavern')) {
-  console.error(report.kind === 'lore' || report.kind === 'preset' ? 'mors-convert: fix the errors first (run mors-check)' : 'mors-convert: --to sillytavern needs a MORS lorebook or preset');
+if (target === 'sillytavern' && !canSt) {
+  console.error(report.kind === 'lore' || report.kind === 'preset' || report.kind === 'chat' ? 'mors-convert: fix the errors first (run mors-check)' : 'mors-convert: --to sillytavern needs a MORS lorebook, preset or chat');
   process.exit(1);
 }
 const regex = regexFiles.map((f) => readFileSync(f, 'utf8'));
 if (regex.length && report.kind !== 'st-preset') { console.error('mors-convert: --regex goes with a SillyTavern preset'); process.exit(2); }
-const r = target === 'mors' ? convertToMors(text, { settings, filename: basename(file), regex })
+const source = forkSource ? { text: readFileSync(forkSource, 'utf8'), filename: basename(forkSource) } : undefined;
+const r = target === 'mors' ? convertToMors(text, { settings, filename: basename(file), regex, source })
   : target === 'card-book' ? convertToCardBook(text) : convertToSillyTavern(text, { selection });
 const dest = out ?? join(dirname(file), r.filename);
 writeFileSync(dest, r.text);

@@ -1,0 +1,1597 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://mors-rp.org/schemas/chat/0.1/schema.json",
+  "title": "MORS Chat 0.1 (draft)",
+  "description": "Draft schema. See spec/chat/0.1/spec.md for semantics; the schema checks shape only. The root is the JSON equivalent of a chat (the header with a `messages` array, spec 3.2); a *.mors.jsonl file is checked line by line: line 1 against $defs/Header, every later line against $defs/Message. Members not defined here are not allowed; vendor data goes in extensions and native.",
+  "type": "object",
+  "required": [
+    "format",
+    "version",
+    "id",
+    "members",
+    "messages"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "The URL of the schema this document follows, for editors and validators; engines ignore it."
+    },
+    "format": {
+      "const": "mors.chat"
+    },
+    "version": {
+      "const": "0.1",
+      "description": "Exact version. A newer reader handles older versions through its own compatibility rules."
+    },
+    "id": {
+      "$ref": "#/$defs/ChatId",
+      "description": "The chat's id, unique per producer; a UUID is recommended (spec 4.2)."
+    },
+    "title": {
+      "$ref": "#/$defs/Text"
+    },
+    "created": {
+      "$ref": "#/$defs/DateTime"
+    },
+    "updated": {
+      "$ref": "#/$defs/DateTime"
+    },
+    "producer": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "fork": {
+      "$ref": "#/$defs/Fork"
+    },
+    "refs": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/RefKey"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/Ref"
+      },
+      "description": "The documents the chat uses, by reference key (spec 7)."
+    },
+    "members": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/Member"
+      },
+      "description": "The characters of the chat; a solo chat has one (spec 10)."
+    },
+    "settings": {
+      "$ref": "#/$defs/Settings"
+    },
+    "state": {
+      "$ref": "#/$defs/ChatState"
+    },
+    "privacy": {
+      "$ref": "#/$defs/Privacy"
+    },
+    "extensions": {
+      "$ref": "#/$defs/Extensions"
+    },
+    "native": {
+      "$ref": "#/$defs/Native"
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Message"
+      },
+      "description": "The path, oldest first (spec 3.2)."
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "Header": {
+      "description": "Line 1 of a *.mors.jsonl file: everything except the messages (spec 4).",
+      "type": "object",
+      "required": [
+        "format",
+        "version",
+        "id",
+        "members"
+      ],
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "description": "The URL of the schema this document follows, for editors and validators; engines ignore it."
+        },
+        "format": {
+          "const": "mors.chat"
+        },
+        "version": {
+          "const": "0.1",
+          "description": "Exact version. A newer reader handles older versions through its own compatibility rules."
+        },
+        "id": {
+          "$ref": "#/$defs/ChatId",
+          "description": "The chat's id, unique per producer; a UUID is recommended (spec 4.2)."
+        },
+        "title": {
+          "$ref": "#/$defs/Text"
+        },
+        "created": {
+          "$ref": "#/$defs/DateTime"
+        },
+        "updated": {
+          "$ref": "#/$defs/DateTime"
+        },
+        "producer": {
+          "type": "object",
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "version": {
+              "type": "string"
+            }
+          }
+        },
+        "fork": {
+          "$ref": "#/$defs/Fork"
+        },
+        "refs": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/RefKey"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/Ref"
+          },
+          "description": "The documents the chat uses, by reference key (spec 7)."
+        },
+        "members": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Member"
+          },
+          "description": "The characters of the chat; a solo chat has one (spec 10)."
+        },
+        "settings": {
+          "$ref": "#/$defs/Settings"
+        },
+        "state": {
+          "$ref": "#/$defs/ChatState"
+        },
+        "privacy": {
+          "$ref": "#/$defs/Privacy"
+        },
+        "extensions": {
+          "$ref": "#/$defs/Extensions"
+        },
+        "native": {
+          "$ref": "#/$defs/Native"
+        }
+      },
+      "additionalProperties": false
+    },
+    "Message": {
+      "description": "One message line (spec 5): one alternative written inline, or `swipes` with `active` (spec 6).",
+      "type": "object",
+      "required": [
+        "id",
+        "role"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/MessageId",
+          "description": "Unique in the document, stable while the message exists (spec 4.2)."
+        },
+        "role": {
+          "enum": [
+            "user",
+            "assistant",
+            "system",
+            "narrator"
+          ]
+        },
+        "speaker": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A member id, or \"user\" for the user's side (spec 5.3); the default for swipes that name no speaker of their own."
+        },
+        "persona": {
+          "$ref": "#/$defs/Persona",
+          "description": "User messages: the persona the user wrote as (spec 5.3)."
+        },
+        "greeting": {
+          "const": true,
+          "description": "The message is a greeting (spec 5.4)."
+        },
+        "hidden": {
+          "const": true,
+          "description": "Kept on the path, left out of the prompt (spec 5.2; MORS Preset 6.2)."
+        },
+        "hidden_from": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/MemberId"
+          },
+          "description": "Members that do not see this message (spec 10.3); its effect on a prompt is left to MORS Agents."
+        },
+        "swipes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Swipe"
+          }
+        },
+        "active": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The active swipe, 0-based (spec 6.1)."
+        },
+        "content": {
+          "$ref": "#/$defs/Text",
+          "description": "The stored text (spec 6.4; MORS Preset 9.4 step 5)."
+        },
+        "raw": {
+          "$ref": "#/$defs/Text",
+          "description": "The reply text before captures, when the host kept it and it differs from `content` (spec 6.4)."
+        },
+        "created": {
+          "$ref": "#/$defs/DateTime",
+          "description": "When this alternative was created."
+        },
+        "updated": {
+          "$ref": "#/$defs/DateTime",
+          "description": "When its text last changed."
+        },
+        "origin": {
+          "enum": [
+            "generated",
+            "regenerated",
+            "continued",
+            "edited",
+            "imported"
+          ],
+          "description": "How the alternative came about (spec 6.3); absent: not recorded."
+        },
+        "edited": {
+          "const": true,
+          "description": "The text was edited after it was created (spec 6.3)."
+        },
+        "greeting_index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "A greeting alternative: which greeting of the card it was made from, 0 for the first message, 1, 2, \u2026 for the alternate greetings. A reference only (spec 5.4)."
+        },
+        "commit": {
+          "$ref": "#/$defs/Commit"
+        },
+        "manual": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ManualCommit"
+          },
+          "description": "Manual commits attached to this alternative, in the order made (MORS Preset 9.7)."
+        },
+        "activated": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EntryRef"
+          },
+          "description": "The activation history of the generation that produced it (spec 11.1; MORS Lore 6.4); absent: not a generation."
+        },
+        "reasoning": {
+          "$ref": "#/$defs/Reasoning"
+        },
+        "tool_calls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolCall"
+          },
+          "description": "Tool calls in call order (spec 11.4)."
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Attachment"
+          }
+        },
+        "gen": {
+          "$ref": "#/$defs/Gen"
+        },
+        "extensions": {
+          "$ref": "#/$defs/Extensions"
+        },
+        "native": {
+          "$ref": "#/$defs/Native"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "swipes"
+            ]
+          },
+          "then": {
+            "required": [
+              "active"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "content"
+                  ]
+                },
+                {
+                  "required": [
+                    "raw"
+                  ]
+                },
+                {
+                  "required": [
+                    "created"
+                  ]
+                },
+                {
+                  "required": [
+                    "updated"
+                  ]
+                },
+                {
+                  "required": [
+                    "origin"
+                  ]
+                },
+                {
+                  "required": [
+                    "edited"
+                  ]
+                },
+                {
+                  "required": [
+                    "greeting_index"
+                  ]
+                },
+                {
+                  "required": [
+                    "commit"
+                  ]
+                },
+                {
+                  "required": [
+                    "manual"
+                  ]
+                },
+                {
+                  "required": [
+                    "activated"
+                  ]
+                },
+                {
+                  "required": [
+                    "reasoning"
+                  ]
+                },
+                {
+                  "required": [
+                    "tool_calls"
+                  ]
+                },
+                {
+                  "required": [
+                    "attachments"
+                  ]
+                },
+                {
+                  "required": [
+                    "gen"
+                  ]
+                }
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "content"
+            ],
+            "not": {
+              "required": [
+                "active"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "role": {
+                "const": "user"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "swipes": {
+                "items": {
+                  "not": {
+                    "required": [
+                      "speaker"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "not": {
+              "required": [
+                "persona"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "Swipe": {
+      "description": "One alternative of a message, with everything that belongs to it (spec 6.2).",
+      "type": "object",
+      "required": [
+        "content"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/MessageId",
+          "description": "Optional swipe id, unique among the document's message and swipe ids (spec 4.2)."
+        },
+        "speaker": {
+          "$ref": "#/$defs/MemberId",
+          "description": "The member who wrote this alternative, when it is not the message's speaker: a group regenerate that picked another member (spec 5.3). Absent: the message's speaker. Never on a user message."
+        },
+        "content": {
+          "$ref": "#/$defs/Text",
+          "description": "The stored text (spec 6.4; MORS Preset 9.4 step 5)."
+        },
+        "raw": {
+          "$ref": "#/$defs/Text",
+          "description": "The reply text before captures, when the host kept it and it differs from `content` (spec 6.4)."
+        },
+        "created": {
+          "$ref": "#/$defs/DateTime",
+          "description": "When this alternative was created."
+        },
+        "updated": {
+          "$ref": "#/$defs/DateTime",
+          "description": "When its text last changed."
+        },
+        "origin": {
+          "enum": [
+            "generated",
+            "regenerated",
+            "continued",
+            "edited",
+            "imported"
+          ],
+          "description": "How the alternative came about (spec 6.3); absent: not recorded."
+        },
+        "edited": {
+          "const": true,
+          "description": "The text was edited after it was created (spec 6.3)."
+        },
+        "greeting_index": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "A greeting alternative: which greeting of the card it was made from, 0 for the first message, 1, 2, \u2026 for the alternate greetings. A reference only (spec 5.4)."
+        },
+        "commit": {
+          "$ref": "#/$defs/Commit"
+        },
+        "manual": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ManualCommit"
+          },
+          "description": "Manual commits attached to this alternative, in the order made (MORS Preset 9.7)."
+        },
+        "activated": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/EntryRef"
+          },
+          "description": "The activation history of the generation that produced it (spec 11.1; MORS Lore 6.4); absent: not a generation."
+        },
+        "reasoning": {
+          "$ref": "#/$defs/Reasoning"
+        },
+        "tool_calls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolCall"
+          },
+          "description": "Tool calls in call order (spec 11.4)."
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Attachment"
+          }
+        },
+        "gen": {
+          "$ref": "#/$defs/Gen"
+        },
+        "extensions": {
+          "$ref": "#/$defs/Extensions"
+        },
+        "native": {
+          "$ref": "#/$defs/Native"
+        }
+      }
+    },
+    "ChatId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "MessageId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "MemberId": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+      "not": {
+        "const": "user"
+      },
+      "description": "A member id; \"user\" is reserved for the user's side (spec 5.3)."
+    },
+    "RefKey": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+    },
+    "Id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$",
+      "description": "A MORS id (an option, block, capture, agent or owner key)."
+    },
+    "Binding": {
+      "type": "string",
+      "pattern": "^[^/]+$",
+      "description": "A lorebook binding id (MORS Lore 6.5); never contains /."
+    },
+    "EntryRef": {
+      "type": "string",
+      "pattern": "^[^/]+/.+$",
+      "description": "A lore entry as \"<binding>/<entry>\", split at the first / (tests/FORMAT.md)."
+    },
+    "DateTime": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})$",
+      "description": "An RFC 3339 date-time with an offset."
+    },
+    "Sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "BundlePath": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A file inside a bundle, relative to its root (spec 14.3); its form is a static check (spec 16, ref_path)."
+    },
+    "Redacted": {
+      "type": "object",
+      "required": [
+        "$redacted"
+      ],
+      "additionalProperties": false,
+      "description": "What stands in for a text in a redacted chat (spec 13.2; MORS Trace 0.3 3.7).",
+      "properties": {
+        "$redacted": {
+          "type": "object",
+          "required": [
+            "length"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "length": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "UTF-16 code units of the text."
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^hmac-sha256:[0-9a-f]{64}$"
+            }
+          }
+        }
+      }
+    },
+    "Text": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/Redacted"
+        }
+      ],
+      "description": "A text, or its redaction object in a redacted chat (spec 13.2)."
+    },
+    "Extensions": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9_-]+\\.[a-z0-9_.-]+$"
+      },
+      "description": "Anything else, keyed \"<vendor>.<name>\"; preserved on re-export (spec 15)."
+    },
+    "Native": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "^[a-z0-9_.-]+@[^\\s]+$"
+      },
+      "description": "Data for the way back to one engine, keyed \"<engine>@<version>\"; informative (spec 15)."
+    },
+    "Fork": {
+      "type": "object",
+      "required": [],
+      "additionalProperties": false,
+      "description": "The chat this document continues, and the message (and swipe) it continues from (spec 14.2). A writer that made the branch gives `chat` and `message`; an importer that could not find the fork point leaves `message` out, and gives `source_name` when the source app names the chat by a file name.",
+      "properties": {
+        "chat": {
+          "$ref": "#/$defs/ChatId",
+          "description": "The source chat's id; never a file name."
+        },
+        "message": {
+          "$ref": "#/$defs/MessageId",
+          "description": "The last copied message, a message of this document."
+        },
+        "swipe": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The swipe of that message the branch followed."
+        },
+        "source_name": {
+          "$ref": "#/$defs/Text",
+          "description": "The name by which the source app names the chat this one continues (a SillyTavern file name without `.jsonl`): informative, for finding the source chat to convert again with it."
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "chat"
+          ]
+        },
+        {
+          "required": [
+            "source_name"
+          ]
+        }
+      ],
+      "dependentRequired": {
+        "message": [
+          "chat"
+        ],
+        "swipe": [
+          "message"
+        ]
+      }
+    },
+    "Ref": {
+      "type": "object",
+      "required": [
+        "kind",
+        "name"
+      ],
+      "additionalProperties": false,
+      "description": "A document the chat uses (spec 7).",
+      "properties": {
+        "kind": {
+          "enum": [
+            "card",
+            "persona",
+            "preset",
+            "lorebook"
+          ]
+        },
+        "name": {
+          "$ref": "#/$defs/Text"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The document's own identifier (a MORS id, a book id)."
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The document's own version, as its format names it."
+        },
+        "sha256": {
+          "$ref": "#/$defs/Sha256",
+          "description": "SHA-256 of the RFC 8785 form of the document's JSON (spec 7.2)."
+        },
+        "path": {
+          "$ref": "#/$defs/BundlePath",
+          "description": "The document's file inside a bundle; only in a bundle (spec 14.3)."
+        },
+        "binding": {
+          "$ref": "#/$defs/Binding"
+        },
+        "rank": {
+          "type": "integer"
+        },
+        "scope": {
+          "enum": [
+            "card",
+            "persona",
+            "chat",
+            "global",
+            "other"
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "lorebook"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "binding"
+        ]
+      },
+      "else": {
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "binding"
+              ]
+            },
+            {
+              "required": [
+                "rank"
+              ]
+            },
+            {
+              "required": [
+                "scope"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "Member": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "ref"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/MemberId"
+        },
+        "name": {
+          "$ref": "#/$defs/Text"
+        },
+        "ref": {
+          "$ref": "#/$defs/RefKey",
+          "description": "The key of the member's card in `refs`."
+        },
+        "muted": {
+          "type": "boolean",
+          "description": "The member does not speak unless asked (spec 10.1)."
+        }
+      }
+    },
+    "Persona": {
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/Text"
+        },
+        "ref": {
+          "$ref": "#/$defs/RefKey",
+          "description": "The key of a persona in `refs`."
+        }
+      }
+    },
+    "Settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Chat settings in the names of the conformance case inputs (spec 8).",
+      "properties": {
+        "options": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/Id"
+          },
+          "description": "Stored option selections and block toggles, raw (MORS Preset 4; tests/FORMAT.md `options`)."
+        },
+        "author_note": {
+          "anyOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/AuthorNote"
+            }
+          ],
+          "description": "The Author's Note; null: left out of the prompt (spec 8)."
+        },
+        "card": {
+          "$ref": "#/$defs/CardOverrides"
+        },
+        "lore": {
+          "$ref": "#/$defs/LoreSettings"
+        },
+        "memory": {
+          "$ref": "#/$defs/Text"
+        },
+        "channels": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/Text"
+          }
+        },
+        "persona": {
+          "$ref": "#/$defs/Persona",
+          "description": "The persona the chat uses by default (spec 5.3)."
+        },
+        "context_start": {
+          "$ref": "#/$defs/MessageId",
+          "description": "The first message of the path that reaches the prompt (spec 8)."
+        }
+      }
+    },
+    "AuthorNote": {
+      "type": "object",
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "$ref": "#/$defs/Text"
+        },
+        "depth": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "role": {
+          "enum": [
+            "system",
+            "user",
+            "assistant"
+          ]
+        },
+        "position": {
+          "enum": [
+            "at_depth",
+            "prompt_top",
+            "after_character"
+          ]
+        },
+        "interval": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "CardOverrides": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Per-chat replacements of card fields, by their card names (spec 8).",
+      "properties": {
+        "description": {
+          "$ref": "#/$defs/Text"
+        },
+        "personality": {
+          "$ref": "#/$defs/Text"
+        },
+        "scenario": {
+          "$ref": "#/$defs/Text"
+        },
+        "mes_example": {
+          "$ref": "#/$defs/Text"
+        },
+        "system_prompt": {
+          "$ref": "#/$defs/Text"
+        },
+        "post_history_instructions": {
+          "$ref": "#/$defs/Text"
+        }
+      }
+    },
+    "LoreSettings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "exclude": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/Binding"
+          }
+        },
+        "budget": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "tokens": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "max_entries": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "entries": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/EntryRef"
+          },
+          "additionalProperties": {
+            "type": "object",
+            "required": [
+              "enabled"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    },
+    "ChatState": {
+      "type": "object",
+      "required": [
+        "level",
+        "owners",
+        "head"
+      ],
+      "additionalProperties": false,
+      "description": "The head snapshot and its owners (spec 9.2; MORS State 0.1 draft 12.1); the commits sit on the swipes.",
+      "properties": {
+        "level": {
+          "enum": [
+            "S0",
+            "S1",
+            "S2"
+          ]
+        },
+        "window": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "owners": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Owner"
+          }
+        },
+        "start": {
+          "$ref": "#/$defs/StartCommit"
+        },
+        "head": {
+          "$ref": "#/$defs/State"
+        }
+      },
+      "if": {
+        "required": [
+          "window"
+        ]
+      },
+      "then": {
+        "properties": {
+          "level": {
+            "const": "S2"
+          }
+        }
+      }
+    },
+    "Owner": {
+      "type": "object",
+      "required": [
+        "key",
+        "kind",
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "$ref": "#/$defs/Id"
+        },
+        "kind": {
+          "enum": [
+            "preset",
+            "lore",
+            "agent"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "$ref": "#/$defs/Text"
+        },
+        "state_version": {
+          "type": "string"
+        }
+      }
+    },
+    "State": {
+      "type": "object",
+      "required": [
+        "chat",
+        "picks"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "chat": {
+          "type": "object"
+        },
+        "picks": {
+          "type": "object"
+        },
+        "namespaces": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/Id"
+          },
+          "additionalProperties": {
+            "type": "object"
+          }
+        },
+        "locked": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "StartCommit": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "base": {
+          "$ref": "#/$defs/State"
+        },
+        "seeds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Op"
+          }
+        },
+        "manual": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ManualCommit"
+          }
+        }
+      }
+    },
+    "Op": {
+      "type": "object",
+      "required": [
+        "op",
+        "var"
+      ],
+      "additionalProperties": false,
+      "description": "A resolved operation (MORS Preset 9.5; MORS State 0.1 draft 5.1). Whether it applies is replay's business (spec 9.3).",
+      "properties": {
+        "op": {
+          "enum": [
+            "set",
+            "unset",
+            "add",
+            "append",
+            "push",
+            "remove",
+            "pop",
+            "shift",
+            "merge",
+            "patch",
+            "replace",
+            "upsert",
+            "delete",
+            "lock",
+            "unlock"
+          ]
+        },
+        "var": {
+          "type": "string",
+          "pattern": "^(chat|state\\.[a-z][a-z0-9_]{0,63})\\.[A-Za-z0-9_]"
+        },
+        "value": true,
+        "with": true,
+        "key": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "Commit": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A commit in parts: a MORS Preset 0.1 commit {template, picks, captures, capture_errors?} is one; MORS State 0.1 (draft) adds parts (spec 9.1).",
+      "properties": {
+        "seeds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Op"
+          }
+        },
+        "lore": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/LorePart"
+          }
+        },
+        "template": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Op"
+          }
+        },
+        "picks": {
+          "type": "object"
+        },
+        "captures": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CaptureRecord"
+          }
+        },
+        "capture_errors": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/CaptureError"
+          }
+        },
+        "fallbacks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Op"
+          }
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AgentPart"
+          }
+        }
+      }
+    },
+    "ManualCommit": {
+      "type": "object",
+      "required": [
+        "ops"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Op"
+          }
+        },
+        "picks": {
+          "type": "object"
+        }
+      }
+    },
+    "LorePart": {
+      "type": "object",
+      "required": [
+        "ref",
+        "ops"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ref": {
+          "type": "object",
+          "required": [
+            "binding",
+            "entry"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "binding": {
+              "$ref": "#/$defs/Binding"
+            },
+            "entry": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "ops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Op"
+          }
+        }
+      }
+    },
+    "CaptureRecord": {
+      "type": "object",
+      "required": [
+        "capture",
+        "ops"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "capture": {
+          "$ref": "#/$defs/Id"
+        },
+        "binding": {
+          "$ref": "#/$defs/Binding"
+        },
+        "ops": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/Op"
+          }
+        }
+      }
+    },
+    "CaptureError": {
+      "type": "object",
+      "required": [
+        "capture",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "capture": {
+          "$ref": "#/$defs/Id"
+        },
+        "binding": {
+          "$ref": "#/$defs/Binding"
+        },
+        "match": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "op": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "AgentPart": {
+      "type": "object",
+      "required": [
+        "agent",
+        "ops"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "agent": {
+          "$ref": "#/$defs/Id"
+        },
+        "phase": {
+          "$ref": "#/$defs/Id"
+        },
+        "ops": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Op"
+          }
+        }
+      }
+    },
+    "Reasoning": {
+      "type": "object",
+      "required": [
+        "text"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "$ref": "#/$defs/Text"
+        },
+        "duration_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "signature": {
+          "type": "string",
+          "description": "The provider's opaque signature, needed to send the reasoning back to some providers."
+        },
+        "redacted": {
+          "const": true,
+          "description": "The provider withheld the reasoning's text; `text` holds what it gave, often nothing."
+        }
+      }
+    },
+    "ToolCall": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "arguments"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "arguments": {
+          "description": "The arguments as the model gave them: a JSON value, or the text when the provider gives text."
+        },
+        "result": {
+          "description": "What the tool returned: a JSON value or a text."
+        },
+        "error": {
+          "$ref": "#/$defs/Text"
+        },
+        "text_before": {
+          "$ref": "#/$defs/Text",
+          "description": "The text the model wrote before this call."
+        }
+      }
+    },
+    "Attachment": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "mime",
+        "uri"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "kind": {
+          "enum": [
+            "image",
+            "audio",
+            "video",
+            "file"
+          ]
+        },
+        "mime": {
+          "type": "string",
+          "pattern": "^[a-z]+/[A-Za-z0-9.+_-]+$"
+        },
+        "name": {
+          "$ref": "#/$defs/Text"
+        },
+        "uri": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(media/[0-9a-f]{64}(\\.[a-z0-9]{1,10})?|https://[^\\s]+|data:[^,]*,[\\s\\S]*)$"
+            },
+            {
+              "$ref": "#/$defs/Redacted"
+            }
+          ],
+          "description": "media/<sha256>.<ext> inside a bundle, an https: URL, or a data: URI (spec 12)."
+        },
+        "sha256": {
+          "$ref": "#/$defs/Sha256",
+          "description": "SHA-256 of the file's bytes."
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Bytes."
+        },
+        "alt": {
+          "$ref": "#/$defs/Text"
+        },
+        "generated": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "prompt": {
+              "$ref": "#/$defs/Text"
+            },
+            "model": {
+              "type": "string"
+            }
+          }
+        },
+        "extensions": {
+          "$ref": "#/$defs/Extensions"
+        },
+        "native": {
+          "$ref": "#/$defs/Native"
+        }
+      }
+    },
+    "Gen": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Generation data (spec 11.2); informative.",
+      "properties": {
+        "type": {
+          "enum": [
+            "normal",
+            "continue",
+            "regenerate",
+            "swipe",
+            "impersonate",
+            "quiet"
+          ]
+        },
+        "model": {
+          "type": "string"
+        },
+        "api": {
+          "type": "string",
+          "description": "The kind of API, as the host names it; never a URL, a host or an account."
+        },
+        "preset": {
+          "$ref": "#/$defs/RefKey",
+          "description": "The key of the preset in `refs` the generation ran."
+        },
+        "options": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/Id"
+          },
+          "description": "The stored selections the generation ran with, raw."
+        },
+        "seed": {
+          "type": "string",
+          "pattern": "^([0-9]{1,20}|0x[0-9a-fA-F]{1,16})$"
+        },
+        "started": {
+          "$ref": "#/$defs/DateTime"
+        },
+        "finished": {
+          "$ref": "#/$defs/DateTime"
+        },
+        "tokens": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "in": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "out": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "reasoning": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "cached": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "counted": {
+              "enum": [
+                "provider",
+                "local"
+              ]
+            }
+          }
+        },
+        "finish_reason": {
+          "type": "string"
+        },
+        "trace": {
+          "type": "object",
+          "required": [
+            "turn"
+          ],
+          "additionalProperties": false,
+          "description": "The MORS Trace turn that recorded this generation (spec 11.5).",
+          "properties": {
+            "turn": {
+              "type": "string",
+              "minLength": 1
+            },
+            "path": {
+              "$ref": "#/$defs/BundlePath"
+            }
+          }
+        }
+      }
+    },
+    "Privacy": {
+      "type": "object",
+      "required": [
+        "includes_text"
+      ],
+      "additionalProperties": false,
+      "description": "Present on a shared, redacted chat (spec 13.2).",
+      "properties": {
+        "includes_text": {
+          "type": "boolean"
+        },
+        "redaction": {
+          "type": "object",
+          "required": [
+            "method"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "method": {
+              "enum": [
+                "length",
+                "hmac-sha256"
+              ]
+            },
+            "key_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{16}$"
+            }
+          },
+          "if": {
+            "properties": {
+              "method": {
+                "const": "hmac-sha256"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "key_id"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
