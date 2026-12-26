@@ -431,12 +431,17 @@ type Step = { id: Id; title?: string; description?: string; when?: Expr; needs?:
       outputs: { [name: Id]: ScriptType } }    // Scripted profile only (§12)
 );
 
-type Answer = "text" | "yesno" | { choice: string[] } | { json: Shape };
+type Answer = "text" | "yesno" | { choice: string[] | Expr } | { json: Shape };   // Expr: a list computed per run
 type Shape = { [field: Id]: ShapeType };
 type ShapeType = "text" | "number" | "integer" | "bool"
                | "text?" | "number?" | "integer?" | "bool?"      // "?": the member may be absent or null
                | [ShapeType]                                     // a list of that type
-               | Shape;                                          // a nested object
+               | Shape                                           // a nested object
+               | Field;                                          // the long form, with limits (7.6)
+type Field =                                                     // "$type" cannot be a member name, so no clash
+  | { $type: "text"; optional?: boolean; max_length?: number; one_of?: Expr }
+  | { $type: "number" | "integer" | "bool"; optional?: boolean }
+  | { $type: "list"; items: ShapeType; max_items?: number; optional?: boolean };
 type ScriptType = "text" | "number" | "bool" | "list" | "map" | "any";
 ```
 
@@ -575,7 +580,9 @@ makes the step `missing` with reason `answer_unreadable` (`empty_answer` when it
 - **`yesno`**: take the answer, trim it, and remove leading characters that are not letters (quotes, asterisks,
   brackets). If what remains starts with `yes` or `no`, ASCII case-insensitive, followed by the end or a character
   that is not a letter, `yes` is `true` or `false`. Anything else is unreadable.
-- **`choice`**: take the first non-empty line, trim it, remove surrounding `*`, `_`, `` ` ``, `"`, `'` and a final
+- **`choice`**: the choices are the list in the file, or, when `choice` is an expression, the list it gives when the
+  step runs (2 to 50 strings; anything else makes the step `missing` with `logic.type`). Take the first non-empty
+  line, trim it, remove surrounding `*`, `_`, `` ` ``, `"`, `'` and a final
   `.`; if it equals one of the choices under the case-insensitive comparison of MORS Lore §6.1, `choice` is that
   choice as written in the file. Anything else is unreadable.
 - **`json`**: if the answer contains a fenced code block (a line starting with three backticks), take the content of
@@ -586,8 +593,20 @@ makes the step `missing` with reason `answer_unreadable` (`empty_answer` when it
     absent member or `null`, which reads as `null`;
   - a list type: a list whose elements all fit, or an absent member or `null`, which reads as `[]`;
   - a nested shape: an object read by the same rules;
+  - a long-form field reads as its `$type`, `optional` as a `?` type, and then: a string longer than `max_length` is
+    cut to that many code points; a list longer than `max_items` keeps its first `max_items` elements; a value of a
+    field with `one_of` must equal one of the strings that expression gives when the step runs, or the answer is
+    unreadable (a wrong id is worse than none);
   - members the shape does not name are dropped.
   `value` is the object read this way.
+
+**Constrained decoding.** An engine SHOULD constrain the model's output to the answer's form when the model or its
+provider can: a grammar or a JSON Schema built for this run from `yesno`, the choices, or the shape with its
+evaluated `one_of` lists and its limits. With a small model this is what keeps an answer in shape, so that a list of
+ids can only hold ids that exist. The reading rules above still apply to what comes back. An engine that cannot
+constrain the output MAY ask once more when an answer is unreadable; the trace records both requests and both
+answers, and a replay uses them in order (§3.1). `one_of` and `choice` expressions read the roots a step reads (7.2)
+and are evaluated before the request is sent.
 
 The trace records the request and the answer (§16). In replayed mode the answer comes from the record (§3.5).
 

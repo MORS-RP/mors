@@ -15,6 +15,9 @@ Each module is versioned separately. Drafts change without notice until publishe
   proposals and the user's decisions, a revision, range records) in an **agent record**; a refused write is skipped
   alone; a first run that reads `first_run_only` inputs marks its part `seed`; at S0 an agent runs and its writes are
   ignored. Annex A says which of its earlier proposals State took over (a `max_step` in scale steps is still open).
+  `ask` answers can now be held to closed lists computed for the run (`one_of`, and `choice` as an expression) and to
+  limits (`max_length`, `max_items`), and engines SHOULD constrain decoding to the answer's form. For a small
+  on-device model this is what keeps a list of ids from holding an id that doesn't exist (§7.6).
 - **State 0.1 draft** (with MORS Agents AG-Q4, AG-Q5): an agent part applies operation by operation, like the template
   part: a refused operation is skipped alone, at commit and on replay (§5.3, §8.1; it had kept the all-or-nothing rule
   from before captures became all or nothing one by one). `AgentPart` gains `seed` (text and schema): the part of a

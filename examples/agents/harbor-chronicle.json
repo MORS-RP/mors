@@ -110,17 +110,22 @@
       "prompt": "{{#if len(state.harbor_chronicle.chapters) > 0}}The previous chapter:\n{{ slice(state.harbor_chronicle.chapters, -1)[0] }}\n\n{{/if}}Facts already recorded:\n{{#each f in slice(state.harbor_chronicle.facts, -30)}}- {{ f.text }}\n{{/each}}\nNew messages (oldest first):\n{{#each m in input.span}}{{ m.name }}: {{ m.text }}\n\n{{/each}}\nWrite chapter {{ state.harbor_chronicle.chapter_no + 1 }}: what happened in these messages, in at most 120 words, past tense, no quotes. Then list at most 6 facts that are new or changed. A changed fact repeats the old fact's text exactly and adds the change after it.\nJSON shape: {\"chapter\": \"…\", \"facts\": [{\"text\": \"one sentence\", \"about\": \"who or what\", \"known_by\": \"names separated by commas, or all\", \"weight\": 1 to 5, \"pinned\": true only if the story breaks without it, \"secret\": true if the player's character does not know it}]}",
       "answer": {
         "json": {
-          "chapter": "text",
-          "facts": [
-            {
+          "chapter": {
+            "$type": "text",
+            "max_length": 1200
+          },
+          "facts": {
+            "$type": "list",
+            "items": {
               "text": "text",
               "about": "text",
               "known_by": "text",
               "weight": "integer",
               "pinned": "bool?",
               "secret": "bool?"
-            }
-          ]
+            },
+            "max_items": 6
+          }
         }
       },
       "max_tokens": 900

@@ -55,6 +55,16 @@
       "text": "{{#each e in input.catalog}}{{ e.ref }} | {{ e.title }} | {{ join(e.keys, ', ') }}\n{{/each}}"
     },
     {
+      "id": "refs",
+      "do": "template",
+      "text": "{{#each e in input.catalog}}{{ e.ref }}\n{{/each}}"
+    },
+    {
+      "id": "ids",
+      "do": "compute",
+      "value": "split(trim(step.refs.text), '\\n')"
+    },
+    {
       "id": "ask",
       "do": "ask",
       "role": "fast",
@@ -62,9 +72,14 @@
       "prompt": "Recent story (oldest first):\n{{#each m in input.recent}}{{ m.name }}: {{ m.text }}\n\n{{/each}}\nThe player has just written:\n{{ input.user }}\n\nCatalog of notes (ref | title | keys):\n{{ step.menu.text }}\nWhich notes does the next part of the story need? Choose at most 3, only refs from the catalog. An empty list is a good answer when none is needed.\nJSON shape: {\"refs\": [\"…\"]}",
       "answer": {
         "json": {
-          "refs": [
-            "text"
-          ]
+          "refs": {
+            "$type": "list",
+            "items": {
+              "$type": "text",
+              "one_of": "step.ids.value"
+            },
+            "max_items": 3
+          }
         }
       },
       "max_tokens": 80

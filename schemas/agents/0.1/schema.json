@@ -1368,15 +1368,22 @@
           "additionalProperties": false,
           "properties": {
             "choice": {
-              "type": "array",
-              "minItems": 2,
-              "maxItems": 50,
-              "uniqueItems": true,
-              "items": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 100
-              }
+              "oneOf": [
+                {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 50,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                {
+                  "$ref": "#/$defs/Expr"
+                }
+              ]
             }
           },
           "required": [
@@ -1432,6 +1439,78 @@
         },
         {
           "$ref": "#/$defs/Shape"
+        },
+        {
+          "$ref": "#/$defs/Field"
+        }
+      ]
+    },
+    "Field": {
+      "description": "The long form of a shape member, with limits (spec 7.6). `$type` cannot be a member name.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "$type": {
+              "const": "text"
+            },
+            "optional": {
+              "type": "boolean"
+            },
+            "max_length": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "one_of": {
+              "$ref": "#/$defs/Expr"
+            }
+          },
+          "required": [
+            "$type"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "$type": {
+              "enum": [
+                "number",
+                "integer",
+                "bool"
+              ]
+            },
+            "optional": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "$type"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "$type": {
+              "const": "list"
+            },
+            "items": {
+              "$ref": "#/$defs/ShapeType"
+            },
+            "max_items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "optional": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "$type",
+            "items"
+          ]
         }
       ]
     },
