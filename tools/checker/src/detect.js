@@ -17,6 +17,7 @@ const LABELS = {
   'card-book': 'Character card lorebook',
   'st-preset': 'Chat completion preset (SillyTavern format)',
   'agnai-memory': 'Agnai memory book',
+  'st-regex': 'SillyTavern regex scripts',
   unknown: 'Unknown file',
 };
 
@@ -25,7 +26,12 @@ export const labelFor = (kind) => LABELS[kind] ?? kind;
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
 /** @returns {{kind: string, version?: string, card?: object, book?: object}} */
+const isRegexScript = (x) => isObj(x) && typeof x.findRegex === 'string' && ('scriptName' in x || 'replaceString' in x);
+
 export function detect(doc) {
+  // SillyTavern's Regex extension exports one script or a list of them; they belong with a preset
+  if (Array.isArray(doc) && doc.length > 0 && doc.every(isRegexScript)) return { kind: 'st-regex' };
+  if (isRegexScript(doc)) return { kind: 'st-regex' };
   if (!isObj(doc)) return { kind: 'unknown' };
   if (typeof doc.format === 'string') {
     if (doc.format in MORS_FORMATS) return { kind: doc.format.slice(5), version: doc.version };

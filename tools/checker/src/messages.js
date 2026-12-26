@@ -16,6 +16,12 @@ export const MESSAGES = {
     explain: 'This JSON is not a MORS file and not one of the app formats the checker recognises yet.',
     fix: 'Check that you picked the right file. MORS files start with "format": "mors.preset" or "mors.lore".',
   },
+  'format.st_regex': {
+    level: 'note',
+    title: 'SillyTavern regex scripts, without their preset',
+    explain: 'This is an export of SillyTavern\'s Regex extension. In MORS, regex scripts live inside the preset they belong to, as its transforms and captures, so they are converted together with that preset.',
+    fix: 'Drop the preset and this file on the checker together, or run: mors-convert PRESET.json --regex THIS_FILE.json',
+  },
   'format.version': {
     level: 'error',
     title: 'A version the checker does not know',

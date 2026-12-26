@@ -3,6 +3,12 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- Checker: SillyTavern presets carry only the regex scripts bound to them, so a conversion without any now says so
+  (`no_regex`: export the global or character scripts from the Regex extension and convert them together). A Regex
+  extension export dropped on its own is recognised (`format.st_regex`) instead of "Unknown kind of file". The checker
+  page takes several files at once: a preset and its regex exports convert together, and a regex export dropped while
+  a preset is on screen joins it.
+- Guides: "Why is the Logic interpreter written in Rust?" in What is MORS.
 - Docs: the site and the README name the implementations that pass the conformance cases at `preview-2026-12`
   (`@mors-rp/engine` 0.2.0 with `@mors-rp/logic` 0.3.0, the Python MORS Playground, and an engine inside an app); "What
   is MORS" adds State and Chat to the modules (Preset at revision 16), lists the embeddable engine among the tools

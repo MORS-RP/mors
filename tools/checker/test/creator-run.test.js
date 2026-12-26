@@ -127,3 +127,17 @@ test('--against repeats what the conversion lost; --runs gives its denominators'
   assert.equal(src.added_running, 3);
   assert.equal(checkText(JSON.stringify(doc)).verdict, 'pass');
 });
+
+test('a SillyTavern regex export is recognised and points to its preset; a preset without regex scripts says where they are', () => {
+  const pack = [{ scriptName: 'Hide ooc', findRegex: '/\\(OOC:.*?\\)/g', replaceString: '', placement: [2] }];
+  const r = checkText(JSON.stringify(pack));
+  assert.equal(r.kind, 'st-regex');
+  assert.ok(r.items.some((i) => i.code === 'format.st_regex' && /Hide ooc/.test(i.detail)));
+  assert.equal(checkText(JSON.stringify(pack[0])).kind, 'st-regex');
+  const bare = convertToMors(text(), { filename: 'Ferry.json' });
+  assert.ok(bare.notes.some((n) => n.code === 'no_regex'));
+  const withPack = convertToMors(text(), { filename: 'Ferry.json', regex: [JSON.stringify(pack)] });
+  assert.ok(!withPack.notes.some((n) => n.code === 'no_regex'));
+  assert.ok(withPack.notes.some((n) => n.code === 'regex_added'));
+  assert.equal(withPack.output.transforms.length, 1);
+});

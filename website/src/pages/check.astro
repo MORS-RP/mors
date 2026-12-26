@@ -39,9 +39,9 @@ import sky from '../assets/merge-15-sky.svg';
       <img src={baltic.src} alt="" width="96" height="96" class="mc-drop-merge" />
       <span class="mc-drop-text">
         <span class="mc-drop-title">Drop a file here</span>
-        <span class="mc-drop-sub">or click to choose one · .json, a .jsonl chat or a .png character card</span>
+        <span class="mc-drop-sub">or click to choose one · .json, a .jsonl chat or a .png character card · a preset with its regex export: drop both</span>
       </span>
-      <input id="mc-file" class="mc-visually-hidden" type="file" accept=".json,.jsonl,.png,application/json,application/jsonl,image/png" />
+      <input id="mc-file" class="mc-visually-hidden" type="file" multiple accept=".json,.jsonl,.png,application/json,application/jsonl,image/png" />
     </label>
 
     <details class="mc-paste">
@@ -94,6 +94,16 @@ import sky from '../assets/merge-15-sky.svg';
 
   // The text of the file shown in the report, kept for conversion. It never leaves the page.
   let current: { text: string; filename?: string } | null = null;
+  // regex exports of SillyTavern's Regex extension, converted together with the preset on screen
+  let regexPacks: { text: string; name: string }[] = [];
+  const isRegexScript = (x: any) => x && typeof x === 'object' && !Array.isArray(x) && typeof x.findRegex === 'string' && ('scriptName' in x || 'replaceString' in x);
+  const isRegexExport = (text: string) => {
+    try {
+      const d = JSON.parse(text);
+      return Array.isArray(d) ? d.length > 0 && d.every(isRegexScript) : isRegexScript(d);
+    } catch { return false; }
+  };
+  const regexTexts = () => regexPacks.map((r) => r.text);
 
   const root = document.getElementById('mors-check') as HTMLElement;
   const report = document.getElementById('mc-report') as HTMLElement;
@@ -310,7 +320,7 @@ import sky from '../assets/merge-15-sky.svg';
       const result = h('div', { class: 'mc-convert-result' });
       const update = () => {
         try {
-          const c = convertToMors(text, { settings: s, filename });
+          const c = convertToMors(text, { settings: s, filename, regex: isPreset ? regexTexts() : [] });
           const ok = c.check.verdict === 'pass';
           result.replaceChildren(
             h('div', { class: 'mc-convert-row' },
@@ -512,20 +522,42 @@ import sky from '../assets/merge-15-sky.svg';
   async function checkFile(file: File) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const text = textOf(bytes);
-    if (text === null) { current = null; failSafely(() => checkBytes(bytes, { filename: file.name })); return; }
+    if (text === null) { current = null; regexPacks = []; failSafely(() => checkBytes(bytes, { filename: file.name })); return; }
+    // a regex export dropped while a SillyTavern preset is on screen joins that preset
+    if (isRegexExport(text) && current && !isRegexExport(current.text)) {
+      regexPacks.push({ text, name: file.name });
+      show(current.text, current.filename);
+      return;
+    }
+    regexPacks = [];
     show(text, file.name);
   }
 
-  input.addEventListener('change', () => { if (input.files?.[0]) checkFile(input.files[0]); input.value = ''; });
+  // Several files at once: a preset and its regex exports are converted together; otherwise the first file is checked.
+  async function checkFiles(files: FileList | File[]) {
+    const list = Array.from(files);
+    if (list.length < 2) { if (list[0]) checkFile(list[0]); return; }
+    const read = await Promise.all(list.map(async (f) => ({ name: f.name, text: textOf(new Uint8Array(await f.arrayBuffer())) })));
+    const packs = read.filter((r) => r.text !== null && isRegexExport(r.text!)) as { name: string; text: string }[];
+    const others = read.filter((r) => !packs.includes(r as any));
+    if (others.length === 1 && others[0].text !== null) {
+      regexPacks = packs;
+      show(others[0].text!, others[0].name);
+      return;
+    }
+    checkFile(list[0]);
+  }
+
+  input.addEventListener('change', () => { if (input.files?.length) checkFiles(input.files); input.value = ''; });
   for (const type of ['dragenter', 'dragover']) drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.add('mc-over'); });
   for (const type of ['dragleave', 'drop']) drop.addEventListener(type, () => drop.classList.remove('mc-over'));
-  drop.addEventListener('drop', (e) => { e.preventDefault(); const f = (e as DragEvent).dataTransfer?.files?.[0]; if (f) checkFile(f); });
+  drop.addEventListener('drop', (e) => { e.preventDefault(); const fs = (e as DragEvent).dataTransfer?.files; if (fs?.length) checkFiles(fs); });
   // A file dropped next to the zone should not make the browser leave the page.
   window.addEventListener('dragover', (e) => e.preventDefault());
-  window.addEventListener('drop', (e) => { e.preventDefault(); const f = e.dataTransfer?.files?.[0]; if (f) checkFile(f); });
+  window.addEventListener('drop', (e) => { e.preventDefault(); const fs = e.dataTransfer?.files; if (fs?.length) checkFiles(fs); });
   document.getElementById('mc-run')!.addEventListener('click', () => {
     const text = (document.getElementById('mc-text') as HTMLTextAreaElement).value;
-    if (text.trim()) show(text);
+    if (text.trim()) { regexPacks = []; show(text); }
   });
   // /check/#example=broken-lore opens with that example checked (links in the guides use this).
   const fromHash = location.hash.match(/^#example=([a-z-]+)$/);
@@ -536,6 +568,7 @@ import sky from '../assets/merge-15-sky.svg';
   for (const b of root.querySelectorAll<HTMLButtonElement>('[data-example]')) {
     b.addEventListener('click', () => {
       const [text, name] = EXAMPLES[b.dataset.example!];
+      regexPacks = [];
       show(text, name);
     });
   }

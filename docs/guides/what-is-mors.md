@@ -198,6 +198,14 @@ explained before anything runs. Apps keep any power they want in their own exten
 **Does my app support MORS?** Not natively yet: the standard is a draft, and app maintainers are invited to review
 it and to join as editors. The checker and the converters work with SillyTavern files today.
 
+**Why is the Logic interpreter written in Rust?** MORS Logic is a specification, not a library: the Python engine and
+an engine inside an app implement it on their own and pass the same 775 test rows. The Rust interpreter is one shared
+implementation that any app can drop in, whatever it is written in: compiled to WebAssembly, `@mors-rp/logic` runs in
+browsers, Node, Bun and Deno, and natively in Rust apps, with room for other bindings. Writing it in a language other
+than JavaScript also tested the specification itself: it caught the places where the text had silently assumed how
+JavaScript treats numbers, strings and patterns. And a template language that runs text from strangers' files is a
+good fit for a memory-safe language inside the WebAssembly sandbox.
+
 **Will MORS change my preset or lorebook?** No. It describes how the file is written and read, not what is in it.
 Converting a file to MORS keeps every prompt and entry as you wrote it, and lists anything that can't be said in the
 format yet.

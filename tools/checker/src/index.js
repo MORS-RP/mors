@@ -94,6 +94,11 @@ export function checkText(text, { filename } = {}) {
     return checkChatLines(base, text);
   }
   if (d.kind === 'st-chat') return checkStChat(base, text);
+  if (d.kind === 'st-regex') {
+    const scripts = Array.isArray(doc) ? doc : [doc];
+    return finish({ ...report, verdict: 'foreign', summary: { stats: [count(scripts, 'regex script', 'regex scripts')] } },
+      [{ code: 'format.st_regex', where: 'the file', detail: scripts.map((s) => s.scriptName).filter((n) => typeof n === 'string').join(', ') }]);
+  }
 
   if (d.kind === 'preset' || d.kind === 'lore' || d.kind === 'trace') {
     const known = MORS_VERSIONS[`mors.${d.kind}`];

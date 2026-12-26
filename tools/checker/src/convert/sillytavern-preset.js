@@ -166,6 +166,10 @@ export const PRESET_NOTES = {
     kind: 'lost',
     text: 'The preset\'s own text mentions regex scripts, but the file contains none. If the preset relies on a separate regex pack, convert it together with the preset (export it from SillyTavern\'s Regex extension).',
   },
+  no_regex: {
+    kind: 'info',
+    text: 'This preset carries no regex scripts. SillyTavern saves only the regex scripts bound to a preset in its file; global and character-scoped scripts stay in SillyTavern. If you use any with this preset, export them from the Regex extension and convert them together (mors-convert PRESET --regex FILE, or drop both files on the checker).',
+  },
   regex_added: {
     kind: 'info',
     text: 'Regex scripts from a separate file were converted together with the preset.',
@@ -287,6 +291,7 @@ export function stPresetToMors(source, { name, regex = [] } = {}) {
     ? { ...source, extensions: { ...(isObj(source.extensions) ? source.extensions : {}), regex_scripts: [...arr(source.extensions?.regex_scripts), ...extra] } }
     : source;
   if (extra.length) notes.add('regex_added', `${extra.length} script${extra.length === 1 ? '' : 's'}`);
+  else if (!arr(source.extensions?.regex_scripts).length) notes.add('no_regex');
   const prompts = new Map(arr(input.prompts).filter(isObj).map((p) => [p.identifier, p]));
   const orders = arr(input.prompt_order).filter((o) => isObj(o) && Array.isArray(o.order));
   const order = orders.find((o) => String(o.character_id) === '100001') ?? orders.reduce((a, b) => (!a || b.order.length > a.order.length ? b : a), null);
