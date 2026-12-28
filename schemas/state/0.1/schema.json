@@ -110,6 +110,11 @@
         "key": { "$ref": "#/$defs/Key" },
         "keys": { "enum": ["exact", "lower"] },
         "aliases": { "type": "object", "additionalProperties": { "type": "string" } },
+        "names": {
+          "description": "Map: the story's writers reach a key by its names (spec 5.5).",
+          "type": "object", "additionalProperties": false,
+          "properties": { "nicknames": { "type": "string", "pattern": "^[A-Za-z0-9_]{1,64}$" } }
+        },
         "fields": {
           "type": "object",
           "propertyNames": { "pattern": "^[A-Za-z0-9_]{1,64}$" },
@@ -222,7 +227,8 @@
         "when": { "$ref": "#/$defs/Expr" },
         "matches": { "enum": ["all", "first", "last"] },
         "ops": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/CaptureOp" } },
-        "strip": { "type": "boolean" }
+        "strip": { "type": "boolean" },
+        "on_edit": { "type": "boolean", "description": "Only with strip false: run again on an edit (spec 6.1, 10.1); default true there. Static check on_edit." }
       }
     },
     "Op": {
@@ -364,6 +370,7 @@
       "required": ["ops"],
       "properties": {
         "ops": { "type": "array", "items": { "$ref": "#/$defs/Op" } },
+        "scope": { "enum": ["message", "swipe"], "description": "Spec 10.2: absent means swipe." },
         "picks": { "type": "object" }
       }
     },
@@ -445,6 +452,10 @@
         "role": { "enum": ["user", "assistant", "system"] },
         "greeting": { "type": "boolean" },
         "active": { "type": "integer", "minimum": 0 },
+        "manual": {
+          "description": "The message's manual commits of scope message (spec 10.2, 12.1).",
+          "type": "array", "items": { "allOf": [ { "$ref": "#/$defs/ManualCommit" }, { "required": ["scope"], "properties": { "scope": { "const": "message" } } } ] }
+        },
         "swipes": {
           "type": "array",
           "minItems": 1,

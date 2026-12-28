@@ -216,6 +216,7 @@ export function loreStateFindings(doc) {
       if (err) bookFinding('lore.invalid', 'regex_pattern', `${at} › pattern`, err, ['book', 'state', 'captures', index, 'pattern']);
       else if (problems.length) bookFinding('lore.invalid', 'capture_not_portable', `${at} › pattern`, String(problems[0]), ['book', 'state', 'captures', index, 'pattern']);
     }
+    if (c.on_edit !== undefined && c.strip !== false) bookFinding('lore.invalid', 'on_edit', `${at} › on_edit`, 'only a capture with "strip": false is read again on an edit', ['book', 'state', 'captures', index, 'on_edit']);
     objs(c.ops).forEach(({ item: op, index: oi }) => {
       if (!targetOk(op.var)) bookFinding('lore.invalid', 'capture_var', `${at} › operation ${oi + 1}`, `"${op.var}" is not a variable this book may write`, ['book', 'state', 'captures', index, 'ops', oi]);
       else noteWrite(op.var);

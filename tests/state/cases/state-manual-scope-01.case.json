@@ -1,0 +1,107 @@
+{
+ "format": "mors.state.case",
+ "version": "0.1",
+ "id": "state-manual-scope-01",
+ "description": "State §10.2: a manual commit is attached \"with a **scope**: `message`, so that it holds whichever swipe of the message is active\". The `manual` step has scope `message`, so the commit is recorded on m2 itself (MORS Chat §9.1, `tests/FORMAT.md`: a message's own `manual`, `message_manual` in a path item), not on its active swipe, whose `manual` stays empty. Expectations derived from the State text, then checked against an implementation (the MORS Playground, changed for the 2026-12-28 rules).",
+ "engine": {
+  "level": "S2",
+  "hosts": [
+   "preset"
+  ]
+ },
+ "preset": {
+  "path": "../documents/gullhaven-cast.preset.json"
+ },
+ "history": [
+  {
+   "id": "m0",
+   "role": "assistant",
+   "kind": "greeting",
+   "content": "Gullhaven wakes in a sea fog. Maren unlocks the toll hut."
+  },
+  {
+   "id": "m1",
+   "role": "user",
+   "content": "Who is aboard tonight?"
+  },
+  {
+   "id": "m2",
+   "role": "assistant",
+   "active": 1,
+   "swipes": [
+    {
+     "content": "Maren points at the east quay.",
+     "commit": {
+      "captures": [
+       {
+        "capture": "tide",
+        "ops": [
+         {
+          "op": "add",
+          "var": "chat.tide",
+          "value": 1
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "content": "Maren sends you round to the fish market steps.",
+     "commit": {}
+    }
+   ]
+  }
+ ],
+ "step": {
+  "kind": "manual",
+  "ops": [
+   {
+    "op": "set",
+    "var": "chat.trust",
+    "value": "friendly"
+   }
+  ],
+  "scope": "message"
+ },
+ "expect": {
+  "state": {
+   "chat": {
+    "cast": {},
+    "weather": "calm",
+    "sky": "clear",
+    "tide": 4,
+    "trust": "friendly"
+   },
+   "picks": {},
+   "namespaces": {},
+   "locked": []
+  },
+  "path": [
+   {
+    "id": "m0"
+   },
+   {
+    "id": "m1"
+   },
+   {
+    "id": "m2",
+    "active": 1,
+    "message_manual": [
+     {
+      "ops": [
+       {
+        "op": "set",
+        "var": "chat.trust",
+        "value": "friendly"
+       }
+      ],
+      "scope": "message"
+     }
+    ],
+    "manual": []
+   }
+  ],
+  "diagnostics": []
+ }
+}

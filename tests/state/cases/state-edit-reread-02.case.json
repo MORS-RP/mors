@@ -1,0 +1,102 @@
+{
+ "format": "mors.state.case",
+ "version": "0.1",
+ "id": "state-edit-reread-02",
+ "description": "State §10.1: a capture with `strip: false` \"is a **re-read capture** unless its `on_edit` is `false`\", and \"an edit that changes no re-read capture's result leaves the commit as it was\". The user changes `[SKY: grey]` to `[SKY: blue]`; `sky` has `on_edit: false`, so it is not run and the sky stays grey. `weather` is re-read and finds `foggy` again, the record it had, so the commit is unchanged. Expectations derived from the State text, then checked against an implementation (the MORS Playground, changed for the 2026-12-28 rules).",
+ "engine": {
+  "level": "S2",
+  "hosts": [
+   "preset"
+  ]
+ },
+ "preset": {
+  "path": "../documents/gullhaven-cast.preset.json"
+ },
+ "history": [
+  {
+   "id": "m0",
+   "role": "assistant",
+   "kind": "greeting",
+   "content": "Gullhaven wakes in a sea fog. Maren unlocks the toll hut."
+  },
+  {
+   "id": "m1",
+   "role": "user",
+   "content": "Who is aboard tonight?"
+  },
+  {
+   "id": "m2",
+   "role": "assistant",
+   "content": "Grey morning. [WEATHER: foggy] [SKY: grey]",
+   "commit": {
+    "captures": [
+     {
+      "capture": "weather",
+      "ops": [
+       {
+        "op": "set",
+        "var": "chat.weather",
+        "value": "foggy"
+       }
+      ]
+     },
+     {
+      "capture": "sky",
+      "ops": [
+       {
+        "op": "set",
+        "var": "chat.sky",
+        "value": "grey"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "step": {
+  "kind": "edit",
+  "target": "m2",
+  "text": "Grey morning. [WEATHER: foggy] [SKY: blue]"
+ },
+ "expect": {
+  "state": {
+   "chat": {
+    "cast": {},
+    "weather": "foggy",
+    "sky": "grey",
+    "tide": 4,
+    "trust": "wary"
+   },
+   "picks": {},
+   "namespaces": {},
+   "locked": []
+  },
+  "commit": {
+   "captures": [
+    {
+     "capture": "weather",
+     "ops": [
+      {
+       "op": "set",
+       "var": "chat.weather",
+       "value": "foggy"
+      }
+     ]
+    },
+    {
+     "capture": "sky",
+     "ops": [
+      {
+       "op": "set",
+       "var": "chat.sky",
+       "value": "grey"
+      }
+     ]
+    }
+   ]
+  },
+  "stored": "Grey morning. [WEATHER: foggy] [SKY: blue]",
+  "diagnostics": []
+ }
+}

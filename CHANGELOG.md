@@ -3,6 +3,19 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- **State 0.1 draft: a preset author's review** (S-Q18 to S-Q21). The author of a large SillyTavern preset with a
+  state journal answered the editors' questions about names, edits and manual fixes.
+  - **Names that grow** (§5.5): a map may declare `names`. The story's writers reach a record by its key, a nickname
+    it lists, or the one key that a prefix fits either way ("Resha" and "Resha Helios"). A name that fits two
+    records makes a new one and reports `state.name`; the engine never guesses.
+  - **Re-reading on edit** (§10.1): a capture with `strip: false` runs again when the stored text is edited
+    (`on_edit`, default true there) and replaces only its own entries. Moved in from "Planned for 0.2".
+  - **Manual commits have a scope** (§10.2): `message` holds for every swipe of the message, `swipe` (also when
+    absent) for the swipe that was active. A host SHOULD let the user choose and default to `message`.
+  - **Locks a host shows** (§10.4): next to the value, and when a lock stopped a write.
+  - **Preset 0.1 revision 19** (§9.7), Chat (`scope`; a message's own `manual`), Trace 0.3 (`scope` on `manual`
+    events, `captures` and `commit` on `edit` events, `state.name`), the schemas and `tests/FORMAT.md`
+    (`message_manual`, the `manual` step's `scope`) follow.
 - Docs: MORS Bench's first tools on the site. The home page card is "early" now: the endpoint that records what any
   app sends, and the first scenario. It is in "It started with a benchmark", in the tools of What is MORS, in the
   traces guide (where to see the sent request) and in the README.

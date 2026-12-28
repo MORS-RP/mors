@@ -499,8 +499,8 @@ schema `09148b50…`; State spec `9f0c3356…`, schema `ccd6639f…`; FORMAT.md 
 ## State
 
 - `state/cases/*.case.json` (`mors.state.case` 0.1, [FORMAT.md](FORMAT.md#morsstatecase-01--one-step-on-one-chat)):
-  eighty-five cases for the MORS State 0.1 draft (PR #14, and four for its locks on key paths), each one step on one
-  chat:
+  ninety-four cases for the MORS State 0.1 draft (PR #14, four for its locks on key paths, and nine for the answers
+  of 2026-12-28), each one step on one chat:
   - declarations and conforming (§3.2, §3.4): `integer` rounding of a captured `"12.5"` (`state-conform-round-01`);
     `max_step` against the baseline for a template write and two capture writes (`state-conform-step-01`); an enum
     with `ignore_case` and aliases (`state-conform-enum-01`) and its control without them, which fails on its own
@@ -524,6 +524,10 @@ schema `09148b50…`; State spec `9f0c3356…`, schema `ccd6639f…`; FORMAT.md 
     and of a `replace`'s `with` (`state-capture-as-02`); typed resolution of structured `merge` values at the target
     (`state-capture-merge-01`); a greeting swipe's captures reading the earlier greeting and the start's manual commits
     (`state-capture-greeting-02`);
+  - names (§5.5, 2026-12-28): a key reached by a nickname that an earlier reply recorded, and by a prefix the other
+    way, each reported as `state.name` (`state-names-nickname-01`); a name that fits two records, which makes a new
+    one and lists the candidates (`state-names-ambiguous-01`); a manual commit, which addresses the key as written
+    (`state-names-manual-01`);
   - owners and namespaces (§4): a book writing its own namespace and the preset's `chat.*` through `writers`
     (`state-owner-writers-01`), and a book that names a namespace but declares no variables, which writes as `lore`
     (`state-owner-writers-02`); an entry disabled by `state.denied` beside one that applies (`state-owner-denied-01`),
@@ -541,7 +545,9 @@ schema `09148b50…`; State spec `9f0c3356…`, schema `ccd6639f…`; FORMAT.md 
   - replay (§7.3, §8.1, §9.4, §10): choosing a swipe (`state-replay-swipe-01`); a regenerate that keeps the user
     message's commit (`state-replay-regenerate-01`); continues that replace the lore and capture parts
     (`state-replay-continue-01`) and the agent part of an agent that runs again, keeping another's
-    (`state-replay-continue-02`); an edit that changes no commit (`state-replay-edit-01`); reprocess on an assistant
+    (`state-replay-continue-02`); an edit that changes no commit (`state-replay-edit-01`); an edit that re-reads a capture whose tags stay in the text
+    and keeps another capture's record (§10.1, 2026-12-28, `state-edit-reread-01`), and one where a capture with
+    `on_edit: false` is not run and the re-read capture finds what it had (`state-edit-reread-02`); reprocess on an assistant
     message (`state-replay-reprocess-01`) and on a user message (`state-replay-reprocess-02`); a rebuild of an imported
     chat (`state-replay-rebuild-01`); a fork (`state-replay-fork-01`); deleting a middle message, folded into the one
     before (`state-replay-delete-01`), deleting the last messages, rolled back (`state-replay-delete-02`), and
@@ -551,6 +557,11 @@ schema `09148b50…`; State spec `9f0c3356…`, schema `ccd6639f…`; FORMAT.md 
     (`state-replay-manual-01`); a stopped generation the host keeps, with no commit (`state-replay-stopped-01`), and a
     failed swipe that leaves the chat as it was (`state-replay-failed-01`); a manual commit refused,
     `state.manual_refused` (`state-manual-refused-01`);
+  - manual commits with a scope (§10.2, 2026-12-28): one of scope `message` recorded on the message, not its swipe
+    (`state-manual-scope-01`); choosing a swipe, which keeps the message's change and drops the other swipe's
+    (`state-manual-scope-02`); a regenerate of a message without swipes, after which the change of scope `message`
+    holds and the other stays with swipe 0 (`state-manual-scope-03`); the active swipe's change winning over the
+    message's (`state-manual-scope-04`);
   - locks (§10.4): lock in a manual commit (`state-lock-manual-01`); a manual change that writes a locked variable, with
     no base (`state-lock-manual-02`); a lore effect, a template write and a capture under locks, a key path under a
     locked map among them (`state-lock-skip-01`); a lock that holds from its manual commit on, after a reprocess
@@ -574,8 +585,9 @@ schema `09148b50…`; State spec `9f0c3356…`, schema `ccd6639f…`; FORMAT.md 
     reported once each (`state-import-08`), a count mismatch after which nothing more is compared (`state-import-09`),
     and documents refused for their format (`state-import-06`) and their owners (`state-import-07`);
   - instructions (§3.7, §3.9): `state_instructions` read by a template (`state-read-instructions-01`).
-- `state/documents/`: the two documents most cases share: `harbour-log.preset.json`, the State members of a preset
-  (sixteen captures of the three sources, ten variables), and `breakwater.book.json`, a MORS Lore 0.2 fragment as State
+- `state/documents/`: the documents most cases share: `harbour-log.preset.json`, the State members of a preset
+  (sixteen captures of the three sources, ten variables); `gullhaven-cast.preset.json`, for the cases of 2026-12-28
+  (a map of people with `names`, five captures, two of them with `strip: false`); and `breakwater.book.json`, a MORS Lore 0.2 fragment as State
   §15.2 draws it (namespace `breakwater`, a capture, two entries with effects). Cases that need another document carry
   it inline.
 
@@ -608,14 +620,19 @@ inputs first and two blind derivations from the new text, which agreed on every 
 that implementation; one of its readings had changed, and the case that shows it (`state-capture-greeting-02`) failed
 there until the engine followed the text. One of the eleven questions has no case: a `null` swipe entry in an imported
 log concerns an inactive swipe's commit, which one step cannot show. Each description cites the deciding sections and
-quotes their sentences, and every quote was checked word for word against the texts.
+quotes their sentences, and every quote was checked word for word against the texts. The nine cases of 2026-12-28
+(names, re-reading on edit, manual commits with a scope) were derived once from the new text, inputs first, and then
+run on the MORS Playground, changed for the new rules: they passed as derived, the eighty-five earlier cases still
+passed, and three deliberately altered expectations failed as they should. Their descriptions say so.
 
 **Pins.** The cases follow the State 0.1 draft text of 2026-12-25 with both rounds of answers to the cases' questions
 and the answers to the questions its first implementation raised (State spec sha256 `dd7d6fee…`, State schema
 `cb2c66b1…`) and FORMAT.md `dfe06810…` (Preset revision 16 changed only its `mors.preset.case` section). Of the other
 modules they read MORS Preset 0.1 §9 and §14, then revision 16 (spec `d1ab29a9…`), which changes none of their
 expectations. The round 6 texts of 2026-12-26 (State spec `9f0c3356…`, schema `ccd6639f…`; Preset revision 17, spec `da2468d1…`;
-FORMAT.md `a8cc6c69…`) change none either.
+FORMAT.md `a8cc6c69…`) change none either. The cases of 2026-12-28 follow State spec `7e6320d2…` and schema
+`bf36d5ee…`, Preset revision 19 (spec `7228775e…`) and FORMAT.md `5a2302ab…`; those texts change none of the
+eighty-five earlier cases' expectations.
 
 ## Trace
 

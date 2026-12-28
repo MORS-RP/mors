@@ -284,6 +284,8 @@ export function presetFindings(doc) {
       }
     }
     if (typeof c.when === 'string') out.push(...checkLogic(c.when, { kind: 'capture-when', where: `${at} › when`, ctx: ctxBase }).map(spec('logic.parse')).map(pathAt(`/captures/${ci}/when`)));
+    // State §3.5, §6.1: `on_edit` belongs to a capture whose tags stay in the text (`strip: false`)
+    if (c.on_edit !== undefined && c.strip !== false) add('on_edit', `${at} › on_edit`, 'only a capture with "strip": false is read again on an edit', { spec: 'preset.invalid', check: 'on_edit', path: `/captures/${ci}/on_edit` });
     // State §3.5, §6.2, Preset §9.4: every operation writes a declared chat variable, or a namespace listed in "uses"
     // (and one of its "variables" when they are given); a bracket segment stands only where the type is map or any
     objs(c.ops).forEach(({ item: op, index }) => {

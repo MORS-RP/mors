@@ -8,13 +8,13 @@ import { equal } from './expr.js';
 
 /** Constraint members (State §3.2): they belong to some types, and to chat variables only (§3.1). */
 export const CONSTRAINTS = ['min', 'max', 'integer', 'max_step', 'enum', 'ordered', 'ignore_case', 'max_length', 'labels',
-  'items', 'when_full', 'unique', 'key', 'keys', 'aliases', 'fields', 'values'];
+  'items', 'when_full', 'unique', 'key', 'keys', 'aliases', 'names', 'fields', 'values'];
 const BELONGS = {
   text: ['enum', 'ordered', 'ignore_case', 'aliases', 'max_length', 'labels'],
   number: ['min', 'max', 'integer', 'max_step', 'labels'],
   bool: [],
   list: ['items', 'max', 'when_full', 'unique', 'key'],
-  map: ['keys', 'aliases', 'fields', 'values'],
+  map: ['keys', 'aliases', 'names', 'fields', 'values'],
   any: [],
 };
 const KEY = /^[A-Za-z0-9_]{1,64}$/;
@@ -241,6 +241,10 @@ function checkType(t, parts, errors, lints) {
         if (t.keys === 'lower' && target !== lower(target)) range(at('aliases', a), `with "keys": "lower", the alias ${q(a)} must point at a lowercase key (${q(lower(target))})`);
         if (aliasKeys.has(norm(target))) range(at('aliases', a), `the alias ${q(a)} points at ${q(target)}, which is itself an alias`);
       }
+    }
+    // §3.2, §5.5: the member of a record that lists its nicknames is a field name
+    if (has('names') && isObj(t.names) && t.names.nicknames !== undefined && !(typeof t.names.nicknames === 'string' && KEY.test(t.names.nicknames))) {
+      range(at('names', 'nicknames'), `the nickname member ${q(String(t.names.nicknames))} must be 1 to 64 letters, digits or _`);
     }
     if (has('fields') && isObj(t.fields)) {
       for (const [k, f] of Object.entries(t.fields)) {

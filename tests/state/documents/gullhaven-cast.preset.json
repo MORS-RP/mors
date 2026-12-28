@@ -1,0 +1,119 @@
+{
+  "id": "org.mors-rp.tests.gullhaven-cast",
+  "name": "Gullhaven Cast (conformance fixture)",
+  "requires": {
+    "state": "S2"
+  },
+  "state_version": "1",
+  "variables": [
+    {
+      "name": "cast",
+      "scope": "chat",
+      "type": "map",
+      "default": {},
+      "names": {
+        "nicknames": "aka"
+      },
+      "description": "Who is in the story, by name; `aka` lists a person's other names.",
+      "values": {
+        "type": "map",
+        "fields": {
+          "aka": {
+            "type": "list",
+            "items": {
+              "type": "text"
+            }
+          },
+          "mood": {
+            "type": "text"
+          }
+        }
+      }
+    },
+    {
+      "name": "weather",
+      "scope": "chat",
+      "type": "text",
+      "default": "calm"
+    },
+    {
+      "name": "sky",
+      "scope": "chat",
+      "type": "text",
+      "default": "clear"
+    },
+    {
+      "name": "tide",
+      "scope": "chat",
+      "type": "number",
+      "default": 4,
+      "integer": true
+    },
+    {
+      "name": "trust",
+      "scope": "chat",
+      "type": "text",
+      "default": "wary"
+    }
+  ],
+  "captures": [
+    {
+      "id": "mood",
+      "pattern": "\\[MOOD\\s{1,4}([^:\\]\\n]{1,30}?):\\s{0,4}([a-z]{1,12})\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "set",
+          "var": "chat.cast[$1].mood",
+          "value": "$2"
+        }
+      ]
+    },
+    {
+      "id": "aka",
+      "pattern": "\\[AKA\\s{1,4}([^=\\]\\n]{1,30}?)\\s{0,4}=\\s{0,4}([^\\]\\n]{1,30}?)\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "push",
+          "var": "chat.cast[$1].aka",
+          "value": "$2"
+        }
+      ]
+    },
+    {
+      "id": "weather",
+      "pattern": "\\[WEATHER:\\s{0,4}([a-z]{1,12})\\s{0,4}\\]",
+      "strip": false,
+      "ops": [
+        {
+          "op": "set",
+          "var": "chat.weather",
+          "value": "$1"
+        }
+      ]
+    },
+    {
+      "id": "sky",
+      "pattern": "\\[SKY:\\s{0,4}([a-z]{1,12})\\s{0,4}\\]",
+      "strip": false,
+      "on_edit": false,
+      "ops": [
+        {
+          "op": "set",
+          "var": "chat.sky",
+          "value": "$1"
+        }
+      ]
+    },
+    {
+      "id": "tide",
+      "pattern": "\\[TIDE\\s{0,4}([+-][0-9]{1,2})\\s{0,4}\\]",
+      "ops": [
+        {
+          "op": "add",
+          "var": "chat.tide",
+          "value": "$1"
+        }
+      ]
+    }
+  ]
+}

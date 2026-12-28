@@ -7,7 +7,8 @@ of State, and events for user messages, greetings, deletions, rebuilds and impor
 on 2026-12-26 with MORS Preset 0.1 revision 17: MORS Lore 0.2's eligibility reasons `max_activations` and
 `state_condition`, `display` as the text after the engine's sanitising, `role` only on anchors whose placement chooses
 one, and a key of at least 32 bytes for digests; and again for MORS State's locks on key paths (lock paths in
-`locked`, `data.lock` on `state.locked`). It supersedes
+`locked`, `data.lock` on `state.locked`), and on 2026-12-28 for MORS State's manual commit scope and re-reading on
+edit (`scope` on `manual` events; `captures` and `commit` on `edit` events; `state.name`). It supersedes
 [MORS Trace 0.2](../0.2/spec.md) revision 6; a 0.2 document reads as a 0.3 document once its `version` changes, with
 the exceptions Annex B lists.
 Part of **MORS — Measurable Open Roleplay Standard**. A trace describes how one generation was built: which lore
@@ -443,10 +444,11 @@ type Range = [number, number];                                // [start, end), U
 type Event = { seq: number } & (
   | { kind: "reprocess"; message_id: string; swipe?: number; text?: Text; captures: CaptureRecord[];
       before: Commit | null; after: Commit | null; reads?: ReadRecord[]; diagnostics: Diagnostic[]; info?: object }
-  | { kind: "manual"; message_id: string | null; swipe?: number; ops: Op[];
+  | { kind: "manual"; message_id: string | null; swipe?: number; ops: Op[]; scope?: "message" | "swipe";
       before: { [path: string]: unknown }; after: { [path: string]: unknown };   // keyed by path (2.7)
       diagnostics: Diagnostic[]; info?: object }
   | { kind: "edit"; message_id: string; swipe?: number; before: Text; edited: Text; stored: Text;
+      captures?: CaptureRecord[]; commit?: { before: Commit | null; after: Commit | null };   // together, or neither
       reads?: ReadRecord[]; transforms?: TransformRecord[]; unmatched?: Unmatched[]; when_false?: WhenFalse[];
       diagnostics: Diagnostic[]; info?: object }
   | { kind: "send"; message_id: string; sent: Text; stored: Text;
@@ -974,7 +976,8 @@ Every event has `seq` (§3.2) and `kind`. Events are listed in `seq` order.
   listed in `after.capture_errors`, and the captures that apply are in `after.captures`; every other part of `before`
   stays in `after`. `reads` (kind `commit.reads`): the `when` reads of the captures; `diagnostics`.
 - **`manual`** (Preset §9.7, MORS State §10.2): `message_id` (and `swipe`) of the message the manual commit is
-  attached to, `null` for the chat's start; `ops`, resolved, `lock` and `unlock` included; `before` and `after`,
+  attached to, `null` for the chat's start, with no `swipe` for a commit of scope `message`; `ops`, resolved, `lock`
+  and `unlock` included; `scope`, as the manual commit has it (MORS State §10.2; absent means `swipe`); `before` and `after`,
   **keyed by path**: for each variable the operations write, its path without key segments (`chat.mood`,
   `state.reach.crossed`) and its whole value just before and just after the manual commit at its place in the path.
   A key without a dot is the name of a `chat` variable (`mood` for `chat.mood`), as traces before Preset revision 16
@@ -986,7 +989,9 @@ Every event has `seq` (§3.2) and `kind`. Events are listed in `seq` order.
 - **`edit`** (Preset §9.7, §10.1): `message_id` (and `swipe`); `before`, the stored text before the edit; `edited`, the
   text the user wrote; `stored`, the text after the `stored` transforms with `on_edit`; `reads`, `transforms`,
   `unmatched` and `when_false` (kinds `commit.reads`, `commit.transforms`); `diagnostics`. The commit does not change
-  (Preset §9.7). Every edit of a stored message is an event, also one that re-runs no transform: then `stored` equals
+  (Preset §9.7), except through re-read captures (MORS State §10.1): when the message's re-read captures ran,
+  `captures` lists their records over the edited text and `commit` holds the message's commit `before` and `after`;
+  otherwise both are absent. Every edit of a stored message is an event, also one that re-runs no transform: then `stored` equals
   `edited` and the transform lists are empty.
 - **`send`** (Preset §9.4, §10.1): a user message when the host accepted and stored it: `message_id`; `sent`, the
   text the user sent; `captures`, every capture of every document in capture order over `sent` (the text as sent,
@@ -1076,6 +1081,8 @@ it `level` (a documented alias, Annex A).
     captures and recorded fallbacks; the `send` or `greeting` event for the captures of a user message or a greeting
     and for a greeting's recorded fallbacks; a `reprocess` or `rebuild` event for the captures it runs. It is not
     reported on replay (State §5.2 step 2), so a skip in a state that a stage derives from recorded commits gives none;
+  - `state.name` (MORS State §5.5): where `state.locked` goes, for the operation whose key it resolved, and not on
+    replay either;
   - `state.effect_error`: in `assembly.diagnostics`, which stages the lore part; `state.manual_refused`: in the
     `manual` event; `state.import`: in the `import` event; `capture.error`: in the stage or event whose captures ran;
   - `state.level` (Preset §9.6): in `run.diagnostics` where the engine reports it once per chat, else in
@@ -1581,8 +1588,8 @@ Every member of a trace other than the steering members below is in one of four 
 
 | Class | Members | Compared |
 |---|---|---|
-| **Inputs** | `run`: `preset`, `owners` (the documents bound), `books` (by `binding`, `scope`, `digest`, `entries`, `shadowed_by` and `settings` as §6.4 names them; `name` and `revision` are informative), `inputs`, `start_state`, the `run.settings` members that §3.4 names, except `transform_timeout_ms`, `seed`, `filter`, `cost` (where the counter rule below makes it one). Turn: `index`, `chat_length`, `generation`, `greeting_index`, `message_id`, `seed`, `requested_target`, `reply`, `preset`, `gen`, `clock`, `model`, `selections`. Commit stage: `status`, `reason`, `R`, `reasoning.R`. Events: `kind`, `message_id`, `swipe`, and what the user supplied or the chat held (the `ops` of a manual commit; the `before` and `edited` texts of an edit; the `sent` text of a send; a greeting's `card_greeting` and `text`; a reprocess's `text`; `hidden`; the `ids` of a delete; a rebuild's `seeds` and each of its messages' `message_id`, `swipe` and `before`; an import's `digest` and `position`). Recorded timeouts: each transform record with `reason: "timeout"` (by transform, effect and target), each `capture_errors` item with `reason: "timeout"`, and each `lore.regex_timeout` diagnostic (by `ref` and `data.trigger`, MORS Lore §6.8); agents' recorded answers and timeouts (MORS Agents) | must be equal; otherwise the comparison reports **inputs differ** (§6.2), not "the engines disagree" |
-| **Decisions** | Assembly: `options`, `snapshot`, `blocks`, `messages`, `reads` (of every root, input roots included, §2.5), `writes`, `draws`, `picks`, `staged`, `removed`, `transforms`, `unmatched`, `when_false`, `diagnostics`. Prompt: `prompt.messages` (without `native`), `prompt.diagnostics`. Commit stage: `captures`, `stripped`, `commit`, `state_after`, `stored`, `display`, `reasoning.stored`, `reasoning.display`, `reads`, `transforms`, `unmatched`, `when_false`, `diagnostics`. Events: their results (`captures`, the `before` and `after` of a reprocess and of a manual commit, the `commit` of a send and of a greeting, `stored`, the transform records, `unmatched`, `when_false`, `reads`, `diagnostics`; a rebuild's `start_state` and its messages' `captures` and `after`; an import's `result` and `start_state`; a delete's `folds`, `rolled_back` and `moved`). Turn: `target`, `diagnostics`. `run.diagnostics`. (In every place, diagnostics of the codes this spec defines, §2.8, and of codes that no MORS module defines are informative.) The lore part, as §6.4 compares it. Agent results (MORS Agents) | yes |
+| **Inputs** | `run`: `preset`, `owners` (the documents bound), `books` (by `binding`, `scope`, `digest`, `entries`, `shadowed_by` and `settings` as §6.4 names them; `name` and `revision` are informative), `inputs`, `start_state`, the `run.settings` members that §3.4 names, except `transform_timeout_ms`, `seed`, `filter`, `cost` (where the counter rule below makes it one). Turn: `index`, `chat_length`, `generation`, `greeting_index`, `message_id`, `seed`, `requested_target`, `reply`, `preset`, `gen`, `clock`, `model`, `selections`. Commit stage: `status`, `reason`, `R`, `reasoning.R`. Events: `kind`, `message_id`, `swipe`, and what the user supplied or the chat held (the `ops` and `scope` of a manual commit; the `before` and `edited` texts of an edit; the `sent` text of a send; a greeting's `card_greeting` and `text`; a reprocess's `text`; `hidden`; the `ids` of a delete; a rebuild's `seeds` and each of its messages' `message_id`, `swipe` and `before`; an import's `digest` and `position`). Recorded timeouts: each transform record with `reason: "timeout"` (by transform, effect and target), each `capture_errors` item with `reason: "timeout"`, and each `lore.regex_timeout` diagnostic (by `ref` and `data.trigger`, MORS Lore §6.8); agents' recorded answers and timeouts (MORS Agents) | must be equal; otherwise the comparison reports **inputs differ** (§6.2), not "the engines disagree" |
+| **Decisions** | Assembly: `options`, `snapshot`, `blocks`, `messages`, `reads` (of every root, input roots included, §2.5), `writes`, `draws`, `picks`, `staged`, `removed`, `transforms`, `unmatched`, `when_false`, `diagnostics`. Prompt: `prompt.messages` (without `native`), `prompt.diagnostics`. Commit stage: `captures`, `stripped`, `commit`, `state_after`, `stored`, `display`, `reasoning.stored`, `reasoning.display`, `reads`, `transforms`, `unmatched`, `when_false`, `diagnostics`. Events: their results (`captures`, the `before` and `after` of a reprocess and of a manual commit, an edit's `captures` and `commit`, the `commit` of a send and of a greeting, `stored`, the transform records, `unmatched`, `when_false`, `reads`, `diagnostics`; a rebuild's `start_state` and its messages' `captures` and `after`; an import's `result` and `start_state`; a delete's `folds`, `rolled_back` and `moved`). Turn: `target`, `diagnostics`. `run.diagnostics`. (In every place, diagnostics of the codes this spec defines, §2.8, and of codes that no MORS module defines are informative.) The lore part, as §6.4 compares it. Agent results (MORS Agents) | yes |
 | **Measured** | `units` (on messages, blocks, removals and deliveries), `assembly.budget`, the lore part's `budget` and `cost` | only when both traces use the same `run.cost` and the same `cost_scale` |
 | **Informative** | every `info` member; `$schema`, `producer`, `extensions`; `run.mode`, `run.source`, `turn.mode`, `turn.recomputed`; `turn.id`, `seq`; `turn.message_count`; the other `run.settings` members, `transform_timeout_ms` among them (a timeout that happened is an input where it happened, §6.1); the privacy settings (`includes_text`, `includes_titles`, `includes_keys`, `narrator`, `replayable`, `redaction`, `summarise_above`); `Decision.title`, `Decision.text`, `policy_notes`; `Book.name`, `Book.revision`; the lore part's other members (`passes`, `woken_by`, `matched_keys`, `roll`, `group`, `timers`, `placement`, `regex_errors`, the delivery records apart from their `units`); `Delivery.message`; `origin.native`; `Diagnostic.message`, and the `data` members that no module makes normative; the diagnostics of the codes this spec defines (§2.8) and of codes that no MORS module defines | never |
 

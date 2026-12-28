@@ -1,0 +1,145 @@
+{
+ "format": "mors.state.case",
+ "version": "0.1",
+ "id": "state-names-nickname-01",
+ "description": "State §5.5: a key resolves by \"Key\", then \"Nickname\" (\"the keys of `M` whose value is a map whose member n is a list holding a text equal to `k`\"), then \"Prefix\" (\"`k` starts with `K` followed by whitespace\"). The record `Resha Helios` learned the nickname `the captain` from m2's `aka` capture, recorded in its commit and replayed: nicknames are ordinary values and grow. The reply's `mood` capture writes `the captain` and `Tobin Marsh`; the first resolves by nickname, the second by prefix to `Tobin`, each reported as `state.name` (§14: `var` the map's path, `key`, `by`, `to`). The capture record keeps the keys as captured (§6.2), and both tags are stripped (`strip` defaults to true), leaving two spaces between the sentences as in state-lock-key-01. Expectations derived from the State text, then checked against an implementation (the MORS Playground, changed for the 2026-12-28 rules).",
+ "engine": {
+  "level": "S2",
+  "hosts": [
+   "preset"
+  ]
+ },
+ "preset": {
+  "path": "../documents/gullhaven-cast.preset.json"
+ },
+ "start": {
+  "manual": [
+   {
+    "ops": [
+     {
+      "op": "set",
+      "var": "chat.cast",
+      "value": {
+       "Resha Helios": {},
+       "Tobin": {}
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "history": [
+  {
+   "id": "m0",
+   "role": "assistant",
+   "kind": "greeting",
+   "content": "Gullhaven wakes in a sea fog. Maren unlocks the toll hut."
+  },
+  {
+   "id": "m1",
+   "role": "user",
+   "content": "Who is aboard tonight?"
+  },
+  {
+   "id": "m2",
+   "role": "assistant",
+   "content": "Maren nods at the captain.",
+   "raw": "Maren nods at the captain. [AKA Resha Helios = the captain]",
+   "commit": {
+    "captures": [
+     {
+      "capture": "aka",
+      "ops": [
+       {
+        "op": "push",
+        "var": "chat.cast[\"Resha Helios\"].aka",
+        "value": "the captain"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "m3",
+   "role": "user",
+   "content": "And the others?"
+  }
+ ],
+ "step": {
+  "kind": "reply",
+  "type": "normal",
+  "id": "m4",
+  "text": "The captain looks tired. [MOOD the captain: tired] Tobin hums. [MOOD Tobin Marsh: merry]"
+ },
+ "expect": {
+  "state": {
+   "chat": {
+    "cast": {
+     "Resha Helios": {
+      "aka": [
+       "the captain"
+      ],
+      "mood": "tired"
+     },
+     "Tobin": {
+      "mood": "merry"
+     }
+    },
+    "weather": "calm",
+    "sky": "clear",
+    "tide": 4,
+    "trust": "wary"
+   },
+   "picks": {},
+   "namespaces": {},
+   "locked": []
+  },
+  "commit": {
+   "captures": [
+    {
+     "capture": "mood",
+     "ops": [
+      {
+       "op": "set",
+       "var": "chat.cast[\"the captain\"].mood",
+       "value": "tired"
+      },
+      {
+       "op": "set",
+       "var": "chat.cast[\"Tobin Marsh\"].mood",
+       "value": "merry"
+      }
+     ]
+    }
+   ]
+  },
+  "stored": "The captain looks tired.  Tobin hums.",
+  "diagnostics": [
+   {
+    "code": "state.name",
+    "level": "info",
+    "id": "mood",
+    "path": null,
+    "data": {
+     "var": "chat.cast",
+     "key": "the captain",
+     "by": "nickname",
+     "to": "Resha Helios"
+    }
+   },
+   {
+    "code": "state.name",
+    "level": "info",
+    "id": "mood",
+    "path": null,
+    "data": {
+     "var": "chat.cast",
+     "key": "Tobin Marsh",
+     "by": "prefix",
+     "to": "Tobin"
+    }
+   }
+  ]
+ }
+}
