@@ -3,8 +3,8 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
-- **State 0.1 draft: a preset author's review** (S-Q18 to S-Q21). The author of a large SillyTavern preset with a
-  state journal answered the editors' questions about names, edits and manual fixes.
+- **State 0.1 draft: KazumaONIISAN's review** (S-Q18 to S-Q21). KazumaONIISAN, the author of Megumin Suite, answered
+  the editors' questions about names, edits and manual fixes. Thank you!
   - **Names that grow** (§5.5): a map may declare `names`. The story's writers reach a record by its key, a nickname
     it lists, or the one key that a prefix fits either way ("Resha" and "Resha Helios"). A name that fits two
     records makes a new one and reports `state.name`; the engine never guesses.

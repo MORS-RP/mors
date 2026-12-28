@@ -8,7 +8,8 @@ and with the editors' answers to the questions that its first conformance cases 
 that the second round of cases left open (the same day) and to the eleven that its first implementation raised (the
 same day), with locks on key paths into maps and the two host functions that read them (2026-12-26), and with names that
 grow during a chat, re-reading on edit for captures whose tags stay in the text, manual changes that hold for
-every swipe of their message, and locks that a host shows (2026-12-28, from a preset author's review).
+every swipe of their message, and locks that a host shows (2026-12-28, from the review of KazumaONIISAN, the author of
+Megumin Suite).
 Not for implementation commitments yet. It generalises the state model of
 [MORS Preset 0.1](../../preset/0.1/spec.md) §9 (declarations, staged writes, captures, commits, state levels, edits
 and reprocessing, as of revision 15) into a module of its own, and adds what the editors decided on
@@ -1728,7 +1729,7 @@ For converters. Compiled from the research behind this draft (December 2026); co
   when two cards seed the same path keeps the first member's seed. This is a provisional rule, chosen for want of a
   better one, and is to be replaced by something more deliberate. Candidates: seeds that the group itself declares,
   the user choosing at chat creation, or a group scenario.
-- ~~**S-Q18. Names that grow** (a preset author's review, 2026-12-27).~~ **Decided (2026-12-28): yes.** A map may
+- ~~**S-Q18. Names that grow** (KazumaONIISAN's review, 2026-12-27).~~ **Decided (2026-12-28): yes.** A map may
   declare `names`: the story's writers reach a record by its key, by a nickname the record lists, or by the one key
   that starts with the name or that the name starts with, and never guess between two (§5.5). Nicknames are ordinary
   values, so they grow during the chat, and a merge is a manual commit.
@@ -1744,8 +1745,9 @@ For converters. Compiled from the research behind this draft (December 2026); co
 
 ## Changelog
 
-- **2026-12-28, a preset author's review.** The author of a large SillyTavern preset with a state journal answered
-  the editors' questions, and the editors adopted the answers. **Names** (S-Q18, §5.5): a map may declare `names`,
+- **2026-12-28, KazumaONIISAN's review.** KazumaONIISAN, the author of Megumin Suite (a SillyTavern preset and
+  extension with a state journal), answered the editors' questions, and the editors adopted the answers; thanks to
+  him. **Names** (S-Q18, §5.5): a map may declare `names`,
   so that the story's writers reach a record by its key, a nickname it lists or the one key that a prefix fits either
   way, and a name that fits two records makes a new one with `state.name` (§14) instead of a guess. **Re-reading on
   edit** (S-Q19, §10.1): a capture with `strip: false` runs again when the stored text is edited (`on_edit`, §6.1,

@@ -630,7 +630,7 @@ and the answers to the questions its first implementation raised (State spec sha
 `cb2c66b1…`) and FORMAT.md `dfe06810…` (Preset revision 16 changed only its `mors.preset.case` section). Of the other
 modules they read MORS Preset 0.1 §9 and §14, then revision 16 (spec `d1ab29a9…`), which changes none of their
 expectations. The round 6 texts of 2026-12-26 (State spec `9f0c3356…`, schema `ccd6639f…`; Preset revision 17, spec `da2468d1…`;
-FORMAT.md `a8cc6c69…`) change none either. The cases of 2026-12-28 follow State spec `7e6320d2…` and schema
+FORMAT.md `a8cc6c69…`) change none either. The cases of 2026-12-28 follow State spec `0bc758a8…` and schema
 `bf36d5ee…`, Preset revision 19 (spec `7228775e…`) and FORMAT.md `5a2302ab…`; those texts change none of the
 eighty-five earlier cases' expectations.
 
