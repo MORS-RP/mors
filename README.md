@@ -18,6 +18,7 @@ the files are written and how engines read them, never what you write in them.
 | [State](spec/state/0.1/spec.md) | story state shared by presets, lorebooks and agents: typed declarations with constraints, captures from replies, user messages and greetings, commits per message and swipe, replay, migrations, and the `mors.state` snapshot (Preset is the reference host) | 0.1 | draft (second pass, for review) |
 | [Chat](spec/chat/0.1/spec.md) | one portable file for a roleplay chat: swipes with their records, branches, references to the card, preset and lorebooks, settings, state commits, groups, attachments, redacted sharing, and SillyTavern import and export | 0.1 | draft (second pass, for review) |
 | [Agents](spec/agents/0.1/spec.md) | background helpers (trackers, chroniclers, memory keepers, routers, revisers) as files: triggers, steps that read the chat, ask a model or run a sandboxed script, outputs for the next prompt, the capabilities a user consents to, and replay without calling a model again | 0.1 | first draft, for review (a host of MORS State) |
+| [Agents 0.2](spec/agents/0.2/spec.md) | isolated Memory, declarative Panels and optional Privacy for portable agents, with four complete [examples](examples/agents/0.2/) | 0.2 | draft for review |
 
 Planned: instruct / text-completion formats, display and interactive output, and a benchmark that measures the
 harness separately from the model.

@@ -866,6 +866,22 @@ def check_logic_table():
             seen.add(rid)
 
 
+def check_agent_profile_cases(validators):
+    cases = load(os.path.join(ROOT, "tests", "agents", "0.2", "profiles.json"))
+    base = os.path.join(ROOT, "examples", "agents", "0.2", "Promises.mors.agent.json")
+    validator = validators[("agents", "0.2")]
+    for case in cases:
+        doc = load(base)
+        path = case["path"]
+        if path:
+            target = doc
+            for key in path[:-1]:
+                target = target[key]
+            target[path[-1]] = case["value"]
+        if validator.is_valid(doc) != (case["expect"] != "schema"):
+            fail(f"Agents 0.2 case {case['id']}: wrong structural result")
+
+
 def check_links():
     for md in sorted(glob.glob(os.path.join(ROOT, "**", "*.md"), recursive=True)):
         if f"{os.sep}node_modules{os.sep}" in md or f"{os.sep}website{os.sep}src{os.sep}content{os.sep}docs{os.sep}" in md:
@@ -882,6 +898,7 @@ def check_links():
 def main():
     validators = check_schemas()
     check_documents(validators)
+    check_agent_profile_cases(validators)
     check_state_fragments(validators)
     check_chats(validators)
     check_fixtures()
@@ -893,7 +910,7 @@ def main():
         for p in problems:
             print("  -", p)
         return 1
-    print(f"ok: {len(validators)} schemas, examples, chats, fixtures, the State and Lore 0.2 cases, the Logic table and links")
+    print(f"ok: {len(validators)} schemas, examples, chats, fixtures, the State, Lore 0.2 and Agents 0.2 cases, the Logic table and links")
     return 0
 
 

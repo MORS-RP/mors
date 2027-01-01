@@ -3,6 +3,9 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- **[MORS Agents 0.2](spec/agents/0.2/spec.md), draft for review** adds Memory,
+  Panels and Privacy. Includes a versioned schema, a migration guide, four
+  portable programs and a fixed two-turn Promises case. Agents 0.1 remains available.
 - **MORS Agents 0.1, first draft** (`spec/agents/0.1/spec.md`, `schemas/agents/0.1/schema.json`, seven synthetic
   examples in `examples/agents/`, draft decision [0011](decisions/0011-code-in-agents.md)): background helpers as
   files. Triggers and phases; steps that read the chat, ask a model, compute, roll, pick or run a sandboxed pure
