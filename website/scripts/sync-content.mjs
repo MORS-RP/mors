@@ -20,8 +20,8 @@ rmSync(join(pub, 'skills'), { recursive: true, force: true });
 /** Route of a repository file on the site, or null when it is not a page. */
 function routeOf(repoPath) {
   const p = repoPath.split('\\').join('/');
-  let m = p.match(/^spec\/([a-z]+)\/([0-9.]+)\/spec\.md$/);
-  if (m) return `/spec/${m[1]}/${m[2]}/`;
+  let m = p.match(/^spec\/([a-z]+)\/([0-9.]+)\/([a-z0-9-]+)\.md$/);
+  if (m) return `/spec/${m[1]}/${m[2]}/` + (m[3] === 'spec' ? '' : m[3] + '/');
   m = p.match(/^docs\/(.+)\.md$/);
   if (m) return `/${m[1].replace(/(^|\/)index$/, '')}/`.replace(/\/\/$/, '/');
   return null;
@@ -87,7 +87,15 @@ for (const name of skills) {
   writeFileSync(join(pub, 'skills', name, 'SKILL.md'), readFileSync(join(repo, 'skills', name, 'SKILL.md')));
 }
 
-// Specifications: spec/<module>/<version>/spec.md, title from the first heading.
+// Generate the entry page and each normative chapter from the same list
+// for the site, the machine-readable index and the full-text export.
+const specFiles = readdirSync(join(repo, 'spec')).flatMap((module) =>
+  readdirSync(join(repo, 'spec', module)).flatMap((version) => {
+    const folder = posix.join('spec', module, version);
+    const chapters = readdirSync(join(repo, folder)).filter((f) => f.endsWith('.md') && f !== 'spec.md');
+    return ['spec.md', ...chapters].map((file) => posix.join(folder, file));
+  }),
+);
 const NOTE = {
   lore: 'New to MORS? Read [A lorebook that travels](/guides/lorebooks/) first; this page is for engine developers.',
   preset: 'New to MORS? Read [Declare your choices](/guides/preset-options/) first; this page is for engine developers.',
@@ -95,38 +103,37 @@ const NOTE = {
   trace: 'Traces explain how a turn was built: which lore, blocks and state reached the prompt the app assembled, and why. This page is for engine developers.',
   state: 'MORS State is how presets and lorebooks remember the story: values that follow swipes and branches, and move with a chat between apps. This is a draft for review (second pass). New to MORS? Read [Presets that remember](/guides/chat-state/) first; this page is for engine developers.',
   chat: 'MORS Chat is a portable file for a roleplay chat: swipes, state and lore records travel with it between apps; each branch is a file of its own, and a bundle carries them all. This is a draft for review (second pass). The [checker](/check/) converts SillyTavern chat files to it and back; this page is for app developers.',
+  'agents/0.2': 'Follow [one promise across two swipes](/guides/memory-expressions/) to see how Memory rules and Panels work together. This chapter is part of the Agents 0.2 draft.',
   // a version's own note, where it needs one
   'lore/0.2': 'MORS Lore 0.2 is a first draft: Lore 0.1 with conditions and effects on chat state (MORS State) and per-chat lore settings. New to MORS? Read [A lorebook that travels](/guides/lorebooks/) first; this page is for engine developers.',
 };
 let specs = 0;
-for (const module of readdirSync(join(repo, 'spec'))) {
-  for (const version of readdirSync(join(repo, 'spec', module))) {
-    const repoPath = posix.join('spec', module, version, 'spec.md');
-    let text = readFileSync(join(repo, repoPath), 'utf8');
-    const h1 = text.match(/^# (.+)\n/);
-    const title = h1 ? h1[1].trim() : `${module} ${version}`;
-    if (h1) text = text.slice(h1[0].length);
-    const front = [
-      '---',
-      `title: ${JSON.stringify(title)}`,
-      `description: ${JSON.stringify(`The MORS ${module} ${version} specification.`)}`,
-      `slug: spec/${module}/${version}`,
-      'editUrl: false',
-      '---',
-      '',
-      `:::note[For creators]\n${NOTE[`${module}/${version}`] ?? NOTE[module] ?? 'This page is for engine developers.'}\n:::`,
-      '',
-    ].join('\n');
-    write(posix.join('spec', module, `${version}.md`), front + rewriteLinks(text, repoPath));
-    specs++;
-  }
+for (const repoPath of specFiles) {
+  const [, module, version] = repoPath.split('/');
+  const slug = routeOf(repoPath).slice(1, -1);
+  let text = readFileSync(join(repo, repoPath), 'utf8');
+  const h1 = text.match(/^# (.+)\n/);
+  const title = h1 ? h1[1].trim() : `${module} ${version}`;
+  if (h1) text = text.slice(h1[0].length);
+  const front = [
+    '---',
+    `title: ${JSON.stringify(title)}`,
+    `description: ${JSON.stringify(`${title} in the MORS ${module} ${version} specification.`)}`,
+    `slug: ${slug}`,
+    'editUrl: false',
+    '---',
+    '',
+    `:::note[For creators]\n${NOTE[`${module}/${version}`] ?? NOTE[module] ?? 'This page is for engine developers.'}\n:::`,
+    '',
+  ].join('\n');
+  write(`${slug}.md`, front + rewriteLinks(text, repoPath));
+  specs++;
 }
 // llms.txt (an index for AI agents) and llms-full.txt (the guides and the specifications in one file)
 {
   const SITE = (process.env.SITE_URL || 'https://docs.mors-rp.org').replace(/\/$/, '');
-  const specFiles = readdirSync(join(repo, 'spec')).flatMap((m) => readdirSync(join(repo, 'spec', m)).map((v) => ({ m, v })));
   const guideFiles = walk(join(repo, 'docs')).filter((f) => f.endsWith('.md')).map((f) => relative(repo, f).split('\\').join('/'));
-  const ORDER = ['docs/guides/start-here.md', 'docs/guides/what-is-mors.md', 'docs/guides/lorebooks.md', 'docs/guides/preset-options.md', 'docs/guides/chat-state.md', 'docs/guides/logic.md', 'docs/guides/traces.md'];
+  const ORDER = ['docs/guides/start-here.md', 'docs/guides/what-is-mors.md', 'docs/guides/lorebooks.md', 'docs/guides/preset-options.md', 'docs/guides/chat-state.md', 'docs/guides/logic.md', 'docs/guides/memory-expressions.md', 'docs/guides/traces.md'];
   const rank = (p) => (ORDER.includes(p) ? ORDER.indexOf(p) : p.startsWith('docs/reference/') ? 10 : 20);
   guideFiles.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   const titleOf = (text) => (text.match(/^title:\s*(.+)$/m)?.[1] ?? text.match(/^# (.+)$/m)?.[1] ?? '').replace(/^"|"$/g, '');
@@ -135,12 +142,13 @@ for (const module of readdirSync(join(repo, 'spec'))) {
     '# MORS',
     '',
     '> Measurable Open Roleplay Standard: open, testable formats for AI roleplay lorebooks, presets and traces,',
-    '> with conformance tests, a checker and converters. Files are data, never code.',
+    '> with conformance tests, a checker and converters. Templates and agent Memory rules have separate grammars.',
     '',
     '## Specifications',
-    ...specFiles.map(({ m, v }) => {
-      const text = readFileSync(join(repo, 'spec', m, v, 'spec.md'), 'utf8');
-      return `- [${titleOf(text)}](${SITE}/spec/${m}/${v}/): the ${m} ${v} specification`;
+    ...specFiles.map((p) => {
+      const [, m, v] = p.split('/');
+      const text = readFileSync(join(repo, p), 'utf8');
+      return `- [${titleOf(text)}](${SITE}${routeOf(p)}): the ${m} ${v} specification`;
     }),
     '',
     '## Guides',
@@ -166,7 +174,7 @@ for (const module of readdirSync(join(repo, 'spec'))) {
     '# MORS: guides and specifications in one file',
     '',
     ...guideFiles.map((p) => `\n\n<!-- ${SITE}${routeOf(p)} -->\n\n${readFileSync(join(repo, p), 'utf8').replace(/^---\n[\s\S]*?\n---\n+/, '').replace(/<!-- mors:include (\S+) -->/g, (_, path) => `(The instructions are in ${path}.)`)}`),
-    ...specFiles.map(({ m, v }) => `\n\n<!-- ${SITE}/spec/${m}/${v}/ -->\n\n${readFileSync(join(repo, 'spec', m, v, 'spec.md'), 'utf8')}`),
+    ...specFiles.map((p) => `\n\n<!-- ${SITE}${routeOf(p)} -->\n\n${readFileSync(join(repo, p), 'utf8')}`),
   ];
   writeFileSync(join(pub, 'llms-full.txt'), full.join('\n'));
 }

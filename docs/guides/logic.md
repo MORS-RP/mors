@@ -7,6 +7,9 @@ A preset is more than fixed text. It shows one block for one reader and another 
 reader's choices, counts visits and rolls dice. In MORS all of that is written in **MORS Logic**, the language inside
 `{{ … }}`. If you have written SillyTavern macros, most of it will look familiar.
 
+If you are looking at `["filter", …]` inside an agent's `memory.functions`,
+follow [MORS Memory Expressions](memory-expressions.md). That field uses its own JSON grammar.
+
 ## A first look
 
 A block's text is a template:
@@ -50,7 +53,7 @@ The full list is in the [specification](/spec/logic/0.1/).
 
 ## What it can't do, on purpose
 
-MORS Logic is not a programming language, and it can never become one inside a file:
+MORS Logic gives template authors a fixed set of operations. The engine enforces these limits.
 
 - **Every template finishes.** There are no `while` loops, no recursion and no functions you define yourself. Loops
   only walk a list, and there is a hard limit on how much work one turn may do.
@@ -114,11 +117,15 @@ translate.
 
 ## Where MORS Logic is used
 
-Today it is used in presets: block texts, block conditions, option conditions, and the conditions and replacement
-text of regex rules. Each of these places may read only some values; a regex rule, for example, can't read the
-character card. The [Preset specification](/spec/preset/0.1/) lists which. MORS Logic has its own specification
-because other parts of MORS will use the same language: conditions in lorebook entries, and the steps of AI agents.
-A creator who learns it once can use it everywhere.
+Presets use Logic in block texts and conditions, option conditions, and the conditions and replacement
+text of regex rules. Each location can read specific values. For example, a regex rule cannot read the
+character card. The [Preset specification](/spec/preset/0.1/) lists the allowed inputs.
+
+The Lore and Agents drafts also designate fields for Logic. In an Agents 0.2 file the prompt template
+can use Logic while `memory.functions` uses [MORS ME](memory-expressions.md). In Logic,
+`null or 'P1'` returns `true`. In ME 0.2, `["or",null,"P1"]` returns the string `"P1"`.
+The [draft migration plan](../reference/memory-migration.md) shows how to preserve that ID
+when a future Agents format adopts Logic's Boolean rules.
 
 ## Further reading
 

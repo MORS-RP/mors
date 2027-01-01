@@ -17,9 +17,13 @@ Decision records: [`decisions/`](../../../decisions/) (0002, 0005, 0008).
 
 ## 1. Scope and guarantees
 
-MORS Logic is the only logic allowed in a MORS document. It is small on purpose: it always terminates, it is
-deterministic given its inputs (including the seed), it has no I/O, and every read and write can be found
-statically. It uses the familiar `{{ … }}` tags.
+MORS Logic is the language for templates and conditions in fields that embed Logic.
+The [Agents 0.2 Memory profile](../../agents/0.2/memory.md) defines a separate language,
+[MORS Memory Expressions](../../agents/0.2/expressions.md), for record functions. Supporting one
+does not imply support for the other. The host field determines which grammar applies.
+
+MORS Logic always terminates and is deterministic given its inputs (including the seed). It has no I/O.
+Every read and write can be found statically. Templates use the familiar `{{ … }}` tags.
 
 It has two forms: a **template** is text with tags (§2), and an **expression** (§3) stands inside a tag, or alone as
 a condition. MORS Logic is embedded in a **host module**: a MORS module that says where templates and expressions

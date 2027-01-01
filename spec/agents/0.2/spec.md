@@ -25,7 +25,7 @@ remain valid with their original outputs, including ordinary panel outputs.
 | `panels` | [Panels](panels.md) | Bindings to standard widgets, staged disclosure and optional forms | Memory |
 | `privacy` | [Privacy](privacy.md) | Spoiler notices and directed exchange between agents | Memory |
 
-The three linked chapters, [Memory expressions](expressions.md) and
+The three linked chapters, [MORS Memory Expressions (MORS ME)](expressions.md) and
 [Updating an installed agent](updates.md) are normative. The update chapter
 defines the conditions for optional replacement and Memory copying.
 Each new member MUST occur exactly when its lower-case profile name occurs in
@@ -101,6 +101,7 @@ The [four examples](../../../examples/agents/0.2/) exercise different
 combinations. Behind the Scenes offers a limited publication to Story Director.
 Meanwhile uses scene data and a roster. Promises uses no exchange permissions.
 The [conformance cases](../../../tests/agents/0.2/README.md) include a fixed
-model transcript and negative cases. A host claiming one of these profiles
+model transcript, [ME cases](../../../tests/agents/0.2/expressions.json)
+and negative cases. A host claiming one of these profiles
 MUST implement its semantics for arbitrary valid documents within its
 declared limits, including failures, without a list of known examples.

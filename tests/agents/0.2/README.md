@@ -3,6 +3,36 @@
 Use the [Promises document](../../../examples/agents/0.2/Promises.mors.agent.json)
 unless a case names another example. No API key, network connection or stochastic sampling is needed.
 
+## Memory expressions
+
+The paired cases in [expressions.json](expressions.json) compare
+[Logic 0.1 revision 2](../../../spec/logic/0.1/spec.md) with
+[ME in Agents 0.2](../../../spec/agents/0.2/expressions.md). They describe
+current results. The [draft migration plan](../../../docs/reference/memory-migration.md)
+does not change either set of expected values.
+
+For each case, use a fresh copy of `context` as the JSON object named `ctx`.
+Preserve the order of object members in the input, including `ordered-keys`.
+
+- **Logic** — evaluate `logic.source` as a standalone expression with
+  read-only root `ctx`, no writes, no random functions and no custom
+  functions. Compare the typed result to `logic.expect`. Expect no diagnostics.
+- **ME** — add a helper `probe` with `params: ["ctx"]` and `body` equal
+  to `me.body` to a fresh copy of Promises. Validate the document. Invoke
+  `probe` with the one context object. Compare the result to `me.expect`.
+  When `me.absent` is true the result must be missing, distinct from null.
+  An isolated interpreter can instead supply equivalent bindings directly.
+- Compare each result to **its own** expectation using JSON types and
+  values, with arrays in order. Never use a language's coercive equality
+  to judge the result. The test ID names the behavior under inspection.
+  The two expressions can intentionally differ, for example `default`
+  and `coalesce` treat empty text differently.
+
+No test makes a model call or reads a saved chat. `tools/validate.py`
+checks the shape, IDs and example documents. A language runner is needed
+to verify evaluation. The cases supplement the Logic test table and the
+profile and story tests below.
+
 ## Profile negotiation
 
 For each item in [profiles.json](profiles.json), start with a fresh document.

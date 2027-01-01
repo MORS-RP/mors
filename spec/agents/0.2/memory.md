@@ -1,7 +1,7 @@
 # Memory
 
-This chapter extends [Agents 0.2](spec.md). The [expression language](expressions.md)
-defines the functions. The [Privacy baseline](privacy.md) always applies.
+This chapter extends [Agents 0.2](spec.md). The [MORS Memory Expressions (MORS ME)](expressions.md)
+chapter defines the functions. The [Privacy baseline](privacy.md) always applies.
 
 ## Shape and static checks
 

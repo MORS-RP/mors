@@ -40,7 +40,7 @@ export default defineConfig({
         { label: 'Start here', items: [{ slug: 'guides/start-here' }, { slug: 'guides/what-is-mors' }, { slug: 'guides/help-shape-mors' }, { label: 'Check a file', link: '/check/' }, { label: 'View a trace', link: '/trace/' }] },
         {
           label: 'Guides for creators',
-          items: [{ slug: 'guides/lorebooks' }, { slug: 'guides/preset-options' }, { slug: 'guides/chat-state' }, { slug: 'guides/logic' }, { slug: 'guides/traces' }],
+          items: [{ slug: 'guides/lorebooks' }, { slug: 'guides/preset-options' }, { slug: 'guides/chat-state' }, { slug: 'guides/logic' }, { slug: 'guides/memory-expressions' }, { slug: 'guides/traces' }],
         },
         {
           label: 'For agents',
@@ -50,7 +50,7 @@ export default defineConfig({
             { label: 'Instructions for app developers', slug: 'agents/engine' },
           ],
         },
-        { label: 'Reference', items: [{ slug: 'reference/glossary' }, { slug: 'reference/checker-findings' }] },
+        { label: 'Reference', items: [{ slug: 'reference/glossary' }, { slug: 'reference/memory-expressions' }, { slug: 'reference/memory-migration' }, { slug: 'reference/checker-findings' }] },
         {
           label: 'Specifications',
           // one group per module, its versions inside
@@ -66,7 +66,18 @@ export default defineConfig({
             { label: 'Logic', items: [{ label: '0.1', slug: 'spec/logic/0.1' }] },
             { label: 'State', items: [{ label: '0.1', slug: 'spec/state/0.1', badge: { text: 'draft', variant: 'note' } }] },
             { label: 'Chat', items: [{ label: '0.1', slug: 'spec/chat/0.1', badge: { text: 'draft', variant: 'note' } }] },
-            { label: 'Agents', items: [{ label: '0.1', slug: 'spec/agents/0.1', badge: { text: 'first draft', variant: 'note' } }] },
+            {
+              label: 'Agents',
+              items: [
+                { label: '0.1', slug: 'spec/agents/0.1', badge: { text: 'first draft', variant: 'note' } },
+                { label: '0.2', slug: 'spec/agents/0.2', badge: { text: 'draft', variant: 'note' } },
+                { label: 'Memory', slug: 'spec/agents/0.2/memory' },
+                { label: 'MORS Memory Expressions', slug: 'spec/agents/0.2/expressions' },
+                { label: 'Panels', slug: 'spec/agents/0.2/panels' },
+                { label: 'Privacy', slug: 'spec/agents/0.2/privacy' },
+                { label: 'Updating an agent', slug: 'spec/agents/0.2/updates' },
+              ],
+            },
             {
               label: 'Trace',
               items: [

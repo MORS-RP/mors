@@ -866,6 +866,39 @@ def check_logic_table():
             seen.add(rid)
 
 
+def check_memory_expressions(validators):
+    """Check the input contract of the paired Logic and ME cases without executing either language."""
+    path = os.path.join(ROOT, "tests", "agents", "0.2", "expressions.json")
+    cases = load(path)
+    if not isinstance(cases, list) or not cases:
+        fail("Agents 0.2: expected expression cases")
+        return
+    seen = set()
+    for i, case in enumerate(cases):
+        label = f"Agents 0.2 expression case {i}"
+        if not isinstance(case, dict) or set(case) != {"id", "context", "logic", "me"}:
+            fail(f"{label}: expected id, context, logic and me")
+            continue
+        key, logic, me = case["id"], case["logic"], case["me"]
+        if not isinstance(key, str) or not re.fullmatch(r"[a-z][a-z0-9-]*", key) or key in seen:
+            fail(f"{label}: invalid or duplicate ID")
+            continue
+        seen.add(key)
+        if not isinstance(case["context"], dict):
+            fail(f"{label}: context must be an object")
+        if (not isinstance(logic, dict) or set(logic) != {"source", "expect"}
+                or not isinstance(logic["source"], str) or not logic["source"].strip()):
+            fail(f"{label}: expected a Logic expression and result")
+        if (not isinstance(me, dict) or set(me) not in ({"body", "expect"}, {"body", "absent"})
+                or ("absent" in me and me["absent"] is not True)):
+            fail(f"{label}: expected an ME body and either expect or absent=true")
+            continue
+        doc = load(os.path.join(ROOT, "examples", "agents", "0.2", "Promises.mors.agent.json"))
+        doc["memory"]["functions"]["probe"] = {"params": ["ctx"], "body": me["body"]}
+        if not validators[("agents", "0.2")].is_valid(doc):
+            fail(f"{label}: probe creates an invalid example")
+
+
 def check_agent_profile_cases(validators):
     cases = load(os.path.join(ROOT, "tests", "agents", "0.2", "profiles.json"))
     base = os.path.join(ROOT, "examples", "agents", "0.2", "Promises.mors.agent.json")
@@ -954,6 +987,7 @@ def check_links():
 def main():
     validators = check_schemas()
     check_documents(validators)
+    check_memory_expressions(validators)
     check_agent_profile_cases(validators)
     check_agent_update_cases(validators)
     check_state_fragments(validators)

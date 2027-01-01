@@ -1,17 +1,85 @@
-# Memory expressions
+# MORS Memory Expressions (MORS ME)
 
-These rules implement [Memory](memory.md) functions in an [Agents 0.2](spec.md)
-document. All operations are deterministic and confined to JSON data.
+This chapter is normative for the [Memory profile](memory.md) of the
+[MORS Agents 0.2 draft](spec.md). **MORS Memory Expressions**, abbreviated
+**MORS ME**, is a bounded, deterministic expression language over JSON
+data. It defines the bodies of `memory.functions`. The host chooses the
+story path, calls the model, validates results, stores patches and renders
+[Panels](panels.md).
+
+The agent format version selects these semantics. A document declares
+`memory` in `requires.profiles`. There is no separate ME version field,
+profile token or script step. Core support alone does not imply ME support.
+[Read a Promises rule](../../../docs/guides/memory-expressions.md) for a
+walkthrough, or start with the [test cases](../../../tests/agents/0.2/expressions.json).
+
+[Decision 0013](../../../decisions/0013-memory-expression-values.md)
+sets the direction for sharing selected value rules with Logic in a
+**future** Agents format.
+For 0.2, use the rules and results on this page even on newer hosts.
+See the [comparison and migration plan](../../../docs/reference/memory-migration.md).
+
+## Where the language runs
+
+| Location | Interpretation |
+| --- | --- |
+| A declared template in a preset or agent step | [MORS Logic](../../logic/0.1/spec.md) with the roots supplied by that host. |
+| A function's `body` under `memory.functions` | One ME expression. Its function name and arity are known before use. |
+| `memory.data`, a model answer, a stored record or an argument value | Data. A string such as `"$r.task"` or an array such as `["@next","P2"]` stays a value when read from these inputs. |
+| `panels.index.source` and other view sources | The name of a unary ME function. The host projects only the declared widget bindings. |
+
+The two languages have separate syntax and environments. A template does
+not gain access to Memory variables. ME does not expand `{{ … }}`, call
+Logic helpers or execute strings returned by `parse`. The optional Scripted
+profile of Agents 0.1 is independent of ME.
+
+All operations are deterministic and confined to JSON data.
 Implementations in any language MUST preserve the following observable
 results. ECMAScript names specify value, string and slice semantics only.
 Never pass input to an interpreter for a general-purpose language.
+
+## Reading a function
+
+In the following excerpt from [Promises](../../../examples/agents/0.2/Promises.mors.agent.json),
+`active` is a helper. It takes one record and returns a Boolean.
+
+```json
+{
+  "active": {
+    "params": ["r"],
+    "body": ["contains", ["list", "open", "overdue"], "$r.status"]
+  }
+}
+```
+
+An expression is a JSON value interpreted according to its position.
+
+| Form in a body | Meaning |
+| --- | --- |
+| `null`, a Boolean, a number, a string without an initial `$` | The value itself. |
+| `"$r"`, `"$r.status"` | Read a binding or follow a chain of own fields. Use `get` with a string key for a computed key or one containing a dot. |
+| `{"task":"$r.task"}` | Construct an object. Its keys are literal and its values are expressions. |
+| `["list","open","overdue"]` | Construct an array of evaluated values. An empty JSON array is invalid in an expression position. |
+| `["contains",["list","open"],"$r.status"]` | Call a built-in operator. Its arguments can themselves be expressions. |
+| `["@active","$r"]` | Call the named function with the evaluated argument. |
+
+For a call with `{"status":"overdue"}` the inner `list` produces two
+strings, `$r.status` yields the second one and `contains` returns `true`.
+With `{"status":"kept"}` it returns `false`. The caller decides how to use
+the result. This call alone cannot change any record. The
+[proposed migration of this helper](../../../docs/reference/memory-migration.md#convert-list-membership)
+applies only to a future format.
 
 ## Evaluation
 
 Each function has `params` and `body`. The entry frame has positional
 bindings and `$data` for the document constants. A string starting with
 `$` reads a variable followed by zero or more dot-separated own fields.
-An absent value is distinct from null and false. Other primitives are literal.
+A missing field or a field read on a string, number, Boolean, null or
+absent value yields absence. For example, `"$r.x"` with `r` bound to
+`"tea"` is absent. This is an ME path read. Logic's member access rules
+do not apply. An absent value is distinct from null and false. Other
+primitives are literal.
 An object evaluates each value and omits absent fields. An array denotes a
 call, with a literal operator name followed by arguments. Use `["list"]`
 for an empty array. `["@name",arg,…]` invokes a named function in a fresh
@@ -20,6 +88,19 @@ frame. Data, returned values and model text are never interpreted again.
 ```json
 {"params":["ctx"],"body":{"text":["if",["size","$ctx.rows"],"A promise remains.",""]}}
 ```
+
+A helper sees its own parameters, `$data` and its own local bindings.
+Pass a caller's value explicitly to make it visible inside a helper.
+A `let` binding is visible to later bindings in the same expression and
+to its body. A loop's item and `$index` are local to its body. After a
+nested loop finishes, the outer bindings are visible again.
+
+| Input field `x` | `["has","$r","x"]` | `{"value":"$r.x"}` | `["coalesce","$r.x",1]` |
+| --- | --- | --- | --- |
+| Missing | `false` | `{}` | `1` |
+| `null` | `true` | `{"value":null}` | `1` |
+| `false` | `true` | `{"value":false}` | `false` |
+| `0` | `true` | `{"value":0}` | `0` |
 
 Names match `[A-Za-z_][A-Za-z0-9_]{0,63}`. Never read or construct
 `__proto__`, `constructor` or `prototype`. Validate every branch before use,
@@ -95,6 +176,30 @@ Keep order and do not deduplicate again.
 ```text
 иями ами ями ому ему ого его ыми ими ах ях ов ев ам ям ом ем ой ою ую ая ия ый ые ее ий ое а я у ю ы и е о ь
 ```
+
+## Interpreter boundary
+
+An implementation can embed ME using three operations. These describe
+observable behavior and impose no particular programming interface.
+
+1. **Validate** the complete function table and all bodies, including
+   helpers that no entry point calls. Validate the [Memory entry points](memory.md#calling-convention)
+   and [view bindings](panels.md#views) separately. A malformed program
+   fails before it can request a model call.
+2. **Evaluate** one known entry point with its ordered arguments, constants,
+   error table and the selected path's `present` operation. The host
+   supplies the evidence check. The program can request a Boolean, never
+   a different chat or access to the underlying message store.
+3. **Return** a value, absence, a `require` rejection or an interpreter
+   failure. Only `try` can recover a rejection within an expression.
+   The host checks the entry point's result shape, permissions and limits
+   before applying any effect. An invalid patch leaves the accepted path
+   intact. Replay uses accepted patches without another model call.
+
+For the same validated functions, constants, arguments and evidence
+answers, implementations with sufficient limits must agree on the result.
+A different swipe can change the inputs. A fresh model response can also
+change them. Neither the system clock nor a new model call belongs to ME.
 
 ## Resource bounds
 

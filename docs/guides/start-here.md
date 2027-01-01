@@ -27,8 +27,9 @@ chat, files and recorded inputs give the same prompt. Where an app supports less
   recorded inputs (such as the random seed), apps make the same decisions.
 - **You can see why.** A trace shows, for every lore entry on every turn, whether it reached the prompt and, if not,
   where it stopped. See [Why did that happen?](/guides/traces/).
-- **Files are safe to open.** MORS files can't carry executable code: templates use a small, restricted language
-  with no access to your files, network or system.
+- **Templates have limits.** Preset and lorebook templates cannot access your files, network or system.
+  [Agent Memory rules](memory-expressions.md) work on data supplied by the app. Before enabling an agent,
+  review which inputs the app will send to a model.
 
 :::note[Merge says]
 I'm Merge, the walrus on the home page; my notes point out practical details throughout the guides. You don't have

@@ -9,7 +9,7 @@ text, with no executable markup, URLs, template expansion or dynamic code.
 
 A document MUST include `index`. It MAY include `detail` and, if detail
 exists, `reveal` and/or `editor`. Each view is `{source, ids}`. Source names
-a unary memory function. The nonempty ordered `ids` array selects panel
+a unary [MORS ME function](expressions.md). The nonempty ordered `ids` array selects panel
 outputs. Bind every output after the live channel exactly once, across all
 views. Reject duplicate or unknown IDs, narrator-only visibility, conditional
 panels, blank titles, empty widgets or a table without columns.
