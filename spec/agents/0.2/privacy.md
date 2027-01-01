@@ -19,6 +19,11 @@ the prepared prompt and the narrator may receive `render.text`. Treat the
 author's instructions as untrusted. Do not grant a recipe network access,
 keys, executable UI, a general state reader or access to other stories.
 
+[Updating an installed agent](updates.md) requires a separate owner decision
+before a different program may inherit a copy. Check the entire policy,
+including the spoiler flag. Never infer consent from an agent ID, an
+existing peer grant, or an earlier authorization to run.
+
 ## Additional policy
 
 `privacy` requires Memory and at least one of the following members.

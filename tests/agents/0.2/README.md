@@ -1,7 +1,7 @@
 # Agents 0.2 test cases
 
 Use the [Promises document](../../../examples/agents/0.2/Promises.mors.agent.json)
-for both files. No API key, network connection or stochastic sampling is needed.
+unless a case names another example. No API key, network connection or stochastic sampling is needed.
 
 ## Profile negotiation
 
@@ -45,3 +45,61 @@ either grant or substituting Promises yields no delivery. Only the eligible
 current step of a Line is made available, never the later ending or a
 one-step mystery. With no source ID, even an apparently valid short key
 must yield no data in a 0.2 receiver.
+
+## Updating an installation
+
+Use [updates.json](updates.json) with the [update rules](../../../spec/agents/0.2/updates.md).
+For each case, make **two independent copies** of the named 0.2 example
+(default `Promises`). Apply `before`, if present, only to the installed copy
+and `after` only to the candidate. Each edit assigns `value` at `path` as in
+the profile cases, or deletes the named member when `remove` is true.
+Validate both documents. For `update-no-change` also reverse the order of the
+candidate's top-level members and change indentation. Preserve array order.
+
+Supply `selections` (default `{}`) and whether a separate destination has
+history (`existing`, default false). Compare only the fields in `expect`.
+`mismatch` refuses replacement, `unchanged` performs no write and `update`
+offers review. `changed` names changed top-level fields, `options` contains
+only retained explicit choices and `reset` lists dropped keys. Compare key
+lists as sets. These are test labels. An implementation can expose the same
+decisions through its own interface. An implementation that declines the
+optional copy operation must still isolate history. The repository validator
+checks fixture construction and schema validity. A runner must check the
+decisions and the following storage behavior independently.
+
+### Storage, authorization and replay
+
+Use `update-history` with the two turns and alternate swipe above. Install
+the six-message version first. Save the original recipe separately. Use
+fresh installations for independent cases. Review, commit, rollback and
+inspection must log zero model calls. No preview includes a quote or row.
+
+1. Cancel the review. The installation, selection and both histories stay
+   unchanged. Repeat and confirm replacement alone. The eight-message
+   version has no P1. Restoring the six-message file reopens P1 as Kept on
+   the original second swipe and Open on the alternate.
+2. With a fresh destination, explicitly copy instead. Keep the alternate
+   unloaded during the update. The new version projects Kept on the original
+   swipe and Open on the alternate and on a fork at turn one. Only authorized
+   reveal gives the matching evidence. The narrator still gets the task on
+   the Open path with `recall` set to `always`.
+3. Edit and pin P1 on the new alternate. Restore the earlier file. The
+   original task and protection flag survive. Edit that original, restore
+   the newer file and check that its separate edit and pin survive too.
+   A copy request into either existing destination must fail. A different
+   story or owner cannot see either version's P1.
+4. In a separate run, store `{"P1":null}` on one later swipe and leave its
+   sibling without a patch. After copying, only the sibling shows P1.
+   Switching paths and returning reproduces the same result. A pending
+   manual run and an old delivery marker never become a run or delivery
+   for the candidate.
+5. Change the installed document, target story, permissions or destination
+   between preview and confirmation. Separately simulate a failed write.
+   In each case reject the stale or failed operation, preserve the current
+   state and never silently retry without a copy. Submitting `copy=true`
+   for an incompatible case must fail even if the client claims a match.
+6. Verify a format-only conversion per §3 of the draft. It may keep the
+   same program history. Compare with `update-spoilers-only`, where the
+   same exchange lists do not establish an unchanged disclosure policy.
+   With two Core-only recipes, an instruction edit yields `none` and offers
+   no Memory copy. A higher call ceiling requires renewed authorization.

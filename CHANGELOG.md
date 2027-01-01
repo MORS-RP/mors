@@ -3,6 +3,10 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- **[Updating an installed agent](spec/agents/0.2/updates.md)** extends the
+  Agents 0.2 draft with update review, opt-in copying of compatible Memory,
+  swipe ownership and rollback. Includes [update cases](tests/agents/0.2/updates.json).
+  Existing files and the JSON Schema are unchanged.
 - **[MORS Agents 0.2](spec/agents/0.2/spec.md), draft for review** adds Memory,
   Panels and Privacy. Includes a versioned schema, a migration guide, four
   portable programs and a fixed two-turn Promises case. Agents 0.1 remains available.

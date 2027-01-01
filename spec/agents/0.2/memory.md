@@ -51,6 +51,8 @@ that affects behavior SHOULD be explicitly encoded by the author. Changing
 swipes changes the path. Deleting a turn removes its effect. A fork inherits
 only the selected prefix and then evolves independently. A continued turn
 can supply its prior patch. An edit must target the owner's current path.
+An [authorized copy](updates.md#5-commit-replay-and-rollback) preserves
+the individual patches and their path positions, including tombstones.
 
 ## Calling convention
 

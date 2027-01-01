@@ -882,6 +882,62 @@ def check_agent_profile_cases(validators):
             fail(f"Agents 0.2 case {case['id']}: wrong structural result")
 
 
+def check_agent_update_cases(validators):
+    """Build both sides of each 0.2 update. The host checks compatibility and storage semantics."""
+    cases = load(os.path.join(ROOT, "tests", "agents", "0.2", "updates.json"))
+    if not isinstance(cases, list) or not cases:
+        fail("Agents 0.2: expected update cases")
+        return
+    validator = validators[("agents", "0.2")]
+    folder = os.path.join(ROOT, "examples", "agents", "0.2")
+    seen = set()
+    for case in cases:
+        name = case.get("id") if isinstance(case, dict) else None
+        if not isinstance(name, str) or not re.fullmatch(r"update-[a-z0-9-]+", name) or name in seen:
+            fail(f"Agents 0.2: invalid or repeated update case id {name!r}")
+            continue
+        seen.add(name)
+        base = case.get("base", "Promises")
+        if not isinstance(base, str) or not re.fullmatch(r"[a-zA-Z0-9 _-]+", base):
+            fail(f"{name}: expected an example name")
+            continue
+        try:
+            docs = []
+            for side in ("before", "after"):
+                doc = load(os.path.join(folder, base + ".mors.agent.json"))
+                for edit in case.get(side, []):
+                    *parents, key = edit["path"]
+                    target = doc
+                    for part in parents:
+                        target = target[part]
+                    if edit.get("remove") is True and "value" not in edit:
+                        del target[key]
+                    elif "remove" not in edit:
+                        target[key] = edit["value"]
+                    else:
+                        raise ValueError("use either value or remove")
+                if not validator.is_valid(doc):
+                    fail(f"{name}: {side} must be a valid 0.2 document")
+                docs.append(doc)
+            before, after = docs
+            expected = case["expect"]
+            match = all(before[k] == after[k] for k in ("id", "key"))
+            status = "mismatch" if not match else "unchanged" if before == after else "update"
+            if expected["status"] != status:
+                fail(f"{name}: inconsistent update status")
+            if status == "update" and expected["memory"] not in (
+                "none", "same", "existing", "compatible", "incompatible"
+            ):
+                fail(f"{name}: unknown Memory outcome")
+            if "changed" in expected:
+                fields = before.keys() | after.keys()
+                changed = {k for k in fields if k not in before or k not in after or before[k] != after[k]}
+                if set(expected["changed"]) != changed:
+                    fail(f"{name}: inconsistent changed fields")
+        except (IndexError, KeyError, TypeError, ValueError) as error:
+            fail(f"{name}: invalid update fixture ({error})")
+
+
 def check_links():
     for md in sorted(glob.glob(os.path.join(ROOT, "**", "*.md"), recursive=True)):
         if f"{os.sep}node_modules{os.sep}" in md or f"{os.sep}website{os.sep}src{os.sep}content{os.sep}docs{os.sep}" in md:
@@ -899,6 +955,7 @@ def main():
     validators = check_schemas()
     check_documents(validators)
     check_agent_profile_cases(validators)
+    check_agent_update_cases(validators)
     check_state_fragments(validators)
     check_chats(validators)
     check_fixtures()

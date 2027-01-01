@@ -25,7 +25,9 @@ remain valid with their original outputs, including ordinary panel outputs.
 | `panels` | [Panels](panels.md) | Bindings to standard widgets, staged disclosure and optional forms | Memory |
 | `privacy` | [Privacy](privacy.md) | Spoiler notices and directed exchange between agents | Memory |
 
-The three linked chapters and [Memory expressions](expressions.md) are normative.
+The three linked chapters, [Memory expressions](expressions.md) and
+[Updating an installed agent](updates.md) are normative. The update chapter
+defines the conditions for optional replacement and Memory copying.
 Each new member MUST occur exactly when its lower-case profile name occurs in
 `requires.profiles`. A host MUST check the schema, all bindings and executable
 rules before activation. It MUST refuse execution if a required profile,
@@ -60,8 +62,8 @@ overwriting an installed document or inheriting its history.
    MUST NOT trigger inference. A manually requested agent run remains a
    separate action subject to consent and billing.
 
-Apply `5.6 and `8 of the base to the selected path. Replaying a recorded
-turn MUST NOT call a model. Reuse committed patches or replay with recorded
+Apply sections 5.6 and 8 of the base to the selected path. Replaying a
+recorded turn MUST NOT call a model. Reuse committed patches or replay with recorded
 answers, inputs, scene values, settings, delivery flags, authorized publications
 and manual changes from that turn. Compare projected records, channels,
 skips and requested panel data, excluding layout and host-specific IDs.
@@ -87,6 +89,11 @@ profile names and validate the resulting 0.2 document. Reject unsupported
 preview revisions. Do not silently drop fields. Hosts MAY reuse earlier
 storage for a verified format-only migration. Preserve all branch and swipe
 boundaries. Never grant a changed program access based on ID alone.
+
+For a new revision of a recipe, follow [Updating an installed agent](updates.md).
+A change to the author's rules can require separate storage even when the
+file format stays at 0.2. Review and copying are host operations. A recipe
+cannot request access to a previous revision's records.
 
 ## 4. Conformance material
 
