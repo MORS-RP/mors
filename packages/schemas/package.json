@@ -1,7 +1,7 @@
 {
   "name": "@mors-rp/schemas",
   "version": "0.3.1",
-  "description": "JSON Schemas of MORS, the Measurable Open Roleplay Standard (Lore, Preset, State, Chat, Trace).",
+  "description": "JSON Schemas of MORS, the Measurable Open Roleplay Standard (Lore, Preset, State, Chat, Trace, Agents).",
   "license": "CC0-1.0",
   "homepage": "https://mors-rp.org",
   "repository": {
@@ -26,6 +26,7 @@
     "state",
     "chat",
     "trace",
+    "agents",
     "README.md",
     "LICENSE"
   ],
@@ -37,6 +38,8 @@
     "./chat/0.1": "./chat/0.1/schema.json",
     "./trace/0.2": "./trace/0.2/schema.json",
     "./trace/0.3": "./trace/0.3/schema.json",
+    "./agents/0.1": "./agents/0.1/schema.json",
+    "./agents/0.2": "./agents/0.2/schema.json",
     "./package.json": "./package.json"
   },
   "scripts": {

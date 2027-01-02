@@ -1,0 +1,344 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+main:has(#agent-studio) .content-panel {
+  padding: 0;
+  border: 0;
+}
+main:has(#agent-studio) .sl-container {
+  max-width: none;
+  margin: 0;
+}
+main:has(#agent-studio) .content-panel:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+main:has(#agent-studio) footer {
+  display: none;
+}
+html:has(#agent-studio) {
+  --sl-sidebar-width: 15rem;
+}
+#agent-studio {
+  --ink: var(--sl-color-white);
+  --muted: var(--sl-color-gray-2);
+  --sub: var(--sl-color-gray-3);
+  --blue: var(--sl-color-accent);
+  --line: var(--sl-color-gray-5);
+  --soft: var(--sl-color-gray-6);
+  --paper: var(--sl-color-black);
+  --ok: var(--sl-color-green);
+  --stage: color-mix(in srgb, var(--blue) 8%, var(--paper));
+  --bad: var(--sl-color-red);
+  margin: 0;
+  color: var(--ink);
+  font: 400 15px/1.5 var(--sl-font);
+  background: var(--paper);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+:root[data-theme='light'] #agent-studio {
+  --stage: #eef1ff;
+  --sub: #585e91;
+}
+#agent-studio * {
+  box-sizing: border-box;
+  min-width: 0;
+}
+#agent-studio [hidden] {
+  display: none !important;
+}
+#agent-studio
+  :is(h2, h3, p, aside, small, button, label, textarea, input, select, dialog, code, svg, b, span) {
+  margin: 0;
+}
+#agent-studio h2,
+#agent-studio h3 {
+  line-height: 1.16;
+  font-size: 23px;
+  color: var(--ink);
+  font-family: var(--mors-heading-font);
+}
+#agent-studio .studio-title h2 {
+  font-size: 28px;
+}
+#agent-studio p {
+  font-size: 14px;
+  color: var(--muted);
+}
+#agent-studio small {
+  display: block;
+  color: var(--sub);
+  font-size: 11.5px;
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+  font-weight: bold;
+}
+#agent-studio :is(button, input, textarea, select) {
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  border: 0;
+  border-radius: 9px;
+  max-width: 100%;
+}
+#agent-studio button {
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--blue);
+  padding: 8px 11px;
+  line-height: 1.4;
+  transition: background 0.12s;
+}
+#agent-studio button svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#agent-studio button:hover {
+  background: var(--soft);
+}
+#agent-studio button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+#agent-studio button.outline,
+#agent-studio button.choice {
+  border: 1px solid var(--line);
+}
+#agent-studio button.choice {
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
+  padding: 13px 15px;
+}
+#agent-studio button.solid {
+  background: var(--blue);
+  color: var(--paper);
+}
+#agent-studio .solid:hover {
+  filter: brightness(1.16);
+}
+#agent-studio :is(input, textarea, select) {
+  font-size: 14px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  background-color: var(--soft);
+  padding: 9px 11px;
+  line-height: 1.45;
+}
+#agent-studio input,
+#agent-studio textarea {
+  width: 100%;
+}
+#agent-studio textarea {
+  resize: vertical;
+  min-height: 84px;
+  font-weight: 400;
+}
+#agent-studio select {
+  cursor: pointer;
+  font-weight: 700;
+  padding-right: 24px;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='15' height='15' viewBox='0 0 16 16' fill='none'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%23777fbb' stroke-width='1.3' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-position: right 7px center;
+  background-repeat: no-repeat;
+  text-overflow: ellipsis;
+}
+#agent-studio select option {
+  background: var(--paper);
+}
+#agent-studio :is(input, select, textarea):hover {
+  border-color: var(--sub);
+}
+#agent-studio :focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+#agent-studio .control {
+  display: grid;
+  gap: 5px;
+  font-weight: 400;
+}
+#agent-studio .control > span {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+}
+#agent-studio .toggle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: bold;
+  cursor: pointer;
+}
+#agent-studio .toggle input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+#agent-studio .toggle i {
+  display: flex;
+  align-items: center;
+  width: 32px;
+  height: 19px;
+  border-radius: 16px;
+  background: var(--sub);
+  padding: 3px;
+}
+#agent-studio .toggle i:after {
+  content: '';
+  border-radius: 50%;
+  width: 13px;
+  height: 13px;
+  background: var(--paper);
+}
+#agent-studio .toggle input:checked + i {
+  justify-content: flex-end;
+  background: var(--blue);
+}
+#agent-studio .toggle input:focus-visible + i {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+#agent-studio :is(.studio-title, .studio-bar, .studio-tools, .between) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#agent-studio .between,
+#agent-studio .studio-bar {
+  justify-content: space-between;
+}
+#agent-studio .between > .control {
+  flex: 1;
+}
+#agent-studio .studio-bar {
+  padding: 9px 26px;
+  border-bottom: 1px solid var(--line);
+}
+#agent-studio .studio-tools .outline,
+#agent-studio .studio-tools .solid {
+  border-radius: 100px;
+  padding: 9px 16px;
+}
+#agent-studio :is(#undo, #redo, .cross) {
+  font-size: 20px;
+  line-height: 1;
+  width: 32px;
+  height: 34px;
+  padding: 0;
+  color: var(--sub);
+}
+#agent-studio .revision {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  color: var(--blue);
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  margin-right: 8px;
+}
+#agent-studio #validation {
+  color: var(--ok);
+  font-size: 13px;
+}
+#agent-studio #library {
+  max-width: 180px;
+  overflow: hidden;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  display: block;
+  white-space: nowrap;
+}
+#agent-studio .bad {
+  color: var(--bad) !important;
+}
+#agent-studio #notice {
+  padding: 10px 24px;
+  font-weight: 700;
+  background: var(--soft);
+  font-size: 14px;
+}
+#agent-studio .stack {
+  display: grid;
+  gap: 18px;
+  align-content: start;
+}
+#agent-studio #studio-modal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  max-height: 88dvh;
+  overflow: auto;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 20px 70px #00052b33;
+  width: min(460px, 94vw);
+  padding: 24px;
+  color: var(--ink);
+}
+#agent-studio #studio-modal[open] {
+  display: grid;
+  gap: 12px;
+}
+#agent-studio #studio-modal::backdrop {
+  background: #12154a66;
+  backdrop-filter: blur(3px);
+}
+@media (max-width: 71.99rem) {
+  #agent-studio .studio-bar {
+    padding: 10px 14px;
+  }
+}
+@media (max-width: 540px) {
+  #agent-studio .studio-title h2 {
+    font-size: 21px;
+  }
+  #agent-studio .revision {
+    margin: 0;
+  }
+  #agent-studio #library {
+    max-width: 120px;
+    padding: 6px;
+  }
+  #agent-studio .studio-tools {
+    gap: 2px;
+    width: 100%;
+  }
+  #agent-studio .studio-tools button.solid,
+  #agent-studio .studio-tools button.outline {
+    padding: 7px 10px;
+    font-size: 13px;
+  }
+  #agent-studio .studio-bar #validation {
+    font-size: 11px;
+    padding: 2px;
+  }
+}
+#agent-studio .stack .control select {
+  width: 100%;
+  max-width: 100%;
+}
+@media (min-width: 84rem) {
+  #agent-studio #library {
+    max-width: 245px;
+  }
+}

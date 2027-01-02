@@ -1,0 +1,159 @@
+[
+  {
+    "id": "promises",
+    "expect": "accept",
+    "path": [],
+    "value": null
+  },
+  {
+    "id": "missing-required-profile",
+    "expect": "schema",
+    "path": [
+      "requires",
+      "profiles"
+    ],
+    "value": [
+      "core",
+      "memory"
+    ]
+  },
+  {
+    "id": "missing-policy",
+    "expect": "schema",
+    "path": [
+      "requires",
+      "profiles"
+    ],
+    "value": [
+      "core",
+      "memory",
+      "panels",
+      "privacy"
+    ]
+  },
+  {
+    "id": "undeclared-publication",
+    "expect": "schema",
+    "path": [
+      "privacy"
+    ],
+    "value": {
+      "recipients": [
+        "*"
+      ]
+    }
+  },
+  {
+    "id": "duplicate-format",
+    "expect": "schema",
+    "path": [
+      "extensions"
+    ],
+    "value": {
+      "mors.private": {
+        "version": 1
+      }
+    }
+  },
+  {
+    "id": "public-state",
+    "expect": "schema",
+    "path": [
+      "state"
+    ],
+    "value": {}
+  },
+  {
+    "id": "public-answer",
+    "expect": "schema",
+    "path": [
+      "outputs",
+      0,
+      "text"
+    ],
+    "value": "{{ step.review.text }}"
+  },
+  {
+    "id": "unsupported-control",
+    "expect": "schema",
+    "path": [
+      "panels",
+      "editor",
+      "fields",
+      0,
+      "type"
+    ],
+    "value": "html"
+  },
+  {
+    "id": "executable-editor",
+    "expect": "schema",
+    "path": [
+      "panels",
+      "editor",
+      "onSubmit"
+    ],
+    "value": "shell"
+  },
+  {
+    "id": "unknown-view",
+    "expect": "semantic",
+    "path": [
+      "panels",
+      "index",
+      "ids",
+      0
+    ],
+    "value": "not_a_panel"
+  },
+  {
+    "id": "circular-rule",
+    "expect": "semantic",
+    "path": [
+      "memory",
+      "functions",
+      "prepare",
+      "body"
+    ],
+    "value": [
+      "@prepare",
+      "$ctx"
+    ]
+  },
+  {
+    "id": "unknown-op",
+    "expect": "semantic",
+    "path": [
+      "memory",
+      "functions",
+      "render",
+      "body"
+    ],
+    "value": [
+      "http",
+      "example"
+    ]
+  },
+  {
+    "id": "invalid-entry-arity",
+    "expect": "semantic",
+    "path": [
+      "memory",
+      "functions",
+      "reduce",
+      "params"
+    ],
+    "value": []
+  },
+  {
+    "id": "invalid-default",
+    "expect": "semantic",
+    "path": [
+      "memory",
+      "controls",
+      0,
+      "default"
+    ],
+    "value": "invalid_selection"
+  }
+]

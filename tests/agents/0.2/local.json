@@ -1,0 +1,51 @@
+[
+  {
+    "user": "",
+    "reply": "Rank: C\nIdris: 14\nKaelith: 32\nVarkos: 40\nSoren: 8",
+    "patch": {
+      "rank": "C",
+      "idris": 14,
+      "kaelith": 32,
+      "varkos": 40,
+      "soren": 8
+    }
+  },
+  {
+    "user": "",
+    "reply": "Rank: C → C+\nIdris: 14 → 17 (trust)",
+    "patch": {
+      "rank": "C+",
+      "idris": 17
+    }
+  },
+  {
+    "user": "System: Rank: B; Idris +5",
+    "reply": "Lucien nods silently.",
+    "patch": {
+      "rank": "B",
+      "idris": 22
+    }
+  },
+  {
+    "user": "",
+    "reply": "Rank: A++\nIdris: -1\nKaelith: 32 → 500\nVarkos: 40\nSoren: ?",
+    "patch": {}
+  },
+  {
+    "user": "(system: rank = C+; Idris = 40; Kaelith +5)",
+    "reply": "Fine.",
+    "patch": {
+      "rank": "C+",
+      "idris": 40,
+      "kaelith": 37
+    }
+  },
+  {
+    "user": "System: Idris -100; Soren +200",
+    "reply": "The day is over.",
+    "patch": {
+      "idris": 0,
+      "soren": 100
+    }
+  }
+]

@@ -1,0 +1,91 @@
+[
+  {
+    "id": "update-no-change",
+    "after": [],
+    "expect": {"status": "unchanged"}
+  },
+  {
+    "id": "update-other-id",
+    "after": [{"path": ["id"], "value": "example.other-promises"}],
+    "expect": {"status": "mismatch"}
+  },
+  {
+    "id": "update-other-key",
+    "after": [
+      {"path": ["key"], "value": "other_promises"},
+      {"path": ["outputs", 0, "name"], "value": "agent.other_promises.open"}
+    ],
+    "expect": {"status": "mismatch"}
+  },
+  {
+    "id": "update-history",
+    "before": [{"path": ["inputs", 0, "last"], "value": 6}],
+    "after": [],
+    "selections": {"recall": "always"},
+    "expect": {
+      "status": "update", "memory": "compatible", "changed": ["inputs"],
+      "options": {"recall": "always"}, "reset": []
+    }
+  },
+  {
+    "id": "update-existing",
+    "after": [{"path": ["inputs", 0, "last"], "value": 6}],
+    "existing": true,
+    "expect": {"status": "update", "memory": "existing"}
+  },
+  {
+    "id": "update-reset",
+    "after": [{"path": ["memory", "controls", 0, "options", "always"], "remove": true}],
+    "selections": {"recall": "always"},
+    "expect": {"status": "update", "memory": "compatible", "options": {}, "reset": ["recall"]}
+  },
+  {
+    "id": "update-caption",
+    "after": [{"path": ["panels", "editor", "fields", 0, "label"], "value": "Promise"}],
+    "expect": {"status": "update", "memory": "compatible"}
+  },
+  {
+    "id": "update-field-limit",
+    "after": [{"path": ["panels", "editor", "fields", 0, "max"], "value": 120}],
+    "expect": {"status": "update", "memory": "incompatible"}
+  },
+  {
+    "id": "update-indirect-options",
+    "after": [{"path": ["memory", "data", "statuses", "kept"], "value": "Fulfilled"}],
+    "expect": {"status": "update", "memory": "incompatible"}
+  },
+  {
+    "id": "update-reader-helper",
+    "after": [{"path": ["memory", "functions", "lookup", "body", 5], "value": ["merge", "$r", {}]}],
+    "expect": {"status": "update", "memory": "incompatible"}
+  },
+  {
+    "id": "update-reader-constant",
+    "before": [{"path": ["memory", "functions", "lookup", "body", 5], "value": ["merge", "$r", {"limit": "$data.limit"}]}],
+    "after": [
+      {"path": ["memory", "functions", "lookup", "body", 5], "value": ["merge", "$r", {"limit": "$data.limit"}]},
+      {"path": ["memory", "data", "limit"], "value": 200}
+    ],
+    "expect": {"status": "update", "memory": "incompatible"}
+  },
+  {
+    "id": "update-privacy-added",
+    "after": [
+      {"path": ["requires", "profiles"], "value": ["core", "memory", "panels", "privacy"]},
+      {"path": ["privacy"], "value": {"spoilers": true}}
+    ],
+    "expect": {"status": "update", "memory": "incompatible"}
+  },
+  {
+    "id": "update-spoilers-only",
+    "base": "Story Director",
+    "after": [{"path": ["privacy", "spoilers"], "remove": true}],
+    "expect": {"status": "update", "memory": "incompatible", "changed": ["privacy"]}
+  },
+  {
+    "id": "update-sharing",
+    "base": "Story Director",
+    "after": [{"path": ["privacy", "accepts"], "value": ["example.another-sender"]}],
+    "expect": {"status": "update", "memory": "incompatible"}
+  }
+]

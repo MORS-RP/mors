@@ -37,6 +37,11 @@ finishes, and none can reach your files, network or system.
 It has its own specification, [MORS Logic 0.1](/spec/logic/0.1/); the guide is
 [Conditions and values](/guides/logic/).
 
+**MORS Memory Expressions (MORS ME).** The JSON expression language of the Agents 0.2 Memory profile.
+Functions can turn a model's answer into proposed record changes, group rows for a panel or select a
+reminder for the narrator. See [the Promises walkthrough](../guides/memory-expressions.md)
+and [the language reference](../../spec/agents/0.2/spec.md#19-mors-memory-expressions-mors-me).
+
 **Option.** A question a preset asks its readers; the answers change which blocks run and what they say.
 
 **Order, priority.** Order says where an entry goes; priority says which entries survive when the budget is full.
