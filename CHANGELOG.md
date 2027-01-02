@@ -3,6 +3,8 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- **Logic 0.1 revision 3 (editorial):** §1 names MORS Memory Expressions as the separate language of Agents 0.2
+  Memory functions; §§2–12 are unchanged from revision 2. The Lucien example and Agent Studio demo are now in English.
 - [Agents 0.2](spec/agents/0.2/spec.md) now includes the full Core specification.
   Memory can run locally, pass private results to later steps and ask typed
   questions only when needed. See [the local cases](tests/agents/0.2/local.json).

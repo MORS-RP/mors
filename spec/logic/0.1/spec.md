@@ -2,13 +2,15 @@
 
 Part of **MORS — Measurable Open Roleplay Standard**.
 
-Status: **draft**, revision 2 of 2026-12-25. First draft 2026-12-25, extracted from
+Status: **draft**, revision 3 of 2027-01-02. First draft 2026-12-25, extracted from
 [MORS Preset 0.1](../../preset/0.1/spec.md) revision 9 §7 without change of meaning; earlier history is in the Preset
 changelog ([`CHANGELOG.md`](../../../CHANGELOG.md)). Revision 1 (2026-12-25) answers the notes of an independent
 implementation written from this text alone: it states the readings that implementation had to choose, and makes
 the conformance table runnable without MORS Preset. Revision 2 (2026-12-25) answers a second round of notes, from two
 independent implementations: it defines read records here (§4), states the readings they still differed on, and
-corrects the property-escape example (§7) (see the changelog).
+corrects the property-escape example (§7) (see the changelog). Revision 3 (2027-01-02) rewrites the scope
+statement in §1 to name MORS Memory Expressions (decision 0013); it is editorial, and §§2–12 are unchanged from
+revision 2.
 Companion documents: [MORS Preset 0.1](../../preset/0.1/spec.md), the reference host (§11), and
 [MORS Lore 0.1](../../lore/0.1/spec.md), whose regex triggers follow §7.
 Conformance tests: [`tests/logic/logic-cases.json`](../../../tests/logic/logic-cases.json) and the fixture that
@@ -478,6 +480,12 @@ other part of MORS Preset is needed to run the table; read records are those of 
   `\p{sc=Grek}` (§7); a `.` directly after a number literal (§3); each violation in one expression an error of its
   own, and arity checked at the closing `)` (§10). L-Q1 no longer asks about property names added after ES2018,
   and §12 names no document but FORMAT and this text. No existing row changes; the table gains 54 rows.
+
+- **2027-01-02, revision 3 (editorial).** §1 no longer says Logic is the only logic in a MORS document: it is the
+  language for templates and conditions in fields that embed Logic, and the Agents 0.2 Memory profile defines MORS
+  Memory Expressions for record functions ([decision 0013](../../../decisions/0013-memory-expression-values.md)).
+  No rule in §§2–12 changes, so a binding to revision 2 of those sections, such as the one 0013 proposes, still
+  reads the same text. No conformance row changes.
 
 ## Open questions
 

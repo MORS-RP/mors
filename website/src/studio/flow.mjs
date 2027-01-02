@@ -41,22 +41,22 @@ export function blankFlow() {
 }
 export function lucien() {
   const flow = blankFlow();
-  flow.title = 'Система';
-  flow.prefix = 'Система';
+  flow.title = 'System';
+  flow.prefix = 'System';
   flow.fields = [
-    { ...block('rank', 'text', 'Ранг'), initial: 'D', options: 'D, D+, C, C+, B, B+, A, A+, S, S+' },
+    { ...block('rank', 'text', 'Rank'), initial: 'D', options: 'D, D+, C, C+, B, B+, A, A+, S, S+' },
     ...[
-      ['idris', 'Идрис'],
-      ['kaelith', 'Кейлит'],
-      ['varkos', 'Варкос'],
-      ['soren', 'Сорен'],
+      ['idris', 'Idris'],
+      ['kaelith', 'Kaelith'],
+      ['varkos', 'Varkos'],
+      ['soren', 'Soren'],
     ].map(([id, label]) => block(id, 'number', label)),
   ];
   return newFlow(
     flow,
     'lucien_system',
-    'Система Люсьена',
-    'Read rank and relationship changes from the latest reply. Seed from recent messages, or correct values with a Система command.',
+    'Lucien’s System',
+    'Read rank and relationship changes from the latest reply. Seed from recent messages, or correct values with a System command.',
   );
 }
 export function newFlow(

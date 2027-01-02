@@ -219,8 +219,8 @@ test('a live panel, narrator and an alert share one reading without any model', 
     snapshots.map((x) => x.outputs.length),
     [0, 0, 1, 0, 0, 0],
   );
-  assert.equal(snapshots[2].outputs[0].text, 'Идрис · Доверие выросло до 22!');
-  assert.match(snapshots[2].narrator, /Идрис: 22/);
+  assert.equal(snapshots[2].outputs[0].text, 'Idris · Trust rose to 22!');
+  assert.match(snapshots[2].narrator, /Idris: 22/);
   assert.equal(snapshots[2].traces.threshold, 'Yes');
   assert.ok(snapshots.every((t) => !Object.keys(t.requests).length));
   const privateAgent = lucienBoard();

@@ -3,8 +3,8 @@
   "version": "0.2",
   "id": "studio.lucien_system",
   "key": "lucien_system",
-  "name": "Система Люсьена",
-  "description": "Read rank and relationship changes from the latest reply. Seed from recent messages, or correct values with a Система command.",
+  "name": "Lucien’s System",
+  "description": "Read rank and relationship changes from the latest reply. Seed from recent messages, or correct values with a System command.",
   "trigger": {
     "phase": "after"
   },
@@ -30,38 +30,38 @@
     {
       "id": "values",
       "kind": "panel",
-      "title": "Система",
+      "title": "System",
       "place": "top",
       "widgets": [
         {
           "type": "text",
-          "label": "Ранг",
+          "label": "Rank",
           "value": "memory.rank"
         },
         {
           "type": "meter",
-          "label": "Идрис",
+          "label": "Idris",
           "value": "memory.idris",
           "min": 0,
           "max": 100
         },
         {
           "type": "meter",
-          "label": "Кейлит",
+          "label": "Kaelith",
           "value": "memory.kaelith",
           "min": 0,
           "max": 100
         },
         {
           "type": "meter",
-          "label": "Варкос",
+          "label": "Varkos",
           "value": "memory.varkos",
           "min": 0,
           "max": 100
         },
         {
           "type": "meter",
-          "label": "Сорен",
+          "label": "Soren",
           "value": "memory.soren",
           "min": 0,
           "max": 100
@@ -104,12 +104,12 @@
   "memory": {
     "data": {
       "flow": {
-        "prefix": "Система",
+        "prefix": "System",
         "fields": {
           "rank": {
             "id": "rank",
             "kind": "text",
-            "label": "Ранг",
+            "label": "Rank",
             "initial": "D",
             "min": 0,
             "max": 100,
@@ -136,7 +136,7 @@
           "idris": {
             "id": "idris",
             "kind": "number",
-            "label": "Идрис",
+            "label": "Idris",
             "initial": 0,
             "min": 0,
             "max": 100,
@@ -152,7 +152,7 @@
           "kaelith": {
             "id": "kaelith",
             "kind": "number",
-            "label": "Кейлит",
+            "label": "Kaelith",
             "initial": 0,
             "min": 0,
             "max": 100,
@@ -168,7 +168,7 @@
           "varkos": {
             "id": "varkos",
             "kind": "number",
-            "label": "Варкос",
+            "label": "Varkos",
             "initial": 0,
             "min": 0,
             "max": 100,
@@ -184,7 +184,7 @@
           "soren": {
             "id": "soren",
             "kind": "number",
-            "label": "Сорен",
+            "label": "Soren",
             "initial": 0,
             "min": 0,
             "max": 100,
@@ -1178,14 +1178,14 @@
   "extensions": {
     "mors.studio.flow": {
       "version": 1,
-      "title": "Система",
+      "title": "System",
       "place": "top",
-      "prefix": "Система",
+      "prefix": "System",
       "fields": [
         {
           "id": "rank",
           "kind": "text",
-          "label": "Ранг",
+          "label": "Rank",
           "initial": "D",
           "min": 0,
           "max": 100,
@@ -1200,7 +1200,7 @@
         {
           "id": "idris",
           "kind": "number",
-          "label": "Идрис",
+          "label": "Idris",
           "initial": 0,
           "min": 0,
           "max": 100,
@@ -1215,7 +1215,7 @@
         {
           "id": "kaelith",
           "kind": "number",
-          "label": "Кейлит",
+          "label": "Kaelith",
           "initial": 0,
           "min": 0,
           "max": 100,
@@ -1230,7 +1230,7 @@
         {
           "id": "varkos",
           "kind": "number",
-          "label": "Варкос",
+          "label": "Varkos",
           "initial": 0,
           "min": 0,
           "max": 100,
@@ -1245,7 +1245,7 @@
         {
           "id": "soren",
           "kind": "number",
-          "label": "Сорен",
+          "label": "Soren",
           "initial": 0,
           "min": 0,
           "max": 100,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Normative word lists from spec/agents/0.2/expressions.md.
+// Normative word lists from spec/agents/0.2/spec.md §19 (MORS Memory Expressions, terms).
 const stop = new Set([
   'the',
   'and',

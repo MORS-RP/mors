@@ -874,12 +874,12 @@ export function alertBoard() {
   doc.key = 'lucien_alert';
   doc.id = 'studio.lucien_alert';
   doc.description =
-    'Track five readings, share them with the narrator and notify the player when Идрис reaches 20. No model calls.';
+    'Track five readings, share them with the narrator and notify the player when Idris reaches 20. No model calls.';
   g.nodes.push(
     node('test', 'threshold', 0, 0, { label: 'Trust reaches 20', op: 'rising', value: '20' }),
     node('note', 'alert', 0, 0, {
       label: 'Trust milestone',
-      parts: ['Идрис · Доверие выросло до '],
+      parts: ['Idris · Trust rose to '],
       tail: '!',
     }),
   );

@@ -1,7 +1,7 @@
 [
   {
     "user": "",
-    "reply": "Ранг: C\nИдрис: 14\nКейлит: 32\nВаркос: 40\nСорен: 8",
+    "reply": "Rank: C\nIdris: 14\nKaelith: 32\nVarkos: 40\nSoren: 8",
     "patch": {
       "rank": "C",
       "idris": 14,
@@ -12,15 +12,15 @@
   },
   {
     "user": "",
-    "reply": "Ранг: C → C+\nИдрис: 14 → 17 (доверие)",
+    "reply": "Rank: C → C+\nIdris: 14 → 17 (trust)",
     "patch": {
       "rank": "C+",
       "idris": 17
     }
   },
   {
-    "user": "Система: Ранг: B; Идрис +5",
-    "reply": "Люсьен молча кивает.",
+    "user": "System: Rank: B; Idris +5",
+    "reply": "Lucien nods silently.",
     "patch": {
       "rank": "B",
       "idris": 22
@@ -28,12 +28,12 @@
   },
   {
     "user": "",
-    "reply": "Ранг: A++\nИдрис: -1\nКейлит: 32 → 500\nВаркос: 40\nСорен: ?",
+    "reply": "Rank: A++\nIdris: -1\nKaelith: 32 → 500\nVarkos: 40\nSoren: ?",
     "patch": {}
   },
   {
-    "user": "(система: ранг = C+; Идрис = 40; Кейлит +5)",
-    "reply": "Хорошо.",
+    "user": "(system: rank = C+; Idris = 40; Kaelith +5)",
+    "reply": "Fine.",
     "patch": {
       "rank": "C+",
       "idris": 40,
@@ -41,8 +41,8 @@
     }
   },
   {
-    "user": "Система: Идрис -100; Сорен +200",
-    "reply": "День окончен.",
+    "user": "System: Idris -100; Soren +200",
+    "reply": "The day is over.",
     "patch": {
       "idris": 0,
       "soren": 100

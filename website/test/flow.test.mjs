@@ -19,7 +19,7 @@ test('Lucien is a reproducible studio export, with no role or model call', () =>
   }
   assert.equal(replay[2].values.idris, 22);
   assert.equal(replay[2].values.rank, 'B');
-  assert.match(replay[5].narrator, /Идрис: 0/);
+  assert.match(replay[5].narrator, /Idris: 0/);
   assert.equal(tryFlow(doc, [...turns.slice(0, 2), { reply: 'Nothing new.' }]).at(-1).values.idris, 17);
 });
 
@@ -115,9 +115,9 @@ test('first run reads earlier values without replaying historical increments', (
   const a = lucien();
   a.trigger.every = 3;
   const [first, second, third] = tryFlow(a, [
-    { reply: 'Ранг: C; Идрис: 14' },
-    { user: 'Система: Идрис +5', reply: 'Кейлит: 32' },
-    { user: 'Система: Идрис +1', reply: 'Ранг: C → C+' },
+    { reply: 'Rank: C; Idris: 14' },
+    { user: 'System: Idris +5', reply: 'Kaelith: 32' },
+    { user: 'System: Idris +1', reply: 'Rank: C → C+' },
   ]);
   assert.deepEqual(first.patch, {});
   assert.deepEqual(second.patch, {});

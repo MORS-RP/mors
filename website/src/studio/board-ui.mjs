@@ -38,9 +38,9 @@ import { check } from './validate.mjs';
 const emptyTurn = () => ({ user: '', reply: '', answers: {} });
 function sampleTurns() {
   return [
-    { ...emptyTurn(), reply: 'Ранг: C\nИдрис: 14\nКейлит: 32\nВаркос: 40\nСорен: 8' },
-    { ...emptyTurn(), reply: 'Ранг: C → C+\nИдрис: 14 → 17 (доверие)' },
-    { ...emptyTurn(), user: 'Система: Ранг: B; Идрис +5', reply: 'Люсьен молча кивает.' },
+    { ...emptyTurn(), reply: 'Rank: C\nIdris: 14\nKaelith: 32\nVarkos: 40\nSoren: 8' },
+    { ...emptyTurn(), reply: 'Rank: C → C+\nIdris: 14 → 17 (trust)' },
+    { ...emptyTurn(), user: 'System: Rank: B; Idris +5', reply: 'Lucien nods silently.' },
   ];
 }
 
@@ -62,7 +62,7 @@ export function initBoard(doc, demo) {
         : demo === 'lost'
           ? lostTurns()
           : demo === 'alert'
-            ? [...sampleTurns(), { ...emptyTurn(), reply: 'Идрис: 22 → 35' }]
+            ? [...sampleTurns(), { ...emptyTurn(), reply: 'Idris: 22 → 35' }]
             : demo === 'lucien'
               ? sampleTurns()
               : demo === 'guard'
