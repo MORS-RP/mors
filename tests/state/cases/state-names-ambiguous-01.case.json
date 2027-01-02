@@ -1,0 +1,102 @@
+{
+ "format": "mors.state.case",
+ "version": "0.1",
+ "id": "state-names-ambiguous-01",
+ "description": "State §5.5: \"a step that finds two or more keys ends the search: the engine never guesses.\" `Resha` is the start of both `Resha Helios` and `Resha Moon`, so step 4 keeps `Resha` and the write makes a new record, reported as `state.name` with `by` `ambiguous` and the keys found in `candidates`, \"in ascending order of UTF-16 code units\" (§14). Expectations derived from the State text, then checked against an implementation (the MORS Playground, changed for the 2026-12-28 rules).",
+ "engine": {
+  "level": "S2",
+  "hosts": [
+   "preset"
+  ]
+ },
+ "preset": {
+  "path": "../documents/gullhaven-cast.preset.json"
+ },
+ "start": {
+  "manual": [
+   {
+    "ops": [
+     {
+      "op": "set",
+      "var": "chat.cast",
+      "value": {
+       "Resha Helios": {},
+       "Resha Moon": {}
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "history": [
+  {
+   "id": "m0",
+   "role": "assistant",
+   "kind": "greeting",
+   "content": "Gullhaven wakes in a sea fog. Maren unlocks the toll hut."
+  },
+  {
+   "id": "m1",
+   "role": "user",
+   "content": "Who is aboard tonight?"
+  }
+ ],
+ "step": {
+  "kind": "reply",
+  "type": "normal",
+  "id": "m2",
+  "text": "Resha keeps to the rail. [MOOD Resha: uneasy]"
+ },
+ "expect": {
+  "state": {
+   "chat": {
+    "cast": {
+     "Resha Helios": {},
+     "Resha Moon": {},
+     "Resha": {
+      "mood": "uneasy"
+     }
+    },
+    "weather": "calm",
+    "sky": "clear",
+    "tide": 4,
+    "trust": "wary"
+   },
+   "picks": {},
+   "namespaces": {},
+   "locked": []
+  },
+  "commit": {
+   "captures": [
+    {
+     "capture": "mood",
+     "ops": [
+      {
+       "op": "set",
+       "var": "chat.cast[\"Resha\"].mood",
+       "value": "uneasy"
+      }
+     ]
+    }
+   ]
+  },
+  "stored": "Resha keeps to the rail.",
+  "diagnostics": [
+   {
+    "code": "state.name",
+    "level": "info",
+    "id": "mood",
+    "path": null,
+    "data": {
+     "var": "chat.cast",
+     "key": "Resha",
+     "by": "ambiguous",
+     "candidates": [
+      "Resha Helios",
+      "Resha Moon"
+     ]
+    }
+   }
+  ]
+ }
+}

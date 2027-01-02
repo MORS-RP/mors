@@ -1,6 +1,8 @@
 # MORS Preset 0.1 — draft
 
 `format: "mors.preset"`, `version: "0.1"`. Status: working draft, not for implementation commitments yet. Revision
+19, 2026-12-28: an edit re-reads the captures whose tags stay in the text, and a manual commit holds for every swipe
+of its message or for one swipe, as the user chooses (9.7, after MORS State's revision of the same day). Revision
 18, 2026-12-26: templates can read MORS State's locks, now also on key paths into maps, with `state_locked` and
 `state_unlocked_keys` (7.5). Revision 17, the same day, answers the notes of the engine that implemented revisions 14–16 from the text. The card's text
 fields that templates read as `card.*` are trimmed (6.4; corrected the same day: the depth prompt and the persona's
@@ -976,7 +978,9 @@ MORS State §10: edits keep the commit (§10.1), reprocess, manual commits (§10
 (§10.4); and State §9.4, rebuild.
 
 Editing a message's text **does not change its commit**. Most edits fix typos or style, and the tags that captures
-read were usually stripped from the stored text, so recomputing on every edit would silently roll state back.
+read were usually stripped from the stored text, so recomputing on every edit would silently roll state back. The exception is a capture with `strip: false`, whose
+tags stay in the stored text: an edit re-reads such captures, unless their `on_edit` is `false`, and replaces only
+their records (State §10.1).
 
 An S2 engine MUST offer an explicit **reprocess** action on every assistant message, and on every user message and
 greeting swipe when the preset or a bound lorebook holds captures of source `user` or `greeting`. Reprocess runs the
@@ -991,10 +995,11 @@ new value on the next generation.
 
 Hosts MAY let users change chat variables directly, as **manual commits** (State §10.2: resolved, all or nothing,
 declared chat variables of bound owners, not limited by `writers`, refused whole with `state.manual_refused`), attached
-to the message (the active swipe) that was last when it was made, whatever its role; with an empty history, to the
+to the message that was last when it was made, whatever its role, with a scope (State §10.2: `message` holds for
+every swipe of the message, and a host SHOULD default to it; `swipe` holds for the active swipe, also when absent); with an empty history, to the
 chat's start. A manual commit made before the user's first message MAY be attached to the chat's start, so that a
-change of greeting swipe keeps it. A manual commit replays after its message's own commit, so switching swipes switches
-the manual changes with it. A **lock** (State §10.4) is switched in a manual commit (`lock`, `unlock`); while it holds,
+change of greeting swipe keeps it. A manual commit replays after its message's own commit, those of scope `message` before the
+active swipe's, so switching swipes keeps the changes of scope `message` and switches those of scope `swipe`. A **lock** (State §10.4) is switched in a manual commit (`lock`, `unlock`); while it holds,
 templates, captures and the other writers of the story skip the variable with `state.locked`. Deleting the last
 messages rolls their state back; deleting a message that is not the last **folds** its commit into the message before
 it as one manual commit, whose `picks` carry the picks that the deleted messages added (State §10.3). An S2 engine SHOULD offer a **rebuild**

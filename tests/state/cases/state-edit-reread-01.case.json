@@ -1,0 +1,103 @@
+{
+ "format": "mors.state.case",
+ "version": "0.1",
+ "id": "state-edit-reread-01",
+ "description": "State §10.1: on an edit, an engine at S2 \"runs the message's re-read captures (§6.5 steps 1–3) over the edited text\" and \"replaces only their entries in the capture part\"; \"The records of the other captures and every other part are kept\". The `weather` capture has `strip: false` and no `on_edit`, so it is a re-read capture (§6.1: default true there): its record now sets `clear`. The `tide` capture strips its tag (the default), so it is not re-read and its record stays, though the edited text has no `[TIDE …]`. The stored text is the text as edited. Expectations derived from the State text, then checked against an implementation (the MORS Playground, changed for the 2026-12-28 rules).",
+ "engine": {
+  "level": "S2",
+  "hosts": [
+   "preset"
+  ]
+ },
+ "preset": {
+  "path": "../documents/gullhaven-cast.preset.json"
+ },
+ "history": [
+  {
+   "id": "m0",
+   "role": "assistant",
+   "kind": "greeting",
+   "content": "Gullhaven wakes in a sea fog. Maren unlocks the toll hut."
+  },
+  {
+   "id": "m1",
+   "role": "user",
+   "content": "Who is aboard tonight?"
+  },
+  {
+   "id": "m2",
+   "role": "assistant",
+   "content": "Fog over the water. [WEATHER: foggy] The ferry waits.",
+   "raw": "Fog over the water. [WEATHER: foggy] The ferry waits. [TIDE +2]",
+   "commit": {
+    "captures": [
+     {
+      "capture": "weather",
+      "ops": [
+       {
+        "op": "set",
+        "var": "chat.weather",
+        "value": "foggy"
+       }
+      ]
+     },
+     {
+      "capture": "tide",
+      "ops": [
+       {
+        "op": "add",
+        "var": "chat.tide",
+        "value": 2
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "step": {
+  "kind": "edit",
+  "target": "m2",
+  "text": "The fog lifts. [WEATHER: clear] The ferry waits."
+ },
+ "expect": {
+  "state": {
+   "chat": {
+    "cast": {},
+    "weather": "clear",
+    "sky": "clear",
+    "tide": 6,
+    "trust": "wary"
+   },
+   "picks": {},
+   "namespaces": {},
+   "locked": []
+  },
+  "commit": {
+   "captures": [
+    {
+     "capture": "weather",
+     "ops": [
+      {
+       "op": "set",
+       "var": "chat.weather",
+       "value": "clear"
+      }
+     ]
+    },
+    {
+     "capture": "tide",
+     "ops": [
+      {
+       "op": "add",
+       "var": "chat.tide",
+       "value": 2
+      }
+     ]
+    }
+   ]
+  },
+  "stored": "The fog lifts. [WEATHER: clear] The ferry waits.",
+  "diagnostics": []
+ }
+}

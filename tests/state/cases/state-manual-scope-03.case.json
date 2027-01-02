@@ -1,0 +1,129 @@
+{
+ "format": "mors.state.case",
+ "version": "0.1",
+ "id": "state-manual-scope-03",
+ "description": "State §10.2: \"When a message without swipes gets its first alternative, its manual commits of scope `swipe` stay with its first version, now swipe 0, and those of scope `message` stay with the message.\" The regenerate makes swipe 1 of m2 (`tests/FORMAT.md`: \"a target without swipes keeps its content and commit as swipe 0\"). `trust` (scope `message`) holds on the new swipe; `sky` (no scope) went with swipe 0 and does not; the new reply's `tide` −1 replaces the old +2. Expectations derived from the State text, then checked against an implementation (the MORS Playground, changed for the 2026-12-28 rules).",
+ "engine": {
+  "level": "S2",
+  "hosts": [
+   "preset"
+  ]
+ },
+ "preset": {
+  "path": "../documents/gullhaven-cast.preset.json"
+ },
+ "history": [
+  {
+   "id": "m0",
+   "role": "assistant",
+   "kind": "greeting",
+   "content": "Gullhaven wakes in a sea fog. Maren unlocks the toll hut."
+  },
+  {
+   "id": "m1",
+   "role": "user",
+   "content": "Who is aboard tonight?"
+  },
+  {
+   "id": "m2",
+   "role": "assistant",
+   "content": "Maren frowns at the late hour.",
+   "commit": {
+    "captures": [
+     {
+      "capture": "tide",
+      "ops": [
+       {
+        "op": "add",
+        "var": "chat.tide",
+        "value": 2
+       }
+      ]
+     }
+    ]
+   },
+   "manual": [
+    {
+     "ops": [
+      {
+       "op": "set",
+       "var": "chat.trust",
+       "value": "friendly"
+      }
+     ],
+     "scope": "message"
+    },
+    {
+     "ops": [
+      {
+       "op": "set",
+       "var": "chat.sky",
+       "value": "amber"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "step": {
+  "kind": "reply",
+  "type": "regenerate",
+  "target": "m2",
+  "text": "Maren waves you past the toll hut. [TIDE -1]"
+ },
+ "expect": {
+  "state": {
+   "chat": {
+    "cast": {},
+    "weather": "calm",
+    "sky": "clear",
+    "tide": 3,
+    "trust": "friendly"
+   },
+   "picks": {},
+   "namespaces": {},
+   "locked": []
+  },
+  "commit": {
+   "captures": [
+    {
+     "capture": "tide",
+     "ops": [
+      {
+       "op": "add",
+       "var": "chat.tide",
+       "value": -1
+      }
+     ]
+    }
+   ]
+  },
+  "stored": "Maren waves you past the toll hut.",
+  "path": [
+   {
+    "id": "m0"
+   },
+   {
+    "id": "m1"
+   },
+   {
+    "id": "m2",
+    "active": 1,
+    "message_manual": [
+     {
+      "ops": [
+       {
+        "op": "set",
+        "var": "chat.trust",
+        "value": "friendly"
+       }
+      ],
+      "scope": "message"
+     }
+    ],
+    "manual": []
+   }
+  ],
+  "diagnostics": []
+ }
+}

@@ -289,7 +289,7 @@
           "items": {
             "$ref": "#/$defs/ManualCommit"
           },
-          "description": "Manual commits attached to this alternative, in the order made (MORS Preset 9.7)."
+          "description": "The manual commits of the message, in the order made (MORS State 10.2). On a message with `swipes`: only those of scope `message`; each swipe keeps its own of scope `swipe` (spec 9.1)."
         },
         "activated": {
           "type": "array",
@@ -386,11 +386,6 @@
                 },
                 {
                   "required": [
-                    "manual"
-                  ]
-                },
-                {
-                  "required": [
                     "activated"
                   ]
                 },
@@ -415,6 +410,20 @@
                   ]
                 }
               ]
+            },
+            "properties": {
+              "manual": {
+                "items": {
+                  "required": [
+                    "scope"
+                  ],
+                  "properties": {
+                    "scope": {
+                      "const": "message"
+                    }
+                  }
+                }
+              }
             }
           },
           "else": {
@@ -516,9 +525,25 @@
         "manual": {
           "type": "array",
           "items": {
-            "$ref": "#/$defs/ManualCommit"
+            "allOf": [
+              {
+                "$ref": "#/$defs/ManualCommit"
+              },
+              {
+                "not": {
+                  "required": [
+                    "scope"
+                  ],
+                  "properties": {
+                    "scope": {
+                      "const": "message"
+                    }
+                  }
+                }
+              }
+            ]
           },
-          "description": "Manual commits attached to this alternative, in the order made (MORS Preset 9.7)."
+          "description": "Manual commits attached to this alternative, in the order made (MORS Preset 9.7): those of scope `swipe` (MORS State 10.2); a message's commits of scope `message` are on the message."
         },
         "activated": {
           "type": "array",
@@ -1231,6 +1256,13 @@
         },
         "picks": {
           "type": "object"
+        },
+        "scope": {
+          "enum": [
+            "message",
+            "swipe"
+          ],
+          "description": "MORS State 10.2: `message` holds for every swipe of the message, `swipe` for the swipe that was active; absent means swipe."
         }
       }
     },

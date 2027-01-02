@@ -1,0 +1,92 @@
+{
+ "format": "mors.state.case",
+ "version": "0.1",
+ "id": "state-names-manual-01",
+ "description": "State §5.5: \"Only the story's writers resolve names: manual commits, folds, seeds, migrations and imports address keys as written.\" The user's manual commit writes `chat.cast[\"Resha\"].mood` while `Resha Helios` exists; the key stays `Resha`, a new record, and nothing is reported. The manual commit has no `scope`, so it is attached to the active swipe of m1 (§10.2: \"an absent `scope` means `swipe`\"). Expectations derived from the State text, then checked against an implementation (the MORS Playground, changed for the 2026-12-28 rules).",
+ "engine": {
+  "level": "S2",
+  "hosts": [
+   "preset"
+  ]
+ },
+ "preset": {
+  "path": "../documents/gullhaven-cast.preset.json"
+ },
+ "start": {
+  "manual": [
+   {
+    "ops": [
+     {
+      "op": "set",
+      "var": "chat.cast",
+      "value": {
+       "Resha Helios": {}
+      }
+     }
+    ]
+   }
+  ]
+ },
+ "history": [
+  {
+   "id": "m0",
+   "role": "assistant",
+   "kind": "greeting",
+   "content": "Gullhaven wakes in a sea fog. Maren unlocks the toll hut."
+  },
+  {
+   "id": "m1",
+   "role": "user",
+   "content": "Who is aboard tonight?"
+  }
+ ],
+ "step": {
+  "kind": "manual",
+  "ops": [
+   {
+    "op": "set",
+    "var": "chat.cast[\"Resha\"].mood",
+    "value": "calm"
+   }
+  ]
+ },
+ "expect": {
+  "state": {
+   "chat": {
+    "cast": {
+     "Resha Helios": {},
+     "Resha": {
+      "mood": "calm"
+     }
+    },
+    "weather": "calm",
+    "sky": "clear",
+    "tide": 4,
+    "trust": "wary"
+   },
+   "picks": {},
+   "namespaces": {},
+   "locked": []
+  },
+  "path": [
+   {
+    "id": "m0"
+   },
+   {
+    "id": "m1",
+    "manual": [
+     {
+      "ops": [
+       {
+        "op": "set",
+        "var": "chat.cast[\"Resha\"].mood",
+        "value": "calm"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "diagnostics": []
+ }
+}

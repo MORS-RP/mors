@@ -130,6 +130,12 @@ export const MESSAGES = {
     explain: 'Captures may only write chat variables listed in "variables" with scope "chat", or variables of another namespace (state.<key>.<name>) that the preset lists in "uses". A declaration with a mistake of its own does not count as declared. Apps switch the capture off.',
     fix: 'Declare the variable (or fix its declaration), add the namespace to "uses", or fix the name.',
   },
+  'on_edit': {
+    level: 'error',
+    title: 'A capture is read again on edit, but its tags are removed',
+    explain: '"on_edit" makes an edit run the capture again over the stored text. That only works when the tags stay in the text, so it belongs to a capture with "strip": false (MORS State §6.1, §10.1).',
+    fix: 'Set "strip": false on the capture, or remove "on_edit".',
+  },
   'bracket_target': {
     level: 'error',
     title: 'A capture puts a [key] where there is no map',

@@ -70,13 +70,22 @@ asks (a `state.level` warning), so you can tell why a value looks wrong.
 prompt. In the example preset Lantern, the mood starts as `quiet`, and a reader in an app without state gets
 "The tavern's mood is quiet." rather than an empty sentence.
 
-**Editing a message doesn't change the state.** State follows the changes recorded with each message, not a fresh
-reading of its current text. Say the model wrote `[GOLD: 100]` and a capture stored 100; you then edit the reply to
-say 10 gold. The text says 10, the state still says 100, until you reprocess the message. Most edits fix a typo, and the tag a capture read is usually gone
-from the text already, so MORS doesn't recompute anything on edit. To change a value through the text, write the tag
-into the message (for example `[MOOD: cheerful]`) and use the app's **reprocess** action on that message; every S2
-app has one. Apps can also let you change a value directly. In an S2 app both changes are kept with that message,
-so they follow swipes like everything else.
+**Editing a message usually doesn't change the state.** State follows the changes recorded with each message, not a
+fresh reading of its current text. Most edits fix a typo, and the tag a capture read is usually gone from the text
+already, so MORS doesn't recompute everything on edit. The exception is a tag that stays in the text, such as a status
+block the preset keeps in the message (a capture with `strip: false`): change `[GOLD: 100]` to `[GOLD: 10]` there,
+and the app reads it again. To change a value through the text otherwise, write the tag into the message (for example
+`[MOOD: cheerful]`) and use the app's **reprocess** action on that message; every S2 app has one.
+
+**Changing a value yourself.** Apps can let you change a value directly. In an S2 app the change is kept with the
+message it was made on: by default it holds whichever swipe of that message you choose, so a correction doesn't
+vanish when you swipe, and the app may let you keep it for one swipe only. It goes away if you go back to before that
+message. You can also lock a value, so the story doesn't change it again; a good app shows the lock next to the
+value, so a forgotten lock doesn't look like a story that stopped updating.
+
+**Names.** A preset can keep one record per character and let the story reach it by any of its names: "the captain",
+"Resha" and "Resha Helios" all reach the same record. When a name could mean two people, MORS makes a new record
+instead of guessing, and the app can offer to merge them.
 
 The [checker](/check/) shows the level a preset asks for next to the parts of MORS it uses, for example
 "State (S2 or better)". When it turns a MORS preset into a SillyTavern preset, the values go into SillyTavern's chat

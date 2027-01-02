@@ -665,7 +665,7 @@ only what differs.
   (`user`, `assistant` or `system`), `kind: "greeting"` on a greeting, `name` (informative), `content` (the stored
   text), `raw` (the raw text, where the host kept it), `commit` (a State `Commit`, §7.1) and `manual` (its manual
   commits, in the order made); or, for a message with swipes, `swipes`, a list of `{content, raw, commit, manual}`,
-  with `active` (default 0). `card_greeting`, on a greeting or on one of its swipes, is the card greeting it shows (`0`
+  with `active` (default 0), and its own `manual` for its manual commits of scope `message` (State §10.2). `card_greeting`, on a greeting or on one of its swipes, is the card greeting it shows (`0`
   for the card's first message, `1`, `2`… for its alternates, as `CardSeeds.greetings` counts them). A message without
   `commit` has an empty commit, as a Preset 0.1 greeting does. The commits are the record the chat holds: the runner
   replays them (State §8.1) and never runs captures again for them. A commit or a manual commit that the State schema
@@ -679,9 +679,9 @@ only what differs.
   | `greeting` | `id` or `target`, `card_greeting`, `text` | a greeting swipe is created (State §9.3): a new greeting message `id` at the end of the path, or a new swipe of the greeting `target`, made active; `text` is after name substitution |
   | `reply` | `type`, `id` or `target`, `text`, `writes`, `lore`, `picks`, `agents`, `status` | a generation ends (below) |
   | `select_swipe` | `target`, `swipe` | the user chooses swipe `swipe` (0-based) of `target` |
-  | `edit` | `target`, `text` | the user replaces the stored text of `target`'s active swipe with `text` |
+  | `edit` | `target`, `text` | the user replaces the stored text of `target`'s active swipe with `text`; its re-read captures run (State §10.1) |
   | `reprocess` | `target` | State §10.1, on `target`'s active swipe |
-  | `manual` | `ops` | the user makes a manual commit (State §10.2), attached to the active swipe of the last message of the path, or to the chat's start when the path is empty |
+  | `manual` | `ops`, `scope` | the user makes a manual commit (State §10.2) of scope `scope` (`message` or `swipe`; absent: `swipe`), attached to the last message of the path (with `swipe`, to its active swipe), or, without a scope, to the chat's start when the path is empty |
   | `delete` | `ids` | the user deletes the messages `ids` (State §10.3) |
   | `fork` | `at` | the user forks a new chat whose path ends with `at`; `expect` describes the new chat |
   | `rebuild` | — | State §9.4, over the current path |
@@ -729,11 +729,12 @@ sets. The members:
   `null` means no commit.
 - **`stored`**: the stored text of the step's message (its active swipe) after the step, exactly. A State case has no
   `stored` transforms, so where captures ran it is the text that State §6.5 step 4 leaves.
-- **`path`**: the path after the step, every message in order, each an item `{id}` with, optionally, `active` and, for
-  its active swipe, `commit`, `manual` and `stored`. The ids compare as a list: the same messages, in the same order.
+- **`path`**: the path after the step, every message in order, each an item `{id}` with, optionally, `active`, `message_manual`
+  (for a message with swipes, its own manual commits of scope `message`) and, for its active swipe, `commit`, `manual` and
+  `stored`. The ids compare as a list: the same messages, in the same order.
   The other members compare where an item lists them: `commit` as above, a message that holds no commit (a Preset 0.1
-  greeting, or one whose commits an import removed) comparing equal to `{}`; `manual` as a list, by JSON equality, an
-  absent `picks` in a manual commit equal to `{}`; `stored` exactly; `active` as a number.
+  greeting, or one whose commits an import removed) comparing equal to `{}`; `manual` and `message_manual` as lists, by JSON
+  equality, an absent `picks` in a manual commit equal to `{}`; `stored` exactly; `active` as a number.
 - **`start`**: the chat start's record after the step, `{base, seeds, manual}`, each member compared where listed:
   `seeds` and `manual` by JSON equality, `[]` equal to an absent list; `base` as `state` compares, and `"base": null`
   means no base.
@@ -754,14 +755,14 @@ sets. The members:
   defines), each only where the item lists it. The diagnostics compared are: the load diagnostics of the documents
   bound before the step, and of each document a `bind` step brings, once each; the bind diagnostics (State §4.5) and
   `state.level`, once for the binding before the step and once more for a binding that a `bind` step makes; the
-  diagnostics the step makes (State §5.2, §5.3, §6.5, §8.2, §10.2, §11.4, §12.3); and the replay diagnostics
+  diagnostics the step makes (State §5.2, §5.3, §5.5, §6.5, §8.2, §10.1, §10.2, §11.4, §12.3); and the replay diagnostics
   (`state.replay`, `state.migrate`) of deriving the head after the step, each once. Diagnostics of the states derived
   on the way (the head before the step, a baseline, the states `T` and `U` of a fold) are not compared: a case expects
   each skip of the head after the step once. The `path` of a `state.replay` is a JSON pointer into the case file, which
   holds the host's record (`/history/2/commit/captures/0/ops/1`, `/start/seeds/0`); the `path` of a load diagnostic
   points into its document (above), as does the `path` State §14 gives a bind diagnostic, an effect's
   `state.effect_error` or a book capture's `capture.error`; `"path": null` asserts that a diagnostic has none, as State
-  §14 says of `state.locked`, `state.unsupported`, `state.level`, `state.migrate`, `state.manual_refused` and
+  §14 says of `state.locked`, `state.name`, `state.unsupported`, `state.level`, `state.migrate`, `state.manual_refused` and
   `state.import`. `id` is the one State §14 gives: for the preset's findings as MORS Preset §14 gives it (a variable's
   `name`, a capture's `id`, a block's `id` for a template write); for a book's as MORS Lore §6.8 does (an entry's ref
   `"<binding>/<entry>"`, or the binding id); a namespace key for the bind diagnostics and `state.migrate`; the message

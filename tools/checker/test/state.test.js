@@ -413,3 +413,19 @@ test('every State finding has a message, and the State check names are the ones 
   const names = [...new Set(r.items.filter((i) => i.spec === 'preset.invalid').map((i) => i.check))].sort();
   assert.deepEqual(names, ['bracket_target', 'capture_var', 'constraint_range', 'constraint_type', 'fallback', 'migration', 'scope', 'uses', 'writer']);
 });
+
+test('State §3.5, §6.1 (2026-12-28): `on_edit` only on a capture whose tags stay in the text; `names` on a map', () => {
+  const cap = (extra) => ({ id: 'w', pattern: '\\[W: ([a-z]{1,9})\\]', ops: [{ op: 'set', var: 'chat.w', value: '$1' }], ...extra });
+  const at = (...caps) => checks(check({ variables: [chat('w', { type: 'text' })], captures: caps }));
+  assert.deepEqual(at(cap({ strip: false, on_edit: true }), cap({ id: 'v', strip: false, on_edit: false }), cap({ id: 'u', strip: false })), []);
+  assert.deepEqual(at(cap({ on_edit: true }), cap({ id: 'v', strip: true, on_edit: false })),
+    [['on_edit', '/captures/0/on_edit'], ['on_edit', '/captures/1/on_edit']]);
+  assert.ok(MESSAGES.on_edit && MESSAGES.on_edit.level === 'error');
+  const names = check({ variables: [chat('cast', { type: 'map', names: { nicknames: 'aka' },
+    values: { type: 'map', fields: { aka: { type: 'list', items: { type: 'text' } }, mood: { type: 'text' } } } })] });
+  assert.deepEqual(checks(names), []);
+  assert.deepEqual(schema(names), []);
+  assert.deepEqual(checks(check({ variables: [chat('n', { type: 'text', names: {} })] })), [['constraint_type', '/variables/0/names']]);
+  // the nickname member is a field name: the schema refuses another (State §3.2)
+  assert.equal(schema(check({ variables: [chat('cast', { type: 'map', names: { nicknames: 'also known as' } })] })).length, 1);
+});

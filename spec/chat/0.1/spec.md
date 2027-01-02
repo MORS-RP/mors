@@ -268,9 +268,10 @@ type Swipe = Alternative & {
 };
 ```
 
-Everything that belongs to one version of a message is recorded on that version: its commit and manual commits,
-which lore it activated, what agents produced for it (their records: channels, notes, proposals, a revision; their
-state operations are in the commit), its reasoning, its tool calls, its attachments, which model wrote it and, in a group, which
+Everything that belongs to one version of a message is recorded on that version: its commit and its manual commits
+of scope `swipe` (9.1), which lore it activated, what agents produced for it (their records: channels, notes,
+proposals, a revision; their state operations are in the commit), its reasoning, its tool calls, its attachments,
+which model wrote it and, in a group, which
 member, when that is not the message's speaker. Choosing another swipe chooses all of it.
 
 ### 6.3 Origin and edits
@@ -409,7 +410,12 @@ MORS State, when the host implements it) attaches to that message and swipe:
   captures, capture_errors?}` (MORS Preset §9.5, revision 15: one capture record per capture that applied). MORS State
   0.1 (draft) §7.1 adds parts (`seeds` on greeting swipes, `lore`, `fallbacks`, `agents`) and captures on user
   messages and greetings; its commit is a superset, and the schema allows every part. A part that is absent is empty.
-- **`manual`**: the manual commits attached to the alternative, in the order made (MORS Preset §9.7).
+- **`manual`**: the manual commits attached to the alternative, in the order made (MORS Preset §9.7). A manual
+  commit has a `scope` (MORS State §10.2): one of scope `message` holds whichever swipe of its message is active, and
+  on a message with `swipes` it is recorded in the message's own `manual`, never in a swipe's; a swipe's `manual`
+  holds only commits of scope `swipe` (or without `scope`, which means the same). On a message without swipes,
+  `manual` holds both, each with its scope; when the message gets its first swipe, the commits of scope `swipe` go
+  with its first version, now swipe 0.
 
 Commits keep their meaning: operations are resolved, a continue or a reprocess replaces the parts its module says, and
 replaying never reads text. Off-path alternatives (inactive swipes) keep their commits, so choosing a swipe chooses
@@ -1000,6 +1006,8 @@ it:
 
 ## Changelog
 
+- **2026-12-28, manual commits with a scope** (MORS State S-Q20). A manual commit records its `scope`, `message` or
+  `swipe`; a message with swipes keeps its commits of scope `message` in its own `manual` (9.1, schema).
 - **2026-12-25, second pass.** The editors' answers to the first draft's questions
   ([decision 0010](../../../decisions/0010-chat-module.md)). Every greeting that opens a chat replays before the
   start-state manual commits, as MORS State now says (C-Q1). A swipe may carry its own `speaker` (C-Q2). An imported

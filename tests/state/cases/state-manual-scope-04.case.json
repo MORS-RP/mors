@@ -1,0 +1,99 @@
+{
+ "format": "mors.state.case",
+ "version": "0.1",
+ "id": "state-manual-scope-04",
+ "description": "State §10.2: the message's manual commits of scope `message` replay first, \"then the active swipe's in the order made, so a change made for one swipe wins on it.\" Both set `weather`: `rain` for the message, `squall` for swipe 0, which is active, so the template reads `squall`. Expectations derived from the State text, then checked against an implementation (the MORS Playground, changed for the 2026-12-28 rules).",
+ "engine": {
+  "level": "S2",
+  "hosts": [
+   "preset"
+  ]
+ },
+ "preset": {
+  "path": "../documents/gullhaven-cast.preset.json"
+ },
+ "history": [
+  {
+   "id": "m0",
+   "role": "assistant",
+   "kind": "greeting",
+   "content": "Gullhaven wakes in a sea fog. Maren unlocks the toll hut."
+  },
+  {
+   "id": "m1",
+   "role": "user",
+   "content": "Who is aboard tonight?"
+  },
+  {
+   "id": "m2",
+   "role": "assistant",
+   "active": 0,
+   "manual": [
+    {
+     "ops": [
+      {
+       "op": "set",
+       "var": "chat.weather",
+       "value": "rain"
+      }
+     ],
+     "scope": "message"
+    }
+   ],
+   "swipes": [
+    {
+     "content": "Maren sends you round to the fish market steps.",
+     "commit": {},
+     "manual": [
+      {
+       "ops": [
+        {
+         "op": "set",
+         "var": "chat.weather",
+         "value": "squall"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "content": "Maren points at the east quay.",
+     "commit": {
+      "captures": [
+       {
+        "capture": "tide",
+        "ops": [
+         {
+          "op": "add",
+          "var": "chat.tide",
+          "value": 1
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "step": {
+  "kind": "read",
+  "template": "{{ chat.weather }}"
+ },
+ "expect": {
+  "state": {
+   "chat": {
+    "cast": {},
+    "weather": "squall",
+    "sky": "clear",
+    "tide": 4,
+    "trust": "wary"
+   },
+   "picks": {},
+   "namespaces": {},
+   "locked": []
+  },
+  "output": "squall",
+  "diagnostics": []
+ }
+}

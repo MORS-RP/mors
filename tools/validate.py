@@ -377,7 +377,7 @@ STATE_STEP_MEMBERS = {
     "select_swipe": ({"target", "swipe"}, {"target", "swipe"}),
     "edit": ({"target", "text"}, {"target", "text"}),
     "reprocess": ({"target"}, {"target"}),
-    "manual": ({"ops"}, {"ops"}),
+    "manual": ({"ops"}, {"ops", "scope"}),
     "delete": ({"ids"}, {"ids"}),
     "fork": ({"at"}, {"at"}),
     "rebuild": (set(), set()),
@@ -625,8 +625,15 @@ def check_state_cases(validators):
             if "kind" in msg and msg["kind"] != "greeting":
                 fail(f"{ml}: kind is \"greeting\" or absent")
             if "swipes" in msg:
-                if {"content", "raw", "commit", "manual"} & set(msg):
-                    fail(f"{ml}: a message with swipes keeps content, raw, commit and manual on its swipes")
+                if {"content", "raw", "commit"} & set(msg):
+                    fail(f"{ml}: a message with swipes keeps content, raw and commit on its swipes")
+                # State §10.2: a message with swipes keeps only its manual commits of scope "message"
+                if "manual" in msg and not (isinstance(msg["manual"], list)
+                                            and all(isinstance(m, dict) and m.get("scope") == "message" for m in msg["manual"])):
+                    fail(f"{ml}: a message with swipes keeps only its manual commits of scope \"message\"; the others are on its swipes")
+                for si, sw in enumerate(msg["swipes"] if isinstance(msg["swipes"], list) else []):
+                    if isinstance(sw, dict) and any(isinstance(m, dict) and m.get("scope") == "message" for m in sw.get("manual") or []):
+                        fail(f"{ml}/swipes/{si}: a manual commit of scope \"message\" belongs to the message, not a swipe")
                 swipes = msg["swipes"]
                 if not isinstance(swipes, list) or not swipes:
                     fail(f"{ml}: swipes must be a non-empty list")
@@ -638,6 +645,8 @@ def check_state_cases(validators):
                         fail(f"{ml}/swipes/{j}: holds content, raw, commit, manual and card_greeting")
                         continue
                     check_state_message(validators, sw, f"{ml}/swipes/{j}")
+                for j, m in enumerate(msg.get("manual") or []):
+                    check_def(validators, "ManualCommit", m, f"{ml}/manual/{j}")
             else:
                 if "active" in msg:
                     fail(f"{ml}: active needs swipes")
@@ -720,9 +729,11 @@ def check_state_cases(validators):
             check_def(validators, "StartCommit", start, f"{label} (expect/start)")
         for i, item in enumerate(expect.get("path", [])):
             if not isinstance(item, dict) or "id" not in item or set(item) - {"id", "active", "commit", "manual",
-                                                                               "stored"}:
-                fail(f"{label}: expect/path/{i} must be {{id, active, commit, manual, stored}}")
+                                                                               "message_manual", "stored"}:
+                fail(f"{label}: expect/path/{i} must be {{id, active, commit, manual, message_manual, stored}}")
                 continue
+            for j, m in enumerate(item.get("message_manual") or []):
+                check_def(validators, "ManualCommit", m, f"{label} (expect/path/{i}/message_manual/{j})")
             # `"commit": null` on a path item means no commit, as for expect/commit (tests/FORMAT.md)
             check_state_message(validators, {k: v for k, v in item.items()
                                              if k == "manual" or (k == "commit" and v is not None)},

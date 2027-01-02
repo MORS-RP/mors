@@ -1,0 +1,124 @@
+{
+ "format": "mors.state.case",
+ "version": "0.1",
+ "id": "state-manual-scope-02",
+ "description": "State §10.2: \"A message's manual commits replay after its commit: those of scope `message` in the order made, then the active swipe's\". Choosing swipe 0 keeps the change of scope `message` (`trust`) and drops swipe 1's own change (`sky`, no `scope`, so `swipe`), while swipe 0's commit applies (`tide` + 1). Expectations derived from the State text, then checked against an implementation (the MORS Playground, changed for the 2026-12-28 rules).",
+ "engine": {
+  "level": "S2",
+  "hosts": [
+   "preset"
+  ]
+ },
+ "preset": {
+  "path": "../documents/gullhaven-cast.preset.json"
+ },
+ "history": [
+  {
+   "id": "m0",
+   "role": "assistant",
+   "kind": "greeting",
+   "content": "Gullhaven wakes in a sea fog. Maren unlocks the toll hut."
+  },
+  {
+   "id": "m1",
+   "role": "user",
+   "content": "Who is aboard tonight?"
+  },
+  {
+   "id": "m2",
+   "role": "assistant",
+   "active": 1,
+   "manual": [
+    {
+     "ops": [
+      {
+       "op": "set",
+       "var": "chat.trust",
+       "value": "friendly"
+      }
+     ],
+     "scope": "message"
+    }
+   ],
+   "swipes": [
+    {
+     "content": "Maren points at the east quay.",
+     "commit": {
+      "captures": [
+       {
+        "capture": "tide",
+        "ops": [
+         {
+          "op": "add",
+          "var": "chat.tide",
+          "value": 1
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "content": "Maren sends you round to the fish market steps.",
+     "commit": {},
+     "manual": [
+      {
+       "ops": [
+        {
+         "op": "set",
+         "var": "chat.sky",
+         "value": "amber"
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "step": {
+  "kind": "select_swipe",
+  "target": "m2",
+  "swipe": 0
+ },
+ "expect": {
+  "state": {
+   "chat": {
+    "cast": {},
+    "weather": "calm",
+    "sky": "clear",
+    "tide": 5,
+    "trust": "friendly"
+   },
+   "picks": {},
+   "namespaces": {},
+   "locked": []
+  },
+  "path": [
+   {
+    "id": "m0"
+   },
+   {
+    "id": "m1"
+   },
+   {
+    "id": "m2",
+    "active": 0,
+    "message_manual": [
+     {
+      "ops": [
+       {
+        "op": "set",
+        "var": "chat.trust",
+        "value": "friendly"
+       }
+      ],
+      "scope": "message"
+     }
+    ],
+    "manual": []
+   }
+  ],
+  "diagnostics": []
+ }
+}
