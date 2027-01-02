@@ -20,8 +20,9 @@ the files are written and how engines read them, never what you write in them.
 | [Agents](spec/agents/0.1/spec.md) | background helpers (trackers, chroniclers, memory keepers, routers, revisers) as files: triggers, steps that read the chat, ask a model or run a sandboxed script, outputs for the next prompt, the capabilities a user consents to, and replay without calling a model again | 0.1 | first draft, for review (a host of MORS State) |
 | [Agents 0.2](spec/agents/0.2/spec.md) | Memory with [MORS Memory Expressions](spec/agents/0.2/spec.md#19-mors-memory-expressions-mors-me), Panels, Privacy and [updates with optional Memory copying](spec/agents/0.2/spec.md#22-updating-an-installed-agent), with [local and model-assisted examples](examples/agents/0.2/) | 0.2 | draft for review |
 
-Planned: instruct / text-completion formats, display and interactive output, and a benchmark that measures the
-harness separately from the model.
+Planned: instruct / text-completion formats, display and interactive output, and a benchmark
+that measures the harness separately from the model. Its first tools are out: an endpoint that records what any app
+sends to a model, and a first scenario ([mors-bench](https://github.com/MORS-RP/mors-bench)).
 
 Website: https://mors-rp.org · Documentation and checker: https://docs.mors-rp.org
 

@@ -45,6 +45,9 @@ Each module is versioned separately. Drafts change without notice until publishe
   the MORS Playground, changed for the rule).
 - **Chat 0.1 draft:** an alternative may carry `agents`, the records of what agents produced for it besides state
   (MORS Agents §8.3; text and schema).
+- Docs: MORS Bench's first tools on the site. The home page card is "early" now: the endpoint that records what any
+  app sends, and the first scenario. It is in "It started with a benchmark", in the tools of What is MORS, in the
+  traces guide (where to see the sent request) and in the README.
 - **State 0.1 draft: locks on key paths into maps** (S-Q15 reversed). A user can lock one entry, such as a notebook
   record an agent keeps rewriting, without freezing the whole variable (§10.4).
   - An operation at or under a lock path is skipped. One above it is skipped only when it would change the locked
