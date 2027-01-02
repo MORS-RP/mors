@@ -1,18 +1,19 @@
 ---
 // SPDX-License-Identifier: Apache-2.0
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
-import merge from '../assets/merge-06-baltic.svg';
 import '../styles/studio.css';
+import '../styles/flow-board.css';
 ---
-<StarlightPage frontmatter={{title:'Agent Studio',description:'Build, test and export portable MORS Agent 0.2 files in your browser.',tableOfContents:false}}>
+<StarlightPage frontmatter={{title:'Agent Studio',description:'Connect cards in Flow, test an agent locally and export a portable MORS Agent 0.2 file.',tableOfContents:false}}>
   <div id="agent-studio" class="not-content">
     <div class="studio-bar">
       <div class="studio-title">
         <h2>Agent Studio</h2><span class="revision">0.2</span>
-        <button id="library" title="Start a new agent or choose an example"></button>
+        <button id="library" title="Start a new flow or choose an example"></button>
         <button id="validation" aria-live="polite"></button>
       </div>
       <div class="studio-tools">
+        <button id="new-flow" class="outline">+ Flow</button>
         <button id="undo" aria-label="Undo" title="Undo">↶</button>
         <button id="redo" aria-label="Redo" title="Redo">↷</button>
         <button id="open" class="outline"><svg viewBox="0 0 24 24"><path d="M3 19V5h7l3 3h8v3M3 19l3-8h16l-3 8z"/></svg>Open file</button>
@@ -21,17 +22,7 @@ import '../styles/studio.css';
       </div>
     </div>
     <div id="notice" role="status" hidden></div>
-    <div class="studio-grid">
-      <section class="workbench" aria-label="Agent editor">
-        <div id="sections" aria-label="Editor sections"></div>
-        <div id="editor"></div>
-      </section>
-      <aside class="stage" aria-label="Local preview">
-        <div class="scene-heading"><img src={merge.src} width="68" height="68" alt="Merge"/><div><h2 id="story-title">My dialogue</h2><small id="story-label">Test scene · Preview</small></div></div>
-        <div id="preview"></div>
-        <p class="local-only">Local preview · No model calls · Test data stays out of exports</p>
-      </aside>
-    </div>
+    <section id="editor" aria-label="Flow editor"></section>
     <dialog id="studio-modal" aria-labelledby="modal-title"></dialog>
     <noscript>Enable JavaScript to edit agents locally.</noscript>
   </div>

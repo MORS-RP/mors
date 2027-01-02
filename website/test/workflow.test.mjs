@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-import { deadlineStarter, deadlineStory } from '../src/studio/deadline.mjs';
+import { deadlineStarter, deadlineStory } from './support/deadline.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -16,9 +16,9 @@ import {
 } from '../src/studio/recipe.mjs';
 import { draftFields } from '../src/studio/data.mjs';
 import { simulator } from '../src/studio/local.mjs';
-import { keyStory, replay, examples } from '../src/studio/simulation.mjs';
+import { keyStory, replay, examples } from './support/simulation.mjs';
 import { check, parse } from '../src/studio/validate.mjs';
-import { caption } from '../src/studio/fields.mjs';
+import { caption } from './support/fields.mjs';
 
 const extension = {
   field1: { type: 'number', label: 'Priority', default: 2 },

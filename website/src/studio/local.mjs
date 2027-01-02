@@ -22,6 +22,7 @@ const operations = {
   '-': (a, b) => a - b,
   min: Math.min,
   max: Math.max,
+  ceil: Math.ceil,
   integer: Number.isSafeInteger,
   array: Array.isArray,
   string: (x) => typeof x === 'string',
@@ -76,6 +77,8 @@ const operations = {
 };
 class Rejected extends Error {}
 const messages = {
+  invalid: 'Enter the subject and the responsible person.',
+  unreadable: 'Check the number of events and the model response.',
   shape: 'Check model action, field types, required values and the change limit.',
   quote: 'Use a matching quote from the latest two messages. Check your evidence policy.',
   missing: 'Choose a visible, unprotected record once per reply.',

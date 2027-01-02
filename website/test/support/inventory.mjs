@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // An example built with the same data fields, rules, queries and output as a blank file.
 // Dialogue fixtures stay in the editor and are never exported with the agent.
-import { studioStarter, compile, fieldMap, one } from './recipe.mjs';
-import { draftFields } from './data.mjs';
-import { part } from './story-engine.mjs';
+import { studioStarter, compile, fieldMap, one } from '../../src/studio/recipe.mjs';
+import { draftFields } from '../../src/studio/data.mjs';
+import { part } from '../../src/studio/story-engine.mjs';
 
 export function inventoryStarter() {
   const doc = studioStarter(true);

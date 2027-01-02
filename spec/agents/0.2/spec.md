@@ -7,7 +7,7 @@ This edition includes [Agents 0.1](../0.1/spec.md) with its section numbers, exa
 open questions and annexes. The rules below define 0.2 in full. Readers can
 implement it without consulting the earlier edition. A 0.1 file keeps its
 original meaning. New sections cover [Memory](#18-memory), [MORS Memory Expressions](#19-mors-memory-expressions-mors-me),
-[Panels](#20-panels), [Privacy](#21-privacy) and [updates](#22-updating-an-installed-agent).
+[Panels](#20-panels), [Privacy](#21-privacy), [updates](#22-updating-an-installed-agent) and [Composition](#23-composition).
 The [changelog](#changelog) lists the differences.
 
 Companion documents: [MORS Logic 0.1](../../logic/0.1/spec.md) (the language of steps and templates),
@@ -93,7 +93,7 @@ This section is the centre of the module. Everything else is written so that it 
 A run is a function of:
 
 - the agent file;
-- its inputs (§6): the messages, card, persona, lore catalog, channel texts and chat variables it declared;
+- its inputs (§6): the messages, card, persona, lore catalog, active lore, channel texts and chat variables it declared;
 - the state snapshot it starts from (§8): its own variables and those of the namespaces its `uses` lists;
 - the run's seed (§7.8) and trigger context (phase, generation type, reply number, first run);
 - the **model answers**: one text per `ask` step that ran;
@@ -176,13 +176,14 @@ type Agent = {
   license?: string;              // SPDX identifier or URL
   homepage?: string;
   agent_version?: string;        // the author's own version string
-  requires?: { profiles?: Array<"core" | "proposals" | "revisions" | "scripted" | "memory" | "panels" | "privacy">;
+  requires?: { profiles?: Array<"core" | "proposals" | "revisions" | "scripted" | "memory" | "panels" | "privacy" | "composition">;
               state?: "S0" | "S1" | "S2" | { level: "S2"; window: number } };   // State §8.2
   trigger: Trigger;              // §5
   models?: { [role: Id]: { hint: string } };    // §10: roles, never connection data
   depends?: Dependency[];        // §5.3, §8.2: other agents this agent runs after
   aliases?: { [table: Id]: AliasTable };        // §7.5: text → key tables, shared by read steps
   state?: AgentState;            // §8.1: MORS State declarations; the namespace is `key`
+  memories?: MemoryBlock[];     // §23, isolated scopes alongside Core outputs
   memory?: Memory;               // §18, functions in §19. Excludes ordinary state
   panels?: Panels;               // §20, views of Memory
   privacy?: Privacy;             // §21, additional disclosure policy
@@ -256,6 +257,7 @@ These rules are checked when an agent is loaded. A violation makes the file **in
 | `derived_mismatch` | a `derived` block, if present, equals the derived manifest (§11.1) |
 | `reserved_name` | no member named as Preset §12 forbids, at any depth (§13) |
 | `logic` | every Logic expression and template parses (Preset §7.8, also reported as `logic.parse`) |
+| `memories` | §23 unique scopes, bound values, shared questions and whole-run cost |
 | `memory` | §18 step sequences, ME entry points, private isolation and the bounds of §19 |
 | `panels`, `privacy` | declared views, editor fields, routes and grants meet §§20–21 |
 
@@ -274,12 +276,14 @@ remain valid with their original outputs, including ordinary panel outputs.
 | `memory` | [Memory](#18-memory) | Constants, record rules, settings, evidence and prompt selection | Core |
 | `panels` | [Panels](#20-panels) | Bindings to standard widgets, staged disclosure and optional forms | Memory |
 | `privacy` | [Privacy](#21-privacy) | Spoiler notices and directed exchange between agents | Memory |
+| `composition` | [memories](#23-composition) | Isolated Memory programs in a Core run | Memory |
 
-The three profiles above, [MORS Memory Expressions (MORS ME)](#19-mors-memory-expressions-mors-me) and
+The four profiles above, [MORS Memory Expressions (MORS ME)](#19-mors-memory-expressions-mors-me) and
 [Updating an installed agent](#22-updating-an-installed-agent) are normative. The update chapter
 defines the conditions for optional replacement and Memory copying.
-Each new member MUST occur exactly when its lower-case profile name occurs in
-`requires.profiles`. A host MUST check the schema, all bindings and executable
+Each new member MUST occur exactly when its matching profile occurs in
+`requires.profiles`. The member `memories` corresponds to `composition`.
+Validate nested programs against their own declared profiles. A host MUST check the schema, all bindings and executable
 rules before activation. It MUST refuse execution if a required profile,
 isolation, permission or input cannot be provided. It MUST NOT silently run
 a Memory file as a plain ask, discard a privacy rule or treat a newer
@@ -436,7 +440,7 @@ type Input = { id: Id; optional?: boolean; first_run_only?: boolean; description
       revised?: boolean }
   | { from: "card"; fields?: Array<"name" | "description" | "personality" | "scenario"> }
   | { from: "persona" }
-  | { from: "lore"; max_entries?: number; tokens?: number }
+  | { from: "lore" | "active_lore"; max_entries?: number; tokens?: number }
   | { from: "overlays"; states?: Array<"proposed" | "accepted" | "declined"> }
   | { from: "channel"; name: string }
   | { from: `native:${string}`; name: string; params?: object }
@@ -461,9 +465,19 @@ prompt are not part of it.
 | `card` | map of the active character's `name`, `description`, `personality`, `scenario` (only the listed `fields`, default all), after name substitution (Preset §6.4); in a group, the character the run's message belongs to, else the next speaker |
 | `persona` | map of `name`, `description` |
 | `lore` | the **lore catalog**: list of `{ref, book, id, title, keys, content}` for the enabled entries with non-empty content of the books bound to the chat, in binding order then book order; `ref` is `<book position>/<entry id>` (position from 0), `keys` are the texts of the entry's keyword triggers in order, `content` is name-substituted; at most `max_entries` entries (default 200, at most 1000) and, with `tokens`, entries taken in order while their contents together fit |
+| `active_lore` | list of entry texts (strings) included in the prompt for this reply, in prompt order. Only available to `after` agents. Same `max_entries` and `tokens` bounds as `lore`. |
 | `overlays` | list of the card overlays (§9.4) of the active character on the run's path, in path order, with the listed `states` (default all) |
 | `channel` | the text the channel `name` would deliver to the next assembly on the run's history, before this run |
 | `native:<engine>` | defined by that engine (6.3) |
+
+**Active lore (0.2).** Declaring `active_lore` for another phase is invalid (check `input`).
+Use the accepted reply's own assembly, including its selected swipe. Take each whole entry once
+at its first surviving placement, after name substitution. A host MAY include native lorebook
+entries under the same rules. Omit an entry unless its identity and entire text can be verified
+in that placement after filtering, transforms and budget cuts. Exclude surrounding templates,
+other injected context, agent memory and book metadata. A missing snapshot gives a missing input.
+Never rescan history with the reply, substitute a previous snapshot or fall back to the catalog.
+Apply the limits to this ordered list, stopping before the first entry that would exceed either.
 
 **Stored or raw text.** By default `last_reply` and `history` give the stored text: what the reader sees, after the
 active preset's captures removed their tags (Preset §9.4). So a tag the preset already reads is never read twice.
@@ -480,7 +494,7 @@ An input is **missing** when its source has nothing: no message of that kind, an
 active character or persona, no lore entries, no overlays, an empty text, a chat variable the active preset does not
 declare, an unknown channel, or a `first_run_only` input on a run that is not a first run (§8.5). A step that reads
 a missing input does not run (§7.1). With `optional: true`, a missing input is not missing: its value is `null`
-(or an empty list for `history`, `lore` and `overlays`), and steps read it normally.
+(or an empty list for `history`, `lore`, `active_lore` and `overlays`), and steps read it normally.
 
 `first_run_only` inputs are read only on the agent's first run on the path. They let a tracker seed its values from
 older messages once, without paying for a long history on every run.
@@ -1114,7 +1128,7 @@ chooses sampling settings; a low temperature is a sensible default for reading t
 
 ### 10.2 Static cost
 
-- `max_calls` is the number of `ask` steps. Each step runs at most once per run, and `ask` takes no `each`, so the
+- `max_calls` is the number of `ask` steps, including nested programs and counting a shared question once (§23). Each step runs at most once per run, and `ask` takes no `each`, so the
   number of calls per run is known from the file. At most 16.
 - `rounds` is the longest chain of `ask` steps in which each reads, directly or through other steps, a result of the
   one before. For a Memory pipeline, count every ask as a successive round because preparation can see earlier answers. It bounds how long a run waits on models in sequence. At most 8.
@@ -1349,6 +1363,7 @@ These rules extend Preset §11 to agents.
 | **Memory** | Core + isolated records, pipelines, ME and default privacy (§§18–19, 21) | any |
 | **Panels** | Memory + staged projections and forms (§20) | any |
 | **Privacy** | Memory + policy and directed publications (§21) | any |
+| **Composition** | Core + Memory, isolated scopes, binding and atomic replay (§23) | any |
 
 Core is the floor every engine that runs MORS agents implements. Proposals and Revisions are **recommended**: they
 need engine UI and message storage that Core does not (a place to accept or decline proposals; a message that keeps
@@ -1360,7 +1375,7 @@ An engine states what it implements, for example "MORS Agents 0.2: Core (S2), Pr
 `requires.profiles` lists what it uses; validators derive it if absent: Core always, Proposals with a `propose`
 output, Revisions with a `revision` output, Scripted with a `script` step. A declared list that leaves out a used
 ordinary profile is a warning (`agent.profiles`). A mismatch between Memory,
-Panels or Privacy and their members is an error (§4.5). A Core panel alone
+Panels, Privacy or Composition and their members is an error (§4.5). A Core panel alone
 does not require the Panels profile.
 
 An engine that lacks a profile an agent uses, or a native input it declares (not `optional`), reports the agent
@@ -2196,6 +2211,98 @@ export MUST NOT contain records, grants or snapshot references.
 See the [update cases](../../../tests/agents/0.2/README.md#updating-an-installation)
 for the observable results.
 
+## 23. Composition
+
+An agent can maintain several private lists while showing ordinary panels,
+notes or suggested replies to the player. A single trigger, identity, consent
+decision and commit cover the file. The optional profile is `composition`.
+
+### 23.1 File and validation
+
+```ts
+type MemoryBlock = {
+  scope: Id;
+  program: Agent;
+  bindings?: { [name: Id]: Expr };
+  reuse?: Id;
+};
+```
+
+The root MUST be a 0.2 Core agent with an `after` trigger. It MAY have
+ordinary State and outputs. It MUST declare `composition` exactly when
+`memories` is present and MUST NOT have a root `memory` alongside it.
+The array contains 1–24 blocks. Each has a distinct, stable `scope`.
+Labels, screen positions and array indices MUST NOT identify stored lists.
+
+Each program MUST be a complete 0.2 Memory document with the same `id`,
+`key` and structurally equal trigger as the root. Validate it independently
+under §§18–21. It MAY declare Panels. Nested composition, ordinary State,
+extensions and explicit Privacy routes inside a block are forbidden. The
+baseline of §21.1 applies to every block. Channel names MUST be distinct
+throughout the file. Steps, inputs, model roles, controls, panel IDs and row
+IDs are local to their scope. The host MUST check all required profiles,
+permissions, roles and inputs across the entire document before activation.
+Unsupported composition disables the entire file. Editor metadata has no
+execution semantics.
+
+### 23.2 One-way inputs
+
+Run the root once against the chosen path. Evaluate up to 32 optional
+`bindings` per block as read-only Logic expressions using the final Core
+step environment. An absent upstream result or null binds the empty string.
+Any other non-text result or evaluation error fails the run. A block can
+read these values as `$ctx.bound` during execution. They are transient and
+unavailable in subsequent panel projections or manual edits.
+
+For example, `{"title":"step.item.value","group":"step.owner.value"}`
+allows two lists to consume the same observations. A Core note may use
+`step.item.value` directly. No Core expression can read a private answer,
+record, audit, form, patch or rendered channel. Each block sees only its
+own projected versions and settings. Private outputs remain subject to §18.
+A host MUST NOT insert a private intermediate into State, a public trace,
+another list or a player message.
+
+### 23.3 Shared questions and cost
+
+Process blocks in document order. Ordinarily every ask is distinct even
+when two cards have the same title or prompt. An explicit `reuse` names
+an earlier block without `reuse`. Both MUST have a single unconditional
+text ask, identical step definitions, literal system and prompt strings,
+identical first history declarations (including absence) and no gate.
+Reject unknown, forward, chained or mismatched references before running.
+
+The first block supplies the model request and therefore its selected
+record context. For each consumer, run its own preparation to obtain its
+local audit, discard its prompt and feed the same raw answer and truncation
+flag to its own reducer. This explicit edge shares only that answer with
+those private consumers. Include the recipients in the consent preview.
+A missing source answer fails the run. Never send a fallback request.
+No answers are cached across runs. A reused ask adds zero calls and rounds.
+Apply §10.2 to the whole file, including every independent question. Qualify
+trace steps by scope and identify reuse without revealing private values.
+
+### 23.4 Commit, replay and checks
+
+Stage State, ordinary outputs and all scope patches together. If any
+required computation, answer, validation or write fails, discard the whole
+result. A successful empty patch is allowed. Persist one private map from
+scope to its patch (§18), omitting empty patches. For example,
+`{"tasks":{"R1":{"name":"Letter"}},"items":{"R1":null}}` deletes only the
+second list's R1. A manual edit writes to the selected scope only. Replay
+each scope on the selected swipe before projection, editing or rendering.
+Apply the 524,288 UTF-16 code unit serialized patch bound to the combined map.
+
+For §22, the complete document determines the Memory identity. A compatible
+copy requires the same set of scopes with a compatible reader and policy
+in each. Never infer a mapping from a title, position or coincident row ID.
+Keep an older standalone store separate from a composed store.
+
+Conformance cases MUST cover independent lists with equal row IDs, one
+reused question and two independent questions, an ordinary note and a
+private view in one run, a failing last block with no partial commit,
+scoped edits and swipe replay. Repeating the run without editor extensions
+MUST produce the same results.
+
 ## Open questions
 
 Raised by MORS State 0.1, which was written after this draft and hosts agents' state (State §15.3). All six were
@@ -2376,6 +2483,8 @@ What the examples show, in one line each:
   uses its own version. No implicit upgrade or change to Logic or ME values.
   - §§1–4, 14 add the Memory, Panels and Privacy members, exact negotiation,
     format conversion and review of updates.
+  - §23 adds Composition for multiple private lists alongside Core outputs.
+  - §6 adds `active_lore` for checking a reply against the lore used to generate it.
   - §§7–8, 10–11, 18 add isolated local steps, typed semantic questions,
     zero-call runs, private intermediates and one atomic patch per run.
     Existing single-text-ask programs retain preparation and reduction.

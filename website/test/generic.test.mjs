@@ -3,8 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { studioStarter, compile, fieldMap, visualSource, problems, blankRow } from '../src/studio/recipe.mjs';
 import { check, parse } from '../src/studio/validate.mjs';
-import { inventoryStarter, inventoryStory } from '../src/studio/inventory.mjs';
-import { replay, examples } from '../src/studio/simulation.mjs';
+import { inventoryStarter, inventoryStory } from './support/inventory.mjs';
+import { replay, examples } from './support/simulation.mjs';
 import { simulator } from '../src/studio/local.mjs';
 import { part, narratorDefaults } from '../src/studio/story-engine.mjs';
 

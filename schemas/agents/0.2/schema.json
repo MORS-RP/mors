@@ -73,7 +73,8 @@
               "scripted",
               "memory",
               "panels",
-              "privacy"
+              "privacy",
+              "composition"
             ]
           }
         },
@@ -231,6 +232,53 @@
     },
     "privacy": {
       "$ref": "#/$defs/Privacy"
+    },
+    "memories": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 24,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "scope",
+          "program"
+        ],
+        "properties": {
+          "scope": {
+            "$ref": "#/$defs/Id"
+          },
+          "bindings": {
+            "type": "object",
+            "minProperties": 1,
+            "maxProperties": 32,
+            "propertyNames": {
+              "$ref": "#/$defs/Id"
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/Expr"
+            }
+          },
+          "reuse": {
+            "$ref": "#/$defs/Id"
+          },
+          "program": {
+            "$ref": "#",
+            "required": [
+              "memory"
+            ],
+            "properties": {
+              "version": {
+                "const": "0.2"
+              },
+              "memories": false,
+              "privacy": false,
+              "state": false,
+              "extensions": false
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {
@@ -782,7 +830,10 @@
               "type": "string"
             },
             "from": {
-              "const": "lore"
+              "enum": [
+                "lore",
+                "active_lore"
+              ]
             },
             "max_entries": {
               "type": "integer",
@@ -2691,6 +2742,61 @@
                 "required": [
                   "do"
                 ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "memories"
+        ]
+      },
+      "then": {
+        "required": [
+          "requires"
+        ],
+        "properties": {
+          "requires": {
+            "required": [
+              "profiles"
+            ],
+            "properties": {
+              "profiles": {
+                "contains": {
+                  "const": "composition"
+                }
+              }
+            }
+          },
+          "memory": false,
+          "trigger": {
+            "properties": {
+              "phase": {
+                "const": "after"
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "not": {
+          "required": [
+            "requires"
+          ],
+          "properties": {
+            "requires": {
+              "required": [
+                "profiles"
+              ],
+              "properties": {
+                "profiles": {
+                  "contains": {
+                    "const": "composition"
+                  }
+                }
               }
             }
           }

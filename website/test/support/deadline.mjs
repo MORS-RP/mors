@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // An editable visual example. The compiler has no promise-specific matching logic.
-import { studioStarter, compile, fieldMap, table, one } from './recipe.mjs';
-import { draftFields } from './data.mjs';
+import { studioStarter, compile, fieldMap, table, one } from '../../src/studio/recipe.mjs';
+import { draftFields } from '../../src/studio/data.mjs';
 import { keyStory } from './simulation.mjs';
 
 export function deadlineStarter() {

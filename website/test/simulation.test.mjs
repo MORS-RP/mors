@@ -11,8 +11,8 @@ import {
   visualSource,
   formField,
 } from '../src/studio/recipe.mjs';
-import { optionsFor } from '../src/studio/fields.mjs';
-import { examples, keyStory, replay, previewPrompt } from '../src/studio/simulation.mjs';
+import { optionsFor } from './support/fields.mjs';
+import { examples, keyStory, replay, previewPrompt } from './support/simulation.mjs';
 import { parse } from '../src/studio/validate.mjs';
 
 const recipe = () => visualSource(starter());

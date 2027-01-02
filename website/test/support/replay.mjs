@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
-import { simulator } from './local.mjs';
-import { fieldMap, testRules } from './recipe.mjs';
-import { computed, scanning } from './calculations.mjs';
+import { simulator } from '../../src/studio/local.mjs';
+import { fieldMap, testRules } from '../../src/studio/recipe.mjs';
+import { computed, scanning } from '../../src/studio/calculations.mjs';
 export const contextValues = (recent, scene) => ({
   player_name: recent.slice(-2).findLast((m) => m.role === 'user')?.name ?? '',
   player_line: recent.slice(-2).findLast((m) => m.role === 'user')?.text ?? '',

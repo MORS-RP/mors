@@ -404,7 +404,7 @@ export function compileFlow(doc, flow) {
 
 // JSON objects may be reordered by other tools. Arrays (including steps and ME
 // argument lists) remain ordered, and every key and value must still match.
-function sameProgram(a, b) {
+export function sameProgram(a, b) {
   if (a === b) return true;
   if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b))
     return false;
@@ -425,15 +425,26 @@ export function flowSource(doc) {
       doc.inputs?.length === 1 &&
       doc.inputs[0].from === 'history' &&
       doc.inputs[0].id === 'recent' &&
-      Object.keys(doc.inputs[0]).every((key) => ['id', 'from', 'last'].includes(key)) &&
+      Object.keys(doc.inputs[0]).every((key) => ['id', 'from', 'last', 'roles', 'tokens'].includes(key)) &&
       Object.keys(doc.trigger).every((key) => ['phase', 'every', 'wait_ms'].includes(key))
     )
       return flow;
   } catch {}
 }
 
+// Match the host's whole-message budget, counting Unicode code points.
+export function readHistory(rows, input) {
+  const recent = rows.filter((m) => !input.roles || input.roles.includes(m.role)).slice(-(input.last || 20));
+  let left = input.tokens ?? Infinity;
+  for (let i = recent.length - 1; i >= 0; i--) {
+    left -= Math.ceil(Array.from(recent[i].text).length / 4);
+    if (left < 0) return recent.slice(i + 1);
+  }
+  return recent;
+}
+
 // Rehearsal supplies only test answers and invokes no provider.
-export function tryFlow(doc, turns) {
+export function tryFlow(doc, turns, sources = new Map()) {
   const flow = flowSource(doc);
   if (!flow) throw Error('Open a visual flow to run a test.');
   const errors = flowProblems(flow);
@@ -443,11 +454,22 @@ export function tryFlow(doc, turns) {
     records = new Map(),
     history = [];
   const snapshots = [];
+  const readers = new Map();
+  for (const [id, source] of sources) {
+    const data = generated.memory.data;
+    readers.set(
+      id,
+      evaluateGenerated(generated.memory.functions, {
+        ...data,
+        flow: { ...data.flow, prefix: source.prefix },
+      }),
+    );
+  }
   for (const [index, turn] of turns.entries()) {
     if (turn.user) history.push({ role: 'user', text: turn.user });
     if (doc.trigger.phase !== 'before') history.push({ role: 'assistant', text: turn.reply || '' });
     const rows = () => Array.from(records, ([id, value]) => ({ id, value }));
-    const recent = history.slice(-(doc.inputs[0].last || 20));
+    const recent = readHistory(history, doc.inputs[0]);
     const steps = {},
       requests = {},
       ctx = { rows: rows(), recent, steps };
@@ -456,8 +478,11 @@ export function tryFlow(doc, turns) {
     if (doc.trigger.phase === 'manual' || (index + 1) % (doc.trigger.every || 1) === 0) {
       for (const s of doc.steps) {
         ctx.step = s.id;
+        const source = sources.get(s.id);
+        ctx.recent = source ? readHistory(history, source.history) : recent;
+        const execute = readers.get(s.id) ?? run;
         if (s.do === 'ask') {
-          const prepared = run('prepare', ctx);
+          const prepared = execute('prepare', ctx);
           if (prepared.skip) continue;
           requests[s.id] = prepared.prompt;
           const answer = turn.answers?.[s.id];
@@ -472,7 +497,7 @@ export function tryFlow(doc, turns) {
                 '. No changes saved.',
             );
         } else if (s.id === 'save') patch = run(s.call, ctx);
-        else steps[s.id] = run(s.call, ctx);
+        else steps[s.id] = execute(s.call, ctx);
       }
     }
     for (const [id, value] of Object.entries(patch)) records.set(id, value);

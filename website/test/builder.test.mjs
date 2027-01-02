@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { studioStarter, compile, fieldMap, visualSource, problems } from '../src/studio/recipe.mjs';
 import { draftFields } from '../src/studio/data.mjs';
 import { check, parse } from '../src/studio/validate.mjs';
-import { replay } from '../src/studio/simulation.mjs';
-import { trailStarter, trailStory } from '../src/studio/trail.mjs';
-import { examples } from '../src/studio/simulation.mjs';
+import { replay } from './support/simulation.mjs';
+import { trailStarter, trailStory } from './support/trail.mjs';
+import { examples } from './support/simulation.mjs';
 
 const fresh = () => visualSource(studioStarter(true));
 const build = (s) => {

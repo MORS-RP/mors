@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // An editable scenario. No special treatment in the compiler or runner.
-import { studioStarter, compile, fieldMap } from './recipe.mjs';
-import { draftFields } from './data.mjs';
+import { studioStarter, compile, fieldMap } from '../../src/studio/recipe.mjs';
+import { draftFields } from '../../src/studio/data.mjs';
 export function trailStarter() {
   const doc = studioStarter(true),
     s = doc.memory.data.studio;

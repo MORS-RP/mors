@@ -4,7 +4,6 @@ export const escape = (value) =>
     /[&<>"']/g,
     (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch],
   );
-export const mapNames = (a) => Object.fromEntries(a.map((x) => [x, x]));
 export const pretty = (x) => JSON.stringify(x, null, 2);
 export const $ = (id) => document.getElementById(id);
 export function widgets() {
@@ -67,7 +66,6 @@ export function widgets() {
         '"' +
         basic +
         (options.max ? ' maxlength="' + options.max + '"' : '') +
-        (options.code ? ' class="code" spellcheck="false"' : '') +
         '>' +
         escape(value) +
         '</textarea>'
@@ -106,10 +104,6 @@ export function widgets() {
     edits.clear();
   }
   return { button, select, input, toggle, label, render };
-}
-export function shift(list, index, delta) {
-  const next = index + delta;
-  if (next >= 0 && next < list.length) list.splice(next, 0, ...list.splice(index, 1));
 }
 export function saveFile(doc) {
   const url = URL.createObjectURL(new Blob([pretty(doc) + '\n'], { type: 'application/json' }));

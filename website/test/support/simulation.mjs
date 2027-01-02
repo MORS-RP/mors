@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Test data belongs to the editor session. It never lives in memory.data or the export.
-import { historical, eventKinds, scanning } from './calculations.mjs';
+import { historical, eventKinds, scanning } from '../../src/studio/calculations.mjs';
 import { replayWorkflow } from './replay.mjs';
-import { conditionsFor, extraInputs, titleKey } from './data.mjs';
-import { checkGroup, blankRow, fieldMap, testRules, fold, matchesCondition, modelField } from './recipe.mjs';
+import { conditionsFor, extraInputs, titleKey } from '../../src/studio/data.mjs';
+import { checkGroup, blankRow, fieldMap, testRules, fold, matchesCondition, modelField } from '../../src/studio/recipe.mjs';
 
 export function keyStory() {
   return [

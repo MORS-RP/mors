@@ -2,7 +2,7 @@
 import Ajv from 'ajv/dist/2020.js';
 import agent from '../../../schemas/agents/0.2/schema.json' with { type: 'json' };
 import state from '../../../schemas/state/0.1/schema.json' with { type: 'json' };
-import { flowSource, flowProblems } from './flow.mjs';
+import { flowSource, flowProblems, sameProgram } from './flow.mjs';
 import { problems, visualSource } from './recipe.mjs';
 
 const schema = new Ajv({ strict: false, validateFormats: false, ownProperties: true })
@@ -123,6 +123,50 @@ export function check(doc) {
       );
     for (const step of doc.steps.filter((s) => s.do === 'ask'))
       ensure(Object.hasOwn(doc.models ?? {}, step.role), 'Missing model role for ' + step.id + '.');
+    ensure(
+      doc.trigger.phase === 'after' || !doc.inputs?.some((i) => i.from === 'active_lore'),
+      'Active lore requires an after-reply trigger.',
+    );
+    const scopes = new Map(),
+      channels = new Set((doc.outputs ?? []).filter((o) => o.kind === 'channel').map((o) => o.name));
+    for (const { scope, program, reuse, bindings } of doc.memories ?? []) {
+      ensure(
+        safe(scope) &&
+          !scopes.has(scope) &&
+          program.id === doc.id &&
+          program.key === doc.key &&
+          sameProgram(program.trigger, doc.trigger),
+        'Check the scope, identity and trigger of ' + scope + '.',
+      );
+      const problems = check(program);
+      ensure(!problems.length, scope + ' · ' + problems[0]);
+      const name = program.outputs[0].name;
+      ensure(!channels.has(name), 'Repeated channel · ' + name);
+      channels.add(name);
+      ensure(Object.keys(bindings ?? {}).every(safe), 'Invalid binding.');
+      if (reuse) {
+        const owner = scopes.get(reuse);
+        ensure(
+          owner &&
+            !owner.reuse &&
+            program.steps.length === 1 &&
+            program.steps[0].do === 'ask' &&
+            program.steps[0].answer === 'text' &&
+            !program.memory.functions.gate &&
+            !owner.program.memory.functions.gate &&
+            sameProgram(program.steps, owner.program.steps) &&
+            !program.steps[0].when &&
+            !program.steps[0].system?.includes('{{') &&
+            !program.steps[0].prompt.includes('{{') &&
+            sameProgram(
+              program.inputs?.find((i) => i.from === 'history'),
+              owner.program.inputs?.find((i) => i.from === 'history'),
+            ),
+          'Check the shared question in ' + scope + '.',
+        );
+      }
+      scopes.set(scope, { program, reuse });
+    }
     const mem = doc.memory;
     if (mem) {
       ensure(

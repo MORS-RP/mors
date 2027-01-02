@@ -13,9 +13,10 @@ import {
   visualSource,
 } from '../src/studio/recipe.mjs';
 import { check, limit, parse } from '../src/studio/validate.mjs';
-import { keyStory, replay } from '../src/studio/simulation.mjs';
+import { keyStory, replay } from './support/simulation.mjs';
 import { escape, pretty } from '../src/studio/ui.mjs';
 import profiles from '../../tests/agents/0.2/profiles.json' with { type: 'json' };
+import canonGuard from '../../examples/agents/0.2/Canon Guard.mors.agent.json' with { type: 'json' };
 import promises from '../../examples/agents/0.2/Promises.mors.agent.json' with { type: 'json' };
 
 test('both starters round-trip without a model, sample dialogue or host-specific extensions', () => {
@@ -109,4 +110,12 @@ test('schema and binding errors block export', () => {
     mutation(doc);
     assert.throws(() => parse(pretty(doc)));
   }
+});
+
+test('Core agent round-trip preserves active lore and rejects incompatible triggers', () => {
+  const agent = parse(pretty(canonGuard));
+  assert.deepEqual(agent, canonGuard);
+  assert.equal(visualSource(agent), null);
+  agent.trigger.phase = 'before';
+  assert.match(check(agent)[0], /after-reply/);
 });
