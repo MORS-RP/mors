@@ -1,0 +1,37 @@
+{
+  "name": "The locked carriage",
+  "player": "Lea",
+  "character": "Ada",
+  "turns": [
+    {
+      "user": "Why is the carriage locked?",
+      "reply": "I will bring the key at dawn.",
+      "changes": [
+        {
+          "op": "add",
+          "who": "Ada",
+          "to": "Lea",
+          "task": "Bring back the brass key",
+          "due": "at dawn",
+          "quote": "I will bring the key at dawn."
+        }
+      ],
+      "tab": 0,
+      "state": "Open"
+    },
+    {
+      "user": "Open the carriage.",
+      "reply": "Ada handed over the key.",
+      "changes": [
+        {
+          "op": "update",
+          "id": "P1",
+          "status": "kept",
+          "quote": "Ada handed over the key."
+        }
+      ],
+      "tab": 2,
+      "state": "Kept"
+    }
+  ]
+}

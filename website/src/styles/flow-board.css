@@ -1,0 +1,656 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#agent-studio {
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--sl-nav-height));
+  min-height: 570px;
+}
+#agent-studio #editor {
+  flex: 1;
+  min-height: 0;
+}
+#agent-studio .flow-shell {
+  height: 100%;
+  min-height: 0;
+}
+#agent-studio.board-focus {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  height: 100dvh;
+  overflow: auto;
+}
+html:has(#agent-studio.board-focus) {
+  overflow: hidden;
+}
+#agent-studio .flow-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(284px, 24vw, 355px);
+  isolation: isolate;
+}
+#agent-studio .canvas-pane {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+}
+#agent-studio .flow-shell svg:not(.flow-wires),
+#agent-studio .pick-card svg {
+  height: 19px;
+  width: 19px;
+  flex-shrink: 0;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#agent-studio .graph-bar,
+#agent-studio .flow-footer,
+#agent-studio .card-tabs,
+#agent-studio .graph-bar > div,
+#agent-studio .view-tools,
+#agent-studio .inspector-kind {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+#agent-studio .graph-bar {
+  padding: 10px 16px;
+  gap: 5px;
+  border-bottom: 1px solid var(--line);
+  min-height: 59px;
+}
+#agent-studio .graph-bar > div {
+  color: var(--blue);
+  flex: 1;
+}
+#agent-studio #board-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sub);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border-left: 1px solid var(--line);
+  padding-left: 12px;
+}
+#agent-studio .graph-bar button {
+  white-space: nowrap;
+  padding: 7px 11px;
+  font-size: 13px;
+}
+#agent-studio .graph-bar button:not(.solid) {
+  color: var(--sub);
+}
+#agent-studio #flow-view {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  background: radial-gradient(
+      circle,
+      color-mix(in srgb, var(--blue) 16%, transparent) 1px,
+      transparent 1.15px
+    )
+    color-mix(in srgb, var(--stage) 44%, var(--paper));
+  outline-offset: -2px;
+}
+#agent-studio #flow-view:active {
+  cursor: grabbing;
+}
+#agent-studio #flow-world {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  width: 1px;
+  height: 1px;
+}
+#agent-studio .flow-wires {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+#agent-studio .cat-source {
+  --tone: #3881d7;
+}
+#agent-studio .cat-model {
+  --tone: #d47721;
+}
+#agent-studio .cat-track {
+  --tone: #625bdd;
+}
+#agent-studio .cat-check {
+  --tone: #ad59ae;
+}
+#agent-studio .cat-store {
+  --tone: #159781;
+}
+#agent-studio .cat-output {
+  --tone: #248d4e;
+}
+#agent-studio .flow-wires path {
+  stroke: color-mix(in srgb, var(--tone) 65%, var(--line));
+  fill: none;
+  stroke-width: 1.7;
+  vector-effect: non-scaling-stroke;
+}
+#agent-studio .flow-wires .lit {
+  stroke: var(--tone);
+  stroke-width: 2.25;
+}
+#agent-studio #flow-drag {
+  stroke: var(--blue);
+  stroke-dasharray: 6 4;
+}
+#agent-studio .graph-node {
+  position: absolute;
+  background: var(--paper);
+  border-radius: 11px;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 4px 9px #0e165b11,
+    0 1px 3px #11175813;
+  cursor: move;
+}
+#agent-studio .graph-node.chosen {
+  box-shadow:
+    0 0 0 2px var(--blue),
+    0 0 0 6px color-mix(in srgb, var(--blue) 9%, transparent),
+    0 7px 20px #1117581a;
+  z-index: 1;
+}
+#agent-studio .graph-node button.node-head {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 5px 10px;
+  width: 100%;
+  height: 46px;
+  color: var(--ink);
+  text-align: left;
+  border-radius: 11px 11px 0 0;
+  background: color-mix(in srgb, var(--tone) 7%, var(--paper));
+  border-bottom: 1px solid color-mix(in srgb, var(--tone) 19%, var(--paper));
+  cursor: move;
+}
+#agent-studio .node-head svg {
+  color: var(--tone);
+}
+#agent-studio .node-head span {
+  flex: 1;
+}
+#agent-studio .node-head :is(b, em) {
+  font-weight: 800;
+  font-size: 14px;
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#agent-studio .node-head em {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sub);
+  font-style: normal;
+}
+#agent-studio .node-head strong {
+  border-radius: 50%;
+  background: #ffdfaa;
+  color: #744202;
+  width: 17px;
+  font-size: 12px;
+  text-align: center;
+}
+#agent-studio .graph-node button.pin {
+  position: absolute;
+  display: flex;
+  padding: 0;
+  gap: 6px;
+  max-width: 57%;
+  border-radius: 4px;
+  height: 26px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  justify-content: flex-start;
+  cursor: crosshair;
+  outline-offset: -1px;
+}
+#agent-studio .pin span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#agent-studio .pin.in {
+  left: -7px;
+}
+#agent-studio .pin.out {
+  right: -7px;
+  flex-direction: row-reverse;
+}
+#agent-studio .pin i {
+  width: 14px;
+  height: 14px;
+  border: 2.5px solid var(--tone);
+  flex-shrink: 0;
+  border-radius: 100%;
+  background: var(--paper);
+  box-shadow: 0 0 0 2px var(--paper);
+}
+#agent-studio .pin.bool i {
+  transform: rotate(45deg) scale(0.8);
+  border-radius: 2px;
+}
+#agent-studio .pin.used i {
+  background: var(--tone);
+}
+#agent-studio .pin:is(:hover, .armed, .possible) i {
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--blue) 20%, transparent);
+  border-color: var(--blue);
+}
+#agent-studio .pin:is(.armed, .possible) i {
+  background: var(--blue);
+}
+#agent-studio .view-tools {
+  position: absolute;
+  right: 16px;
+  bottom: 15px;
+  gap: 3px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 3px;
+  box-shadow: 0 3px 8px #19184c0d;
+  cursor: default;
+}
+#agent-studio .view-tools button {
+  height: 31px;
+  width: 32px;
+  padding: 0;
+  font-size: 18px;
+}
+#agent-studio #flow-scale {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--muted);
+  min-width: 40px;
+  text-align: center;
+}
+#agent-studio #flow-hint {
+  position: absolute;
+  bottom: 20px;
+  left: 16px;
+  color: var(--sub);
+  font-size: 12px;
+  max-width: calc(100% - 205px);
+  pointer-events: none;
+  background: var(--paper);
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+#agent-studio .flow-footer {
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+  padding: 8px 16px;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--sub);
+}
+#agent-studio #board-status {
+  display: block;
+  color: var(--ok);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  padding: 4px 0;
+  text-align: left;
+}
+#agent-studio #board-status:before {
+  content: '✓ ';
+  font-weight: 900;
+}
+#agent-studio #board-status.needs {
+  color: var(--sub);
+}
+#agent-studio #board-status.needs:before {
+  content: '○ ';
+}
+#agent-studio #call-count {
+  flex-shrink: 0;
+}
+#agent-studio .board-welcome {
+  position: absolute;
+  top: 48%;
+  left: 50%;
+  width: min(380px, 92%);
+  transform: translate(-50%, -50%);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: 0 6px 36px #161b670e;
+  padding: clamp(16px, 2.2vw, 30px);
+  display: grid;
+  justify-items: center;
+  gap: 13px;
+  text-align: center;
+  cursor: default;
+}
+#agent-studio .board-welcome > svg {
+  width: 44px;
+  height: 44px;
+  color: var(--blue);
+  background: var(--stage);
+  padding: 10px;
+  border-radius: 14px;
+}
+#agent-studio .board-welcome small {
+  margin-top: 5px;
+}
+#agent-studio .board-welcome > div {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+#agent-studio .board-welcome button.outline {
+  font-size: 13px;
+}
+#agent-studio .card-side {
+  border-left: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+#agent-studio .card-tabs {
+  min-height: 59px;
+  border-bottom: 1px solid var(--line);
+  gap: 4px;
+  padding: 10px 14px;
+}
+#agent-studio .card-tabs button {
+  flex: 1;
+  color: var(--sub);
+}
+#agent-studio .card-tabs .is-active {
+  background: var(--stage);
+  color: var(--blue);
+}
+#agent-studio #flow-inspector {
+  padding: 18px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#agent-studio #flow-inspector .stack {
+  display: flex;
+  flex-flow: column;
+  gap: 13px;
+}
+#agent-studio .inspector-kind {
+  color: var(--ink);
+  font-size: 18px;
+  font-family: var(--mors-heading-font);
+}
+#agent-studio .inspector-kind svg {
+  color: var(--tone);
+}
+#agent-studio .graph-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+#agent-studio .graph-details summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--blue);
+}
+#agent-studio .graph-details[open] summary {
+  margin-bottom: 10px;
+}
+#agent-studio :is(.flow-help, .answer-box, .try-box) {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--stage) 46%, var(--paper));
+}
+#agent-studio :is(.flow-help, .try-box, #board-preview) {
+  display: grid;
+  gap: 10px;
+}
+#agent-studio .try-box {
+  white-space: pre-wrap;
+  font-size: 14px;
+}
+#agent-studio .try-box meter {
+  width: 100%;
+  height: 12px;
+  accent-color: var(--ok);
+}
+#agent-studio .slot {
+  color: var(--blue);
+  font-size: 12px;
+  padding: 4px 8px;
+  background: var(--stage);
+  border-radius: 6px;
+}
+#agent-studio .turns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#agent-studio .turns button {
+  min-width: 32px;
+  padding: 5px 7px;
+}
+#agent-studio .flow-actions {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+#agent-studio .card-menu {
+  display: grid;
+  gap: 5px;
+}
+#agent-studio .card-menu [hidden] {
+  display: none;
+}
+#agent-studio .card-menu small {
+  margin-top: 12px;
+}
+#agent-studio button.pick-card {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 14px;
+  padding: 9px 10px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  justify-content: flex-start;
+}
+#agent-studio button.pick-card span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#agent-studio button.pick-card em {
+  margin-left: auto;
+  color: var(--blue);
+  font-style: normal;
+  font-weight: 700;
+}
+#agent-studio button.pick-card b {
+  display: block;
+  color: var(--ink);
+  font-size: 15px;
+}
+#agent-studio .pick-card svg {
+  color: var(--tone);
+}
+@media (max-width: 1100px) {
+  #agent-studio #board-title {
+    display: none;
+  }
+  #agent-studio .studio-bar {
+    padding: 9px 14px;
+  }
+  #agent-studio .studio-tools button.outline,
+  #agent-studio .studio-tools button.solid {
+    padding: 7px 10px;
+  }
+}
+@media (max-width: 860px) {
+  #agent-studio .flow-shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(380px, 58dvh) auto;
+    height: auto;
+  }
+  #agent-studio,
+  #agent-studio :is(#editor, .flow-shell) {
+    height: auto;
+    min-height: 0;
+  }
+  #agent-studio .card-side {
+    border-top: 1px solid var(--line);
+    border-left: none;
+  }
+  #agent-studio.board-focus {
+    height: 100dvh;
+  }
+  #agent-studio .graph-bar {
+    padding: 7px;
+    gap: 1px;
+  }
+  #agent-studio .graph-bar button {
+    padding: 6px 9px;
+  }
+  #agent-studio #flow-hint {
+    display: none;
+  }
+  #agent-studio .flow-footer {
+    padding: 7px;
+    gap: 6px;
+  }
+  #agent-studio #call-count {
+    font-size: 11px;
+  }
+  #agent-studio .board-welcome {
+    padding: 12px;
+    gap: 8px;
+  }
+  #agent-studio .board-welcome > svg {
+    display: none;
+  }
+  #agent-studio .view-tools {
+    bottom: 6px;
+    right: 6px;
+  }
+  #agent-studio #flow-view:has(.board-welcome) .view-tools {
+    display: none;
+  }
+}
+
+#agent-studio .flow-shell .board-welcome > svg:not(.flow-wires) {
+  width: 48px;
+  height: 48px;
+}
+#agent-studio .graph-node .node-head b {
+  text-align: left;
+}
+#agent-studio .graph-node button.pin {
+  max-width: 52%;
+  height: 25px;
+}
+#agent-studio .graph-node button.pin:hover {
+  background: var(--stage);
+}
+#agent-studio #validation:not(.bad):not([title^='Schema']) {
+  color: var(--sub);
+}
+#agent-studio .graph-node .pin.out span {
+  text-align: right;
+}
+#agent-studio #flow-world .graph-node .node-head span {
+  display: block;
+}
+
+html:has(#agent-studio.board-focus) .page > :is(header.header, nav.sidebar) {
+  display: none;
+}
+#agent-studio .graph-bar button {
+  flex-shrink: 0;
+}
+#agent-studio .graph-node .pin:is(:hover, :focus-visible) span {
+  overflow: visible;
+  position: relative;
+  z-index: 2;
+  background: var(--stage);
+}
+#agent-studio .flow-shell .card-tabs button:focus-visible {
+  outline: 2px solid var(--blue);
+}
+
+#agent-studio .tracing #flow-lines path:not(.traced) {
+  opacity: 0.22;
+}
+#agent-studio #flow-lines path.traced {
+  stroke: var(--blue);
+  stroke-width: 3;
+}
+#agent-studio .graph-node .pin.traced {
+  color: var(--blue);
+  background: var(--stage);
+}
+#agent-studio .graph-node .pin.traced i {
+  background: var(--blue);
+  border-color: var(--blue);
+}
+
+#agent-studio #board-answers[hidden],
+#agent-studio #board-answers:empty {
+  display: none;
+}
+#agent-studio .record-sample .between {
+  align-items: baseline;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  gap: 4px;
+}
+#agent-studio .record-sample .between span {
+  font-size: 12px;
+}
+#agent-studio .record-sample.just-saved {
+  border-color: var(--ok);
+}
+#agent-studio .flow-outcome {
+  border-left: 3px solid var(--blue);
+}
+
+#agent-studio .journal-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+#agent-studio .journal-counts b {
+  flex: 1 1 auto;
+  padding: 5px 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-radius: 7px;
+  text-align: center;
+  font-size: 12px;
+  background: color-mix(in srgb, var(--stage) 65%, var(--paper));
+}
+#agent-studio .record-sample summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--blue);
+}

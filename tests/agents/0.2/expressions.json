@@ -1,0 +1,152 @@
+[
+  {
+    "id": "empty-list",
+    "context": {"x":[]},
+    "logic": {"source":"has(ctx.x)","expect":false},
+    "me": {"body":["bool","$ctx.x"],"expect":true}
+  },
+  {
+    "id": "empty-map",
+    "context": {"x":{}},
+    "logic": {"source":"has(ctx.x)","expect":false},
+    "me": {"body":["bool","$ctx.x"],"expect":true}
+  },
+  {
+    "id": "zero-text",
+    "context": {"x":"0"},
+    "logic": {"source":"has(ctx.x)","expect":false},
+    "me": {"body":["bool","$ctx.x"],"expect":true}
+  },
+  {
+    "id": "false-text",
+    "context": {"x":"false"},
+    "logic": {"source":"has(ctx.x)","expect":false},
+    "me": {"body":["bool","$ctx.x"],"expect":true}
+  },
+  {
+    "id": "equal-number",
+    "context": {"x":"01"},
+    "logic": {"source":"ctx.x == 1","expect":true},
+    "me": {"body":["=","$ctx.x",1],"expect":false}
+  },
+  {
+    "id": "equal-lists",
+    "context": {"x":[1]},
+    "logic": {"source":"ctx.x == [1]","expect":true},
+    "me": {"body":["=","$ctx.x",["list",1]],"expect":false}
+  },
+  {
+    "id": "choose-id",
+    "context": {"x":null},
+    "logic": {"source":"ctx.x or 'P1'","expect":true},
+    "me": {"body":["or","$ctx.x","P1"],"expect":"P1"}
+  },
+  {
+    "id": "id-present",
+    "context": {"x":"P7"},
+    "logic": {"source":"ctx.x or 'P1'","expect":true},
+    "me": {"body":["or","$ctx.x","P1"],"expect":"P7"}
+  },
+  {
+    "id": "conjunction",
+    "context": {"x":"Ada"},
+    "logic": {"source":"ctx.x and 'key'","expect":true},
+    "me": {"body":["and","$ctx.x","key"],"expect":"key"}
+  },
+  {
+    "id": "unicode-size",
+    "context": {"x":"🍒"},
+    "logic": {"source":"len(ctx.x)","expect":1},
+    "me": {"body":["size","$ctx.x"],"expect":2}
+  },
+  {
+    "id": "unicode-chars",
+    "context": {"x":"🍒"},
+    "logic": {"source":"len(ctx.x)","expect":1},
+    "me": {"body":["chars","$ctx.x"],"expect":1}
+  },
+  {
+    "id": "missing",
+    "context": {"x":{}},
+    "logic": {"source":"ctx.x.flag","expect":null},
+    "me": {"body":"$ctx.x.flag","absent":true}
+  },
+  {
+    "id": "key-with-false",
+    "context": {"x":{"flag":false}},
+    "logic": {"source":"'flag' in ctx.x","expect":true},
+    "me": {"body":["has","$ctx.x","flag"],"expect":true}
+  },
+  {
+    "id": "numeric-member",
+    "context": {"x":["01"]},
+    "logic": {"source":"1 in ctx.x","expect":true},
+    "me": {"body":["contains","$ctx.x",1],"expect":false}
+  },
+  {
+    "id": "uppercase",
+    "context": {"x":"moon"},
+    "logic": {"source":"upper(ctx.x)","expect":"MOON"},
+    "me": {"body":["upper","$ctx.x"],"expect":"MOON"}
+  },
+  {
+    "id": "zero-id",
+    "context": {"x":"0"},
+    "logic": {"source":"ctx.x or 'P1'","expect":true},
+    "me": {"body":["or","$ctx.x","P1"],"expect":"0"}
+  },
+  {
+    "id": "null",
+    "context": {"x":{"flag":null}},
+    "logic": {"source":"ctx.x.flag","expect":null},
+    "me": {"body":"$ctx.x.flag","expect":null}
+  },
+  {
+    "id": "false-field",
+    "context": {"x":{"flag":false}},
+    "logic": {"source":"ctx.x.flag","expect":false},
+    "me": {"body":"$ctx.x.flag","expect":false}
+  },
+  {
+    "id": "ordered-text",
+    "context": {"x":"10"},
+    "logic": {"source":"ctx.x < '2'","expect":false},
+    "me": {"body":["<","$ctx.x","2"],"expect":true}
+  },
+  {
+    "id": "id-as-key",
+    "context": {"x":{"01":"old","1":"new"}},
+    "logic": {"source":"get(ctx.x, '01')","expect":"old"},
+    "me": {"body":["get","$ctx.x","01"],"expect":"old"}
+  },
+  {
+    "id": "zero-fallback",
+    "context": {"x":0},
+    "logic": {"source":"default(ctx.x, 8)","expect":0},
+    "me": {"body":["coalesce","$ctx.x",8],"expect":0}
+  },
+  {
+    "id": "empty-fallback",
+    "context": {"x":""},
+    "logic": {"source":"default(ctx.x, 'Ada')","expect":"Ada"},
+    "me": {"body":["coalesce","$ctx.x","Ada"],"expect":""}
+  },
+  {
+    "id": "text-is-data",
+    "context": {"x":"{{ char }}"},
+    "logic": {"source":"ctx.x","expect":"{{ char }}"},
+    "me": {"body":"$ctx.x","expect":"{{ char }}"}
+  },
+  {
+    "id": "array-is-data",
+    "context": {"x":["@next","P2"]},
+    "logic": {"source":"ctx.x","expect":["@next","P2"]},
+    "me": {"body":"$ctx.x","expect":["@next","P2"]}
+  },
+  {
+    "id": "ordered-keys",
+    "context": {"x":{"z":1,"a":2}},
+    "logic": {"source":"keys(ctx.x)","expect":["a","z"]},
+    "me": {"body":["keys","$ctx.x"],"expect":["z","a"]}
+  }
+]

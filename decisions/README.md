@@ -10,3 +10,6 @@
 - [0008](./0008-logic-module.md): MORS Logic is its own module
 - [0009](./0009-state-module.md): MORS State is its own module
 - [0010](./0010-chat-module.md): MORS Chat: one portable file for a chat
+- [0011](./0011-code-in-agents.md): Code in agents: an optional, sandboxed pure function (draft)
+- [0012](./0012-agent-updates.md) Updating agents with compatible Memory (draft)
+- [0013](./0013-memory-expression-values.md) Shared value rules for Logic and Memory Expressions (accepted direction)

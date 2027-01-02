@@ -127,7 +127,8 @@ def check_documents(validators):
         if not isinstance(doc, dict):
             continue
         fmt, version = doc.get("format"), doc.get("version")
-        module = {"mors.preset": "preset", "mors.lore": "lore", "mors.trace": "trace", "mors.state": "state", "mors.chat": "chat"}.get(fmt)
+        module = {"mors.preset": "preset", "mors.lore": "lore", "mors.trace": "trace", "mors.state": "state", "mors.chat": "chat",
+                  "mors.agent": "agents"}.get(fmt)
         if module is None:
             fail(f"{rel(path)}: unknown format {fmt!r}")
             continue
@@ -876,6 +877,111 @@ def check_logic_table():
             seen.add(rid)
 
 
+def check_memory_expressions(validators):
+    """Check the input contract of the paired Logic and ME cases without executing either language."""
+    path = os.path.join(ROOT, "tests", "agents", "0.2", "expressions.json")
+    cases = load(path)
+    if not isinstance(cases, list) or not cases:
+        fail("Agents 0.2: expected expression cases")
+        return
+    seen = set()
+    for i, case in enumerate(cases):
+        label = f"Agents 0.2 expression case {i}"
+        if not isinstance(case, dict) or set(case) != {"id", "context", "logic", "me"}:
+            fail(f"{label}: expected id, context, logic and me")
+            continue
+        key, logic, me = case["id"], case["logic"], case["me"]
+        if not isinstance(key, str) or not re.fullmatch(r"[a-z][a-z0-9-]*", key) or key in seen:
+            fail(f"{label}: invalid or duplicate ID")
+            continue
+        seen.add(key)
+        if not isinstance(case["context"], dict):
+            fail(f"{label}: context must be an object")
+        if (not isinstance(logic, dict) or set(logic) != {"source", "expect"}
+                or not isinstance(logic["source"], str) or not logic["source"].strip()):
+            fail(f"{label}: expected a Logic expression and result")
+        if (not isinstance(me, dict) or set(me) not in ({"body", "expect"}, {"body", "absent"})
+                or ("absent" in me and me["absent"] is not True)):
+            fail(f"{label}: expected an ME body and either expect or absent=true")
+            continue
+        doc = load(os.path.join(ROOT, "examples", "agents", "0.2", "Promises.mors.agent.json"))
+        doc["memory"]["functions"]["probe"] = {"params": ["ctx"], "body": me["body"]}
+        if not validators[("agents", "0.2")].is_valid(doc):
+            fail(f"{label}: probe creates an invalid example")
+
+
+def check_agent_profile_cases(validators):
+    cases = load(os.path.join(ROOT, "tests", "agents", "0.2", "profiles.json"))
+    base = os.path.join(ROOT, "examples", "agents", "0.2", "Promises.mors.agent.json")
+    validator = validators[("agents", "0.2")]
+    for case in cases:
+        doc = load(base)
+        path = case["path"]
+        if path:
+            target = doc
+            for key in path[:-1]:
+                target = target[key]
+            target[path[-1]] = case["value"]
+        if validator.is_valid(doc) != (case["expect"] != "schema"):
+            fail(f"Agents 0.2 case {case['id']}: wrong structural result")
+
+
+def check_agent_update_cases(validators):
+    """Build both sides of each 0.2 update. The host checks compatibility and storage semantics."""
+    cases = load(os.path.join(ROOT, "tests", "agents", "0.2", "updates.json"))
+    if not isinstance(cases, list) or not cases:
+        fail("Agents 0.2: expected update cases")
+        return
+    validator = validators[("agents", "0.2")]
+    folder = os.path.join(ROOT, "examples", "agents", "0.2")
+    seen = set()
+    for case in cases:
+        name = case.get("id") if isinstance(case, dict) else None
+        if not isinstance(name, str) or not re.fullmatch(r"update-[a-z0-9-]+", name) or name in seen:
+            fail(f"Agents 0.2: invalid or repeated update case id {name!r}")
+            continue
+        seen.add(name)
+        base = case.get("base", "Promises")
+        if not isinstance(base, str) or not re.fullmatch(r"[a-zA-Z0-9 _-]+", base):
+            fail(f"{name}: expected an example name")
+            continue
+        try:
+            docs = []
+            for side in ("before", "after"):
+                doc = load(os.path.join(folder, base + ".mors.agent.json"))
+                for edit in case.get(side, []):
+                    *parents, key = edit["path"]
+                    target = doc
+                    for part in parents:
+                        target = target[part]
+                    if edit.get("remove") is True and "value" not in edit:
+                        del target[key]
+                    elif "remove" not in edit:
+                        target[key] = edit["value"]
+                    else:
+                        raise ValueError("use either value or remove")
+                if not validator.is_valid(doc):
+                    fail(f"{name}: {side} must be a valid 0.2 document")
+                docs.append(doc)
+            before, after = docs
+            expected = case["expect"]
+            match = all(before[k] == after[k] for k in ("id", "key"))
+            status = "mismatch" if not match else "unchanged" if before == after else "update"
+            if expected["status"] != status:
+                fail(f"{name}: inconsistent update status")
+            if status == "update" and expected["memory"] not in (
+                "none", "same", "existing", "compatible", "incompatible"
+            ):
+                fail(f"{name}: unknown Memory outcome")
+            if "changed" in expected:
+                fields = before.keys() | after.keys()
+                changed = {k for k in fields if k not in before or k not in after or before[k] != after[k]}
+                if set(expected["changed"]) != changed:
+                    fail(f"{name}: inconsistent changed fields")
+        except (IndexError, KeyError, TypeError, ValueError) as error:
+            fail(f"{name}: invalid update fixture ({error})")
+
+
 def check_links():
     for md in sorted(glob.glob(os.path.join(ROOT, "**", "*.md"), recursive=True)):
         if f"{os.sep}node_modules{os.sep}" in md or f"{os.sep}website{os.sep}src{os.sep}content{os.sep}docs{os.sep}" in md:
@@ -892,6 +998,9 @@ def check_links():
 def main():
     validators = check_schemas()
     check_documents(validators)
+    check_memory_expressions(validators)
+    check_agent_profile_cases(validators)
+    check_agent_update_cases(validators)
     check_state_fragments(validators)
     check_chats(validators)
     check_fixtures()
@@ -903,7 +1012,7 @@ def main():
         for p in problems:
             print("  -", p)
         return 1
-    print(f"ok: {len(validators)} schemas, examples, chats, fixtures, the State and Lore 0.2 cases, the Logic table and links")
+    print(f"ok: {len(validators)} schemas, examples, chats, fixtures, the State, Lore 0.2 and Agents 0.2 cases, the Logic table and links")
     return 0
 
 

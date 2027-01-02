@@ -1,0 +1,32 @@
+---
+// SPDX-License-Identifier: Apache-2.0
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import '../styles/studio.css';
+import '../styles/flow-board.css';
+---
+<StarlightPage frontmatter={{title:'Agent Studio',description:'Connect cards in Flow, test an agent locally and export a portable MORS Agent 0.2 file.',tableOfContents:false}}>
+  <div id="agent-studio" class="not-content">
+    <div class="studio-bar">
+      <div class="studio-title">
+        <h2>Agent Studio</h2><span class="revision">0.2</span>
+        <button id="library" title="Start a new flow or choose an example"></button>
+        <button id="validation" aria-live="polite"></button>
+      </div>
+      <div class="studio-tools">
+        <button id="new-flow" class="outline">+ Flow</button>
+        <button id="undo" aria-label="Undo" title="Undo">↶</button>
+        <button id="redo" aria-label="Redo" title="Redo">↷</button>
+        <button id="open" class="outline"><svg viewBox="0 0 24 24"><path d="M3 19V5h7l3 3h8v3M3 19l3-8h16l-3 8z"/></svg>Open file</button>
+        <input hidden id="file" type="file" accept=".json,application/json"/>
+        <button id="export" class="solid"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Export JSON</button>
+      </div>
+    </div>
+    <div id="notice" role="status" hidden></div>
+    <section id="editor" aria-label="Flow editor"></section>
+    <dialog id="studio-modal" aria-labelledby="modal-title"></dialog>
+    <noscript>Enable JavaScript to edit agents locally.</noscript>
+  </div>
+</StarlightPage>
+<script>
+  import '../studio/app.mjs';
+</script>

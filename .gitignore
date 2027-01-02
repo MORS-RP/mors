@@ -6,5 +6,6 @@ packages/schemas/preset/
 packages/schemas/trace/
 packages/schemas/state/
 packages/schemas/chat/
+packages/schemas/agents/
 packages/schemas/LICENSE
 *.tgz

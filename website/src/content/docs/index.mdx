@@ -46,8 +46,8 @@ import { Card, CardGrid } from '@astrojs/starlight/components';
     never leaves your computer. [Open the checker](/check/)
   </Card>
   <Card title="Safe to open" icon="seti:lock">
-    MORS files can't carry executable code: their templates use a small, restricted language with no access to your
-    files, network or system. Opening a preset from a stranger can't start a program on your computer.
+    Presets and lorebooks use restricted templates with no direct access to files, networks or the system.
+    Before enabling an agent, review the inputs its host may send to a model.
   </Card>
 </CardGrid>
 
@@ -68,6 +68,10 @@ extension imports MORS presets and lorebooks, keeps their chat state, and shows 
   <Card title="MORS Logic · draft" icon="pencil">
     The small, safe template language that presets and lorebooks share: conditions, values and loops that always
     finish. [Guide](/guides/logic/) · [Specification](/spec/logic/0.1/)
+  </Card>
+  <Card title="MORS Agents 0.2 · draft" icon="open-book">
+    Follow an agent's memory across swipes. See how MORS Memory Expressions turn records into panels and reminders.
+    [Guide](/guides/memory-expressions/) · [Specification](/spec/agents/0.2/)
   </Card>
   <Card title="MORS State · draft" icon="puzzle">
     Story state that presets and lorebooks share, filled from replies and kept right across swipes, edits and branches.

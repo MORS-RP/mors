@@ -22,3 +22,8 @@ roots.
 Nothing changes for implementations: every row and case they passed still passes. Runners read the table from its new
 path and under its new format name. A later change to the language is a MORS Logic revision; a change to what presets
 add is a Preset revision.
+
+**Later clarification.** [Decision 0013](0013-memory-expression-values.md)
+clarifies the scope of the single template language for Agents 0.2 and
+sets the direction for sharing value rules in a future Agents format.
+The original decision above records the scope at adoption.
