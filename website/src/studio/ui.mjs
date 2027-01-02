@@ -66,6 +66,7 @@ export function widgets() {
         options.rows +
         '"' +
         basic +
+        (options.max ? ' maxlength="' + options.max + '"' : '') +
         (options.code ? ' class="code" spellcheck="false"' : '') +
         '>' +
         escape(value) +

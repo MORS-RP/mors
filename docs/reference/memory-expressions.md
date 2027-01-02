@@ -4,7 +4,7 @@ description: Separate expression evaluation from storage, model calls and UI. Re
 ---
 
 This is an implementation guide for the [Agents 0.2 draft](../../spec/agents/0.2/spec.md).
-The [ME chapter](../../spec/agents/0.2/expressions.md) defines observable
+The [ME chapter](../../spec/agents/0.2/spec.md#19-mors-memory-expressions-mors-me) defines observable
 behavior. An implementation can use any language. The JavaScript example
 below uses the existing Agents library.
 
@@ -14,7 +14,8 @@ below uses the existing Agents library.
 | --- | --- | --- |
 | Load | Validate the file, required profiles, authorizations and resource limits. | Check every function body and the call graph, including unreachable branches. |
 | Select | Resolve owner, program, story, branch and selected swipes. Group that path's patches by record ID. | Optional `project` selects the current rows. |
-| Review | Provide only declared inputs and approved context. Decide whether to send a request. | `gate` may skip. `prepare` builds model input. `reduce` checks returned data and proposes a patch. |
+| Local run | Bind only declared inputs and approved context. | A `memory` step calls a unary ME function. The last step returns one atomic patch. |
+| Optional review | Send only the prepared question. | `gate` may skip a run. Pipeline `prepare` can skip an individual question. A standalone ask uses `reduce`. |
 | Commit | Check shape, limits and ownership. Commit atomically on the correct path. | Optional `settle` accounts for whether a direction reached the prompt. |
 | Read | Choose a view, a channel budget or a recipient with permission. | A view source returns fields, `render` returns narrator text, and `publish` produces a limited projection. |
 
@@ -83,8 +84,8 @@ user action. Never expose an arbitrary helper-call endpoint to the client.
 - Use the [recorded scene](../../tests/agents/0.2/Promises.story.json)
   to test preparation, answer validation and replay. Substitute the fixture
   for the provider. Reading a panel or replaying a patch must make zero calls.
-- Exercise [Privacy](../../spec/agents/0.2/privacy.md) and
-  [updates](../../spec/agents/0.2/updates.md) separately. A passing expression
+- Exercise [Privacy](../../spec/agents/0.2/spec.md#21-privacy) and
+  [updates](../../spec/agents/0.2/spec.md#22-updating-an-installed-agent) separately. A passing expression
   test grants no access to a previous installation's rows.
 - When planning a new interpreter, use the [draft migration plan](memory-migration.md)
   to distinguish current results from proposed targets.

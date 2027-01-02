@@ -6,7 +6,7 @@ A future Agents format will share selected value rules with a pinned
 revision of Logic. The target grammar, operator spellings and conversion
 rules remain under review. This decision releases no format and authorizes
 no migration of saved Memory. Every 0.2 file keeps the
-[Agents 0.2 rules](../spec/agents/0.2/expressions.md).
+[Agents 0.2 rules](../spec/agents/0.2/spec.md#19-mors-memory-expressions-mors-me).
 
 ## Problem
 
@@ -26,7 +26,7 @@ document, model output and history stayed identical.
 
 This also affects data. Two records with string keys `"01"` and `"1"`
 must remain distinct even though Logic compares those strings numerically.
-In a [Memory patch](../spec/agents/0.2/memory.md#projection), omitting an
+In a [Memory patch](../spec/agents/0.2/spec.md#183-projection), omitting an
 ID preserves its previous record. A null value at that ID removes it from
 the default projection. Translating a missing read or a failed calculation
 to null could turn a harmless edit into a deletion.

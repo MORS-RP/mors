@@ -123,7 +123,7 @@ an agent's prompt. Use ME for function bodies under `memory.functions`.
 A record containing the text `{{ char }}` keeps that exact text. Reading
 it never starts a second template pass.
 
-The examples here use Agents 0.2. The [language reference](../../spec/agents/0.2/expressions.md)
+The examples here use Agents 0.2. The [language reference](../../spec/agents/0.2/spec.md#19-mors-memory-expressions-mors-me)
 lists the operations. App developers can [replay the example locally](../reference/memory-expressions.md).
 The [draft migration plan](../reference/memory-migration.md) shows how a
 future version could preserve record IDs under shared comparison rules.

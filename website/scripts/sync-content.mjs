@@ -103,7 +103,7 @@ const NOTE = {
   trace: 'Traces explain how a turn was built: which lore, blocks and state reached the prompt the app assembled, and why. This page is for engine developers.',
   state: 'MORS State is how presets and lorebooks remember the story: values that follow swipes and branches, and move with a chat between apps. This is a draft for review (second pass). New to MORS? Read [Presets that remember](/guides/chat-state/) first; this page is for engine developers.',
   chat: 'MORS Chat is a portable file for a roleplay chat: swipes, state and lore records travel with it between apps; each branch is a file of its own, and a bundle carries them all. This is a draft for review (second pass). The [checker](/check/) converts SillyTavern chat files to it and back; this page is for app developers.',
-  'agents/0.2': 'Follow [one promise across two swipes](/guides/memory-expressions/) to see how Memory rules and Panels work together. This chapter is part of the Agents 0.2 draft.',
+  'agents/0.2': 'Follow [one promise across two swipes](/guides/memory-expressions/) to see how Memory rules and Panels work together. This page contains the complete Agents 0.2 draft.',
   // a version's own note, where it needs one
   'lore/0.2': 'MORS Lore 0.2 is a first draft: Lore 0.1 with conditions and effects on chat state (MORS State) and per-chat lore settings. New to MORS? Read [A lorebook that travels](/guides/lorebooks/) first; this page is for engine developers.',
 };

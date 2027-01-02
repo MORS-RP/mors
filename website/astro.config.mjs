@@ -9,6 +9,13 @@ const ajv = fileURLToPath(new URL('./node_modules/ajv', import.meta.url));
 
 export default defineConfig({
   site: process.env.SITE_URL || 'https://docs.mors-rp.org',
+  redirects: {
+    '/spec/agents/0.2/memory/': '/spec/agents/0.2/#18-memory',
+    '/spec/agents/0.2/expressions/': '/spec/agents/0.2/#19-mors-memory-expressions-mors-me',
+    '/spec/agents/0.2/panels/': '/spec/agents/0.2/#20-panels',
+    '/spec/agents/0.2/privacy/': '/spec/agents/0.2/#21-privacy',
+    '/spec/agents/0.2/updates/': '/spec/agents/0.2/#22-updating-an-installed-agent',
+  },
   vite: {
     resolve: { alias: { ajv } },
     optimizeDeps: { include: ['ajv/dist/2020.js'] },
@@ -71,11 +78,6 @@ export default defineConfig({
               items: [
                 { label: '0.1', slug: 'spec/agents/0.1', badge: { text: 'first draft', variant: 'note' } },
                 { label: '0.2', slug: 'spec/agents/0.2', badge: { text: 'draft', variant: 'note' } },
-                { label: 'Memory', slug: 'spec/agents/0.2/memory' },
-                { label: 'MORS Memory Expressions', slug: 'spec/agents/0.2/expressions' },
-                { label: 'Panels', slug: 'spec/agents/0.2/panels' },
-                { label: 'Privacy', slug: 'spec/agents/0.2/privacy' },
-                { label: 'Updating an agent', slug: 'spec/agents/0.2/updates' },
               ],
             },
             {

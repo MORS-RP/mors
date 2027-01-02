@@ -7,7 +7,7 @@ unless a case names another example. No API key, network connection or stochasti
 
 The paired cases in [expressions.json](expressions.json) compare
 [Logic 0.1 revision 2](../../../spec/logic/0.1/spec.md) with
-[ME in Agents 0.2](../../../spec/agents/0.2/expressions.md). They describe
+[ME in Agents 0.2](../../../spec/agents/0.2/spec.md#19-mors-memory-expressions-mors-me). They describe
 current results. The [draft migration plan](../../../docs/reference/memory-migration.md)
 does not change either set of expected values.
 
@@ -78,7 +78,7 @@ must yield no data in a 0.2 receiver.
 
 ## Updating an installation
 
-Use [updates.json](updates.json) with the [update rules](../../../spec/agents/0.2/updates.md).
+Use [updates.json](updates.json) with the [update rules](../../../spec/agents/0.2/spec.md#22-updating-an-installed-agent).
 For each case, make **two independent copies** of the named 0.2 example
 (default `Promises`). Apply `before`, if present, only to the installed copy
 and `after` only to the candidate. Each edit assigns `value` at `path` as in
@@ -133,3 +133,20 @@ inspection must log zero model calls. No preview includes a quote or row.
    same exchange lists do not establish an unchanged disclosure policy.
    With two Core-only recipes, an instruction edit yields `none` and offers
    no Memory copy. A higher call ceiling requires renewed authorization.
+
+## Local projection and optional questions
+
+Load [Lucien](../../../examples/agents/0.2/Lucien.mors.agent.json) with no
+provider or roles. Replay [local.json](local.json) from an empty path.
+Append each nonempty user message and the assistant reply. Run after the
+reply and compare the entire patch including omitted keys. Append that patch
+to the selected swipe before the next turn. Expect six local steps and zero
+model calls, including no fitting or provider setup. Rerunning from the same
+prefix MUST reproduce the same patch. After turn three the first two widgets
+read B and 22. Replace the third turn with an unrelated exchange and those
+widgets must read C+ and 17. Discarding editor metadata must not change results.
+
+For a hybrid implementation, insert an ask before the final step. Prepare
+a skip when no candidate exists. Check that the answer key is absent,
+a valid negative Boolean remains false, and a malformed or truncated answer
+returns no patch. No intermediate value may appear in ordinary trace data.

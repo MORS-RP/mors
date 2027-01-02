@@ -21,5 +21,5 @@ trust decision before running new logic against existing private data.
 **Experience.** Uzvar copies records in local story storage. RoleCall uses
 snapshots with independent writes in a chat and preset binding. Both use a
 shared planning library, so this is evidence for two storage strategies only.
-See the [draft rules](../spec/agents/0.2/updates.md) and
+See the [draft rules](../spec/agents/0.2/spec.md#22-updating-an-installed-agent) and
 [conformance cases](../tests/agents/0.2/README.md#updating-an-installation).

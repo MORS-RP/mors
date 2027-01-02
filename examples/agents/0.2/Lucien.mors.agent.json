@@ -1,0 +1,1263 @@
+{
+  "format": "mors.agent",
+  "version": "0.2",
+  "id": "studio.lucien_system",
+  "key": "lucien_system",
+  "name": "Система Люсьена",
+  "description": "Read rank and relationship changes from the latest reply. Seed from recent messages, or correct values with a Система command.",
+  "trigger": {
+    "phase": "after"
+  },
+  "inputs": [
+    {
+      "id": "recent",
+      "from": "history",
+      "last": 8
+    }
+  ],
+  "outputs": [
+    {
+      "id": "summary",
+      "kind": "channel",
+      "name": "agent.lucien_system.summary",
+      "lifetime": "live",
+      "budget": 256,
+      "default_place": {
+        "anchor": "before_chat"
+      },
+      "text": "{{ \"\" }}"
+    },
+    {
+      "id": "values",
+      "kind": "panel",
+      "title": "Система",
+      "place": "top",
+      "widgets": [
+        {
+          "type": "text",
+          "label": "Ранг",
+          "value": "memory.rank"
+        },
+        {
+          "type": "meter",
+          "label": "Идрис",
+          "value": "memory.idris",
+          "min": 0,
+          "max": 100
+        },
+        {
+          "type": "meter",
+          "label": "Кейлит",
+          "value": "memory.kaelith",
+          "min": 0,
+          "max": 100
+        },
+        {
+          "type": "meter",
+          "label": "Варкос",
+          "value": "memory.varkos",
+          "min": 0,
+          "max": 100
+        },
+        {
+          "type": "meter",
+          "label": "Сорен",
+          "value": "memory.soren",
+          "min": 0,
+          "max": 100
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "rank",
+      "do": "memory",
+      "call": "read_rank"
+    },
+    {
+      "id": "idris",
+      "do": "memory",
+      "call": "read_idris"
+    },
+    {
+      "id": "kaelith",
+      "do": "memory",
+      "call": "read_kaelith"
+    },
+    {
+      "id": "varkos",
+      "do": "memory",
+      "call": "read_varkos"
+    },
+    {
+      "id": "soren",
+      "do": "memory",
+      "call": "read_soren"
+    },
+    {
+      "id": "save",
+      "do": "memory",
+      "call": "save"
+    }
+  ],
+  "memory": {
+    "data": {
+      "flow": {
+        "prefix": "Система",
+        "fields": {
+          "rank": {
+            "id": "rank",
+            "kind": "text",
+            "label": "Ранг",
+            "initial": "D",
+            "min": 0,
+            "max": 100,
+            "options": "D, D+, C, C+, B, B+, A, A+, S, S+",
+            "from": "assistant",
+            "question": "",
+            "condition": "",
+            "equals": "",
+            "share": true,
+            "visible": true,
+            "allowed": [
+              "D",
+              "D+",
+              "C",
+              "C+",
+              "B",
+              "B+",
+              "A",
+              "A+",
+              "S",
+              "S+"
+            ]
+          },
+          "idris": {
+            "id": "idris",
+            "kind": "number",
+            "label": "Идрис",
+            "initial": 0,
+            "min": 0,
+            "max": 100,
+            "options": "",
+            "from": "assistant",
+            "question": "",
+            "condition": "",
+            "equals": "",
+            "share": true,
+            "visible": true,
+            "allowed": []
+          },
+          "kaelith": {
+            "id": "kaelith",
+            "kind": "number",
+            "label": "Кейлит",
+            "initial": 0,
+            "min": 0,
+            "max": 100,
+            "options": "",
+            "from": "assistant",
+            "question": "",
+            "condition": "",
+            "equals": "",
+            "share": true,
+            "visible": true,
+            "allowed": []
+          },
+          "varkos": {
+            "id": "varkos",
+            "kind": "number",
+            "label": "Варкос",
+            "initial": 0,
+            "min": 0,
+            "max": 100,
+            "options": "",
+            "from": "assistant",
+            "question": "",
+            "condition": "",
+            "equals": "",
+            "share": true,
+            "visible": true,
+            "allowed": []
+          },
+          "soren": {
+            "id": "soren",
+            "kind": "number",
+            "label": "Сорен",
+            "initial": 0,
+            "min": 0,
+            "max": 100,
+            "options": "",
+            "from": "assistant",
+            "question": "",
+            "condition": "",
+            "equals": "",
+            "share": true,
+            "visible": true,
+            "allowed": []
+          }
+        }
+      }
+    },
+    "functions": {
+      "previous": {
+        "params": [
+          "rows",
+          "f"
+        ],
+        "body": [
+          "let",
+          "r",
+          [
+            "find",
+            "$rows",
+            "r",
+            [
+              "=",
+              "$r.id",
+              "$f.id"
+            ]
+          ],
+          [
+            "coalesce",
+            "$r.value",
+            "$f.initial"
+          ]
+        ]
+      },
+      "clean": {
+        "params": [
+          "s"
+        ],
+        "body": [
+          "trim",
+          [
+            "at",
+            [
+              "split",
+              [
+                "at",
+                [
+                  "split",
+                  "$s",
+                  "("
+                ],
+                0
+              ],
+              "（"
+            ],
+            0
+          ]
+        ]
+      },
+      "pieces": {
+        "params": [
+          "s"
+        ],
+        "body": [
+          "split",
+          [
+            "join",
+            [
+              "split",
+              "$s",
+              ";"
+            ],
+            "\n"
+          ],
+          "\n"
+        ]
+      },
+      "absolute": {
+        "params": [
+          "raw",
+          "f",
+          "old"
+        ],
+        "body": [
+          "let",
+          "v",
+          [
+            "@clean",
+            [
+              "at",
+              [
+                "split",
+                [
+                  "join",
+                  [
+                    "split",
+                    "$raw",
+                    "->"
+                  ],
+                  "→"
+                ],
+                "→"
+              ],
+              -1
+            ]
+          ],
+          "n",
+          [
+            "parse",
+            "$v"
+          ],
+          [
+            "if",
+            [
+              "=",
+              "$f.kind",
+              "number"
+            ],
+            [
+              "if",
+              [
+                "and",
+                [
+                  "integer",
+                  "$n"
+                ],
+                [
+                  "=",
+                  [
+                    "cat",
+                    "$n"
+                  ],
+                  "$v"
+                ],
+                [
+                  ">=",
+                  "$n",
+                  "$f.min"
+                ],
+                [
+                  "<=",
+                  "$n",
+                  "$f.max"
+                ]
+              ],
+              "$n",
+              "$old"
+            ],
+            [
+              "if",
+              [
+                "and",
+                "$v",
+                [
+                  "<=",
+                  [
+                    "size",
+                    "$v"
+                  ],
+                  160
+                ],
+                [
+                  "or",
+                  [
+                    "not",
+                    [
+                      "size",
+                      "$f.allowed"
+                    ]
+                  ],
+                  [
+                    "contains",
+                    "$f.allowed",
+                    "$v"
+                  ]
+                ]
+              ],
+              "$v",
+              "$old"
+            ]
+          ]
+        ]
+      },
+      "reading": {
+        "params": [
+          "s",
+          "f",
+          "old",
+          "manual"
+        ],
+        "body": [
+          "let",
+          "line",
+          [
+            "trim",
+            "$s"
+          ],
+          "pair",
+          [
+            "split",
+            [
+              "if",
+              "$manual",
+              [
+                "join",
+                [
+                  "split",
+                  "$line",
+                  "="
+                ],
+                ":"
+              ],
+              "$line"
+            ],
+            ":"
+          ],
+          "key",
+          [
+            "fold",
+            "$f.label"
+          ],
+          "before",
+          [
+            "fold",
+            [
+              "at",
+              "$pair",
+              0
+            ]
+          ],
+          "suffix",
+          [
+            "trim",
+            [
+              "cut",
+              "$line",
+              [
+                "chars",
+                [
+                  "trim",
+                  "$f.label"
+                ]
+              ]
+            ]
+          ],
+          "sign",
+          [
+            "cut",
+            "$suffix",
+            0,
+            1
+          ],
+          "digits",
+          [
+            "cut",
+            "$suffix",
+            1
+          ],
+          "delta",
+          [
+            "parse",
+            "$digits"
+          ],
+          [
+            "if",
+            [
+              "and",
+              [
+                "=",
+                [
+                  "size",
+                  "$pair"
+                ],
+                2
+              ],
+              [
+                "=",
+                "$before",
+                "$key"
+              ]
+            ],
+            [
+              "@absolute",
+              [
+                "at",
+                "$pair",
+                1
+              ],
+              "$f",
+              "$old"
+            ],
+            [
+              "if",
+              [
+                "and",
+                "$manual",
+                [
+                  "=",
+                  "$f.kind",
+                  "number"
+                ],
+                [
+                  "=",
+                  [
+                    "fold",
+                    [
+                      "cut",
+                      "$line",
+                      0,
+                      [
+                        "chars",
+                        [
+                          "trim",
+                          "$f.label"
+                        ]
+                      ]
+                    ]
+                  ],
+                  "$key"
+                ],
+                [
+                  "or",
+                  [
+                    "=",
+                    "$sign",
+                    "+"
+                  ],
+                  [
+                    "=",
+                    "$sign",
+                    "-"
+                  ]
+                ],
+                [
+                  "integer",
+                  "$delta"
+                ],
+                [
+                  ">=",
+                  "$delta",
+                  0
+                ],
+                [
+                  "=",
+                  [
+                    "cat",
+                    "$delta"
+                  ],
+                  "$digits"
+                ]
+              ],
+              [
+                "min",
+                "$f.max",
+                [
+                  "max",
+                  "$f.min",
+                  [
+                    "+",
+                    "$old",
+                    [
+                      "if",
+                      [
+                        "=",
+                        "$sign",
+                        "+"
+                      ],
+                      "$delta",
+                      [
+                        "-",
+                        0,
+                        "$delta"
+                      ]
+                    ]
+                  ]
+                ]
+              ],
+              "$old"
+            ]
+          ]
+        ]
+      },
+      "message": {
+        "params": [
+          "m",
+          "f",
+          "old",
+          "canEdit"
+        ],
+        "body": [
+          "let",
+          "prefix",
+          [
+            "cat",
+            [
+              "trim",
+              "$data.flow.prefix"
+            ],
+            ":"
+          ],
+          "raw",
+          [
+            "trim",
+            "$m.text"
+          ],
+          "s",
+          [
+            "if",
+            [
+              "and",
+              [
+                "=",
+                [
+                  "cut",
+                  "$raw",
+                  0,
+                  1
+                ],
+                "("
+              ],
+              [
+                "=",
+                [
+                  "cut",
+                  "$raw",
+                  -1
+                ],
+                ")"
+              ]
+            ],
+            [
+              "trim",
+              [
+                "cut",
+                "$raw",
+                1,
+                -1
+              ]
+            ],
+            "$raw"
+          ],
+          "command",
+          [
+            "and",
+            [
+              "trim",
+              "$data.flow.prefix"
+            ],
+            [
+              "=",
+              "$m.role",
+              "user"
+            ],
+            [
+              "=",
+              [
+                "fold",
+                [
+                  "cut",
+                  "$s",
+                  0,
+                  [
+                    "chars",
+                    "$prefix"
+                  ]
+                ]
+              ],
+              [
+                "fold",
+                "$prefix"
+              ]
+            ]
+          ],
+          "body",
+          [
+            "if",
+            "$command",
+            [
+              "cut",
+              "$s",
+              [
+                "chars",
+                "$prefix"
+              ]
+            ],
+            "$s"
+          ],
+          [
+            "if",
+            [
+              "or",
+              [
+                "=",
+                "$f.from",
+                "$m.role"
+              ],
+              [
+                "and",
+                "$command",
+                "$canEdit"
+              ]
+            ],
+            [
+              "reduce",
+              [
+                "@pieces",
+                "$body"
+              ],
+              "$old",
+              "v",
+              "s",
+              [
+                "@reading",
+                "$s",
+                "$f",
+                "$v",
+                [
+                  "and",
+                  "$command",
+                  "$canEdit"
+                ]
+              ]
+            ],
+            "$old"
+          ]
+        ]
+      },
+      "extract": {
+        "params": [
+          "ctx",
+          "f"
+        ],
+        "body": [
+          "let",
+          "rows",
+          "$ctx.rows",
+          "recent",
+          "$ctx.recent",
+          "last",
+          [
+            "at",
+            "$recent",
+            -1
+          ],
+          "count",
+          [
+            "if",
+            [
+              "and",
+              [
+                "=",
+                "$last.role",
+                "assistant"
+              ],
+              [
+                "=",
+                [
+                  "get",
+                  [
+                    "at",
+                    "$recent",
+                    -2
+                  ],
+                  "role"
+                ],
+                "user"
+              ]
+            ],
+            2,
+            1
+          ],
+          "exchange",
+          [
+            "slice",
+            "$recent",
+            [
+              "-",
+              0,
+              "$count"
+            ]
+          ],
+          "old",
+          [
+            "@previous",
+            "$rows",
+            "$f"
+          ],
+          "start",
+          [
+            "if",
+            [
+              "size",
+              "$rows"
+            ],
+            "$old",
+            [
+              "reduce",
+              [
+                "slice",
+                "$recent",
+                0,
+                [
+                  "-",
+                  0,
+                  "$count"
+                ]
+              ],
+              "$old",
+              "v",
+              "m",
+              [
+                "@message",
+                "$m",
+                "$f",
+                "$v",
+                false
+              ]
+            ]
+          ],
+          [
+            "reduce",
+            "$exchange",
+            "$start",
+            "v",
+            "m",
+            [
+              "if",
+              [
+                "or",
+                [
+                  "=",
+                  "$index",
+                  [
+                    "-",
+                    [
+                      "size",
+                      "$exchange"
+                    ],
+                    1
+                  ]
+                ],
+                [
+                  "=",
+                  "$m.role",
+                  "user"
+                ]
+              ],
+              [
+                "@message",
+                "$m",
+                "$f",
+                "$v",
+                true
+              ],
+              "$v"
+            ]
+          ]
+        ]
+      },
+      "read_rank": {
+        "params": [
+          "ctx"
+        ],
+        "body": [
+          "if",
+          true,
+          [
+            "@extract",
+            "$ctx",
+            "$data.flow.fields.rank"
+          ],
+          [
+            "@previous",
+            "$ctx.rows",
+            "$data.flow.fields.rank"
+          ]
+        ]
+      },
+      "read_idris": {
+        "params": [
+          "ctx"
+        ],
+        "body": [
+          "if",
+          true,
+          [
+            "@extract",
+            "$ctx",
+            "$data.flow.fields.idris"
+          ],
+          [
+            "@previous",
+            "$ctx.rows",
+            "$data.flow.fields.idris"
+          ]
+        ]
+      },
+      "read_kaelith": {
+        "params": [
+          "ctx"
+        ],
+        "body": [
+          "if",
+          true,
+          [
+            "@extract",
+            "$ctx",
+            "$data.flow.fields.kaelith"
+          ],
+          [
+            "@previous",
+            "$ctx.rows",
+            "$data.flow.fields.kaelith"
+          ]
+        ]
+      },
+      "read_varkos": {
+        "params": [
+          "ctx"
+        ],
+        "body": [
+          "if",
+          true,
+          [
+            "@extract",
+            "$ctx",
+            "$data.flow.fields.varkos"
+          ],
+          [
+            "@previous",
+            "$ctx.rows",
+            "$data.flow.fields.varkos"
+          ]
+        ]
+      },
+      "read_soren": {
+        "params": [
+          "ctx"
+        ],
+        "body": [
+          "if",
+          true,
+          [
+            "@extract",
+            "$ctx",
+            "$data.flow.fields.soren"
+          ],
+          [
+            "@previous",
+            "$ctx.rows",
+            "$data.flow.fields.soren"
+          ]
+        ]
+      },
+      "save": {
+        "params": [
+          "ctx"
+        ],
+        "body": [
+          "merge",
+          [
+            "if",
+            [
+              "and",
+              [
+                "has",
+                "$ctx.steps",
+                "rank"
+              ],
+              [
+                "!=",
+                "$ctx.steps.rank",
+                [
+                  "@previous",
+                  "$ctx.rows",
+                  "$data.flow.fields.rank"
+                ]
+              ]
+            ],
+            {
+              "rank": "$ctx.steps.rank"
+            },
+            {}
+          ],
+          [
+            "if",
+            [
+              "and",
+              [
+                "has",
+                "$ctx.steps",
+                "idris"
+              ],
+              [
+                "!=",
+                "$ctx.steps.idris",
+                [
+                  "@previous",
+                  "$ctx.rows",
+                  "$data.flow.fields.idris"
+                ]
+              ]
+            ],
+            {
+              "idris": "$ctx.steps.idris"
+            },
+            {}
+          ],
+          [
+            "if",
+            [
+              "and",
+              [
+                "has",
+                "$ctx.steps",
+                "kaelith"
+              ],
+              [
+                "!=",
+                "$ctx.steps.kaelith",
+                [
+                  "@previous",
+                  "$ctx.rows",
+                  "$data.flow.fields.kaelith"
+                ]
+              ]
+            ],
+            {
+              "kaelith": "$ctx.steps.kaelith"
+            },
+            {}
+          ],
+          [
+            "if",
+            [
+              "and",
+              [
+                "has",
+                "$ctx.steps",
+                "varkos"
+              ],
+              [
+                "!=",
+                "$ctx.steps.varkos",
+                [
+                  "@previous",
+                  "$ctx.rows",
+                  "$data.flow.fields.varkos"
+                ]
+              ]
+            ],
+            {
+              "varkos": "$ctx.steps.varkos"
+            },
+            {}
+          ],
+          [
+            "if",
+            [
+              "and",
+              [
+                "has",
+                "$ctx.steps",
+                "soren"
+              ],
+              [
+                "!=",
+                "$ctx.steps.soren",
+                [
+                  "@previous",
+                  "$ctx.rows",
+                  "$data.flow.fields.soren"
+                ]
+              ]
+            ],
+            {
+              "soren": "$ctx.steps.soren"
+            },
+            {}
+          ]
+        ]
+      },
+      "overview": {
+        "params": [
+          "ctx"
+        ],
+        "body": {
+          "rank": [
+            "@previous",
+            "$ctx.rows",
+            "$data.flow.fields.rank"
+          ],
+          "idris": [
+            "@previous",
+            "$ctx.rows",
+            "$data.flow.fields.idris"
+          ],
+          "kaelith": [
+            "@previous",
+            "$ctx.rows",
+            "$data.flow.fields.kaelith"
+          ],
+          "varkos": [
+            "@previous",
+            "$ctx.rows",
+            "$data.flow.fields.varkos"
+          ],
+          "soren": [
+            "@previous",
+            "$ctx.rows",
+            "$data.flow.fields.soren"
+          ]
+        }
+      },
+      "render": {
+        "params": [
+          "ctx"
+        ],
+        "body": [
+          "let",
+          "values",
+          [
+            "@overview",
+            "$ctx"
+          ],
+          {
+            "text": [
+              "join",
+              [
+                "list",
+                [
+                  "cat",
+                  "$data.flow.fields.rank.label",
+                  ": ",
+                  "$values.rank"
+                ],
+                [
+                  "cat",
+                  "$data.flow.fields.idris.label",
+                  ": ",
+                  "$values.idris"
+                ],
+                [
+                  "cat",
+                  "$data.flow.fields.kaelith.label",
+                  ": ",
+                  "$values.kaelith"
+                ],
+                [
+                  "cat",
+                  "$data.flow.fields.varkos.label",
+                  ": ",
+                  "$values.varkos"
+                ],
+                [
+                  "cat",
+                  "$data.flow.fields.soren.label",
+                  ": ",
+                  "$values.soren"
+                ]
+              ],
+              "\n"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requires": {
+    "profiles": [
+      "core",
+      "memory",
+      "panels"
+    ]
+  },
+  "panels": {
+    "index": {
+      "source": "overview",
+      "ids": [
+        "values"
+      ]
+    }
+  },
+  "extensions": {
+    "mors.studio.flow": {
+      "version": 1,
+      "title": "Система",
+      "place": "top",
+      "prefix": "Система",
+      "fields": [
+        {
+          "id": "rank",
+          "kind": "text",
+          "label": "Ранг",
+          "initial": "D",
+          "min": 0,
+          "max": 100,
+          "options": "D, D+, C, C+, B, B+, A, A+, S, S+",
+          "from": "assistant",
+          "question": "",
+          "condition": "",
+          "equals": "",
+          "share": true,
+          "visible": true
+        },
+        {
+          "id": "idris",
+          "kind": "number",
+          "label": "Идрис",
+          "initial": 0,
+          "min": 0,
+          "max": 100,
+          "options": "",
+          "from": "assistant",
+          "question": "",
+          "condition": "",
+          "equals": "",
+          "share": true,
+          "visible": true
+        },
+        {
+          "id": "kaelith",
+          "kind": "number",
+          "label": "Кейлит",
+          "initial": 0,
+          "min": 0,
+          "max": 100,
+          "options": "",
+          "from": "assistant",
+          "question": "",
+          "condition": "",
+          "equals": "",
+          "share": true,
+          "visible": true
+        },
+        {
+          "id": "varkos",
+          "kind": "number",
+          "label": "Варкос",
+          "initial": 0,
+          "min": 0,
+          "max": 100,
+          "options": "",
+          "from": "assistant",
+          "question": "",
+          "condition": "",
+          "equals": "",
+          "share": true,
+          "visible": true
+        },
+        {
+          "id": "soren",
+          "kind": "number",
+          "label": "Сорен",
+          "initial": 0,
+          "min": 0,
+          "max": 100,
+          "options": "",
+          "from": "assistant",
+          "question": "",
+          "condition": "",
+          "equals": "",
+          "share": true,
+          "visible": true
+        }
+      ]
+    }
+  }
+}

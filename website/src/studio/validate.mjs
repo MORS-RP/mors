@@ -2,6 +2,7 @@
 import Ajv from 'ajv/dist/2020.js';
 import agent from '../../../schemas/agents/0.2/schema.json' with { type: 'json' };
 import state from '../../../schemas/state/0.1/schema.json' with { type: 'json' };
+import { flowSource, flowProblems } from './flow.mjs';
 import { problems, visualSource } from './recipe.mjs';
 
 const schema = new Ajv({ strict: false, validateFormats: false, ownProperties: true })
@@ -107,7 +108,9 @@ export function check(doc) {
     if (!schema(doc)) {
       const errors = schema.errors.filter((e) => !['oneOf', 'if', 'const'].includes(e.keyword));
       const err = errors.sort((a, b) => b.instancePath.length - a.instancePath.length)[0] ?? schema.errors[0];
-      throw Error((err.instancePath || 'Agent') + ' ' + err.message + ' ' + (err.params.additionalProperty || ''));
+      throw Error(
+        (err.instancePath || 'Agent') + ' ' + err.message + ' ' + (err.params.additionalProperty || ''),
+      );
     }
     ensure(
       doc.name.trim() && doc.id.trim() && doc.description.trim() && doc.key !== 'chat' && safe(doc.key),
@@ -125,21 +128,24 @@ export function check(doc) {
       ensure(
         !doc.inputs?.some((i) => i.from.startsWith('native:')) &&
           !doc.state &&
-          doc.steps.length === 1 &&
-          doc.steps[0].do === 'ask' &&
-          doc.steps[0].answer === 'text' &&
+          (doc.steps.at(-1)?.do === 'memory' || doc.steps.length === 1) &&
+          doc.steps.filter((s) => s.do === 'ask').length <= 8 &&
           ['before', 'after', 'manual'].includes(doc.trigger.phase),
-        'Memory requires a single text ask, a supported trigger and no separate state.',
+        'Check Memory steps, trigger and state. Finish a pipeline with a local Memory step.',
       );
       const [out, ...panels] = doc.outputs ?? [];
       ensure(
-        out?.kind === 'channel' && out.lifetime === 'live' && out.text === '{{ "" }}' && out.wrap === undefined,
+        out?.kind === 'channel' &&
+          out.lifetime === 'live' &&
+          out.text === '{{ "" }}' &&
+          out.wrap === undefined,
         'Memory needs a live channel as its first output.',
       );
       ensure(!panels.length || doc.panels, 'Bind the outputs in panels.');
       const required = [
-        'prepare',
-        'reduce',
+        ...doc.steps.filter((s) => s.do === 'memory').map((s) => s.call),
+        ...(doc.steps.some((s) => s.do === 'ask') ? ['prepare'] : []),
+        ...(doc.steps.at(-1)?.do === 'ask' ? ['reduce'] : []),
         'render',
         ...['settings', 'project', 'editable', 'gate', 'settle', 'publish'].filter((k) =>
           Object.hasOwn(mem.functions, k),
@@ -193,7 +199,8 @@ export function check(doc) {
             'editor field',
           );
           for (const f of editor.fields) {
-            const resolve = (v, dict) => (typeof v === 'string' && Object.hasOwn(dict ?? {}, v) ? dict[v] : v);
+            const resolve = (v, dict) =>
+              typeof v === 'string' && Object.hasOwn(dict ?? {}, v) ? dict[v] : v;
             const max = resolve(f.max, mem.data.limits),
               count = resolve(f.count, mem.data),
               options = resolve(f.options, mem.data);
@@ -213,6 +220,11 @@ export function check(doc) {
         }
       }
       functions(mem, required);
+      const flow = flowSource(doc);
+      if (flow) {
+        const issues = flowProblems(flow);
+        ensure(!issues.length, issues[0]);
+      }
       const visual = visualSource(doc);
       if (visual) {
         const errors = problems(visual);
@@ -221,7 +233,11 @@ export function check(doc) {
             for (const w of panel.widgets)
               ensure(
                 w.type === 'table' &&
-                  ['memory.all', 'memory.open', 'memory.overdue', 'memory.closed'].includes(w.value),
+                  [
+                    'memory.all',
+                    ...(visual.free ? [] : ['memory.open', 'memory.overdue', 'memory.closed']),
+                    ...(visual.collections ?? []).map((c) => 'memory.' + c.id),
+                  ].includes(w.value),
                 'Choose a record group for the table.',
               );
           }

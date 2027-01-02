@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 import { escape as h, shift, mapNames } from './ui.mjs';
 import { table, groups, fieldMap } from './recipe.mjs';
-import { timeline, results } from './rules.mjs';
+import { timeline, stepsFor } from './dialogue.mjs';
+import { simulator } from './local.mjs';
+import { choicesFor, titleKey } from './data.mjs';
+import { caption } from './fields.mjs';
 
 const types = ['text', 'number', 'badge', 'meter', 'list', 'table'];
 const titles = { index: 'Index', detail: 'Detail', reveal: 'Reveal', editor: 'Editor' };
@@ -24,14 +27,22 @@ function widget(ctx, w, i, widgets) {
   const main = state.view === 'index';
   const keys = source ? fieldNames(source) : null;
   const bindings = source
-    ? Object.fromEntries(Object.entries(main ? groups : keys).map(([k, v]) => ['memory.' + k, v]))
+    ? Object.fromEntries(
+        Object.entries(
+          main
+            ? { ...(source.free ? { all: groups.all } : groups), ...choicesFor(source) }
+            : state.view === 'reveal'
+              ? { source: 'Original quote', change: 'Latest quote' }
+              : keys,
+        ).map(([k, v]) => ['memory.' + k, v]),
+      )
     : null;
   const bindOptions = bindings && Object.hasOwn(bindings, w.value);
   const kind = source ? (main ? ['table'] : ['text', 'badge']) : types;
   const type = select('Widget type', mapNames([...new Set([...kind, w.type])]), w.type, (v) =>
     edit(() => {
       w.type = v;
-      if (v === 'table') w.columns = [{ key: 'task', label: 'Title' }];
+      if (v === 'table') w.columns = [{ key: titleKey(source), label: 'Title' }];
       else delete w.columns;
     }),
   );
@@ -86,7 +97,8 @@ function widget(ctx, w, i, widgets) {
             '+ Add column',
             () =>
               edit(() => {
-                const id = Object.keys(keys ?? {}).find((k) => !w.columns.some((c) => c.key === k)) || 'task';
+                const id =
+                  Object.keys(keys ?? {}).find((k) => !w.columns.some((c) => c.key === k)) || titleKey(source);
                 w.columns.push({ key: id, label: keys?.[id] ?? 'Column' });
               }),
             'dashed',
@@ -154,8 +166,9 @@ export function panels(ctx) {
   function add() {
     let n = 1;
     while (doc.outputs.some((o) => o.id === 'panel' + n)) n++;
-    const item = table('panel' + n, 'New panel');
-    if (state.view !== 'index') item.widgets = [{ type: 'text', label: 'Record', value: 'memory.task' }];
+    const item = table('panel' + n, 'New panel', 'all', source);
+    if (state.view !== 'index')
+      item.widgets = [{ type: 'text', label: 'Record', value: 'memory.' + titleKey(source) }];
     doc.outputs.push(item);
     state.panel = stage.ids.push(item.id) - 1;
   }
@@ -204,8 +217,10 @@ export function panels(ctx) {
             edit(() =>
               current.widgets.push(
                 state.view === 'index'
-                  ? table('', '').widgets[0]
-                  : { type: 'text', value: 'memory.task', label: 'Record' },
+                  ? table('', '', 'all', source).widgets[0]
+                  : state.view === 'reveal' && source?.version === 2
+                    ? { type: 'text', value: 'memory.source', label: 'Original quote' }
+                    : { type: 'text', value: 'memory.' + titleKey(source), label: 'Record' },
               ),
             ),
           'outline',
@@ -214,37 +229,58 @@ export function panels(ctx) {
   return '<div class="stack inset">' + body + '</div>';
 }
 export function panelPreview(ctx) {
-  const { source, doc, state, button, draw } = ctx;
+  const { source, doc, state, button, draw, select, preview } = ctx;
   if (!doc.panels) return '<p>No bound panels.</p>';
   const head = source
-    ? timeline(ctx)
+    ? timeline(ctx) + '<div class="paper panels-live">'
     : '<div class="paper"><p>Layout only. Custom functions and private values are not evaluated.</p>';
+  const step = source ? stepsFor(ctx)[state.turn] : null;
+  const rows = step?.rows ?? [],
+    fields = source ? fieldMap(source) : {};
+  const selected = rows.find((r) => r.id === state.record) ?? step?.row ?? rows[0];
+  const picker =
+    rows.length > 1 && state.view !== 'index'
+      ? select(
+          'Preview record',
+          Object.fromEntries(rows.map((r) => [r.id, r.id + ' · ' + r[titleKey(source)]])),
+          selected.id,
+          (v) => {
+            state.record = v;
+            preview();
+          },
+        )
+      : '';
+  const display = (row, k) => (row && Object.hasOwn(row, k) ? caption(fields[k], row[k]) || '—' : '—');
+  const cell = (row, k, label) =>
+    '<div class="panel-cell"><small>' + h(label) + '</small><p>' + h(display(row, k)) + '</p></div>';
   const view = doc.panels[state.view];
-  if (state.view === 'editor')
+  if (state.view === 'editor') {
+    const form = source?.version === 2 ? simulator(source)('form', { id: selected?.id, rows }) : selected;
     return (
       head +
+      picker +
       '<h3>' +
-      h(view.create) +
+      h(selected ? view.edit : view.create) +
       '</h3>' +
-      view.fields
-        .map((f) => '<div class="panel-cell"><small>' + h(f.label) + '</small><p>' + h(f.type) + '</p></div>')
-        .join('') +
+      view.fields.map((f) => cell(form, f.key, f.label + ' · ' + f.type)).join('') +
       '<b>' +
       h(view.save) +
       '</b></div>'
     );
+  }
   const items = list(doc, state.view);
-  const row = source ? results(ctx)[state.turn].row : null;
-  const matches = (w) =>
-    !source ||
-    state.view !== 'index' ||
+  const matches = (w, r) =>
+    step?.panels?.[w.value.slice(7)]?.some((x) => x.id === r.id) ||
     w.value === 'memory.all' ||
-    w.value === 'memory.' + row.status ||
-    (w.value === 'memory.closed' && !['open', 'overdue'].includes(row.status));
+    w.value === 'memory.' + r.status ||
+    (w.value === 'memory.closed' && !['open', 'overdue'].includes(r.status));
   const pills = items
     .map((p, i) =>
       button(
-        p.title + (source && state.view === 'index' ? ' ' + Number(p.widgets.some(matches)) : ''),
+        p.title +
+          (source && state.view === 'index'
+            ? ' ' + rows.filter((r) => p.widgets.some((w) => matches(w, r))).length
+            : ''),
         () => {
           state.panel = i;
           draw();
@@ -254,32 +290,39 @@ export function panelPreview(ctx) {
     )
     .join('');
   const panel = items[state.panel] ?? items[0];
-  const cell = (key, label) =>
-    '<div class="panel-cell"><small>' +
-    h(label) +
-    '</small><p>' +
-    h(row && Object.hasOwn(row, key) ? row[key] || '—' : '—') +
-    '</p></div>';
+  const render = (w) => {
+    const chosen = !source
+      ? [null]
+      : state.view === 'index'
+        ? (step?.panels?.[w.value.slice(7)] ?? rows.filter((r) => matches(w, r)))
+        : selected
+          ? [state.view === 'reveal' && !source.response?.evidence ? {} : selected]
+          : [];
+    return (
+      '<div class="result">' +
+      (w.label ? '<b>' + h(w.label) + '</b>' : '') +
+      (!chosen.length
+        ? '<p>No records on this turn.</p>'
+        : chosen
+            .map((r) =>
+              w.type === 'table'
+                ? '<div class="two saved-row">' + w.columns.map((c) => cell(r, c.key, c.label)).join('') + '</div>'
+                : cell(r, w.value.slice(7), w.type),
+            )
+            .join('')) +
+      '</div>'
+    );
+  };
   return (
     head +
     '<h3>' +
     h(doc.name) +
-    '</h3><div class="pills">' +
+    '</h3>' +
+    picker +
+    '<div class="pills">' +
     pills +
     '</div>' +
-    panel.widgets
-      .map(
-        (w) =>
-          '<div class="result">' +
-          (w.label ? '<b>' + h(w.label) + '</b>' : '') +
-          (!matches(w)
-            ? '<p>No records on this turn.</p>'
-            : w.type === 'table'
-              ? '<div class="two">' + w.columns.map((c) => cell(c.key, c.label)).join('') + '</div>'
-              : cell(w.value.slice(7), w.type)) +
-          '</div>',
-      )
-      .join('') +
+    panel.widgets.map(render).join('') +
     '</div>'
   );
 }

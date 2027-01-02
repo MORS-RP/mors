@@ -7,14 +7,14 @@ description: Compare Logic and ME on the same inputs, then plan a safe upgrade f
 adopts the direction of sharing selected value rules with Logic. The
 target syntax and rewrites below remain proposals for a future format.
 Every file with `"version":"0.2"` keeps the
-[existing ME rules](../../spec/agents/0.2/expressions.md), including
+[existing ME rules](../../spec/agents/0.2/spec.md#19-mors-memory-expressions-mors-me), including
 after a new format ships.
 
 ## Start with the record ID
 
 Ada already has promise `P7`. The owner edits its deadline. The Promises
 editor must update `P7`. On a new promise with no ID, it must allocate a
-fresh one. All four example agents use `or` for this selection.
+fresh one. All four original example agents use `or` for this selection.
 
 ```json
 ["or", "$ctx.id", ["@next", "$ctx.ids"]]
@@ -93,7 +93,7 @@ extend the 0.2 grammar.
 
 ## Convert list membership
 
-The [Promises helper `active`](../../spec/agents/0.2/expressions.md#reading-a-function)
+The [Promises helper `active`](../../spec/agents/0.2/spec.md#192-reading-a-function)
 uses `["contains",["list","open","overdue"],"$r.status"]` in 0.2. The
 proposed `contains` takes two strings. Passing the list would fail the
 whole evaluation. For a known string status the equivalent expression is
@@ -184,7 +184,7 @@ For example, this expression keeps the same meaning after migration.
 {"P1":"$r.P1"}
 ```
 
-| Input `r` | Required patch | Effect under [default projection](../../spec/agents/0.2/memory.md#projection) |
+| Input `r` | Required patch | Effect under [default projection](../../spec/agents/0.2/spec.md#183-projection) |
 | --- | --- | --- |
 | `{}` | `{}` | Keep the previous P1. |
 | `{"P1":null}` | `{"P1":null}` | Remove P1 on this path. |
@@ -266,6 +266,8 @@ target a future format. Keep them separate from the
 
 ## Audit the four examples
 
+This audit covers the original four model-assisted programs. The local tracker was added later.
+
 | Agent | Inspect first | Replay assertion |
 | --- | --- | --- |
 | Promises | `active` list membership, `quote` substring checks | Open and overdue rows are active. A kept row or a row without a status is inactive. A quote still matches a substring. |
@@ -312,7 +314,7 @@ The identifier syntax and Unicode baseline still need review.
    visibility, disclosure and narrator text. No live model call is needed.
 4. **Review and authorize.** A change of evaluator changes the program
    identity even if the function text is identical. Include the semantics
-   version in the storage boundary. The 0.2 [update checks](../../spec/agents/0.2/updates.md)
+   version in the storage boundary. The 0.2 [update checks](../../spec/agents/0.2/spec.md#22-updating-an-installed-agent)
    alone cannot certify cross-language equivalence. Until a version-aware
    compatibility check exists, start separately and retain the old history.
    Never run a candidate on private rows during preview.

@@ -18,8 +18,8 @@ Decision records: [`decisions/`](../../../decisions/) (0002, 0005, 0008).
 ## 1. Scope and guarantees
 
 MORS Logic is the language for templates and conditions in fields that embed Logic.
-The [Agents 0.2 Memory profile](../../agents/0.2/memory.md) defines a separate language,
-[MORS Memory Expressions](../../agents/0.2/expressions.md), for record functions. Supporting one
+The [Agents 0.2 Memory profile](../../agents/0.2/spec.md#18-memory) defines a separate language,
+[MORS Memory Expressions](../../agents/0.2/spec.md#19-mors-memory-expressions-mors-me), for record functions. Supporting one
 does not imply support for the other. The host field determines which grammar applies.
 
 MORS Logic always terminates and is deterministic given its inputs (including the seed). It has no I/O.

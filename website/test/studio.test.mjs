@@ -13,7 +13,7 @@ import {
   visualSource,
 } from '../src/studio/recipe.mjs';
 import { check, limit, parse } from '../src/studio/validate.mjs';
-import { samples } from '../src/studio/rules.mjs';
+import { keyStory, replay } from '../src/studio/simulation.mjs';
 import { escape, pretty } from '../src/studio/ui.mjs';
 import profiles from '../../tests/agents/0.2/profiles.json' with { type: 'json' };
 import promises from '../../examples/agents/0.2/Promises.mors.agent.json' with { type: 'json' };
@@ -46,7 +46,7 @@ for (const f of profiles)
   });
 test('only an open record with a passed deadline changes, any and disabled are distinct', () => {
   const source = visualSource(starter());
-  const run = () => samples().map((row, i) => testRules(source, row, i ? 'update' : 'add')[0].after.status);
+  const run = () => replay(source, keyStory()).map((step) => step.row.status);
   assert.deepEqual(run(), ['open', 'overdue', 'kept']);
   source.rules[0].mode = 'any';
   assert.deepEqual(run(), ['overdue', 'overdue', 'overdue']);
@@ -64,7 +64,7 @@ test('ordered rules, protected records, custom fields and text beginning with a 
     value: '$ctx.answer',
   });
   compile(doc, source);
-  const input = { ...samples()[1], field1: 'yes' };
+  const input = { status: 'open', deadline: 'passed', field1: 'yes' };
   assert.equal(testRules(source, input, 'update').at(-1).after.note, '$ctx.answer');
   assert.equal(testRules(source, input, 'add').at(-1).after.note, '');
   assert.equal(testRules(source, { ...input, pin: 'yes' }, 'update').at(-1).after.status, 'open');

@@ -1369,6 +1369,33 @@
             "code",
             "outputs"
           ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/Id"
+            },
+            "title": {
+              "type": "string"
+            },
+            "description": {
+              "type": "string"
+            },
+            "do": {
+              "const": "memory"
+            },
+            "call": {
+              "type": "string",
+              "pattern": "^[a-zA-Z_][a-zA-Z0-9_]{0,63}$"
+            }
+          },
+          "required": [
+            "do",
+            "id",
+            "call"
+          ]
         }
       ]
     },
@@ -1929,8 +1956,6 @@
           },
           "maxProperties": 256,
           "required": [
-            "prepare",
-            "reduce",
             "render"
           ],
           "propertyNames": {
@@ -2523,19 +2548,14 @@
         ],
         "properties": {
           "steps": {
-            "minItems": 1,
-            "maxItems": 1,
+            "maxItems": 32,
             "items": {
-              "required": [
-                "do",
-                "answer"
-              ],
               "properties": {
                 "do": {
-                  "const": "ask"
-                },
-                "answer": {
-                  "const": "text"
+                  "enum": [
+                    "memory",
+                    "ask"
+                  ]
                 }
               }
             }
@@ -2587,6 +2607,91 @@
           "properties": {
             "outputs": {
               "maxItems": 1
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "steps": {
+                  "contains": {
+                    "properties": {
+                      "do": {
+                        "const": "ask"
+                      }
+                    },
+                    "required": [
+                      "do"
+                    ]
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "memory": {
+                  "properties": {
+                    "functions": {
+                      "required": [
+                        "prepare"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "steps": {
+                  "items": {
+                    "properties": {
+                      "do": {
+                        "const": "ask"
+                      }
+                    },
+                    "required": [
+                      "do"
+                    ]
+                  }
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "steps": {
+                  "maxItems": 1
+                },
+                "memory": {
+                  "properties": {
+                    "functions": {
+                      "required": [
+                        "reduce"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "else": {
+        "properties": {
+          "steps": {
+            "not": {
+              "contains": {
+                "properties": {
+                  "do": {
+                    "const": "memory"
+                  }
+                },
+                "required": [
+                  "do"
+                ]
+              }
             }
           }
         }

@@ -3,15 +3,18 @@
 Each module is versioned separately. Drafts change without notice until published.
 
 ## Unreleased
+- [Agents 0.2](spec/agents/0.2/spec.md) now includes the full Core specification.
+  Memory can run locally, pass private results to later steps and ask typed
+  questions only when needed. See [the local cases](tests/agents/0.2/local.json).
 - [Decision 0013](decisions/0013-memory-expression-values.md) sets the
   direction for sharing value rules between Logic and ME in a future
   Agents format. The [migration plan](docs/reference/memory-migration.md)
   remains a draft. Agents 0.2 evaluation is unchanged.
-- **[MORS Memory Expressions (MORS ME)](spec/agents/0.2/expressions.md)** names the existing language
+- **[MORS Memory Expressions (MORS ME)](spec/agents/0.2/spec.md#19-mors-memory-expressions-mors-me)** names the existing language
   of Agents 0.2 Memory functions. Adds a [Promises walkthrough](docs/guides/memory-expressions.md),
   [embedding notes](docs/reference/memory-expressions.md) and [interpreter cases](tests/agents/0.2/expressions.json).
   Clarifies where MORS Logic applies. Agent files, language semantics and profile names are unchanged.
-- **[Updating an installed agent](spec/agents/0.2/updates.md)** extends the
+- **[Updating an installed agent](spec/agents/0.2/spec.md#22-updating-an-installed-agent)** extends the
   Agents 0.2 draft with update review, opt-in copying of compatible Memory,
   swipe ownership and rollback. Includes [update cases](tests/agents/0.2/updates.json).
   Existing files and the JSON Schema are unchanged.
