@@ -1,0 +1,182 @@
+{
+  "format": "mors.agent",
+  "version": "0.1",
+  "id": "org.mors-rp.examples.tide-clock",
+  "key": "tide_clock",
+  "name": "Tide Clock",
+  "description": "After each reply, asks a small model how much time passed and what the weather is, then advances Harbor Town's clock and shows it in a panel. One model call per reply.",
+  "details": "K2 reader plus K7 display (spec Annex C). The model reports events (minutes passed, weather, place); the agent keeps the clock itself and caps a jump at 12 hours, so a confused answer cannot move the story a week ahead. Synthetic example for MORS Agents 0.1; free to copy (CC0).",
+  "authors": [
+    "MORS working group"
+  ],
+  "license": "CC0-1.0",
+  "agent_version": "0.1.0",
+  "requires": {
+    "profiles": [
+      "core"
+    ],
+    "state": "S2"
+  },
+  "trigger": {
+    "phase": "after",
+    "on": [
+      "normal",
+      "regenerate",
+      "swipe",
+      "continue"
+    ]
+  },
+  "models": {
+    "fast": {
+      "hint": "a small, cheap model that answers in JSON"
+    }
+  },
+  "state": {
+    "variables": [
+      {
+        "name": "clock",
+        "scope": "chat",
+        "type": "number",
+        "min": 0,
+        "integer": true,
+        "max_step": 720,
+        "default": 480,
+        "description": "Minutes since midnight of day 1. Starts at 08:00 on day 1."
+      },
+      {
+        "name": "weather",
+        "scope": "chat",
+        "type": "text",
+        "max_length": 40,
+        "default": "clear"
+      },
+      {
+        "name": "place",
+        "scope": "chat",
+        "type": "text",
+        "max_length": 60,
+        "default": "the harbour"
+      }
+    ]
+  },
+  "inputs": [
+    {
+      "id": "recent",
+      "from": "history",
+      "last": 4,
+      "tokens": 1500,
+      "roles": [
+        "user",
+        "assistant"
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "id": "now",
+      "title": "The clock as text, before this reply",
+      "do": "template",
+      "text": "Day {{ (state.tide_clock.clock - state.tide_clock.clock % 1440) / 1440 + 1 }}, {{ (state.tide_clock.clock % 1440 - state.tide_clock.clock % 60) / 60 }}:{{ state.tide_clock.clock % 60 < 10 ? '0' : '' }}{{ state.tide_clock.clock % 60 }}"
+    },
+    {
+      "id": "old_day",
+      "do": "compute",
+      "value": "(state.tide_clock.clock - state.tide_clock.clock % 1440) / 1440 + 1"
+    },
+    {
+      "id": "ask",
+      "do": "ask",
+      "role": "fast",
+      "system": "You keep track of time and weather in a story. You answer with one JSON object and nothing else.",
+      "prompt": "Before these messages it was {{ step.now.text }}, the weather was {{ state.tide_clock.weather }} and the scene was at {{ state.tide_clock.place }}.\n\nMessages (oldest first):\n{{#each m in input.recent}}{{ m.name }}: {{ m.text }}\n\n{{/each}}\nAnswer with JSON: {\"minutes_passed\": whole minutes that passed in the last message, \"weather\": the weather now in a few words or null if unchanged, \"place\": where the scene is now or null if unchanged}.",
+      "answer": {
+        "json": {
+          "minutes_passed": "integer",
+          "weather": "text?",
+          "place": "text?"
+        }
+      },
+      "max_tokens": 120
+    },
+    {
+      "id": "advance",
+      "do": "add",
+      "target": "state.tide_clock.clock",
+      "value": "max(0, step.ask.value.minutes_passed)"
+    },
+    {
+      "id": "set_weather",
+      "do": "set",
+      "when": "step.ask.value.weather",
+      "target": "state.tide_clock.weather",
+      "value": "lower(trim(step.ask.value.weather))"
+    },
+    {
+      "id": "set_place",
+      "do": "set",
+      "when": "step.ask.value.place",
+      "target": "state.tide_clock.place",
+      "value": "trim(step.ask.value.place)"
+    },
+    {
+      "id": "new_day",
+      "title": "Reads the clock after the writes above",
+      "do": "compute",
+      "value": "(state.tide_clock.clock - state.tide_clock.clock % 1440) / 1440 + 1"
+    }
+  ],
+  "outputs": [
+    {
+      "id": "world",
+      "kind": "channel",
+      "name": "world_state",
+      "lifetime": "live",
+      "default_place": {
+        "anchor": "before_chat"
+      },
+      "budget": 60,
+      "text": "[Now: day {{ (state.tide_clock.clock - state.tide_clock.clock % 1440) / 1440 + 1 }}, {{ (state.tide_clock.clock % 1440 - state.tide_clock.clock % 60) / 60 }}:{{ state.tide_clock.clock % 60 < 10 ? '0' : '' }}{{ state.tide_clock.clock % 60 }}. Weather: {{ state.tide_clock.weather }}. Place: {{ state.tide_clock.place }}.]"
+    },
+    {
+      "id": "panel",
+      "kind": "panel",
+      "title": "Tide Clock",
+      "place": "top",
+      "widgets": [
+        {
+          "type": "number",
+          "label": "Day",
+          "value": "(state.tide_clock.clock - state.tide_clock.clock % 1440) / 1440 + 1"
+        },
+        {
+          "type": "text",
+          "label": "Time",
+          "value": "text((state.tide_clock.clock % 1440 - state.tide_clock.clock % 60) / 60) ~ ':' ~ (state.tide_clock.clock % 60 < 10 ? '0' : '') ~ text(state.tide_clock.clock % 60)"
+        },
+        {
+          "type": "badge",
+          "label": "Weather",
+          "value": "state.tide_clock.weather"
+        },
+        {
+          "type": "text",
+          "label": "Place",
+          "value": "state.tide_clock.place"
+        }
+      ]
+    },
+    {
+      "id": "dawn",
+      "kind": "note",
+      "when": "step.new_day.value > step.old_day.value",
+      "text": "A new day begins: day {{ step.new_day.value }}."
+    },
+    {
+      "id": "stormbound",
+      "kind": "choices",
+      "label": "The ferry is stormbound",
+      "when": "contains(state.tide_clock.weather, 'storm')",
+      "items": "['Wait out the storm at the tavern.', 'Ask Maren to cross anyway.']"
+    }
+  ]
+}

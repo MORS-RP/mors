@@ -259,6 +259,7 @@ type Alternative = {
   tool_calls?: ToolCall[];            // (11.4)
   attachments?: Attachment[];         // (12)
   gen?: Gen;                          // generation data (11.2)
+  agents?: AgentRecord[];             // what agents produced for this version besides state (MORS Agents §8.3)
   extensions?: object; native?: object;   // (15)
 };
 type Swipe = Alternative & {
@@ -268,7 +269,8 @@ type Swipe = Alternative & {
 ```
 
 Everything that belongs to one version of a message is recorded on that version: its commit and manual commits,
-which lore it activated, its reasoning, its tool calls, its attachments, which model wrote it and, in a group, which
+which lore it activated, what agents produced for it (their records: channels, notes, proposals, a revision; their
+state operations are in the commit), its reasoning, its tool calls, its attachments, which model wrote it and, in a group, which
 member, when that is not the message's speaker. Choosing another swipe chooses all of it.
 
 ### 6.3 Origin and edits

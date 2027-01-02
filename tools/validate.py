@@ -127,7 +127,8 @@ def check_documents(validators):
         if not isinstance(doc, dict):
             continue
         fmt, version = doc.get("format"), doc.get("version")
-        module = {"mors.preset": "preset", "mors.lore": "lore", "mors.trace": "trace", "mors.state": "state", "mors.chat": "chat"}.get(fmt)
+        module = {"mors.preset": "preset", "mors.lore": "lore", "mors.trace": "trace", "mors.state": "state", "mors.chat": "chat",
+                  "mors.agent": "agents"}.get(fmt)
         if module is None:
             fail(f"{rel(path)}: unknown format {fmt!r}")
             continue

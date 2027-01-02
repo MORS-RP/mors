@@ -10,3 +10,4 @@
 - [0008](./0008-logic-module.md): MORS Logic is its own module
 - [0009](./0009-state-module.md): MORS State is its own module
 - [0010](./0010-chat-module.md): MORS Chat: one portable file for a chat
+- [0011](./0011-code-in-agents.md): Code in agents: an optional, sandboxed pure function (draft)

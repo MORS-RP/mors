@@ -317,6 +317,13 @@
         "gen": {
           "$ref": "#/$defs/Gen"
         },
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "What agents produced for this version besides state: their records (MORS Agents 8.3). The shape is in the MORS Agents schema (AgentRecord)."
+        },
         "extensions": {
           "$ref": "#/$defs/Extensions"
         },
@@ -538,6 +545,13 @@
         },
         "gen": {
           "$ref": "#/$defs/Gen"
+        },
+        "agents": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          },
+          "description": "What agents produced for this version besides state: their records (MORS Agents 8.3). The shape is in the MORS Agents schema (AgentRecord)."
         },
         "extensions": {
           "$ref": "#/$defs/Extensions"
